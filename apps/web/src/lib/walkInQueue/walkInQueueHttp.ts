@@ -151,8 +151,6 @@ export async function runQueueMyHttp(req: Request): Promise<NextResponse> {
     const scope = 'QueueMy';
     const auth = await clientAuth(req, scope);
     if (auth instanceof NextResponse) return auth;
-    const budget = await checkRateLimit(req, { ...RateLimitConfigs.normal, identifier: auth.userId }, '/api/queue/my');
-    if (!budget.success) return rateLimitDeniedResponse(budget);
     const result = await readClientEntries(getServiceClient(), auth.userId, scope);
     if (!result.ok) return result.response;
     return createSuccessResponse({ items: result.data });

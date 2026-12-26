@@ -181,9 +181,10 @@ export function WeekEditor({ endpoint, snapshot, branches, homeBranchId, onSaved
 
     function toggleDay(key: string, works: boolean) {
         if (!works) { change({ ...days, [key]: { intervals: [], breaks: [] } }); return; }
-        // A newly ticked day takes the hours of the nearest working day, else empty times to fill in.
+        // A newly ticked day takes the hours of the first working day, else of the branch on that day, else empty times to fill in.
         const template = WEEKDAYS.map(k => days[k]).find(day => day.intervals.length && dayTimesFilled(day));
-        change({ ...days, [key]: template ? cloneDay(template) : { intervals: [{ start: '', end: '' }], breaks: [] } });
+        const open = branchRows ? branchHoursOn(branchRows, Number(key)) : [];
+        change({ ...days, [key]: cloneDay(template ?? { intervals: open.length ? open : [{ start: '', end: '' }], breaks: [] }) });
     }
 
     function applyCopy() {

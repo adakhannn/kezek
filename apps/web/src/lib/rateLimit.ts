@@ -282,10 +282,10 @@ export async function checkVerifiedUserRateLimits(req: Request, routeId: `/${str
 }
 
 /**
- * Limits counted by this server alone, for a question that is asked every few seconds all day (the tablet of a reception, docs/RECEPTION_DESK.md): a command to
- * the shared limiter for each would cost more than the question itself. Several servers count apart, so this holds back a page that went wrong and is no lock:
- * the route itself has to know its caller by a secret. `address` is counted per trusted address, every other one per the caller it names: a device's key, a session
- * (a made-up one only gets a bucket of its own inside the address).
+ * Limits counted by this server alone, for a question that an open page repeats by itself all day (the tablet of a reception, docs/RECEPTION_DESK.md; the
+ * walk-in queue; the messages of clients): a command to the shared limiter for each would cost more than the question itself. Several servers count apart, so
+ * this holds back a page that went wrong and is no lock: the route itself has to know its caller by a secret. `address` is counted per trusted address, every
+ * other one per the caller it names: a device's key, a session (a made-up one only gets a bucket of its own inside the address).
  */
 export function checkMemoryRateLimits(req: Request, routeId: string, address: RateLimitConfig, callers: Array<RateLimitConfig & { identifier: string }>): RateLimitResult {
     const identifier = getTrustedRateLimitIdentifier(req);
@@ -317,9 +317,7 @@ export function rateLimitDeniedResponse(result: RateLimitResult): NextResponse {
     } });
 }
 
-export async function withRateLimit(req: Request, config: RateLimitConfig,
-    handler: () => Promise<Response>, routeId: string): Promise<Response> {
-    const result = await checkRateLimit(req, config, routeId);
+async function answerWithin(result: RateLimitResult, handler: () => Promise<Response>): Promise<Response> {
     // Messages in the language of the request (FE-10); a response withErrorHandler localized is kept.
     if (!result.success) return localizeApiResponse(rateLimitDeniedResponse(result));
     const response = await localizeApiResponse(await handler());
@@ -331,6 +329,22 @@ export async function withRateLimit(req: Request, config: RateLimitConfig,
         headers.set('X-RateLimit-Reset', String(result.reset));
     }
     return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+}
+
+export async function withRateLimit(req: Request, config: RateLimitConfig,
+    handler: () => Promise<Response>, routeId: string): Promise<Response> {
+    return answerWithin(await checkRateLimit(req, config, routeId), handler);
+}
+
+/**
+ * `withRateLimit` for a read that an open page repeats by itself (the walk-in queue, every 15 seconds): the same budgets, counted by this server alone, so
+ * a page left open all day spends no commands of the shared limiter. What such a count holds back and what it does not: `checkMemoryRateLimits`.
+ */
+export async function withPolledRateLimit(req: Request, config: RateLimitConfig,
+    handler: () => Promise<Response>, routeId: string): Promise<Response> {
+    const session = getSessionRateLimitKey(req);
+    const address = session ? { ...config, keyPrefix: 'sessions', maxRequests: config.maxRequests * SESSION_INGRESS_MULTIPLIER } : config;
+    return answerWithin(checkMemoryRateLimits(req, routeId, address, session ? [{ ...config, identifier: session }] : []), handler);
 }
 
 /**

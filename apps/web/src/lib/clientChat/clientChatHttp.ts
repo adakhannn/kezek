@@ -10,7 +10,7 @@ import {
 import { serverClientAssistantRu as M } from '@/app/_components/i18n/dictionaries/serverClientAssistant.ru';
 import { createErrorResponse, createSuccessResponse } from '@/lib/apiErrorHandler';
 import { scheduleClientChatNotices } from '@/lib/notifications/clientChatNotices';
-import { checkVerifiedUserRateLimits } from '@/lib/rateLimit';
+import { checkMemoryRateLimits, checkVerifiedUserRateLimits } from '@/lib/rateLimit';
 import { resolveRequestAuthContext } from '@/lib/requestAuthContext';
 import { getRouteParam } from '@/lib/routeParams';
 import { createSupabaseAnonClient } from '@/lib/supabaseHelpers';
@@ -34,6 +34,8 @@ const SLUG = /^[a-z0-9][a-z0-9-]{0,99}$/i;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Reads: an open conversation asks every 5 s, maybe on two devices. Writes: typing by hand. */
 const BUDGET = { read: 60, write: 15 } as const;
+/** An open page repeats its reads by itself, so they are counted in memory. A whole salon shares one address. */
+const SALON_READS = { maxRequests: 600, windowMs: MINUTE };
 
 const text = z.string().trim().min(1).max(STAFF_CHAT_LIMITS.maxMessageChars);
 const messageSchema = z.object({ text }).strict();
@@ -66,7 +68,11 @@ type Actor = { userId: string; admin: ReturnType<typeof getServiceClient> };
 async function actorOf(req: Request, kind: keyof typeof BUDGET): Promise<Actor | NextResponse> {
     const auth = await resolveRequestAuthContext(req, 'ClientChat');
     if (auth instanceof Response) return auth as NextResponse;
-    const limit = await checkVerifiedUserRateLimits(req, `/api/client-chats#${kind}`, auth.user.id, [{ maxRequests: BUDGET[kind], windowMs: MINUTE }]);
+    const route = `/api/client-chats#${kind}` as const;
+    const budget = { maxRequests: BUDGET[kind], windowMs: MINUTE };
+    const limit = kind === 'read'
+        ? checkMemoryRateLimits(req, route, SALON_READS, [{ ...budget, identifier: auth.user.id }])
+        : await checkVerifiedUserRateLimits(req, route, auth.user.id, [budget]);
     if (!limit.success) {
         return limit.unavailable ? refuse('unavailable')
             : createErrorResponse('rate_limit', M['server.clientAssistant.staff.rateLimited'], { retryAfter: limit.retryAfter ?? 60 }, 429);

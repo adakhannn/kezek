@@ -16,7 +16,7 @@ test('every limited route passes its stable route template explicitly', () => {
             const expected = '/' + path.relative(root, directory).split(path.sep)
                 .filter(segment => !segment.startsWith('(')).join('/');
             function visit(node: ts.Node) {
-                if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'withRateLimit') {
+                if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && ['withRateLimit', 'withPolledRateLimit'].includes(node.expression.text)) {
                     calls++;
                     const route = node.arguments[3];
                     if (node.arguments.length !== 4 || !route || !ts.isStringLiteral(route) || route.text !== expected) {

@@ -11,7 +11,7 @@
       "description": "Same origin. Clients configure their own approved base URL."
     }
   ],
-  "x-reviewed-source-sha256": "34ff3872f89dd3b988b3342d47f73349b389865ece13004e31b8869f55d12094",
+  "x-reviewed-source-sha256": "93508a65594dcdbb38d700e851792d44fe1ae264adc4531cf729a4a5da929015",
   "x-reviewed-sources": [
     "apps/web/src/app/api/quick-book-guest/route.ts",
     "apps/web/src/app/api/quick-hold/route.ts",

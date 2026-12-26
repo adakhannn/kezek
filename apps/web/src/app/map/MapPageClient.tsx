@@ -119,7 +119,7 @@ export default function MapPageClient({ yandexMapsApiKey, initialAudience = null
             if (!mapRef.current) return;
             try {
                 const ymaps = (await loadYandexMaps(yandexMapsApiKey ?? undefined)) as {
-                    Map: new (el: HTMLElement, opts: { center: [number, number]; zoom: number; controls: unknown[] }) => YMap;
+                    Map: new (el: HTMLElement, state: { center: [number, number]; zoom: number; controls: unknown[] }, options: object) => YMap;
                     Placemark: new (coords: [number, number], props: object, opts?: object) => unknown;
                     control: { ZoomControl: new (opts: object) => unknown; GeolocationControl?: new (opts: object) => unknown };
                 };
@@ -128,7 +128,7 @@ export default function MapPageClient({ yandexMapsApiKey, initialAudience = null
                     center: DEFAULT_CENTER,
                     zoom: DEFAULT_ZOOM,
                     controls: [],
-                });
+                }, { yandexMapDisablePoiInteractivity: true }); // The places of Yandex itself: not ours to show, and their server is not in our CSP.
                 const zoom = new (ymaps.control as { ZoomControl: new (o: object) => unknown }).ZoomControl({
                     options: { size: 'small', position: { right: 10, top: 10 } },
                 });

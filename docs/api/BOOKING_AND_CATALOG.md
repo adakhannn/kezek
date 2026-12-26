@@ -950,7 +950,7 @@ Browser сохраняет только request ID под хешем actor/actio
 
 ### Разговор клиента с сотрудником
 
-«Позвать сотрудника» ([ASSISTANT §v7](../assistant/ASSISTANT.md#v7-позвать-сотрудника)). Везде действует человек из сессии (cookie или Bearer); права проверяет SQL. Разговор — `{ id, status: 'open' | 'closed', messages: [{ id, author: 'client' | 'staff' | 'assistant', text, at, before_call }] }`; имя ответившего видит только команда.
+«Позвать сотрудника» ([ASSISTANT §v7](../assistant/ASSISTANT.md#v7-позвать-сотрудника)). Везде действует человек из сессии (cookie или Bearer); права проверяет SQL. Разговор — `{ id, status: 'open' | 'closed', messages: [{ id, author: 'client' | 'staff' | 'assistant', text, at, before_call }] }`; имя ответившего видит только команда. Лимиты на аккаунт: 60 чтений в минуту (счёт в памяти сервера: открытая страница спрашивает раз в 5–20 секунд) и 15 действий в минуту.
 
 ### GET `/api/public/salons/[slug]/assistant/staff`
 

@@ -21,8 +21,10 @@ jest.mock('@/app/_components/i18n/LanguageProvider', () => ({
 
 const templates: string[] = [];
 const placemarks: Array<{ coords: [number, number]; props: Record<string, unknown>; options: Record<string, unknown> }> = [];
+const mapOptions: unknown[] = [];
 const ymapsMock = {
     Map: class {
+        constructor(_element: HTMLElement, _state: object, options: object) { mapOptions.push(options); }
         geoObjects = { add: jest.fn(), removeAll: jest.fn() };
         controls = { add: jest.fn() };
         setCenter = jest.fn();
@@ -158,6 +160,8 @@ it('draws ink pins with a violet core and a label for branches free today', asyn
     const busy = templates.filter((html) => html.includes('aria-label="Other, Branch Two"')).at(-1)!;
     expect(busy).toContain('data-free="false"');
     expect(placemarks.at(-1)?.options.hasBalloon).toBe(false);
+    // The places of Yandex itself are off: their server is not in our CSP (B-081).
+    expect(mapOptions.at(-1)).toEqual({ yandexMapDisablePoiInteractivity: true });
 });
 
 it('keeps rows, card and pins without times when S3 fails', async () => {

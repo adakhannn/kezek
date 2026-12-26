@@ -7,7 +7,7 @@ import { NextResponse } from 'next/server';
 jest.mock('@/lib/supabaseService', () => ({ getServiceClient: jest.fn() }));
 jest.mock('@/lib/supabaseHelpers', () => ({ createSupabaseAnonClient: jest.fn() }));
 jest.mock('@/lib/requestAuthContext', () => ({ resolveRequestAuthContext: jest.fn() }));
-jest.mock('@/lib/rateLimit', () => ({ checkVerifiedUserRateLimits: jest.fn() }));
+jest.mock('@/lib/rateLimit', () => ({ checkMemoryRateLimits: jest.fn(), checkVerifiedUserRateLimits: jest.fn() }));
 jest.mock('@/lib/notifications/clientChatNotices', () => ({ scheduleClientChatNotices: jest.fn() }));
 jest.mock('@/lib/log', () => ({ logError: jest.fn(), logWarn: jest.fn(), logDebug: jest.fn() }));
 
@@ -19,7 +19,7 @@ import { POST as ownClose } from '@/app/api/public/salons/[slug]/assistant/staff
 import { POST as ownMessage } from '@/app/api/public/salons/[slug]/assistant/staff/messages/route';
 import { GET as own, POST as start } from '@/app/api/public/salons/[slug]/assistant/staff/route';
 import { scheduleClientChatNotices } from '@/lib/notifications/clientChatNotices';
-import { checkVerifiedUserRateLimits } from '@/lib/rateLimit';
+import { checkMemoryRateLimits, checkVerifiedUserRateLimits } from '@/lib/rateLimit';
 import { resolveRequestAuthContext } from '@/lib/requestAuthContext';
 import { createSupabaseAnonClient } from '@/lib/supabaseHelpers';
 import { getServiceClient } from '@/lib/supabaseService';
@@ -38,6 +38,7 @@ beforeEach(() => {
     jest.mocked(getServiceClient).mockReturnValue({ rpc } as never);
     jest.mocked(resolveRequestAuthContext).mockResolvedValue({ user: { id: USER } } as never);
     jest.mocked(checkVerifiedUserRateLimits).mockResolvedValue({ success: true } as never);
+    jest.mocked(checkMemoryRateLimits).mockReturnValue({ success: true } as never);
     const query: Record<string, unknown> = { maybeSingle: async () => ({ data: business, error: null }) };
     for (const method of ['from', 'select', 'eq', 'limit']) query[method] = () => query;
     jest.mocked(createSupabaseAnonClient).mockReturnValue(query as never);
@@ -86,6 +87,7 @@ describe.each(ROUTES)('%s', (_name, run, command, args, tellsTeam) => {
 
     test('too often: 429 before the database', async () => {
         jest.mocked(checkVerifiedUserRateLimits).mockResolvedValue({ success: false, retryAfter: 7 } as never);
+        jest.mocked(checkMemoryRateLimits).mockReturnValue({ success: false, retryAfter: 7 } as never);
         const response = await run();
         expect([response.status, (await response.json()).details]).toEqual([429, { retryAfter: 7 }]);
         expect(rpc).not.toHaveBeenCalled();
@@ -100,8 +102,18 @@ test('a deleted name is not shown as a name', async () => {
     expect(threads.map((row: { client_name: string | null }) => row.client_name)).toEqual([null, 'Айша']);
 });
 
+test('what an open page asks by itself spends no commands of the shared limiter', async () => {
+    for (const read of [() => own(get(), salon), () => inbox(get(`?biz=${BIZ}`)), () => thread(get(), one)]) expect((await read()).status).toBe(200);
+    expect(checkVerifiedUserRateLimits).not.toHaveBeenCalled();
+    expect(checkMemoryRateLimits).toHaveBeenCalledTimes(3);
+    await reply(post({ text: 'Да' }), one);
+    expect(checkVerifiedUserRateLimits).toHaveBeenCalledTimes(1);
+});
+
 test('the real limiter takes the names of the budgets', async () => {
-    jest.mocked(checkVerifiedUserRateLimits).mockImplementation(jest.requireActual('@/lib/rateLimit').checkVerifiedUserRateLimits);
+    const real = jest.requireActual('@/lib/rateLimit');
+    jest.mocked(checkVerifiedUserRateLimits).mockImplementation(real.checkVerifiedUserRateLimits);
+    jest.mocked(checkMemoryRateLimits).mockImplementation(real.checkMemoryRateLimits);
     expect((await own(get(), salon)).status).toBe(200);
     expect((await reply(post({ text: 'Да' }), one)).status).toBe(200);
 });

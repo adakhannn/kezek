@@ -4,7 +4,7 @@ jest.mock('@/lib/log', () => ({ logWarn: jest.fn(), logError: jest.fn() }));
 import { Redis } from '@upstash/redis';
 import { getUpstashRedisUrl, getUpstashRedisToken } from '@/lib/env';
 import { logError, logWarn } from '@/lib/log';
-import { checkRateLimit, withRateLimit, checkVerifiedPrincipalRateLimit, getRateLimitIdentifier,
+import { checkRateLimit, withPolledRateLimit, withRateLimit, checkVerifiedPrincipalRateLimit, getRateLimitIdentifier,
     getTrustedRateLimitIdentifier, routeRateLimit, RateLimitConfigs, RATE_LIMIT_TIMEOUT_MS,
     RATE_LIMIT_MEMORY_CAP, RATE_LIMIT_SCRIPT } from '@/lib/rateLimit';
 
@@ -191,6 +191,30 @@ test('response status, custom headers and narrower authenticated limit headers s
     expect(response.headers.get('X-RateLimit-Limit')).toBe('1');
     expect(await response.json()).toEqual({ ok: true });
     expect(routeRateLimit('poll', RateLimitConfigs.auth, { maxRequests: 20 })).toMatchObject({ keyPrefix: 'poll', maxRequests: 20 });
+});
+
+test('a read that an open page repeats has the budgets of a session and is counted without the shared store', async () => {
+    const evaluate = redis();
+    process.env.NODE_ENV = 'production';
+    process.env.RATE_LIMIT_TRUSTED_IP_HEADER = 'x-real-ip';
+    const handler = jest.fn(async () => new Response('ok'));
+    const ask = async (person?: string, address = '203.0.113.20') => {
+        const headers: Record<string, string> = { 'x-real-ip': address, ...(person ? { authorization: `Bearer ${person.padEnd(20, '-')}` } : {}) };
+        return withPolledRateLimit(req('/api/polled', 'GET', headers), { maxRequests: 2, windowMs: 60000, perSession: true }, handler, '/polled');
+    };
+    expect([(await ask('one')).status, (await ask('one')).status]).toEqual([200, 200]);
+    const refused = await ask('one');
+    expect([refused.status, refused.headers.get('Retry-After')]).toEqual([429, '60']);
+    expect(handler).toHaveBeenCalledTimes(2);
+    // Someone else in the same salon goes on asking; without a session there is one budget for the address, apart from theirs.
+    expect((await ask('two')).status).toBe(200);
+    expect([(await ask()).status, (await ask()).status, (await ask()).status]).toEqual([200, 200, 429]);
+    // Made-up sessions stay inside the address.
+    for (let index = 0; index < 37; index++) expect((await ask(`made-up-${index}`)).status).toBe(200);
+    expect((await ask('one-too-many')).status).toBe(429);
+    expect((await ask('one-too-many', '203.0.113.21')).status).toBe(200);
+    expect((await ask('one', 'unknown')).status).toBe(503);
+    expect(evaluate).not.toHaveBeenCalled();
 });
 
 test('invalid route/config does not fall back to a shared budget', async () => {

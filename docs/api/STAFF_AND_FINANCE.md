@@ -852,7 +852,7 @@ Body — строгая `recordStaffPayoutSchema`:
 
 ## Живая очередь мастера
 
-Очередь мастера в кабинете на сайте (`/staff`) и в приложении ([WALK_IN_QUEUE](../WALK_IN_QUEUE.md) §10). Доступ: `getStaffContextForRequest` (`X-Kezek-Staff-Id` для мастера нескольких бизнесов); только своя очередь: SQL сверяет `staff.user_id` с актором. Limiter — route `normal`. «Позвать» отправляет «Мастер готов» сразу, как на ресепшене. Талон, «ответ команды» и ошибки — как у ресепшена ([BUSINESS_WORKFLOWS](BUSINESS_WORKFLOWS.md#живая-очередь-ресепшен)). «Убрать» у мастера нет.
+Очередь мастера в кабинете на сайте (`/staff`) и в приложении ([WALK_IN_QUEUE](../WALK_IN_QUEUE.md) §10). Доступ: `getStaffContextForRequest` (`X-Kezek-Staff-Id` для мастера нескольких бизнесов); только своя очередь: SQL сверяет `staff.user_id` с актором. Limiter — route `normal`; у `GET` счёт в памяти сервера: открытая страница спрашивает раз в 15 секунд. «Позвать» отправляет «Мастер готов» сразу, как на ресепшене. Талон, «ответ команды» и ошибки — как у ресепшена ([BUSINESS_WORKFLOWS](BUSINESS_WORKFLOWS.md#живая-очередь-ресепшен)). «Убрать» у мастера нет.
 
 ### GET `/api/staff/queue`
 

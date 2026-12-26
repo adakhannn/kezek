@@ -67,7 +67,8 @@ interface IGeoQueryResult {
 interface IYMaps {
     Map: new (
         container: HTMLElement,
-        opts: { center: Coordinates; zoom: number; controls: unknown[] }
+        state: { center: Coordinates; zoom: number; controls: unknown[] },
+        options: { yandexMapDisablePoiInteractivity: boolean }
     ) => IMap;
 
     control: {
@@ -122,7 +123,7 @@ export default function BranchMapPickerYandex({ lat, lon, yandexMapsApiKey, onPi
                 center: startCenter,
                 zoom: startZoom,
                 controls: [],
-            });
+            }, { yandexMapDisablePoiInteractivity: true }); // A press on a place of Yandex marks the branch too, like anywhere on the map.
             mapRef.current = map;
 
             // Контролы создаём инстансами, size/position — в options

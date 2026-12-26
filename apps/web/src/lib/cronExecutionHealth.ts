@@ -14,6 +14,11 @@ type HealthClient = { rpc(name: string): {
 } };
 export type CronHealthStatus = ReturnType<typeof evaluateCronHealth>[number];
 
+/**
+ * `maxDelaySeconds` is the longest gap between two runs that are sure to happen. The database calls the website only when there is work (migrations
+ * 20261231450000 to 20261231570000), so on a quiet day the last run of such a job is its daily one. `booking-notifications` is called at least once an hour:
+ * a database that has stopped calling shows there. Work that waits too long is found by readBackgroundQueueHealth and by the open shifts of the health check.
+ */
 export function evaluateCronHealth(rows: CronHealthRow[], now: Date, env: Record<string, string | undefined>) {
     return cronJobs.map(job => {
         const row = rows.find(item => item.job === job.id);

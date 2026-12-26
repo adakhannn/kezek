@@ -142,6 +142,8 @@ describe('client', () => {
         admin.rpc.mockResolvedValueOnce({ data: [entry], error: null });
         expect(await (await runQueueMyHttp(new Request('http://localhost/api/queue/my'))).json()).toEqual({ ok: true, data: { items: [entry] } });
         expect(admin.rpc).toHaveBeenLastCalledWith('walk_in_client_entries', { p_client: 'client-user' });
+        // An open page asks every 15 seconds: no command of the shared limiter.
+        expect(checkRateLimit).not.toHaveBeenCalled();
         admin.rpc.mockResolvedValueOnce({ data: { entry: { ...entry, status: 'left' }, changed: true, moved: false, conflict: null, notify_event_id: null }, error: null });
         const left = await runQueueLeaveHttp(json(`http://localhost/api/queue/${ENTRY}/leave`, {}), params({ id: ENTRY }));
         expect((await left.json()).data.entry.status).toBe('left');

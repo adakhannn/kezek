@@ -317,6 +317,19 @@ describe('owner schedule page', () => {
             days: { 1: hours, 2: hours, 3: hours, 4: hours, 5: hours, 6: off, 7: off } }]);
     });
 
+    test('the first working day ticked by hand opens with the hours of the branch on that day, the next one with the hours of the first', async () => {
+        const branchRows = openAllWeek.map(row => (row.day_of_week === 0 ? { ...row, intervals: [{ start: '11:00', end: '17:00' }] } : row));
+        mockApi({ branchRows, draft: { days: emptyDraftWeek, branchId: BRANCH, source: 'week', revision: 3 } });
+        renderEditor();
+        const hours = (name: string) => ['Начало', 'Окончание'].map(part => (screen.getByLabelText(`${name}: ${part}`) as HTMLInputElement).value);
+        await screen.findByText('Филиал: 11:00–17:00');
+        fireEvent.click(screen.getByLabelText('Воскресенье: Рабочий день'));
+        expect(hours('Воскресенье')).toEqual(['11:00', '17:00']);
+        fireEvent.change(screen.getByLabelText('Воскресенье: Окончание'), { target: { value: '16:00' } });
+        fireEvent.click(screen.getByLabelText('Понедельник: Рабочий день'));
+        expect(hours('Понедельник')).toEqual(['11:00', '16:00']);
+    });
+
     describe('a week that takes working days away (B-013)', () => {
         const hours = { intervals: [{ start: '10:00', end: '19:00' }], breaks: [] };
         const off = { intervals: [], breaks: [] };
