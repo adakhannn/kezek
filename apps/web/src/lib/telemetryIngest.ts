@@ -4,7 +4,6 @@ import { z } from 'zod';
 
 import { createErrorResponse } from '@/lib/apiErrorHandler';
 import { logError } from '@/lib/log';
-import { consumeSharedBudgets } from '@/lib/rateLimitShared';
 import type { DbQueryClient } from '@/lib/supabaseTypes';
 
 /**
@@ -96,23 +95,28 @@ export const telemetryReferrer = z.string().max(500).transform((value) => {
 /** The same event of one session for one business is stored once per 10 minutes. */
 export const TELEMETRY_DEDUPE_WINDOW_MS = 10 * 60_000;
 
+const DEDUPE_MAX = 10_000;
+const recentEvents = new Map<string, number>();
+
 /**
  * 'first' for the first identical event (route, session_id, event_type, biz_id and a discriminator such
- * as the booking or the step) in TELEMETRY_DEDUPE_WINDOW_MS, 'duplicate' after it; 'unavailable' when
- * the shared limiter cannot answer (production fails closed). No session: never a duplicate.
+ * as the booking or the step) in TELEMETRY_DEDUPE_WINDOW_MS, 'duplicate' after it. No session: never a
+ * duplicate. Remembered by this server alone: every page view sends such an event, and the shared limiter
+ * is paid for by the command (RATE_LIMITING.md). Another server may store a copy; the reports count sessions.
  */
-export async function telemetryDedupe(route: string, parts: {
+export function telemetryDedupe(route: string, parts: {
     sessionId?: string | null; eventType: string; bizId?: string | null; discriminator?: string | number | null;
-}): Promise<'first' | 'duplicate' | 'unavailable'> {
+}): 'first' | 'duplicate' {
     if (!parts.sessionId) return 'first';
-    const [result] = await consumeSharedBudgets([{
-        scope: 'telemetry:dedupe',
-        identity: JSON.stringify([route, parts.sessionId, parts.eventType, parts.bizId ?? null, parts.discriminator ?? null]),
-        maxRequests: 1,
-        windowMs: TELEMETRY_DEDUPE_WINDOW_MS,
-    }]);
-    if (result.unavailable) return 'unavailable';
-    return result.success ? 'first' : 'duplicate';
+    const now = Date.now();
+    const event = JSON.stringify([route, parts.sessionId, parts.eventType, parts.bizId ?? null, parts.discriminator ?? null]);
+    if ((recentEvents.get(event) ?? 0) > now) return 'duplicate';
+    if (recentEvents.size >= DEDUPE_MAX) {
+        for (const [key, until] of recentEvents) if (until <= now) recentEvents.delete(key);
+        if (recentEvents.size >= DEDUPE_MAX) recentEvents.clear();
+    }
+    recentEvents.set(event, now + TELEMETRY_DEDUPE_WINDOW_MS);
+    return 'first';
 }
 
 const APPROVAL_TTL_MS = 60_000;
@@ -137,8 +141,9 @@ export async function telemetryBusinessApproved(admin: DbQueryClient, bizId: str
 }
 
 /** Tests only. */
-export function __resetTelemetryApprovalCacheForTests() {
+export function __resetTelemetryMemoryForTests() {
     approvals.clear();
+    recentEvents.clear();
 }
 
 const REJECTED_CODES = new Set(['23503', '23514', '23502', '22P02', '22007', '22008', '22001']);

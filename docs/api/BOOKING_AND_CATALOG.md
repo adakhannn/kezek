@@ -20,7 +20,7 @@
 | `POST /api/bookings/[id]/telegram-reminders` | Гость с квитанцией: id брони — её ключ | `normal` |
 | `GET /api/bookings/[id]/calendar` | Без входа: id брони — её ключ, как у квитанции | `publicRead` |
 | `GET /api/bookings/[id]/history` | Управление бизнесом брони, администратор её филиала или её мастер | Нет wrapper |
-| `GET` и `POST /api/bookings/[id]/move` | Управление бизнесом брони, администратор её филиала | `normal`, чтение — 90/мин |
+| `GET` и `POST /api/bookings/[id]/move` | Управление бизнесом брони, администратор её филиала | `normal`; чтение — `read`, 90/мин |
 | `POST /api/bookings/[id]/cancel-request` | Мастер брони (запрос, отзыв); управление бизнесом или администратор филиала (решение) | `normal` |
 | `GET /api/bookings/cancel-requests` | Вход; что видно, решает SQL | Нет wrapper |
 | `GET /api/bookings/to-decide` | Вход; что видно, решает SQL | Нет wrapper |
@@ -53,7 +53,7 @@
 
 Обычная ошибка имеет shape `{ ok: false, error: string, message?: string, details?: unknown }`. Дополнительно к перечисленным ошибкам возможен `500 / internal` для необработанных исключений. Формат невалидного JSON зависит от адаптера: `validateRequest` возвращает `400 / validation`, `req.json().catch(() => ({}))` передаёт пустое тело в ручную проверку, прямой `req.json()` передаёт исключение общему обработчику и может дать `500`. Источники: [apiValidation.ts](../../apps/web/src/lib/validation/apiValidation.ts), [apiErrorHandler.ts](../../apps/web/src/lib/apiErrorHandler.ts).
 
-В [rateLimit.ts](../../apps/web/src/lib/rateLimit.ts) пресеты: public10/мин, publicRead300/мин, normal30/мин, critical5/мин, auth5/15мин; normal и critical для запроса с сессией считаются на сессию с адресным backstop ×20 (пакет 3B). С 2026-11-10 каждый wrapper получает обязательный стабильный routeId; HTTP methods имеют отдельные budgets, query и UUID не создают новый counter. Production требует Redis и подтверждённый trusted ingress для IP scope: missing/error дают503 до handler, превышение —429. Process fallback в production отсутствует. Детали — [RATE_LIMITING](../../RATE_LIMITING.md); эти значения не являются измерением ёмкости.
+В [rateLimit.ts](../../apps/web/src/lib/rateLimit.ts) пресеты: public10/мин, publicRead300/мин, read30/мин, normal30/мин, critical5/мин, auth5/15мин; publicRead и read считает сам сервер в памяти, остальные — общий Redis; read, normal и critical для запроса с сессией считаются на сессию с адресным backstop ×20 (пакет 3B). С 2026-11-10 каждый wrapper получает обязательный стабильный routeId; HTTP methods имеют отдельные budgets, query и UUID не создают новый counter. Production требует Redis и подтверждённый trusted ingress для IP scope: missing/error дают503 до handler, превышение —429. Process fallback в production отсутствует. Детали — [RATE_LIMITING](../../RATE_LIMITING.md); эти значения не являются измерением ёмкости.
 
 Limiter добавляет `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset`; при отказе — HTTP `429`, `Retry-After` и shape `{ ok: false, error: "rate_limit_exceeded", message: string, retryAfter: number }`. «Нет wrapper» означает отсутствие `withRateLimit` именно в route, а не доказанное отсутствие внешних ограничений.
 
@@ -719,7 +719,7 @@ Browser сохраняет только request ID под хешем actor/actio
 <!-- api-contract: GET /api/rankings -->
 ### GET `/api/rankings`
 
-Публичный, без сессии; limiter `public`; `Cache-Control: public, s-maxage=300`.
+Публичный, без сессии; limiter `publicRead`; `Cache-Control: public, s-maxage=300`.
 
 | Query | Значение |
 | --- | --- |
@@ -733,7 +733,7 @@ Browser сохраняет только request ID под хешем actor/actio
 <!-- api-contract: GET /api/rankings/periods -->
 ### GET `/api/rankings/periods`
 
-Публичный; limiter `public`; тот же `Cache-Control`. Успех: `{"ok":true,"data":{"periods":[{"period_kind","period_start","computed_at","groups":[{"city","specialty","participants","reviews_count","published"}]}],"cities":["osh","bishkek","other"],"specialties":["hair",...],"rankingsOpen":false,"openCities":[]}}` — подсчитанные периоды, новые первыми (до 24 месяцев и 5 лет), и группы с хотя бы одним засчитанным отзывом. `rankingsOpen` (аудит P2) — есть ли город с публичным рейтингом (не меньше 10 одобренных бизнесов с отзывами, [rankingsOpen.ts](../../apps/web/src/lib/rankings/rankingsOpen.ts)); `openCities` — такие города. Приложение без `rankingsOpen: true` (и на старом сервере без поля) прячет входы в топ, как сайт прячет /top. Ошибки: `500 / internal`, `429`.
+Публичный; limiter `publicRead`; тот же `Cache-Control`. Успех: `{"ok":true,"data":{"periods":[{"period_kind","period_start","computed_at","groups":[{"city","specialty","participants","reviews_count","published"}]}],"cities":["osh","bishkek","other"],"specialties":["hair",...],"rankingsOpen":false,"openCities":[]}}` — подсчитанные периоды, новые первыми (до 24 месяцев и 5 лет), и группы с хотя бы одним засчитанным отзывом. `rankingsOpen` (аудит P2) — есть ли город с публичным рейтингом (не меньше 10 одобренных бизнесов с отзывами, [rankingsOpen.ts](../../apps/web/src/lib/rankings/rankingsOpen.ts)); `openCities` — такие города. Приложение без `rankingsOpen: true` (и на старом сервере без поля) прячет входы в топ, как сайт прячет /top. Ошибки: `500 / internal`, `429`.
 
 Публичный мастер на странице салона и в шаге выбора мастера получает `review_avg`, `review_count` и `badge` — лучшее место за 12 месяцев `{place, period_kind, period_start, city, specialty}` или `null` (RPC `staff_ranking_badges(uuid[])`, доступна anon; [чтение](../../apps/web/src/lib/rankings/rankingBadges.ts)).
 

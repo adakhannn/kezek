@@ -7,6 +7,6 @@ export const dynamic = 'force-dynamic';
 
 // Walk-in queue (docs/WALK_IN_QUEUE.md §10); contract in docs/api.
 export async function GET(req: Request, context: unknown) {
-    return withRateLimit(req, RateLimitConfigs.normal, () =>
+    return withRateLimit(req, RateLimitConfigs.read, () =>
         withErrorHandler('DashboardStaffDayAhead', () => runStaffDayAheadHttp(req, context)), '/api/dashboard/queue/staff/[staffId]');
 }

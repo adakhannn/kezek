@@ -8,7 +8,7 @@ import { RateLimitConfigs, withRateLimit } from '@/lib/rateLimit';
 /** The team moves a client's booking to another time or master (docs/BOOKING_CANCELLATION.md). */
 export async function GET(req: Request, context: unknown) {
     // Every tapped day is a read: a wider budget than the moves (the limiter counts each method apart).
-    return withRateLimit(req, { ...RateLimitConfigs.normal, maxRequests: 90 }, () =>
+    return withRateLimit(req, { ...RateLimitConfigs.read, maxRequests: 90 }, () =>
         withErrorHandler('BookingMoveOptions', async () => runBookingMoveOptionsHttp(req, context)),
     '/api/bookings/[id]/move');
 }

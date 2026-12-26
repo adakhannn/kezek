@@ -5,56 +5,68 @@ import { histogramPercentile, isAllowedOperation, metricBounds, SERIES, type Met
 export const PERFORMANCE_TIMEOUT_MS = 500;
 export const PERFORMANCE_RETENTION_MINUTES = 15;
 export const PERFORMANCE_WINDOW_MINUTES = 5;
-const PREFIX = 'performance:v1:';
+const KEY = 'performance:v2';
+const seriesName = (source: MetricSource, operation: string) => `${source}:${operation}`;
 
 // Redis TIME owns bucket placement. Input timestamps and process clocks cannot
-// select a bucket or lengthen retention. One bounded hash per series/minute.
+// select a bucket or lengthen retention. One bounded hash per minute for all series.
+// The provider bills every call inside a script (RATE_LIMITING.md): a sample is one read
+// of its six fields and one write, not a command per field.
 export const PERFORMANCE_WRITE_SCRIPT = `
 local time = redis.call('TIME')
 local minute = math.floor(tonumber(time[1]) / 60)
 local key = KEYS[1] .. ':' .. minute
-local count = tonumber(redis.call('HGET', key, 'count') or '0')
-if count >= 10000000 then redis.call('EXPIREAT', key, (minute + 15) * 60); return 0 end
-local value = tonumber(ARGV[1])
-redis.call('HINCRBY', key, 'count', 1)
-redis.call('EXPIREAT', key, (minute + 15) * 60)
-redis.call('HINCRBY', key, ARGV[2], 1)
-redis.call('HINCRBYFLOAT', key, 'sum', value)
-redis.call('HINCRBY', key, 'b' .. ARGV[3], 1)
-local minimum = tonumber(redis.call('HGET', key, 'min') or tostring(value))
-local maximum = tonumber(redis.call('HGET', key, 'max') or tostring(value))
-redis.call('HSET', key, 'min', math.min(minimum, value), 'max', math.max(maximum, value))
-return 1
+local series, value = ARGV[1] .. ':', tonumber(ARGV[2])
+local outcome, bucket = series .. ARGV[3], series .. 'b' .. ARGV[4]
+local old = redis.call('HMGET', key, series .. 'count', outcome, bucket, series .. 'sum', series .. 'min', series .. 'max')
+local count = tonumber(old[1] or '0')
+local saturated = count >= 10000000
+if not saturated then
+  local function plain(number) return string.format('%.17g', number) end
+  redis.call('HSET', key,
+    series .. 'count', plain(count + 1),
+    outcome, plain(tonumber(old[2] or '0') + 1),
+    bucket, plain(tonumber(old[3] or '0') + 1),
+    series .. 'sum', plain(tonumber(old[4] or '0') + value),
+    series .. 'min', plain(math.min(tonumber(old[5] or ARGV[2]), value)),
+    series .. 'max', plain(math.max(tonumber(old[6] or ARGV[2]), value)))
+end
+-- The first sample of a series sets the fixed expiry of its minute; the later ones find it there.
+if count == 0 or saturated then redis.call('EXPIREAT', key, (minute + 15) * 60) end
+return saturated and 0 or 1
 `;
 
 // Five completed minutes, excluding the current partial minute. Bounded work:
-// 15 fixed series x 5 buckets x 22 fields; no SCAN, raw events or dynamic labels.
+// 5 buckets x 15 fixed series x 22 fields in 5 reads; no SCAN, raw events or dynamic labels.
 export const PERFORMANCE_READ_SCRIPT = `
 local time = redis.call('TIME')
 local minute = math.floor(tonumber(time[1]) / 60)
-local rows = {}
-for _, prefix in ipairs(KEYS) do
-  local count, errors, unknown, sum, minimum, maximum = 0, 0, 0, 0, nil, nil
-  local histogram = {}
-  for i = 0, 15 do histogram[i + 1] = 0 end
-  for bucket = minute - 5, minute - 1 do
-    local key = prefix .. ':' .. bucket
-    local values = redis.call('HMGET', key, 'count', 'error', 'unknown', 'sum', 'min', 'max')
-    local n = tonumber(values[1] or '0')
-    if n > 0 then
-      count = count + n
-      errors = errors + tonumber(values[2] or '0')
-      unknown = unknown + tonumber(values[3] or '0')
-      sum = sum + tonumber(values[4] or '0')
-      local low, high = tonumber(values[5]), tonumber(values[6])
-      minimum = minimum and math.min(minimum, low) or low
-      maximum = maximum and math.max(maximum, high) or high
-      for i = 0, 15 do histogram[i + 1] = histogram[i + 1] + tonumber(redis.call('HGET', key, 'b' .. i) or '0') end
+local names = {'count', 'error', 'unknown', 'sum', 'min', 'max'}
+for i = 0, 15 do names[#names + 1] = 'b' .. i end
+local fields, rows = {}, {}
+for s, series in ipairs(ARGV) do
+  rows[s] = {}
+  for n, name in ipairs(names) do
+    fields[#fields + 1] = series .. ':' .. name
+    rows[s][n] = 0
+  end
+end
+for bucket = minute - 5, minute - 1 do
+  local values = redis.call('HMGET', KEYS[1] .. ':' .. bucket, unpack(fields))
+  for s, row in ipairs(rows) do
+    local at = (s - 1) * #names
+    if values[at + 1] then
+      local low, high = tonumber(values[at + 5] or '0'), tonumber(values[at + 6] or '0')
+      row[5] = row[1] == 0 and low or math.min(row[5], low)
+      row[6] = math.max(row[6], high)
+      for n = 1, #names do
+        if n ~= 5 and n ~= 6 then row[n] = row[n] + tonumber(values[at + n] or '0') end
+      end
     end
   end
-  local row = {count, errors, unknown, tostring(sum), tostring(minimum or 0), tostring(maximum or 0)}
-  for i = 1, 16 do row[#row + 1] = histogram[i] end
-  rows[#rows + 1] = row
+end
+for _, row in ipairs(rows) do
+  for n = 4, 6 do row[n] = tostring(row[n]) end
 end
 return {tonumber(time[1]) * 1000 + math.floor(tonumber(time[2]) / 1000), (minute - 5) * 60000, minute * 60000, rows}
 `;
@@ -86,13 +98,13 @@ export async function recordPerformanceSample(source: MetricSource, sample: Perf
     if (!isAllowedOperation(source, sample.operation) || !Number.isFinite(sample.value) || sample.value < 0 ||
         sample.value > metricBounds(sample.operation).at(-1)! || !['success', 'error', 'unknown'].includes(sample.outcome)) throw new PerformanceStoreUnavailable();
     const bucket = metricBounds(sample.operation).findIndex(limit => sample.value <= limit);
-    const result = await evaluate(PERFORMANCE_WRITE_SCRIPT, [`${PREFIX}${source}:${sample.operation}`], [sample.value, sample.outcome, bucket]);
+    const result = await evaluate(PERFORMANCE_WRITE_SCRIPT, [KEY], [seriesName(source, sample.operation), sample.value, sample.outcome, bucket]);
     if (result !== 1) throw new PerformanceStoreUnavailable();
 }
 
 export type PerformanceSnapshot = { stats: PerformanceStat[]; timestamp: number; windowStart: number; windowEnd: number; status: 'observed' | 'no_data'; storage: 'shared-redis'; percentilesApproximate: true };
 export async function readPerformanceSnapshot(): Promise<PerformanceSnapshot> {
-    const value = await evaluate(PERFORMANCE_READ_SCRIPT, SERIES.map(series => `${PREFIX}${series.source}:${series.operation}`), []);
+    const value = await evaluate(PERFORMANCE_READ_SCRIPT, [KEY], SERIES.map(series => seriesName(series.source, series.operation)));
     if (!Array.isArray(value) || value.length !== 4) throw new PerformanceStoreUnavailable();
     const [timestamp, windowStart, windowEnd, rows] = value;
     if (![timestamp, windowStart, windowEnd].every(item => typeof item === 'number' && Number.isSafeInteger(item) && item > 0) ||

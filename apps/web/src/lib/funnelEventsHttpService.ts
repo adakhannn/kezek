@@ -48,10 +48,9 @@ async function recordFunnelEvent(
 
     // Security package 1: an identical event of the session is stored once per 10 minutes. Counted only
     // after the checks above, so a refused event cannot hide a later real one.
-    const dedupe = await telemetryDedupe('/api/funnel-events', {
+    const dedupe = telemetryDedupe('/api/funnel-events', {
         sessionId: event.session_id, eventType: event.event_type, bizId: event.biz_id, discriminator: event.booking_id ?? null,
     });
-    if (dedupe === 'unavailable') return createErrorResponse('service_unavailable', 'Event not recorded', undefined, 503);
     if (dedupe === 'duplicate') return 'skipped';
 
     const result = await saveFunnelEvent(admin, event);

@@ -7,7 +7,7 @@ export const runtime = 'nodejs';
 
 /** «Итоги недели»: the latest weekly digest and its e-mail and push settings (docs/digest/WEEKLY_DIGEST.md). */
 export async function GET(req: Request) {
-    return withRateLimit(req, RateLimitConfigs.normal, () =>
+    return withRateLimit(req, RateLimitConfigs.read, () =>
         withErrorHandler('WeeklyDigest', async () => runWeeklyDigestReadHttp(req)),
     '/api/dashboard/weekly-digest');
 }

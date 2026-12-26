@@ -108,7 +108,8 @@ export default function SystemHealthClient() {
 
     useEffect(() => {
         loadHealth();
-        const interval = setInterval(loadHealth, 30000);
+        // A tab in the background asks nothing.
+        const interval = setInterval(() => { if (document.visibilityState === 'visible') void loadHealth(); }, 30000);
         return () => clearInterval(interval);
     }, []);
 

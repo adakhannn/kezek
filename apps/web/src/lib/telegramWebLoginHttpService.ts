@@ -24,10 +24,11 @@ export const runTelegramWebLoginHttp = withLocalizedMessages(async function runT
     if (!body || !['create', 'status', 'cancel', 'finish'].includes(body.action)) return fail('Некорректный запрос.');
     const browser = req.cookies.get(WEB_LOGIN_COOKIE)?.value;
     if (body.action !== 'create' && (!WEB_LOGIN_TOKEN.test(body.token || '') || !browser || !WEB_LOGIN_TOKEN.test(browser))) return fail('Начните вход заново в этом браузере.', 401);
-    // Several people sign in at once behind the Wi-Fi of a salon: a new attempt is counted per address, like the other ways in, the rest per browser.
+    // Several people sign in at once behind the Wi-Fi of a salon: a new attempt is counted per address, like the other ways in, the rest per browser. The page
+    // asks «status» by itself every few seconds, so that is counted in memory.
     const limit = routeRateLimit(`telegram-web-login/${body.action}`, body.action === 'create'
         ? { maxRequests: 20, windowMs: 15 * 60_000 }
-        : { maxRequests: body.action === 'status' ? 40 : 10, windowMs: 60_000, credential: browser });
+        : { maxRequests: body.action === 'status' ? 40 : 10, windowMs: 60_000, credential: browser, inMemory: body.action === 'status' });
     return withRateLimit(req, limit, async () => {
         try {
             if (body.action === 'create' || body.action === 'finish') {

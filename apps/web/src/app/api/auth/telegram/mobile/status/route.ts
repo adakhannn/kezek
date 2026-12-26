@@ -10,7 +10,7 @@ import { runTelegramMobileStatusHttp } from '@/lib/telegramMobileStatusHttpServi
 
 const telegramMobileStatusRateLimit = routeRateLimit(
     'api/auth/telegram/mobile/status',
-    RateLimitConfigs.normal,
+    RateLimitConfigs.read,
     {
         maxRequests: 60,
         windowMs: 60 * 1000,

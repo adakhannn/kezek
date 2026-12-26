@@ -107,7 +107,7 @@
 
 - **Auth:** подтверждённая cookie session + [checkCurrentUserIsSuperAdmin](../../apps/web/src/lib/adminAccess.ts): strict boolean от `is_super_admin()` через тот же session client, identity в SQL — `auth.uid()`. Input отсутствует.
 - **Success:** `200 S(HealthCheckResult)`: внутренний `data.ok`, ISO `timestamp`, `alerts[]`, `services` (`core`, `supabase`, `email`, `whatsapp`, `redis`) и `checks` (`shifts`, `ratings`, `promotions`, `cronExecutions`, `backgroundQueues`). Внешнее `ok:true` означает завершение handler, не отсутствие проблем: читайте `data.ok` и `alerts`.
-- **Errors:** 401 `auth`, 403 `forbidden`, 503 `service_unavailable` при ошибке проверки роли; остальные — общий handler. **Limiter:** `normal/route`.
+- **Errors:** 401 `auth`, 403 `forbidden`, 503 `service_unavailable` при ошибке проверки роли; остальные — общий handler. **Limiter:** `read`.
 - **Side effects / ограничения:** читает DB, сообщений не отправляет. Ошибка источника/count/cron journal/queue health даёт 500; число смен и промо берётся из точного HEAD count. Свежесть ratings — последний успешный запуск `recalculate-ratings` в `cron_executions` (не старше 2 дней; Ratings v2: тихие дни не пишут строк метрик), последние `metric_date` уровней показываются только для справки. Cron учитывает пропущенные/неуспешные/зависшие запуски и выключенные worker. Это не liveness probe всех providers: `supabase.status` означает успешные DB reads, а email/WhatsApp/Redis остаются `degraded` с пояснением отдельной проверки. Подробнее — [MONITORING_AND_ALERTS.md](../../MONITORING_AND_ALERTS.md).
 
 <!-- api-contract: GET /api/admin/performance/stats -->
@@ -117,7 +117,7 @@
 
 - **Auth / input:** cookie session + текущий global super_admin; тело/query не используются. Auth error не разрешает stale user.
 - **Success:** 200 S({stats,timestamp,windowStart,windowEnd,status,storage,percentilesApproximate}). status=observed либо no_data; storage=shared-redis. Окно — пять завершённых Redis TIME минут, задержка до минуты. Элемент: source(client/server), operation, unit(ms/score), count, unknownCount, avgDuration/minDuration/maxDuration, approximate p95Duration/p99Duration и errorRate0..1. CLS имеет безразмерную единицу score.
-- **Errors:** 401 auth, 403 forbidden,503 service_unavailable при ошибке role read или общего store. **Limiter:** normal/route.
+- **Errors:** 401 auth, 403 forbidden,503 service_unavailable при ошибке role read или общего store. **Limiter:** `read`.
 - **Граница:** фиксированные instrumented RPC/browser series, без process-memory fallback. Пустой доступный store — no_data, не healthy. Клиентские samples недоверенные и не смешиваются с server series. Метаданные и идентификаторы не хранятся; ограничения и outcome classifier — [PERFORMANCE_MONITORING](../../PERFORMANCE_MONITORING.md).
 
 <!-- api-contract: POST /api/admin/initialize-ratings -->

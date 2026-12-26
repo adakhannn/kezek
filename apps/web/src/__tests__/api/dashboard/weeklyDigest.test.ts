@@ -14,7 +14,7 @@ jest.mock('@/lib/supabaseService', () => ({ getServiceClient: jest.fn() }));
 jest.mock('@/lib/staffApplicationApprovalService', () => ({ isBusinessOwner: jest.fn() }));
 jest.mock('@/lib/rateLimit', () => ({
     withRateLimit: jest.fn((_req: Request, _config: unknown, handler: () => Promise<Response>) => handler()),
-    RateLimitConfigs: { normal: {} },
+    RateLimitConfigs: { normal: {}, read: {} },
 }));
 jest.mock('@/lib/cronExecutionTracking', () => ({ trackCronExecution: jest.fn((_job: string, action: () => Promise<Response>) => action()) }));
 jest.mock('@/lib/weeklyDigest/weeklyDigestService', () => ({

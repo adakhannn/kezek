@@ -20,9 +20,9 @@ Promise resolution сама по себе не означает успех. Thro
 
 ## Общее ограниченное хранилище
 
-[performanceStore](apps/web/src/lib/performanceStore.ts) использует те же UPSTASH_REDIS_REST_URL/TOKEN, что и общий limiter, но отдельный namespace performance:v1:source:operation:minute. Один write — атомарный Lua EVAL; read — один bounded EVAL. SDK retries и autopipelining выключены, hard deadline 500 ms + abort. Process-memory fallback отсутствует.
+[performanceStore](apps/web/src/lib/performanceStore.ts) использует те же UPSTASH_REDIS_REST_URL/TOKEN, что и общий limiter, но отдельный namespace performance:v2:minute: один hash на минуту, поля source:operation:имя. Один write — атомарный Lua EVAL, 4–5 команд [по счёту Upstash](RATE_LIMITING.md#цена-общего-хранилища); read — один bounded EVAL, 7 команд. SDK retries и autopipelining выключены, hard deadline 500 ms + abort. Process-memory fallback отсутствует.
 
-Время задаёт Redis TIME. Каждый минутный hash содержит count, outcomes, sum, min/max и 16 histogram buckets. Retention заканчивается через 15 минут от начала bucket; предел — 15 фиксированных series × 15 buckets, без raw events, IDs, IP, URL, user-agent, произвольных labels и metadata. Предел 10 миллионов samples на series/minute сохраняет числовые агрегаты ограниченными; превышение не подтверждается как запись. Duration ограничивается сверху 3600000 ms, CLS принимает 0..100 в безразмерной шкале.
+Время задаёт Redis TIME. Каждая series в минутном hash содержит count, outcomes, sum, min/max и 16 histogram buckets. Retention заканчивается через 15 минут от начала bucket; предел — 15 фиксированных series × 15 buckets, без raw events, IDs, IP, URL, user-agent, произвольных labels и metadata. Предел 10 миллионов samples на series/minute сохраняет числовые агрегаты ограниченными; превышение не подтверждается как запись. Duration ограничивается сверху 3600000 ms, CLS принимает 0..100 в безразмерной шкале.
 
 Snapshot охватывает **пять завершённых минут**, исключая текущую неполную. Поэтому есть задержка до минуты. windowStart/windowEnd и timestamp приходят из Redis, не из разных часов экземпляров. Серверные экземпляры объединяются; браузер и сервер остаются отдельными series.
 
@@ -30,11 +30,11 @@ P95/P99 — **верхняя граница histogram bucket**, а не точн
 
 ## Browser collector и панель
 
-POST /api/metrics/frontend принимает только строгий объект operation/value/success. Source всегда client; финансовые server labels, дополнительные поля, отрицательные/нефинитные/чрезмерные значения отклоняются. Body ограничен 1024 bytes и deadline 1 s при чтении, включая поток без честного Content-Length. Collector публичный для public booking/vitals, с отдельным route limiter budget; он не обращается к Supabase и не пишет legacy frontend_metrics. Старые raw payloads больше не поддерживаются. Полученный HTTP 200 подтверждает ack агрегата, 503 означает отсутствие такого подтверждения.
+POST /api/metrics/frontend принимает только строгий объект operation/value/success. Source всегда client; финансовые server labels, дополнительные поля, отрицательные/нефинитные/чрезмерные значения отклоняются. Body ограничен 1024 bytes и deadline 1 s при чтении, включая поток без честного Content-Length. Collector публичный для public booking/vitals, с отдельным route limiter budget в памяти сервера; он не обращается к Supabase и не пишет legacy frontend_metrics. Старые raw payloads больше не поддерживаются. Полученный HTTP 200 подтверждает ack агрегата, 503 означает отсутствие такого подтверждения.
 
 Браузерные измерения остаются недоверенными: любой клиент может подделать допустимые значения в пределах своего budget. Они не могут стать server financial metrics. Beacon/fetch — best effort; нет retry, durable queue или гарантии доставки. localhost/127.0.0.1 не отправляют эти samples.
 
-/admin/performance запрашивает GET /api/admin/performance/stats каждые 30 s. [Сервис](apps/web/src/lib/performanceStatsService.ts) проверяет текущую cookie-session и global super-admin. Auth error со stale user не даёт доступ; ошибка проверки роли/хранилища возвращает 503. Reachable empty store даёт status=no_data; это не healthy и не нулевая частота ошибок. Панель маркирует client/server, unknown outcomes, приблизительные percentiles и отдельную единицу CLS.
+/admin/performance запрашивает GET /api/admin/performance/stats каждые 30 s, пока вкладка на экране. [Сервис](apps/web/src/lib/performanceStatsService.ts) проверяет текущую cookie-session и global super-admin. Auth error со stale user не даёт доступ; ошибка проверки роли/хранилища возвращает 503. Reachable empty store даёт status=no_data; это не healthy и не нулевая частота ошибок. Панель маркирует client/server, unknown outcomes, приблизительные percentiles и отдельную единицу CLS.
 
 UI latency thresholds — локальные диагностические настройки. Внешние performance alerts этим механизмом не отправляются. [Health alerts](MONITORING_AND_ALERTS.md) и cron heartbeat — отдельные механизмы.
 

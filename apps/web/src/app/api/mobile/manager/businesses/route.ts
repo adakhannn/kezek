@@ -8,7 +8,7 @@ import { RateLimitConfigs, withRateLimit } from '@/lib/rateLimit';
 export async function GET(req: Request) {
     return withRateLimit(
         req,
-        RateLimitConfigs.normal,
+        RateLimitConfigs.read,
         () => withErrorHandler('MobileManagerBusinesses', async () => runListManagedBusinessesHttp(req)),
         "/api/mobile/manager/businesses",
     );

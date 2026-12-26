@@ -29,11 +29,12 @@ export async function runTelegramProfileLinkHttp(req: Request): Promise<Response
     if (body.action === 'finish' && (!Number.isSafeInteger(body.telegramId) || body.telegramId <= 0)) {
         return createErrorResponse('validation', 'Выберите аккаунт Telegram', undefined, 400);
     }
-    // Independent polling allowance; checking status never consumes the creation quota.
+    // Independent polling allowance; checking status never consumes the creation quota, and the page asks it by itself, so it is counted in memory.
     const config = routeRateLimit(`telegram-profile-link/${body.action}`, {
         maxRequests: body.action === 'status' ? 40 : body.action === 'create' ? 5 : 15,
         windowMs: body.action === 'create' ? 15 * 60_000 : 60_000,
         identifier: `user:${user.id}`,
+        inMemory: body.action === 'status',
     });
     return withRateLimit(req, config, async () => {
         if (body.action === 'create') {

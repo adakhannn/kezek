@@ -5,7 +5,7 @@ import { POST } from '@/app/api/funnel-events/route';
 import { resolveOptionalRequestUser } from '@/lib/requestAuthContext';
 import { __resetSharedCountersForTests } from '@/lib/rateLimitShared';
 import { getServiceClient } from '@/lib/supabaseService';
-import { __resetTelemetryApprovalCacheForTests } from '@/lib/telemetryIngest';
+import { __resetTelemetryMemoryForTests } from '@/lib/telemetryIngest';
 
 import { createMockRequest, expectErrorResponse, expectSuccessResponse } from './testHelpers';
 
@@ -35,7 +35,7 @@ describe('/api/funnel-events (API-09)', () => {
     beforeEach(() => {
         jest.clearAllMocks();
         __resetSharedCountersForTests();
-        __resetTelemetryApprovalCacheForTests();
+        __resetTelemetryMemoryForTests();
         approved.mockResolvedValue({ data: [{ id: BIZ }], error: null });
         const businesses = { select: () => businesses, eq: () => businesses, limit: approved };
         insert.mockResolvedValue({ error: null });
@@ -132,7 +132,7 @@ describe('/api/funnel-events flood guards (security package 1)', () => {
     beforeEach(() => {
         jest.clearAllMocks();
         __resetSharedCountersForTests();
-        __resetTelemetryApprovalCacheForTests();
+        __resetTelemetryMemoryForTests();
         insert.mockResolvedValue({ error: null });
         approved.mockResolvedValue({ data: [{ id: BIZ }], error: null });
         const businesses = { select: () => businesses, eq: () => businesses, limit: approved };

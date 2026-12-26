@@ -8,7 +8,7 @@ export const runtime = 'nodejs';
 export async function GET(req: Request) {
   return withRateLimit(
     req,
-    RateLimitConfigs.normal,
+    RateLimitConfigs.read,
     () => withErrorHandler('HealthCheck', () => runAdminHealthCheckHttp()),
       "/api/admin/health-check",
   );

@@ -8,7 +8,7 @@ export const runtime = 'nodejs';
 export async function GET(req: Request) {
     return withRateLimit(
         req,
-        routeRateLimit('api/staff-invitations', RateLimitConfigs.normal),
+        routeRateLimit('api/staff-invitations', RateLimitConfigs.read),
         () => withErrorHandler('StaffInvitationsList', () => runListStaffInvitationsHttp(req)),
         '/api/staff-invitations',
     );

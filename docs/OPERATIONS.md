@@ -11,7 +11,7 @@
 | Web/API | Next.js в `apps/web`; владелец выбрал Vercel Pro / Enterprise | Hosting project/root, release revision, регион, число экземпляров, CPU/RAM, duration/concurrency limits |
 | Данные | Supabase; 10 ноября прочитаны фактические schema/ACL/history тестового проекта, PostgreSQL 17.4; копия восстановлена в изоляции | Применение нового набора миграций, ресурсы, pool/connection limits, удалённый max_rows |
 | Клиенты | Web и Expo/React Native; общие domain/client packages | Опубликованные версии и соответствие серверному контракту |
-| Rate limiting | Production Upstash Redis fail-closed; process memory только non-production | Активный backend, регион, квоты, trusted proxy configuration |
+| Rate limiting | Действия считает production Upstash Redis, fail-closed; просмотр, опросы и маячки — память сервера ([RATE_LIMITING](../RATE_LIMITING.md)). Тариф хранилища — Free, 500 тысяч команд в месяц (26.12.2026) | Регион, trusted proxy configuration |
 | Исходящие уведомления | Транзакционный booking outbox, worker с lease/deadline и результатами получателей; включается явной переменной | Активные провайдеры, квоты, подтверждённая доставка и ответственный |
 | Фоновые операции | Общий источник расписаний для двух Vercel manifest, журнал начала/результата в БД | Регистрация в deployment, внешние schedulers, наблюдаемый last-success и backlog |
 | Наблюдаемость | Общие Redis performance aggregates, DB telemetry, Sentry-конфигурация и email health alerts | Полнота сбора, активные DSN/alert channels, дежурство, SLO |

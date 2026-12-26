@@ -21,7 +21,7 @@ afterEach(() => jest.useRealTimers());
 test('write uses one EVAL, fixed source/operation, no app timestamp or metadata, and disabled retries', async () => {
     await recordPerformanceSample('server', { operation: 'shift_close', value: 50, outcome: 'error' });
     expect(evaluate).toHaveBeenCalledTimes(1);
-    expect(evaluate).toHaveBeenCalledWith(PERFORMANCE_WRITE_SCRIPT, ['performance:v1:server:shift_close'], [50, 'error', 4]);
+    expect(evaluate).toHaveBeenCalledWith(PERFORMANCE_WRITE_SCRIPT, ['performance:v2'], ['server:shift_close', 50, 'error', 4]);
     expect(Redis).toHaveBeenCalledWith(expect.objectContaining({ retry: false, enableAutoPipelining: false, enableTelemetry: false, signal: expect.any(AbortSignal) }));
 });
 
@@ -34,7 +34,8 @@ test('a reachable empty shared store is no_data with a Redis-owned completed-min
     evaluate.mockResolvedValue([end + 1234, end - 300000, end, SERIES.map(row)]);
     const snapshot = await readPerformanceSnapshot();
     expect(snapshot).toMatchObject({ status: 'no_data', stats: [], timestamp: end + 1234, windowStart: end - 300000, windowEnd: end });
-    expect(evaluate).toHaveBeenCalledWith(PERFORMANCE_READ_SCRIPT, expect.arrayContaining(['performance:v1:server:shift_close', 'performance:v1:client:CLS']), []);
+    expect(evaluate).toHaveBeenCalledWith(PERFORMANCE_READ_SCRIPT, ['performance:v2'], expect.arrayContaining(['server:shift_close', 'client:CLS']));
+    expect(evaluate.mock.calls[0][2]).toHaveLength(SERIES.length);
     expect(evaluate).toHaveBeenCalledTimes(1);
 });
 

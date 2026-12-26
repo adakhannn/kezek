@@ -26,6 +26,12 @@ export type RateLimitConfig = {
      * seconds. Several people signing in behind one address (the Wi-Fi of a salon) do not stop each other. Like a session it is not a verified identity.
      */
     credential?: string;
+    /**
+     * Counted by this server alone instead of the shared store, where every command is paid for (RATE_LIMITING.md). For what a page asks or reports by itself:
+     * reads, polls, beacons. Several servers count apart, so it holds back a page that went wrong and is no lock: whatever changes data, signs a person in or
+     * could be guessed is counted in the shared store.
+     */
+    inMemory?: boolean;
 };
 export type RateLimitResult = {
     success: boolean;
@@ -61,34 +67,34 @@ export function getSessionRateLimitKey(req: Request): string | undefined {
     return createHash('sha256').update(`cookie:${cookies.map(([name, value]) => `${name}=${value}`).join(';')}`).digest('hex');
 }
 
-// One atomic operation repairs orphan counters and never refreshes a live window.
-// Multiple verified principal/tenant budgets are charged in the same EVAL request.
+// One atomic operation for all budgets of a request; ARGV is their windows, then their limits. The provider bills the EVAL and every call inside it, so a budget
+// costs one call in a new window and two in a running one. How much of the window is left is asked only for a refusal: until then the answer is the whole window.
 export const RATE_LIMIT_SCRIPT = `
 local result = {}
-local blocked = false
+local refused = false
 for i, key in ipairs(KEYS) do
-  local count = tonumber(redis.call('GET', key) or '0')
-  local ttl = redis.call('PTTL', key)
-  if ttl == -1 then
-    redis.call('PEXPIRE', key, ARGV[i])
-    ttl = tonumber(ARGV[i])
+  local count, ttl = 1, tonumber(ARGV[i])
+  -- The first request of a window creates the counter together with its expiry; the later ones never extend it.
+  if not redis.call('SET', key, '1', 'PX', ARGV[i], 'NX') then
+    count = redis.call('INCR', key)
+    if count > tonumber(ARGV[#KEYS + i]) then
+      refused = true
+      ttl = redis.call('PTTL', key)
+      -- A counter that has lost its expiry would refuse for ever.
+      if ttl < 0 then
+        redis.call('PEXPIRE', key, ARGV[i])
+        ttl = tonumber(ARGV[i])
+      end
+    end
   end
-  if count >= tonumber(ARGV[#KEYS + i]) then blocked = true end
-  result[#result + 1] = count + 1
-  result[#result + 1] = ttl < 0 and tonumber(ARGV[i]) or ttl
+  result[2 * i - 1] = count
+  result[2 * i] = ttl
 end
--- An exhausted user's retries must not spend the shared tenant allowance.
-if blocked then return result end
-result = {}
-for i, key in ipairs(KEYS) do
-  local count = redis.call('INCR', key)
-  local ttl = redis.call('PTTL', key)
-  if count == 1 or ttl < 0 then
-    redis.call('PEXPIRE', key, ARGV[i])
-    ttl = tonumber(ARGV[i])
+-- A refused request leaves no trace: the retries of an exhausted user must not spend the shared allowance of the tenant.
+if refused then
+  for i, key in ipairs(KEYS) do
+    redis.call(result[2 * i - 1] == 1 and 'DEL' or 'DECR', key)
   end
-  result[#result + 1] = count
-  result[#result + 1] = ttl
 end
 return result
 `;
@@ -134,13 +140,16 @@ function resultFor(count: number, ttl: number, budget: Budget, now: number): Rat
         remaining: Math.max(0, budget.maxRequests - count), reset: now + ttl,
         ...(count > budget.maxRequests ? { retryAfter: Math.max(1, Math.ceil(ttl / 1000)) } : {}) };
 }
-function memoryBudgets(budgets: Budget[]): RateLimitResult[] {
+/** `passWhenFull`: with no room for a new counter the request goes on uncounted. Refusing it would close the catalogue to everybody because of one bot. */
+function memoryBudgets(budgets: Budget[], passWhenFull = false): RateLimitResult[] {
     const now = Date.now();
-    if (memory.size + budgets.length > RATE_LIMIT_MEMORY_CAP) {
+    let full = memory.size + budgets.length > RATE_LIMIT_MEMORY_CAP;
+    if (full) {
         for (const [key, entry] of memory) if (entry.resetAt <= now) memory.delete(key);
         const missing = budgets.filter(budget => !memory.has(budget.key)).length;
+        full = memory.size + missing > RATE_LIMIT_MEMORY_CAP;
         // Evicting an active counter would let key churn bypass the limit.
-        if (memory.size + missing > RATE_LIMIT_MEMORY_CAP) return budgets.map(unavailable);
+        if (full && !passWhenFull) return budgets.map(unavailable);
     }
     if (budgets.some(budget => {
         const entry = memory.get(budget.key);
@@ -156,7 +165,7 @@ function memoryBudgets(budgets: Budget[]): RateLimitResult[] {
         let entry = memory.get(budget.key);
         if (!entry || entry.resetAt <= now) {
             entry = { count: 0, resetAt: now + budget.windowMs };
-            memory.set(budget.key, entry);
+            if (!full) memory.set(budget.key, entry);
         }
         entry.count++;
         return resultFor(entry.count, entry.resetAt - now, budget, now);
@@ -202,13 +211,29 @@ export async function runOnSharedLimiter<T>(
     } finally { if (timer) clearTimeout(timer); }
 }
 
+/**
+ * Budgets the shared store has refused, with the end of their windows. Until then nothing can give them back, so whoever goes on asking is answered here: a
+ * stuck page or a bot does not spend the paid commands of everybody.
+ */
+const refusals = new Map<string, number>();
+function knownRefusal(budgets: Budget[]): RateLimitResult[] | undefined {
+    const now = Date.now();
+    const left = budgets.map(({ key }) => (refusals.get(key) ?? 0) - now);
+    if (left.every(ttl => ttl <= 0)) return undefined;
+    return budgets.map((budget, index) => left[index] > 0
+        ? resultFor(budget.maxRequests + 1, left[index], budget, now) : resultFor(1, budget.windowMs, budget, now));
+}
+
 /** Charges every budget atomically (none when one is exhausted); one result per budget, in order. */
 export async function consumeRateLimitBudgets(budgets: Budget[]): Promise<RateLimitResult[]> {
+    const known = knownRefusal(budgets);
+    if (known) return known;
     const outcome = await runOnSharedLimiter(async (redis) => {
+        // Before the question: a window must not seem longer here than it is in the store.
+        const askedAt = Date.now();
         const raw = await redis.eval<number[], unknown>(RATE_LIMIT_SCRIPT, budgets.map(budget => budget.key),
             [...budgets.map(budget => budget.windowMs), ...budgets.map(budget => budget.maxRequests)]);
         if (!Array.isArray(raw) || raw.length !== budgets.length * 2) throw new Error('Invalid limiter response');
-        const now = Date.now();
         return budgets.map((budget, index) => {
             const count: unknown = raw[index * 2];
             const ttl: unknown = raw[index * 2 + 1];
@@ -216,11 +241,14 @@ export async function consumeRateLimitBudgets(budgets: Budget[]): Promise<RateLi
                 || typeof ttl !== 'number' || !Number.isSafeInteger(ttl) || ttl < 0 || ttl > budget.windowMs) {
                 throw new Error('Invalid limiter counter or expiry');
             }
-            return resultFor(count, ttl, budget, now);
+            return resultFor(count, ttl, budget, askedAt);
         });
     });
     if (outcome.kind === 'memory') return memoryBudgets(budgets);
     if (outcome.kind === 'unavailable') return budgets.map(unavailable);
+    // Forgetting them all costs only commands: the store still knows them.
+    if (refusals.size >= RATE_LIMIT_MEMORY_CAP) refusals.clear();
+    outcome.value.forEach((result, index) => { if (!result.success) refusals.set(budgets[index].key, result.reset); });
     return outcome.value;
 }
 function combine(results: RateLimitResult[]): RateLimitResult {
@@ -228,6 +256,7 @@ function combine(results: RateLimitResult[]): RateLimitResult {
 }
 
 export async function checkRateLimit(req: Request, config: RateLimitConfig, routeId: string): Promise<RateLimitResult> {
+    const count = async (budgets: Budget[]) => combine(config.inMemory ? memoryBudgets(budgets, true) : await consumeRateLimitBudgets(budgets));
     try {
         const identifier = config.identifier ?? getTrustedRateLimitIdentifier(req);
         if (!identifier) {
@@ -237,14 +266,13 @@ export async function checkRateLimit(req: Request, config: RateLimitConfig, rout
         const session = config.identifier ? undefined : config.credential || (config.perSession ? getSessionRateLimitKey(req) : undefined);
         if (session) {
             // Per session first (its numbers go to the headers), then the shared-address backstop.
-            return combine(await consumeRateLimitBudgets([
+            return await count([
                 budgetFor(req, routeId, config, session, 'session'),
                 budgetFor(req, routeId, { ...config, maxRequests: config.maxRequests * SESSION_INGRESS_MULTIPLIER },
                     identifier, 'session-ingress'),
-            ]));
+            ]);
         }
-        return combine(await consumeRateLimitBudgets([budgetFor(req, routeId, config, identifier,
-            config.identifier ? 'verified-identifier' : 'ingress')]));
+        return await count([budgetFor(req, routeId, config, identifier, config.identifier ? 'verified-identifier' : 'ingress')]);
     } catch (error) {
         try { logError('RateLimit', 'Limiter check failed', error); } catch { /* stay closed */ }
         return unavailable(config);
@@ -282,10 +310,9 @@ export async function checkVerifiedUserRateLimits(req: Request, routeId: `/${str
 }
 
 /**
- * Limits counted by this server alone, for a question that an open page repeats by itself all day (the tablet of a reception, docs/RECEPTION_DESK.md; the
- * walk-in queue; the messages of clients): a command to the shared limiter for each would cost more than the question itself. Several servers count apart, so
- * this holds back a page that went wrong and is no lock: the route itself has to know its caller by a secret. `address` is counted per trusted address, every
- * other one per the caller it names: a device's key, a session (a made-up one only gets a bucket of its own inside the address).
+ * The `inMemory` counting (see RateLimitConfig) with budgets of its own for a question that an open page repeats by itself all day: the tablet of a reception
+ * (docs/RECEPTION_DESK.md), the messages of clients. `address` is counted per trusted address, every other one per the caller it names: a device's key, a
+ * session (a made-up one only gets a bucket of its own inside the address), an account.
  */
 export function checkMemoryRateLimits(req: Request, routeId: string, address: RateLimitConfig, callers: Array<RateLimitConfig & { identifier: string }>): RateLimitResult {
     const identifier = getTrustedRateLimitIdentifier(req);
@@ -296,7 +323,7 @@ export function checkMemoryRateLimits(req: Request, routeId: string, address: Ra
     return combine(memoryBudgets([
         budgetFor(req, routeId, address, identifier, 'memory-ingress'),
         ...callers.map((config, index) => budgetFor(req, routeId, config, config.identifier, `memory:${index}`)),
-    ]));
+    ], true));
 }
 
 export function rateLimitDeniedResponse(result: RateLimitResult): NextResponse {
@@ -317,7 +344,9 @@ export function rateLimitDeniedResponse(result: RateLimitResult): NextResponse {
     } });
 }
 
-async function answerWithin(result: RateLimitResult, handler: () => Promise<Response>): Promise<Response> {
+export async function withRateLimit(req: Request, config: RateLimitConfig,
+    handler: () => Promise<Response>, routeId: string): Promise<Response> {
+    const result = await checkRateLimit(req, config, routeId);
     // Messages in the language of the request (FE-10); a response withErrorHandler localized is kept.
     if (!result.success) return localizeApiResponse(rateLimitDeniedResponse(result));
     const response = await localizeApiResponse(await handler());
@@ -331,31 +360,18 @@ async function answerWithin(result: RateLimitResult, handler: () => Promise<Resp
     return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
 
-export async function withRateLimit(req: Request, config: RateLimitConfig,
-    handler: () => Promise<Response>, routeId: string): Promise<Response> {
-    return answerWithin(await checkRateLimit(req, config, routeId), handler);
-}
-
-/**
- * `withRateLimit` for a read that an open page repeats by itself (the walk-in queue, every 15 seconds): the same budgets, counted by this server alone, so
- * a page left open all day spends no commands of the shared limiter. What such a count holds back and what it does not: `checkMemoryRateLimits`.
- */
-export async function withPolledRateLimit(req: Request, config: RateLimitConfig,
-    handler: () => Promise<Response>, routeId: string): Promise<Response> {
-    const session = getSessionRateLimitKey(req);
-    const address = session ? { ...config, keyPrefix: 'sessions', maxRequests: config.maxRequests * SESSION_INGRESS_MULTIPLIER } : config;
-    return answerWithin(checkMemoryRateLimits(req, routeId, address, session ? [{ ...config, identifier: session }] : []), handler);
-}
-
 /**
  * Numbers and the reasoning per route: RATE_LIMITING.md and docs/OPERATIONS.md (security package 3B).
- * `critical` and `normal` are per session for signed-in requests (address backstop ×20); anonymous
- * requests on them, and every `public`/`auth` route, are per address.
+ * `critical`, `normal` and `read` are per session for signed-in requests (address backstop ×20); anonymous
+ * requests on them, and every `public`/`auth` route, are per address. `read`, `publicRead` and `telemetry` are
+ * counted in memory: a page view spends nothing of the shared store.
  */
 export const RateLimitConfigs = {
     public: { maxRequests: 10, windowMs: 60000 },
     // Anonymous catalogue reads (map, nearby, the app's business list): a whole CGNAT pool shares one address.
-    publicRead: { maxRequests: 300, windowMs: 60000 },
+    publicRead: { maxRequests: 300, windowMs: 60000, inMemory: true },
+    // Reads of a signed-in person, the ones an open page repeats included.
+    read: { maxRequests: 30, windowMs: 60000, perSession: true, inMemory: true },
     critical: { maxRequests: 5, windowMs: 60000, perSession: true },
     normal: { maxRequests: 30, windowMs: 60000, perSession: true },
     auth: { maxRequests: 5, windowMs: 15 * 60000 },
@@ -363,12 +379,13 @@ export const RateLimitConfigs = {
     authenticatedIngress: { maxRequests: 600, windowMs: 60000 },
     // Analytics beacons: several per booking step, often behind shared mobile NAT (API-09).
     // Lowered from 120 (security package 1): identical events are also deduplicated (telemetryIngest).
-    telemetry: { maxRequests: 30, windowMs: 60000 },
+    telemetry: { maxRequests: 30, windowMs: 60000, inMemory: true },
 } as const;
 
-/** Tests only: forgets the in-process counters that stand in for Redis in local development. */
+/** Tests only: forgets the in-process counters (they also stand in for Redis in local development) and the remembered refusals. */
 export function __resetRateLimitMemoryForTests() {
     memory.clear();
+    refusals.clear();
 }
 
 export function routeRateLimit(routeId: string, baseConfig: RateLimitConfig, overrides?: Partial<RateLimitConfig>): RateLimitConfig {

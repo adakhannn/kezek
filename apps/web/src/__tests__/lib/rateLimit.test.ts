@@ -4,7 +4,7 @@ jest.mock('@/lib/log', () => ({ logWarn: jest.fn(), logError: jest.fn() }));
 import { Redis } from '@upstash/redis';
 import { getUpstashRedisUrl, getUpstashRedisToken } from '@/lib/env';
 import { logError, logWarn } from '@/lib/log';
-import { checkRateLimit, withPolledRateLimit, withRateLimit, checkVerifiedPrincipalRateLimit, getRateLimitIdentifier,
+import { __resetRateLimitMemoryForTests, checkRateLimit, withRateLimit, checkVerifiedPrincipalRateLimit, getRateLimitIdentifier,
     getTrustedRateLimitIdentifier, routeRateLimit, RateLimitConfigs, RATE_LIMIT_TIMEOUT_MS,
     RATE_LIMIT_MEMORY_CAP, RATE_LIMIT_SCRIPT } from '@/lib/rateLimit';
 
@@ -22,6 +22,7 @@ const redis = (value: unknown = [1, 60000]) => {
 };
 beforeEach(() => {
     jest.clearAllMocks();
+    __resetRateLimitMemoryForTests();
     (logWarn as jest.Mock).mockReset();
     (logError as jest.Mock).mockReset();
     process.env.NODE_ENV = 'test';
@@ -172,6 +173,40 @@ test('verified users sharing NAT have separate primary budgets; tenant quota rem
     expect((await checkVerifiedPrincipalRateLimit(request, '/nat', { userId: 'a', bizId: 'biz-b' }, options)).success).toBe(true);
 });
 
+test('whoever the shared store has refused is answered without it until the window ends', async () => {
+    jest.useFakeTimers().setSystemTime(1_000_000);
+    const evaluate = redis([3, 5000]);
+    const ask = (identifier: string) => checkRateLimit(req(), config(identifier), '/refused');
+    expect(await ask('stuck')).toMatchObject({ success: false, limit: 2, remaining: 0, retryAfter: 5 });
+    jest.setSystemTime(1_002_000);
+    expect(await ask('stuck')).toMatchObject({ success: false, limit: 2, remaining: 0, retryAfter: 3 });
+    expect(evaluate).toHaveBeenCalledTimes(1);
+    evaluate.mockResolvedValue([1, 60000]);
+    expect((await ask('somebody else')).success).toBe(true);
+    jest.setSystemTime(1_005_000);
+    expect((await ask('stuck')).success).toBe(true);
+    expect(evaluate).toHaveBeenCalledTimes(3);
+});
+
+test('the refusal of a tenant answers everybody of the tenant, and nobody else', async () => {
+    const evaluate = redis([1, 60000, 301, 4000]);
+    const ask = (userId: string, bizId: string) => checkVerifiedPrincipalRateLimit(req(), '/refused-tenant', { userId, bizId }, RateLimitConfigs.critical);
+    expect(await ask('a', 'salon')).toMatchObject({ success: false, limit: 300, retryAfter: 4 });
+    expect(await ask('b', 'salon')).toMatchObject({ success: false, limit: 300 });
+    expect(evaluate).toHaveBeenCalledTimes(1);
+    evaluate.mockResolvedValue([6, 9000, 7, 60000]);
+    expect(await ask('a', 'other')).toMatchObject({ success: false, limit: 5, retryAfter: 9 });
+    evaluate.mockResolvedValue([1, 60000, 8, 60000]);
+    expect((await ask('b', 'other')).success).toBe(true);
+});
+
+test('an outage of the store is not a refusal: the next request asks again', async () => {
+    const evaluate = redis();
+    evaluate.mockRejectedValueOnce(new Error('network down'));
+    expect(await checkRateLimit(req(), config('outage'), '/outage')).toMatchObject({ success: false, unavailable: true });
+    expect((await checkRateLimit(req(), config('outage'), '/outage')).success).toBe(true);
+});
+
 test('principal and tenant consume one EVAL, and missing verified principal never executes it', async () => {
     const evaluate = redis([1, 60000, 3, 60000]);
     expect((await checkVerifiedPrincipalRateLimit(req(), '/principal', { userId: 'u', bizId: 'b' }, RateLimitConfigs.critical)).success).toBe(true);
@@ -193,14 +228,14 @@ test('response status, custom headers and narrower authenticated limit headers s
     expect(routeRateLimit('poll', RateLimitConfigs.auth, { maxRequests: 20 })).toMatchObject({ keyPrefix: 'poll', maxRequests: 20 });
 });
 
-test('a read that an open page repeats has the budgets of a session and is counted without the shared store', async () => {
+test('a read counted in memory has the budgets of a session and spends nothing of the shared store', async () => {
     const evaluate = redis();
     process.env.NODE_ENV = 'production';
     process.env.RATE_LIMIT_TRUSTED_IP_HEADER = 'x-real-ip';
     const handler = jest.fn(async () => new Response('ok'));
     const ask = async (person?: string, address = '203.0.113.20') => {
         const headers: Record<string, string> = { 'x-real-ip': address, ...(person ? { authorization: `Bearer ${person.padEnd(20, '-')}` } : {}) };
-        return withPolledRateLimit(req('/api/polled', 'GET', headers), { maxRequests: 2, windowMs: 60000, perSession: true }, handler, '/polled');
+        return withRateLimit(req('/api/polled', 'GET', headers), { maxRequests: 2, windowMs: 60000, perSession: true, inMemory: true }, handler, '/polled');
     };
     expect([(await ask('one')).status, (await ask('one')).status]).toEqual([200, 200]);
     const refused = await ask('one');
@@ -215,6 +250,20 @@ test('a read that an open page repeats has the budgets of a session and is count
     expect((await ask('one-too-many', '203.0.113.21')).status).toBe(200);
     expect((await ask('one', 'unknown')).status).toBe(503);
     expect(evaluate).not.toHaveBeenCalled();
+});
+
+test('page views, polls and beacons are counted in memory, whatever changes data in the shared store', () => {
+    const inMemory = Object.entries(RateLimitConfigs).filter(([, preset]) => 'inMemory' in preset).map(([name]) => name);
+    expect(inMemory.sort()).toEqual(['publicRead', 'read', 'telemetry']);
+    const { inMemory: _memory, ...read } = RateLimitConfigs.read;
+    expect(read).toEqual(RateLimitConfigs.normal);
+});
+
+test('a full memory lets a new reader through uncounted and keeps the counters that are active', async () => {
+    const ask = (identifier: string) => checkRateLimit(req(), { maxRequests: 1, windowMs: 60000, inMemory: true, identifier }, '/full');
+    for (let index = 0; index < RATE_LIMIT_MEMORY_CAP; index++) await ask(`reader-${index}`);
+    expect([(await ask('one more')).success, (await ask('one more')).success]).toEqual([true, true]);
+    expect((await ask('reader-0')).success).toBe(false);
 });
 
 test('invalid route/config does not fall back to a shared budget', async () => {

@@ -55,8 +55,8 @@ describe('browser-bound Telegram login API', () => {
         await runTelegramWebLoginHttp(request('finish', true, undefined, { telegramId: 123 }));
         expect(mockLimits).toEqual([
             { keyPrefix: 'telegram-web-login/create', maxRequests: 20, windowMs: 900_000 },
-            { keyPrefix: 'telegram-web-login/status', maxRequests: 40, windowMs: 60_000, credential: browser },
-            { keyPrefix: 'telegram-web-login/finish', maxRequests: 10, windowMs: 60_000, credential: browser },
+            { keyPrefix: 'telegram-web-login/status', maxRequests: 40, windowMs: 60_000, credential: browser, inMemory: true },
+            { keyPrefix: 'telegram-web-login/finish', maxRequests: 10, windowMs: 60_000, credential: browser, inMemory: false },
         ]);
     });
     test('creation sets a private browser secret, not included in the bot link or JSON', async () => {

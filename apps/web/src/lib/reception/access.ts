@@ -28,8 +28,11 @@ export type DeskDevice = { admin: DbClient; secret: string; keyHash: string };
 export type Desk = { db: DbClient; branch: AdministratorBranch; userId: string };
 
 type Handler = () => Promise<NextResponse>;
-/** The address budget for the screens that poll: several tablets of a mall may share one address. */
-const POLLED: RateLimitConfig = RateLimitConfigs.authenticatedIngress;
+/**
+ * The address budget of the tablets: several of a mall may share one. A tablet asks by itself all day, so this is counted in memory. What can be done on it is
+ * counted in the shared store: opening it by the account on the phone (phoneHttp.ts), the commands of the team by whoever has opened the screen (deskRoute).
+ */
+const POLLED: RateLimitConfig = { ...RateLimitConfigs.authenticatedIngress, inMemory: true };
 
 const foreign = () => createErrorResponse('forbidden', serverReceptionRu['server.reception.origin'], undefined, 403);
 
@@ -49,7 +52,7 @@ function unstored(response: Response): Response {
 export const receptionRoute = async (req: Request, scope: string, route: string, run: (secret: string) => Promise<NextResponse>, limit: RateLimitConfig = POLLED): Promise<Response> =>
     unstored(await withRateLimit(req, limit, () => withErrorHandler(scope, ownPage(req, run)), route));
 
-/** The door is asked every two to ten seconds as long as the tablet is on: its budget is kept in memory, not in the shared limiter. */
+/** The door is asked every two to ten seconds as long as the tablet is on: a budget of its own for every tablet. */
 const DOOR_LIMIT: RateLimitConfig = { maxRequests: 120, windowMs: 60_000 };
 /** The question of the tablet «has anybody opened me?». */
 export const doorRoute = async (req: Request, scope: string, route: string, run: (device: DeskDevice) => Promise<NextResponse>): Promise<Response> =>

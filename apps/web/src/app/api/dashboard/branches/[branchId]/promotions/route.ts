@@ -6,7 +6,7 @@ export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
 export async function GET(req: Request, context: unknown) {
-    return withRateLimit(req, RateLimitConfigs.normal, () =>
+    return withRateLimit(req, RateLimitConfigs.read, () =>
         withErrorHandler('BranchPromotions', async () => runListBranchPromotionsHttp(req, context)),
         "/api/dashboard/branches/[branchId]/promotions",
     );

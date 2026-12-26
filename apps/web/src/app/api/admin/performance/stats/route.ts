@@ -11,7 +11,7 @@ export const runtime = 'nodejs';
  * Возвращает статистику производительности для всех операций
  */
 export async function GET(req: Request) {
-  return withRateLimit(req, RateLimitConfigs.normal, () =>
+  return withRateLimit(req, RateLimitConfigs.read, () =>
     withErrorHandler('PerformanceStats', async () => runPerformanceStatsHttp()),
       "/api/admin/performance/stats",
   );

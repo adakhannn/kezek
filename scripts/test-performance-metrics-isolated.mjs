@@ -17,9 +17,17 @@ const docker = (args, allowFailure = false) => new Promise((resolve, reject) => 
     child.on('close', code => code === 0 || allowFailure ? resolve(output.trim()) : reject(new Error(error || output || `exit ${code}`)));
 });
 const command = async (...args) => JSON.parse(await docker(['exec', container, 'redis-cli', '--json', ...args.map(String)]));
-const prefix = 'performance:v1:server:shift_close';
-const writeFromInstance = value => command('EVAL', write, 1, prefix, value, value === 10 ? 'success' : 'error', value === 10 ? 2 : 4);
-const readFromInstance = () => command('EVAL', read, 2, prefix, 'performance:v1:client:CLS');
+const prefix = 'performance:v2';
+const shift = 'server:shift_close', cls = 'client:CLS';
+const writeFromInstance = value => command('EVAL', write, 1, prefix, shift, value, value === 10 ? 'success' : 'error', value === 10 ? 2 : 4);
+const readFromInstance = () => command('EVAL', read, 1, prefix, shift, cls);
+/** What the provider bills for one run of a script: the EVAL and every call inside it (RATE_LIMITING.md). */
+const billed = async run => {
+    await command('CONFIG', 'RESETSTAT');
+    await run();
+    return (await docker(['exec', container, 'redis-cli', '--raw', 'INFO', 'commandstats'])).split('\n').map(line => line.match(/^cmdstat_([^:]+):calls=(\d+)/)).filter(Boolean)
+        .filter(([, name]) => !/^(config|info|hello)/.test(name)).reduce((sum, [, , calls]) => sum + Number(calls), 0);
+};
 let created = false;
 try {
     await docker(['run', '--detach', '--rm', '--network', 'none', '--tmpfs', '/data', '--name', container, 'redis:7-alpine', 'redis-server', '--save', '', '--appendonly', 'no']);
@@ -40,9 +48,9 @@ try {
     const serverTime = await command('TIME');
     const minute = Math.floor(Number(serverTime[0]) / 60);
     const key = `${prefix}:${minute}`;
-    assert.equal(await command('HGET', key, 'count'), '24');
-    assert.equal(await command('HGET', key, 'error'), '12');
-    assert.equal(await command('HGET', key, 'sum'), '720');
+    assert.equal(await command('HGET', key, `${shift}:count`), '24');
+    assert.equal(await command('HGET', key, `${shift}:error`), '12');
+    assert.equal(await command('HGET', key, `${shift}:sum`), '720');
     const ttl = await command('TTL', key);
     assert.ok(ttl > 0 && ttl <= 900, 'fixed 15-minute retention');
     const current = await readFromInstance();
@@ -65,14 +73,32 @@ try {
     await command('PEXPIRE', `${prefix}:${minute - 1}`, 1);
     await new Promise(resolve => setTimeout(resolve, 20));
     assert.equal((await readFromInstance())[3][0][0], 0, 'expired aggregate disappears');
-    const saturatedPrefix = 'performance:v1:server:recalculate_ratings';
+    const saturated = 'server:recalculate_ratings';
     const saturatedMinute = Math.floor(Number((await command('TIME'))[0]) / 60);
-    const saturatedKey = `${saturatedPrefix}:${saturatedMinute}`;
-    await command('HSET', saturatedKey, 'count', 10000000);
-    assert.equal(await command('EVAL', write, 1, saturatedPrefix, 1, 'success', 0), 0);
-    assert.equal(await command('HGET', saturatedKey, 'count'), '10000000', 'counter ceiling cannot grow without bound');
+    const saturatedKey = `${prefix}:${saturatedMinute}`;
+    await command('DEL', saturatedKey);
+    await command('HSET', saturatedKey, `${saturated}:count`, 10000000);
+    assert.equal(await command('EVAL', write, 1, prefix, saturated, 1, 'success', 0), 0);
+    assert.equal(await command('HGET', saturatedKey, `${saturated}:count`), '10000000', 'counter ceiling cannot grow without bound');
     assert.ok(await command('TTL', saturatedKey) > 0, 'even a saturated orphan is bounded by retention');
     console.log('PASS shared read, histogram/error totals, aligned window boundaries, namespace separation and expiry');
+
+    // Fractions and series of one minute do not disturb each other: the hash of a minute is shared.
+    const seconds = Number((await command('TIME'))[0]) % 60;
+    if (seconds > 45) await new Promise(resolve => setTimeout(resolve, (61 - seconds) * 1000));
+    const writeCls = (value, bucket) => command('EVAL', write, 1, prefix, cls, value, 'success', bucket);
+    // The monthly allowance of the provider is spent by these calls: a dearer script has to be noticed here.
+    assert.equal(await billed(() => writeCls(0.1, 6)), 5, 'the first sample of a series in a minute');
+    assert.equal(await billed(() => writeCls(0.02, 3)), 4, 'the next one');
+    await writeFromInstance(50);
+    const now = Math.floor(Number((await command('TIME'))[0]) / 60);
+    await command('RENAME', `${prefix}:${now}`, `${prefix}:${now - 2}`);
+    const both = (await readFromInstance())[3];
+    assert.deepEqual(both[0].slice(0, 6), [1, 1, 0, '50', '50', '50']);
+    assert.deepEqual(both[1].slice(0, 6), [2, 0, 0, '0.12', '0.02', '0.1']);
+    assert.deepEqual([both[1][9], both[1][12]], [1, 1]);
+    assert.equal(await billed(readFromInstance), 7, 'one reading of all series');
+    console.log('PASS cost: four or five billed calls for a sample, seven for a reading');
 } finally {
     if (created) await docker(['rm', '--force', container]);
 }

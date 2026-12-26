@@ -59,7 +59,8 @@ export default function PerformanceClient() {
 
     useEffect(() => {
         loadStats();
-        const interval = setInterval(loadStats, 30000);
+        // A tab in the background asks nothing.
+        const interval = setInterval(() => { if (document.visibilityState === 'visible') void loadStats(); }, 30000);
         return () => clearInterval(interval);
     }, []);
 

@@ -6,7 +6,7 @@ export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
 export async function POST(req: Request) {
-  return withRateLimit(req, RateLimitConfigs.normal, () =>
+  return withRateLimit(req, { ...RateLimitConfigs.normal, inMemory: true }, () =>
     withErrorHandler('FrontendMetrics', async () => runFrontendMetricsHttp(req)),
       "/api/metrics/frontend",
   );

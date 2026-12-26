@@ -7,7 +7,7 @@ import { RateLimitConfigs, withRateLimit } from '@/lib/rateLimit';
 
 /** Public: the computed ranking periods and, per city, the specialties with a published top. */
 export async function GET(req: Request) {
-    return withRateLimit(req, RateLimitConfigs.public, () =>
+    return withRateLimit(req, RateLimitConfigs.publicRead, () =>
         withErrorHandler('RankingsPeriods', async () => runRankingPeriodsHttp()),
         '/api/rankings/periods',
     );

@@ -6,5 +6,5 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function GET(req: Request) {
-    return withRateLimit(req, RateLimitConfigs.normal, () => withErrorHandler('ReceptionOwner', () => runDeskOverviewHttp(req)), '/api/dashboard/reception');
+    return withRateLimit(req, RateLimitConfigs.read, () => withErrorHandler('ReceptionOwner', () => runDeskOverviewHttp(req)), '/api/dashboard/reception');
 }

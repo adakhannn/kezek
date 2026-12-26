@@ -8,7 +8,7 @@ import { createSupabaseAnonClient } from '@/lib/supabaseHelpers';
 
 export async function GET(request: Request) {
     // Typeahead with a 250 ms debounce: the `normal` budget, not the strict public one.
-    return withRateLimit(request, RateLimitConfigs.normal, () => search(request), '/api/businesses/search');
+    return withRateLimit(request, RateLimitConfigs.read, () => search(request), '/api/businesses/search');
 }
 
 async function search(request: Request): Promise<Response> {

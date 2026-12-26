@@ -106,7 +106,7 @@ export async function runQueuePreviewHttp(req: Request): Promise<NextResponse> {
     if (auth instanceof NextResponse) return auth;
     const query = validateQuery(new URL(req.url), queuePreviewQuerySchema);
     if (!query.success) return query.response;
-    const budget = await checkRateLimit(req, { ...RateLimitConfigs.normal, identifier: auth.userId }, '/api/queue/preview');
+    const budget = await checkRateLimit(req, { ...RateLimitConfigs.read, identifier: auth.userId }, '/api/queue/preview');
     if (!budget.success) return rateLimitDeniedResponse(budget);
     const admin = getServiceClient();
     const bizId = await activeBranchBiz(admin, query.data.branch_id);

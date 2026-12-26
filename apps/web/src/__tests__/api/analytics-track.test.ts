@@ -5,7 +5,7 @@ import { POST } from '@/app/admin/api/analytics/track/route';
 import { resolveOptionalRequestUser } from '@/lib/requestAuthContext';
 import { getServiceClient } from '@/lib/supabaseService';
 import { __resetSharedCountersForTests } from '@/lib/rateLimitShared';
-import { __resetTelemetryApprovalCacheForTests, readTelemetryJson, telemetryMetadata, telemetryReferrer, telemetryUserAgent } from '@/lib/telemetryIngest';
+import { __resetTelemetryMemoryForTests, readTelemetryJson, telemetryMetadata, telemetryReferrer, telemetryUserAgent } from '@/lib/telemetryIngest';
 
 import { createMockRequest, expectErrorResponse, expectSuccessResponse } from './testHelpers';
 
@@ -22,7 +22,7 @@ describe('/admin/api/analytics/track (API-09)', () => {
     beforeEach(() => {
         jest.clearAllMocks();
         __resetSharedCountersForTests();
-        __resetTelemetryApprovalCacheForTests();
+        __resetTelemetryMemoryForTests();
         insert.mockResolvedValue({ error: null });
         approved.mockResolvedValue({ data: [{ id: BIZ }], error: null });
         const businesses = { select: () => businesses, eq: () => businesses, limit: approved };
@@ -94,7 +94,7 @@ describe('/admin/api/analytics/track flood guards (security package 1)', () => {
     beforeEach(() => {
         jest.clearAllMocks();
         __resetSharedCountersForTests();
-        __resetTelemetryApprovalCacheForTests();
+        __resetTelemetryMemoryForTests();
         insert.mockResolvedValue({ error: null });
         approved.mockResolvedValue({ data: [{ id: BIZ }], error: null });
         const businesses = { select: () => businesses, eq: () => businesses, limit: approved };

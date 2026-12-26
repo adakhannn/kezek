@@ -117,7 +117,7 @@ describe('perSession limits behind one address', () => {
     });
 
     test('catalogue reads allow a busy shared address', async () => {
-        expect(RateLimitConfigs.publicRead).toEqual({ maxRequests: 300, windowMs: 60000 });
+        expect(RateLimitConfigs.publicRead).toEqual({ maxRequests: 300, windowMs: 60000, inMemory: true });
         const results = await drain(() => req(), RateLimitConfigs.publicRead, '/api/branches/map', 300);
         expect(results.every(Boolean)).toBe(true);
         expect((await checkRateLimit(req(), RateLimitConfigs.publicRead, '/api/branches/map')).success).toBe(false);

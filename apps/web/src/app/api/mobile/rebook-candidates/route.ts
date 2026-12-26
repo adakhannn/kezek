@@ -8,7 +8,7 @@ import { runRebookCandidatesHttp } from '@/lib/rebookCandidatesHttpService';
 export async function GET(req: Request) {
     return withRateLimit(
         req,
-        RateLimitConfigs.normal,
+        RateLimitConfigs.read,
         () => withErrorHandler('MobileRebookCandidates', async () => runRebookCandidatesHttp(req)),
         '/api/mobile/rebook-candidates',
     );

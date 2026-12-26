@@ -8,7 +8,7 @@ import { RateLimitConfigs, withRateLimit } from '@/lib/rateLimit';
 export async function GET(req: Request, context: unknown) {
     return withRateLimit(
         req,
-        RateLimitConfigs.normal,
+        RateLimitConfigs.read,
         () => withErrorHandler('MobileBookingDetails', async () => runGetMobileBookingDetailsHttp(req, context)),
         "/api/mobile/bookings/[id]",
     );

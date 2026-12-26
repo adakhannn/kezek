@@ -56,11 +56,10 @@ export async function runAnalyticsTrackHttp(req: Request): Promise<NextResponse>
         if (!approved) return createSuccessResponse({ ok: true, skipped: true });
     }
     const step = event.metadata?.step;
-    const dedupe = await telemetryDedupe('/admin/api/analytics/track', {
+    const dedupe = telemetryDedupe('/admin/api/analytics/track', {
         sessionId: event.session_id, eventType: event.event_type, bizId: event.biz_id ?? null,
         discriminator: typeof step === 'string' || typeof step === 'number' ? step : null,
     });
-    if (dedupe === 'unavailable') return createErrorResponse('service_unavailable', 'Event not recorded', undefined, 503);
     if (dedupe === 'duplicate') return createSuccessResponse({ ok: true, skipped: true });
 
     const user = await resolveOptionalRequestUser(req);
