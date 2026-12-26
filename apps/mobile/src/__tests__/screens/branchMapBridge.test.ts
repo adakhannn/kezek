@@ -188,6 +188,30 @@ describe('map page navigation', () => {
         expect(open).toHaveBeenCalledWith('https://yandex.ru/legal/maps_termsofuse');
     });
 
+    test('«В Карты» on Android opens the page of Yandex Maps, a link to no web page leaves the map alone (B-087)', () => {
+        const open = jest.fn();
+        const base = 'https://kezek.vercel.app/';
+        const intent = (page: string) =>
+            `intent://maps.yandex.ru/?z=14&ll=72.79,40.5#Intent;scheme=http;package=ru.yandex.yandexmaps;S.browser_fallback_url=${page};end`;
+        expect(mapPageMayLoad({ url: intent('https://yandex.ru/maps/?z=14&ll=72.79,40.5') }, base, open)).toBe(false);
+        expect(open).toHaveBeenLastCalledWith('https://yandex.ru/maps/?z=14&ll=72.79,40.5');
+        expect(mapPageMayLoad({ url: intent(encodeURIComponent('https://yandex.ru/maps/?z=12')) }, base, open)).toBe(false);
+        expect(open).toHaveBeenLastCalledWith('https://yandex.ru/maps/?z=12');
+
+        open.mockClear();
+        for (const url of [
+            intent('javascript:alert(1)'),
+            intent('%E0%A4%A'),
+            'intent://maps.yandex.ru/#Intent;scheme=http;end',
+            'market://details?id=com.yandex.browser',
+            'javascript:alert(1)',
+            'file:///data/index.html',
+        ]) {
+            expect(mapPageMayLoad({ url }, base, open)).toBe(false);
+        }
+        expect(open).not.toHaveBeenCalled();
+    });
+
     test.each(['https://kezek.vercel.app', 'https://kezek.vercel.app/'])(
         'only the exact origin of the page stays in the WebView (audit M16, base %s)', (base) => {
             const open = jest.fn();

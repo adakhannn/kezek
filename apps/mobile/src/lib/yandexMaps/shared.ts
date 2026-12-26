@@ -121,8 +121,26 @@ export function exactHttpOrigin(url: string | undefined): string | null {
 }
 
 /**
+ * The web page behind a link of the map. On Android «В Карты» is an `intent:` link: it names the app of
+ * Yandex Maps and the page to open without it. The page is enough: Android hands it to that app when it is
+ * installed. Null for a link that leads to no web page.
+ */
+function webPageOf(url: string): string | null {
+    if (/^https?:/i.test(url)) return url;
+    const fallback = /^intent:/i.test(url) ? /;S\.browser_fallback_url=([^;]+)/.exec(url)?.[1] : undefined;
+    if (!fallback) return null;
+    try {
+        const page = decodeURIComponent(fallback);
+        return exactHttpOrigin(page) ? page : null;
+    } catch {
+        return null;
+    }
+}
+
+/**
  * WebView navigation of a map page: the page itself and the API's frames load; a tapped link
- * (Yandex terms, the logo) leaves the app. Returns whether the WebView may load the request.
+ * («В Карты», the terms, the logo) leaves the app, and a link the phone cannot open does nothing:
+ * loaded here, it would put an error in place of the map. Returns whether the WebView may load the request.
  * The page's own address is matched by its exact origin (audit M16): a prefix match let
  * `kezek.vercel.app.evil.com` through.
  */
@@ -131,9 +149,10 @@ export function mapPageMayLoad(
     baseUrl: string | undefined,
     openExternal: (url: string) => void,
 ): boolean {
-    if (request.isTopFrame === false || !/^https?:/i.test(request.url)) return true;
+    if (request.isTopFrame === false || /^(about|data|blob):/i.test(request.url)) return true;
     const allowedOrigin = exactHttpOrigin(baseUrl);
     if (allowedOrigin && exactHttpOrigin(request.url) === allowedOrigin) return true;
-    openExternal(request.url);
+    const page = webPageOf(request.url);
+    if (page) openExternal(page);
     return false;
 }
