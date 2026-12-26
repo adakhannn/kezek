@@ -2,11 +2,11 @@
 
 Статус: автоматически построенная карта исходников. Генератор читает TypeScript AST и локальные re-export; приложение и handlers не выполняются.
 
-В текущем дереве: **403 route-файлов, 487 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
+В текущем дереве: **406 route-файлов, 490 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
 
 Для каждой пары есть один api-contract marker в тематическом справочнике. Это контроль полноты навигации; факты контракта сверены чтением исходников, runtime NOT_RUN.
 
-Контрольная сумма 1008 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `f0d23a132ee4a8c09d7e7100f23150ce872c719e335e00274c10e4ed19e3f4c3`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
+Контрольная сумма 1015 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `b3b48a625e982bf7872a4ea2a7a50bd3342bf6706bbde95a28772209e0da7d8a`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
 
 [Руководство API](../../API_DOCUMENTATION.md) объясняет границы контрактов. Колонка «Делегирование» содержит вызванные из route функции с префиксом run и re-export; это указатель чтения, не полный граф вызовов или доказательство авторизации.
 
@@ -369,10 +369,13 @@
 | `/api/services/create` | POST | [route](../../apps/web/src/app/api/services/create/route.ts) | [runServiceCreateHttp](../../apps/web/src/lib/serviceCreateHttpService.ts) | [справочник](BOOKING_AND_CATALOG.md) |
 | `/api/staff-invitations/[id]/accept` | POST | [route](../../apps/web/src/app/api/staff-invitations/[id]/accept/route.ts) | [runAcceptStaffInvitationHttp](../../apps/web/src/lib/staffInvitationsHttpService.ts) | [справочник](STAFF_AND_FINANCE.md) |
 | `/api/staff-invitations/[id]/decline` | POST | [route](../../apps/web/src/app/api/staff-invitations/[id]/decline/route.ts) | [runDeclineStaffInvitationHttp](../../apps/web/src/lib/staffInvitationsHttpService.ts) | [справочник](STAFF_AND_FINANCE.md) |
+| `/api/staff-invitations/link/accept` | POST | [route](../../apps/web/src/app/api/staff-invitations/link/accept/route.ts) | [runStaffLinkAcceptHttp](../../apps/web/src/lib/staffInvitationLink.ts) | [справочник](STAFF_AND_FINANCE.md) |
+| `/api/staff-invitations/link/preview` | POST | [route](../../apps/web/src/app/api/staff-invitations/link/preview/route.ts) | [runStaffLinkPreviewHttp](../../apps/web/src/lib/staffInvitationLink.ts) | [справочник](STAFF_AND_FINANCE.md) |
 | `/api/staff-invitations` | GET | [route](../../apps/web/src/app/api/staff-invitations/route.ts) | [runListStaffInvitationsHttp](../../apps/web/src/lib/staffInvitationsHttpService.ts) | [справочник](STAFF_AND_FINANCE.md) |
 | `/api/staff/[id]/delete` | POST | [route](../../apps/web/src/app/api/staff/[id]/delete/route.ts) | [runStaffDeleteHttp](../../apps/web/src/lib/staffDeleteHttpService.ts) | [справочник](STAFF_AND_FINANCE.md) |
 | `/api/staff/[id]/dismiss` | POST | [route](../../apps/web/src/app/api/staff/[id]/dismiss/route.ts) | [runStaffDismissHttp](../../apps/web/src/lib/staffDismissHttpService.ts) | [справочник](STAFF_AND_FINANCE.md) |
 | `/api/staff/[id]/invitation/cancel` | POST | [route](../../apps/web/src/app/api/staff/[id]/invitation/cancel/route.ts) | [runStaffInvitationCancelHttp](../../apps/web/src/lib/staffInvitationCancelHttpService.ts) | [справочник](STAFF_AND_FINANCE.md) |
+| `/api/staff/[id]/invitation/link` | POST | [route](../../apps/web/src/app/api/staff/[id]/invitation/link/route.ts) | [runStaffLinkCreateHttp](../../apps/web/src/lib/staffInvitationLink.ts) | [справочник](STAFF_AND_FINANCE.md) |
 | `/api/staff/[id]/restore` | POST | [route](../../apps/web/src/app/api/staff/[id]/restore/route.ts) | [runStaffRestoreHttp](../../apps/web/src/lib/staffRestoreHttpService.ts) | [справочник](STAFF_AND_FINANCE.md) |
 | `/api/staff/[id]/schedule` | GET, POST | [route](../../apps/web/src/app/api/staff/[id]/schedule/route.ts) | Внутри route; читать исходник | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/staff/[id]/time-off` | GET, POST, PATCH | [route](../../apps/web/src/app/api/staff/[id]/time-off/route.ts) | Внутри route; читать исходник | [справочник](BUSINESS_WORKFLOWS.md) |

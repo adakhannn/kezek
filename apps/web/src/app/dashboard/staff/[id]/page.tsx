@@ -17,11 +17,11 @@ export default async function Page({
 }) {
     const { id } = await params;
     if (!isUuid(id)) return notFound();
-    const { supabase, bizId, userId } = await getBizContextForManagers();
+    const { supabase, bizId, business, userId } = await getBizContextForManagers();
 
     // Staff card, branches, reviews and rating config; the same read serves
     // GET /api/dashboard/staff/[id] (the mobile app).
-    const detail = await loadDashboardStaffDetail({ supabase, bizId, userId }, id);
+    const detail = await loadDashboardStaffDetail({ supabase, bizId, userId, tz: business?.tz }, id);
     if (!detail.ok) {
         return detail.reason === 'not_found' ? notFound() : <LoadFailedNotice page />;
     }
@@ -32,9 +32,12 @@ export default async function Page({
             branches={detail.data.branches}
             reviews={detail.data.reviews}
             ratingScore={detail.data.ratingScore}
-            // Audit P2: «Индекс работы» (block and header badge) only with a branch in an open ranking city.
+            // Audit P2: «Индекс работы» only with a branch in an open ranking city.
             ratingWeights={detail.data.workIndexOpen ? detail.data.ratingWeights : null}
             walkIn={detail.data.walkIn}
+            hasSchedule={detail.data.hasSchedule}
+            access={detail.data.access}
+            bizName={business?.name ?? null}
         />
     );
 }

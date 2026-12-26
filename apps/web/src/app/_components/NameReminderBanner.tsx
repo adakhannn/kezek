@@ -9,11 +9,11 @@ import Link from '@/components/ui/IntentLink';
 
 /**
  * Висящее уведомление, напоминающее пользователю заполнить имя. Показывать ли его, решает сервер
- * (ReminderBanners); внутри личного кабинета, на странице после QR ресепшена и в заявках для бизнеса, где имя и заполняют, баннер скрыт.
+ * (ReminderBanners); внутри личного кабинета, на странице после QR ресепшена, в приглашении мастера и в заявках для бизнеса, где имя и заполняют, баннер скрыт.
  */
 export function NameReminderBanner() {
     const pathname = usePathname();
-    if (pathname === '/cabinet' || ['/cabinet/', '/q/', '/business/'].some((section) => pathname.startsWith(section))) return null;
+    if (pathname === '/cabinet' || pathname === '/invite' || ['/cabinet/', '/q/', '/business/'].some((section) => pathname.startsWith(section))) return null;
     return <DismissibleNameReminderBanner key={pathname} />;
 }
 

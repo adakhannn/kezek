@@ -3,6 +3,7 @@
 import { NO_SCHEDULE_CONFLICTS } from '@shared-client/scheduleConflicts';
 import { cycleDaysFrom, cycleForEditing, cyclePresetOf, cycleSaveFrom, cycleWorkCount, presetCycleDays, wholeCycle } from '@shared-client/scheduleCycle';
 import { clsx } from 'clsx';
+import { Copy } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { CycleFields, cycleOutsideBranch, cycleTemplate, type CycleDraft } from './CycleFields';
@@ -41,6 +42,11 @@ function weekOn(loaded: Loaded, date: string): Base {
     return loaded.planned.filter(week => week.from! <= date).pop() ?? loaded.current;
 }
 
+/** Nothing is set and nothing is planned: the first schedule of this master. */
+function isFirst(loaded: Loaded): boolean {
+    return loaded.current.source === 'unconfigured' && loaded.planned.length === 0;
+}
+
 /** A regular schedule as read: a week, or a shift cycle shown from its first working day (20261231350000). */
 function readBase(value: { days: unknown; cycleLength?: number | null; cycleStart?: string | null; from?: string }, today: string):
     Pick<Base, 'days' | 'cycle'> {
@@ -60,7 +66,8 @@ function readBase(value: { days: unknown; cycleLength?: number | null; cycleStar
  * The regular schedule: «По дням недели» (which weekdays the master works and the hours, repeated
  * every week from the chosen date) or «Сменный» (2/2, 3/3 or an own cycle of N days from its first
  * day). Opens with the schedule in force (read only); ones already saved for a later date are
- * listed above it. Saving asks once, then publishes.
+ * listed above it. Saving asks once, then publishes. A master without any schedule is offered the
+ * hours of the branch, and the first week is saved without a question: there is nothing to lose.
  */
 export function WeekEditor({ endpoint, snapshot, branches, homeBranchId, onSaved }: {
     endpoint: string;
@@ -86,11 +93,14 @@ export function WeekEditor({ endpoint, snapshot, branches, homeBranchId, onSaved
     const [copyFrom, setCopyFrom] = useState<string | null>(null);
     const [copyTo, setCopyTo] = useState<Set<string>>(new Set());
     const [branchRows, setBranchRows] = useState<BranchHoursRow[] | null>(null);
+    /** The branch hours put into the form of a master without a schedule. */
+    const [offer, setOffer] = useState<WeekPlan | null>(null);
     const [branchProblem, setBranchProblem] = useState(false);
     const sequence = useRef(0);
     const today = snapshot.today;
     const base = useMemo(() => (loaded ? weekOn(loaded, from) : null), [loaded, from]);
     const fromRef = useRef(from);
+    const first = loaded !== null && isFirst(loaded);
 
     const load = useCallback(async () => {
         const requestId = ++sequence.current;
@@ -106,13 +116,18 @@ export function WeekEditor({ endpoint, snapshot, branches, homeBranchId, onSaved
                 ({ ...readBase(item, today), branchId: knownBranch(item.branchId), source: 'week', from: item.from }));
             const next: Loaded = { current: { ...readBase(payload.data, today), branchId: knownBranch(payload.data.branchId), source: payload.data.source }, planned };
             const shown = weekOn(next, fromRef.current);
-            setLoaded(next); setDays(shown.days); setBranchId(shown.branchId); setCycle(shown.cycle ?? null); setMode(shown.cycle ? 'cycle' : 'week');
+            const rows = isFirst(next) ? await loadBranchHours(shown.branchId).catch(() => []) : [];
+            if (requestId !== sequence.current) return;
+            const open = rows.length ? branchRowsToWeek(rows) : null;
+            const offered = open && hasWorkingDays(open) ? open : null;
+            setOffer(offered);
+            setLoaded(next); setDays(offered ?? shown.days); setBranchId(shown.branchId); setCycle(shown.cycle ?? null); setMode(shown.cycle ? 'cycle' : 'week');
             if (shown.cycle) { fromRef.current = cycleSaveFrom(shown.cycle.start, today); setFrom(fromRef.current); }
             setStatus('ready');
         } catch {
             if (requestId === sequence.current) setStatus('error');
         }
-    }, [endpoint, today, branches, homeBranchId]);
+    }, [endpoint, today, branches, homeBranchId, loadBranchHours]);
 
     useEffect(() => {
         let active = true;
@@ -222,7 +237,8 @@ export function WeekEditor({ endpoint, snapshot, branches, homeBranchId, onSaved
                 return;
             }
         }
-        setConfirming(true);
+        if (first && mode === 'week' && hasWorkingDays(days)) void save();
+        else setConfirming(true);
     }
 
     async function save() {
@@ -254,6 +270,7 @@ export function WeekEditor({ endpoint, snapshot, branches, homeBranchId, onSaved
     if (status === 'error' && !base) return <AlertBanner variant="danger" message={`${t('scheduleForm.weekLoadError')} ${t('scheduleForm.notLoadedHint')}`}
         action={<Button type="button" size="sm" variant="outline" onClick={() => void load()}>{t('scheduleForm.retry')}</Button>} />;
 
+    const offered = offer !== null && mode === 'week' && JSON.stringify(days) === JSON.stringify(offer);
     const lost = base && !base.cycle && mode === 'week' ? lostWorkDays(base.days, days) : [];
     const noWork = mode === 'cycle' && cycle ? cycleWorkCount(cycle.days, cycle.length) === 0 : !hasWorkingDays(days);
     const nextPlanned = loaded?.planned.find(week => week.from! > from);
@@ -274,6 +291,9 @@ export function WeekEditor({ endpoint, snapshot, branches, homeBranchId, onSaved
     ].filter(Boolean).join(' · ');
 
     return <div className="space-y-4">
+        {offered && <AlertBanner variant="info" title={t('scheduleForm.offerTitle').replace('{hours}', weekInWords(days, locale, t('scheduling.off').toLowerCase()).join(' · '))}
+            message={t('scheduleForm.offerText')}
+            action={<Button type="button" isLoading={saving} disabled={saving} onClick={requestSave}>{t('scheduleForm.saveWeek')}</Button>} />}
         {base?.source === 'unconfigured' && !dirty && <AlertBanner variant="info" compact message={t('scheduleForm.weekNotSet')} />}
         {loaded && loaded.planned.length > 0 && <Card padding="none" className="divide-y divide-[var(--border-subtle)]">
             {loaded.planned.map(week => {
@@ -306,29 +326,33 @@ export function WeekEditor({ endpoint, snapshot, branches, homeBranchId, onSaved
                 const open = branchRows ? branchHoursOn(branchRows, Number(key)) : null;
                 const fit = branchRows ? branchFit(branchRows, Number(key), day) : 'ok';
                 return <div key={key} className="space-y-2 px-4 py-3">
-                    <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
-                        <label className="flex min-h-[44px] min-w-[10rem] cursor-pointer items-center gap-3 font-medium text-[var(--text-primary)]">
+                    {/* On a phone the hours of a working day take the line under its name. */}
+                    <div className="flex flex-wrap items-start gap-x-4 gap-y-1 sm:gap-y-2">
+                        <label className="flex min-h-[44px] flex-1 cursor-pointer items-center gap-3 font-medium text-[var(--text-primary)] sm:min-w-[10rem] sm:flex-none">
                             <input type="checkbox" className="h-5 w-5 accent-[var(--accent-primary)]" checked={works} disabled={saving}
                                 aria-label={`${name}: ${t('scheduleForm.weekWorks')}`}
                                 onChange={e => toggleDay(key, e.target.checked)} />
                             <span>{name}</span>
                         </label>
-                        <div className="min-w-0 flex-1">
+                        <div className={clsx('min-w-0 sm:flex-1', works ? 'order-last w-full sm:order-none sm:w-auto' : 'text-right sm:text-left')}>
                             {works
                                 ? <DayHoursEditor day={day} name={name} disabled={saving} onChange={value => change({ ...days, [key]: value })} />
-                                : <p className="flex min-h-[44px] items-center text-[var(--text-muted)]">{t('scheduling.off')}</p>}
-                            {open && <p className={clsx('text-xs', fit === 'ok' ? 'text-[var(--text-muted)]' : 'font-semibold text-[var(--status-danger)]')}>
+                                : <p className="flex min-h-[44px] items-center justify-end text-[var(--text-muted)] sm:justify-start">{t('scheduling.off')}</p>}
+                            {/* The same hours as the branch need no reminder of them. */}
+                            {open && !(works && rangesLabel(open) === rangesLabel(day.intervals)) && <p className={clsx('text-xs', fit === 'ok' ? 'text-[var(--text-muted)]' : 'font-semibold text-[var(--status-danger)]')}>
                                 {open.length ? t('scheduleForm.branchHoursShort').replace('{hours}', rangesLabel(open)) : t('scheduleForm.branchClosedShort')}
                             </p>}
                         </div>
-                        <button type="button" disabled={saving}
-                            className="inline-flex min-h-[44px] items-center text-sm font-medium text-[var(--accent-primary)] hover:underline disabled:opacity-50"
+                        {works && <button type="button" disabled={saving}
+                            className="inline-flex min-h-[44px] items-center gap-1.5 text-sm font-medium text-[var(--accent-primary)] hover:underline disabled:opacity-50"
                             onClick={() => { setCopyFrom(copyFrom === key ? null : key); setCopyTo(new Set()); }}
-                            aria-expanded={copyFrom === key}>
-                            {t('scheduleForm.copyTo')}
-                        </button>
+                            aria-expanded={copyFrom === key} aria-label={t('scheduleForm.copyTo')}>
+                            <Copy size={16} aria-hidden="true" className="sm:hidden" />
+                            <span className="sm:hidden">{t('scheduleForm.copyShort')}</span>
+                            <span className="hidden sm:inline">{t('scheduleForm.copyTo')}</span>
+                        </button>}
                     </div>
-                    {copyFrom === key && <div className="space-y-3 rounded-[var(--radius-md)] bg-[var(--surface-emphasis)] p-3">
+                    {works && copyFrom === key && <div className="space-y-3 rounded-[var(--radius-md)] bg-[var(--surface-emphasis)] p-3">
                         <p className="text-sm font-medium text-[var(--text-primary)]">{t('scheduleForm.copyTitle').replace('{day}', name)}</p>
                         <div className="flex flex-wrap gap-2">
                             {WEEKDAYS.filter(k => k !== key).map(k => <button key={k} type="button" aria-pressed={copyTo.has(k)} className={chipClass(copyTo.has(k))}
@@ -364,7 +388,7 @@ export function WeekEditor({ endpoint, snapshot, branches, homeBranchId, onSaved
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
             <Button type="button" disabled={saving || !dirty} onClick={requestSave}>{t('scheduleForm.saveWeek')}</Button>
             {mode === 'week' && <Button type="button" variant="outline" disabled={saving} onClick={() => void fillFromBranch()}>{t('scheduleForm.fillFromBranch')}</Button>}
-            {dirty && <>
+            {dirty && !offered && <>
                 <Button type="button" variant="ghost" disabled={saving} onClick={() => { if (base) { show(base); clearMessages(); } }}>{t('scheduleForm.discard')}</Button>
                 <span className="text-sm text-[var(--status-warning)]">{t('scheduleForm.unsaved')}</span>
             </>}

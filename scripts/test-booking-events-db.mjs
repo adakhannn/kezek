@@ -13,7 +13,8 @@
 // scripts/sql/probe-login-code-delivery.sql (whether a WhatsApp sign-in code was delivered),
 // scripts/sql/probe-administrators.sql (who invites an administrator and what one may do),
 // scripts/sql/probe-branch-closures.sql (a branch closed for dates), scripts/sql/probe-reception-desk.sql (the laptop of a salon),
-// scripts/sql/probe-reception-by-phone.sql (the tablet opened from a phone), scripts/sql/probe-retire-admin-role.sql (the old role admin) and
+// scripts/sql/probe-reception-by-phone.sql (the tablet opened from a phone), scripts/sql/probe-staff-invitation-link.sql (a master takes their card by
+// a link), scripts/sql/probe-retire-admin-role.sql (the old role admin) and
 // scripts/sql/probe-a11-step2.sql (the rights of every role after the old keys left the policies), scripts/sql/probe-hidden-services.sql (who reads a switched-off service), each in a
 // transaction that is rolled back, then two people at once on rows it commits and deletes. Local stack only (the guard of
 // run-sql-tests.mjs); KEZEK_PSQL_DOCKER=<db container> runs psql inside that container. CI: db_bootstrap.
@@ -42,7 +43,7 @@ for (const [file, ownTransaction] of [
     ['sql/probe-schedule-conflict-lists.sql', true], ['sql/probe-guest-booking-language.sql', true],
     ['sql/probe-management-rights.sql', true], ['sql/probe-close-day-later.sql', true], ['sql/probe-booking-author.sql', true],
     ['sql/probe-administrators.sql', true], ['sql/probe-branch-closures.sql', true],
-    ['sql/probe-reception-desk.sql', true], ['sql/probe-reception-by-phone.sql', true], ['sql/probe-retire-manager-role.sql', true], ['sql/probe-retire-admin-role.sql', true], ['sql/probe-a11-step2.sql', true], ['sql/probe-hidden-services.sql', true], ['sql/probe-login-code-delivery.sql', true],
+    ['sql/probe-reception-desk.sql', true], ['sql/probe-reception-by-phone.sql', true], ['sql/probe-staff-invitation-link.sql', true], ['sql/probe-retire-manager-role.sql', true], ['sql/probe-retire-admin-role.sql', true], ['sql/probe-a11-step2.sql', true], ['sql/probe-hidden-services.sql', true], ['sql/probe-login-code-delivery.sql', true],
     ['sql/probe-client-phone.sql', true], ['sql/probe-booking-client-note.sql', true], ['sql/probe-correct-booking-status.sql', true], ['sql/probe-sold-package-name.sql', true], ['sql/probe-queue-and-slots.sql', true],
 ]) {
     const checks = fs.readFileSync(new URL(`./${file}`, import.meta.url), 'utf8');
@@ -86,7 +87,7 @@ const raceAfter = async (second, ...commands) => {
         ? `${waits} begin; ${sql} commit;`
         : `select pg_sleep(greatest(0, extract(epoch from '${start}'::timestamptz - clock_timestamp()))); begin; ${sql} select pg_advisory_xact_lock_shared(184299, ${signal}), pg_sleep(0.3); commit;`)));
 };
-const id = Object.fromEntries(['owner', 'client', 'master', 'biz', 'branch', 'one', 'two', 'service', 'a', 'b'].map((name) => [name, randomUUID()]));
+const id = Object.fromEntries(['owner', 'client', 'master', 'biz', 'branch', 'one', 'two', 'service', 'a', 'b', 'newcomer', 'other'].map((name) => [name, randomUUID()]));
 const at = (time, day = 3) => `(((now() at time zone 'Asia/Bishkek')::date + ${day} + time '${time}') at time zone 'Asia/Bishkek')`;
 const booking = (key, staff, time, day = 3) => `insert into public.bookings (id, biz_id, branch_id, service_id, staff_id, start_at, end_at, status, client_id, client_name)
     values ('${key}', '${id.biz}', '${id.branch}', '${id.service}', '${staff}', ${at(time, day)}, ${at(time, day)} + interval '30 minutes', 'confirmed', '${id.client}', 'Проверка');`;
@@ -115,7 +116,8 @@ const expect = (what, results, wins, refusal) => {
     if (results.length - lost.length !== wins || lost.some((result) => !refusal.test(result))) throw new Error(`${what}: ${JSON.stringify(results)}`);
 };
 try {
-    once(`insert into auth.users (id, email) values ('${id.owner}', '${id.owner}@move-race.kezek.test'), ('${id.client}', '${id.client}@move-race.kezek.test'), ('${id.master}', '${id.master}@move-race.kezek.test');
+    once(`insert into auth.users (id, email) values ('${id.owner}', '${id.owner}@move-race.kezek.test'), ('${id.client}', '${id.client}@move-race.kezek.test'), ('${id.master}', '${id.master}@move-race.kezek.test'),
+            ('${id.newcomer}', '${id.newcomer}@move-race.kezek.test'), ('${id.other}', '${id.other}@move-race.kezek.test');
         insert into public.businesses (id, name, slug, tz, owner_id, is_approved) values ('${id.biz}', 'Move race', 'move-race-${id.biz}', 'Asia/Bishkek', '${id.owner}', true);
         insert into public.branches (id, biz_id, name, is_active) values ('${id.branch}', '${id.biz}', 'Центр', true);
         insert into public.staff (id, biz_id, branch_id, full_name, is_active, user_id) values ('${id.one}', '${id.biz}', '${id.branch}', 'Первый', true, '${id.master}'), ('${id.two}', '${id.biz}', '${id.branch}', 'Второй', true, null);
@@ -125,6 +127,21 @@ try {
         insert into public.staff_schedule_versions (staff_id, biz_id, branch_id, kind, effective_from, days, revision, created_by)
             select s::uuid, '${id.biz}', '${id.branch}', 'week', current_date - 30, (select jsonb_object_agg(d::text, '{"intervals":[{"start":"08:00","end":"20:00"}],"breaks":[]}'::jsonb) from generate_series(1, 7) d), 1, private.day_off_system_actor()
               from unnest(array['${id.one}', '${id.two}']) s;`);
+    // The link of a card, opened by two people at once: the card goes to one, the other hears that the link was used. And one person pressing twice.
+    const invited = (staff, hash) => `insert into public.staff (id, biz_id, branch_id, full_name, is_active) values ('${staff}', '${id.biz}', '${id.branch}', 'По ссылке', true);
+        select public.create_staff_invitation_link('${id.biz}', '${id.owner}', '${staff}', '${hash}');`;
+    const accepts = (hash, person) => `select public.accept_staff_invitation_link('${hash}', '${person}');`;
+    const [card, second] = [randomUUID(), randomUUID()];
+    once(invited(card, '1'.repeat(64)));
+    expect('one link, two people', await race(accepts('1'.repeat(64), id.newcomer), accepts('1'.repeat(64), id.other)), 1, /STAFF_LINK_USED/);
+    const taken = once(`select user_id from public.staff where id = '${card}'`);
+    expect('one link, one person twice', await race(accepts('1'.repeat(64), taken), accepts('1'.repeat(64), taken)), 2, /./);
+    // One person, two cards of the business.
+    const free = taken === id.newcomer ? id.other : id.newcomer;
+    const third = randomUUID();
+    once(`${invited(second, '2'.repeat(64))} ${invited(third, '3'.repeat(64))}`);
+    expect('one person, two links', await race(accepts('2'.repeat(64), free), accepts('3'.repeat(64), free)), 1, /STAFF_LINK_ALREADY_STAFF/);
+    once(`delete from public.staff where id in ('${card}', '${second}', '${third}');`);
     for (let round = 0; round < 2; round += 1) {
         once(`delete from public.bookings where biz_id = '${id.biz}'; ${booking(id.a, id.one, '10:00')} ${booking(id.b, id.two, '12:00')}`);
         expect('two bookings into one slot', await race(move(id.a, id.two, '15:00'), move(id.b, id.two, '15:00')), 1, TAKEN);
@@ -320,8 +337,8 @@ try {
     process.exitCode = 1;
 } finally {
     once(`delete from public.bookings where biz_id = '${id.biz}'; delete from public.staff_schedule_versions where biz_id = '${id.biz}'; delete from public.businesses where id = '${id.biz}';
-        insert into public.account_deletion_requests (user_id, status, requested_at, scheduled_for) select u.id, 'pending', now() - interval '31 days', now() - interval '1 day' from auth.users u where u.id in ('${id.owner}', '${id.client}', '${id.master}');
-        delete from auth.users where id in ('${id.owner}', '${id.client}', '${id.master}');
+        insert into public.account_deletion_requests (user_id, status, requested_at, scheduled_for) select u.id, 'pending', now() - interval '31 days', now() - interval '1 day' from auth.users u where u.id in ('${id.owner}', '${id.client}', '${id.master}', '${id.newcomer}', '${id.other}');
+        delete from auth.users where id in ('${id.owner}', '${id.client}', '${id.master}', '${id.newcomer}', '${id.other}');
         delete from public.booking_creation_requests where booking_id in ('${id.a}', '${id.b}');`);
 }
 if (!process.exitCode) console.log(`Closing a day or a branch against ${Object.entries(outcomes).map(([what, seen]) => `${what}: ${seen.join(', ')}`).join('; ')}.`);

@@ -79,6 +79,18 @@ test('locale rerender preserves unsaved draft locally without submitting', () =>
     expect(global.fetch).not.toHaveBeenCalled();
 });
 
+test('the owner of a business without a phone is offered the number of their own profile', async () => {
+    const answer = (data: unknown) => {
+        const query = { select: () => query, eq: () => query, maybeSingle: async () => ({ data }) };
+        return query;
+    };
+    from.mockImplementation((table: string) => answer(table === 'profiles' ? { phone: '+996555123456' } : { ...initial, contact_phone: null }));
+    render(await BusinessSettingsPage());
+    expect(screen.getByRole('button', { name: /^Указать мой номер: \+996\s555\s123\s456$/ })).toBeTruthy();
+    // Clients see nothing before the save.
+    expect(screen.getByLabelText('Публичный телефон')).toHaveProperty('value', '');
+});
+
 test('denied caller still cannot read contacts (isolated page control, not live security)', async () => {
     jest.mocked(isBusinessOwner).mockResolvedValue(false);
     setLocale('en');

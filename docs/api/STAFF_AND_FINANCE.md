@@ -407,19 +407,53 @@ Save передаёт все позиции одним RPC `save_staff_shift_com
 
 <!-- api-contract: POST /api/staff/[id]/invitation/cancel -->
 
-Сторона бизнеса (API-06, сверено по исходникам 20 ноября 2026, API-тесты с моками).
+Сторона бизнеса (API-06, сверено по исходникам 20 ноября 2026, API-тесты с моками). Отменяет всё, что приглашает на эту карточку: приглашение аккаунта и [ссылку](#post-apistaffidinvitationlink) (26 декабря 2026).
 
 | Часть | Контракт |
 | --- | --- |
 | Доступ | Manager direct (`getBizContextForManagers`); ID пути через `getRouteParamUuid` |
 | Вход | Body/query не читаются |
 | Limiter | `normal` |
-| Успех | `data.invitation_id` — id отменённого приглашения |
-| Ошибки | 404 `not_found` — «У этого сотрудника нет ожидающего приглашения» (нет ожидающего приглашения у этой карточки в текущем бизнесе); 500 internal — «Не удалось отменить приглашение» при сбое обновления; не UUID и ошибки доступа — по общей обёртке |
+| Успех | `data.invitation_id` — id отменённого приглашения; `null` — была только ссылка |
+| Ошибки | 404 `not_found` — «У этого сотрудника нет ожидающего приглашения» (ни приглашения, ни действующей ссылки у этой карточки в текущем бизнесе); 500 internal — «Не удалось отменить приглашение» при сбое обновления; не UUID и ошибки доступа — по общей обёртке |
 
-Service client ставит `status: cancelled` и `decided_at` ожидающему приглашению с фильтрами `biz_id` текущего бизнеса, `staff_id` из пути и `status = pending`, поэтому чужое или уже обработанное приглашение не меняется. Карточка остаётся без аккаунта; её можно удалить или использовать дальше. В списке [/dashboard/staff](../../apps/web/src/app/dashboard/staff/page.tsx) карточки с ожидающим приглашением (тот же service client, фильтр `biz_id`) помечены «Ожидает подтверждения» и имеют кнопку «Отменить приглашение» ([CancelInvitationButton](../../apps/web/src/app/dashboard/staff/CancelInvitationButton.tsx)).
+Service client ставит `status: cancelled` и `decided_at` ожидающему приглашению с фильтрами `biz_id` текущего бизнеса, `staff_id` из пути и `status = pending`, поэтому чужое или уже обработанное приглашение не меняется. Карточка остаётся без аккаунта; её можно удалить или использовать дальше. В списке [/dashboard/staff](../../apps/web/src/app/dashboard/staff/page.tsx) карточки с ожидающим приглашением (тот же service client, фильтр `biz_id`) помечены «Ожидает подтверждения» и имеют кнопку «Отменить приглашение» ([StaffAccess](../../apps/web/src/app/dashboard/staff/StaffAccess.tsx)).
 
 Источники: [route](../../apps/web/src/app/api/staff/[id]/invitation/cancel/route.ts), [HTTP](../../apps/web/src/lib/staffInvitationCancelHttpService.ts), [service](../../apps/web/src/lib/staffInvitationService.ts).
+
+#### POST `/api/staff/[id]/invitation/link`
+
+<!-- api-contract: POST /api/staff/[id]/invitation/link -->
+
+Ссылка, по которой мастер сам забирает свою карточку (26 декабря 2026). Искать его аккаунт не нужно: владелец отправляет ссылку, мастер открывает её, входит и соглашается. Приглашение [найденного аккаунта](#post-apistaffcreate-from-user) остаётся.
+
+| Часть | Контракт |
+| --- | --- |
+| Доступ | Manager direct (`getBizContextForManagers`); право ещё раз проверяет SQL |
+| Вход | Body/query не читаются |
+| Limiter | `normal` |
+| Успех | `data: { link, expires_at }`: `{origin}/invite#<token>`, один человек, 7 дней. Ссылка есть только в этом ответе: база хранит sha256 токена. Прежняя ссылка карточки перестаёт действовать |
+| Ошибки | 403 `forbidden`; 404 `not_found`; 409 `card_linked` (у карточки уже есть аккаунт), `card_closed` (карточка скрыта); 503 `service_unavailable` — занято, повторить |
+
+Источники: [route](../../apps/web/src/app/api/staff/[id]/invitation/link/route.ts), [service](../../apps/web/src/lib/staffInvitationLink.ts), [SQL](../../supabase/migrations/20261231800000_staff_invitation_link.sql), [probe](../../scripts/sql/probe-staff-invitation-link.sql).
+
+#### POST `/api/staff-invitations/link/preview`
+
+<!-- api-contract: POST /api/staff-invitations/link/preview -->
+
+| Часть | Контракт |
+| --- | --- |
+| Доступ | сессия приглашённого: cookie или Bearer (401 без неё) |
+| Вход | JSON strict `{ token }` из ссылки `/invite#<token>` |
+| Limiter | `normal` по адресу и на пользователя |
+| Успех | `data: { accepted, business_name, branch_name, staff_name }`; `accepted: true` — этот же человек уже принял. Ничего не меняет |
+| Ошибки | 400; 401; 404 `link_invalid`; 409 `link_used`, `link_cancelled` (отменена, заменена новой, карточка скрыта или уже чья-то), `link_expired`, `own_business` (ссылку открыл владелец этого бизнеса), `already_staff` (у человека уже есть карточка в этом бизнесе, скрытая тоже), `account_closing`; 429; 503 |
+
+#### POST `/api/staff-invitations/link/accept`
+
+<!-- api-contract: POST /api/staff-invitations/link/accept -->
+
+Привязывает карточку к аккаунту вызывающего; роль staff выдаёт триггер `staff_ensure_staff_role`, ожидающее приглашение аккаунта на эту карточку отменяется. Вход, успех (`accepted: true`) и ошибки — как у `preview`; второе нажатие того же человека отвечает так же.
 
 ### Чтения раздела сотрудников для приложения
 
@@ -429,13 +463,13 @@ Service client ставит `status: cancelled` и `decided_at` ожидающе
 
 <!-- api-contract: GET /api/dashboard/staff -->
 
-`data`: `rows` (`id`, `full_name`, `is_active`, `branch_id`, `avatar_url`, `branches.name`; сессия владельца, RLS, по имени), `pendingInvitationStaffIds` (service client, фильтр `biz_id`, статус `pending`; сбой этого чтения только логируется и даёт пустой список), `staffApplications` (`null` — не владелец; `{ pending: null }` — счётчик недоступен) и `business` (`name`, `city`). Ошибка чтения staff — 500 `internal` «Не удалось загрузить данные сотрудника», а не пустая команда (FE-08).
+`data`: `rows` (`id`, `full_name`, `is_active`, `branch_id`, `avatar_url`, `branches.name`; сессия владельца, RLS, по имени; с 2026-12-26 ещё `has_services` и `has_schedule`: есть ли у мастера услуга в продаже и неделя с рабочими часами, без них к нему нельзя записаться; [staffReadiness](../../apps/web/src/lib/staffReadiness.ts), `null` — не прочиталось), `pendingInvitationStaffIds` (карточки, где ждут ответа: приглашён аккаунт или сделана ссылка; service client, фильтр `biz_id`; сбой этих чтений только логируется и даёт пустой список), `staffApplications` (`null` — не владелец; `{ pending: null }` — счётчик недоступен) и `business` (`name`, `city`). Ошибка чтения staff — 500 `internal` «Не удалось загрузить данные сотрудника», а не пустая команда (FE-08).
 
 #### GET `/api/dashboard/staff/[id]`
 
 <!-- api-contract: GET /api/dashboard/staff/[id] -->
 
-`data`: `explicitScheduling` (всегда `true`, для установленных сборок приложения), `staff` (через `staff_private_fields`: контакты и условия оплаты), все `branches` бизнеса с `is_active`, `reviews` (до 100 последних броней сотрудника с отзывами, service client с фильтром `biz_id`), `ratingScore`, `ratingWeights` (активный `rating_global_config` или `null`), `workIndexOpen` (аудит P2) — у бизнеса есть активный филиал в городе, где открыт рейтинг ([rankingsOpen](../../apps/web/src/lib/rankings/rankingsOpen.ts): не меньше 10 одобренных бизнесов с отзывами); `false` — блок «Индекс работы» не показывается (страница сайта тогда не показывает и балл в шапке), `walkIn` — `{ accepts }`: «Принимает живую очередь», или `null`, если очередь у бизнеса выключена либо значение не прочиталось: переключатель тогда не показывается. 404 `not_found` «Сотрудник не найден или доступ запрещён» — сотрудник другого бизнеса, отказ функции (42501) или нет строки; 500 `internal` — сбой чтения карточки, филиалов или отзывов.
+`data`: `explicitScheduling` (всегда `true`, для установленных сборок приложения), `staff` (через `staff_private_fields`: контакты и условия оплаты), все `branches` бизнеса с `is_active`, `reviews` (до 100 последних броней сотрудника с отзывами, service client с фильтром `biz_id`), `ratingScore`, `ratingWeights` (активный `rating_global_config` или `null`), `workIndexOpen` (аудит P2) — у бизнеса есть активный филиал в городе, где открыт рейтинг ([rankingsOpen](../../apps/web/src/lib/rankings/rankingsOpen.ts): не меньше 10 одобренных бизнесов с отзывами); `false` — блок «Индекс работы» не показывается (и на странице сайта), `walkIn` — `{ accepts }`: «Принимает живую очередь», или `null`, если очередь у бизнеса выключена либо значение не прочиталось: переключатель тогда не показывается. С 2026-12-26: `hasSchedule` (как `has_schedule` в списке) и `access` — «Вход в Kezek»: `has_account`, `own` (карточка того, кто смотрит), `invited` (приглашён аккаунт, ответа нет), `link` (`created_at`, `expires_at` ссылки, которой ещё не воспользовались, или `null`; сама ссылка не хранится, см. [POST /api/staff/[id]/invitation/link](#post-apistaffidinvitationlink)). 404 `not_found` «Сотрудник не найден или доступ запрещён» — сотрудник другого бизнеса, отказ функции (42501) или нет строки; 500 `internal` — сбой чтения карточки, филиалов или отзывов.
 
 #### GET `/api/dashboard/staff/[id]/schedule-context`
 

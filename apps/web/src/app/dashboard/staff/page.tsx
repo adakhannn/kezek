@@ -24,14 +24,11 @@ export default async function Page({
 
     // The same read serves GET /api/dashboard/staff (the mobile app).
     const [list, administrators, reception] = await Promise.all([
-        loadDashboardStaffList({ supabase, bizId, userId }), loadOwnerAdministrators(bizId, userId), loadDeskInMenu(bizId, userId),
+        loadDashboardStaffList({ supabase, bizId, userId, tz: business?.tz }), loadOwnerAdministrators(bizId, userId), loadDeskInMenu(bizId, userId),
     ]);
     if (!list.ok) {
         return <LoadFailedNotice page />;
     }
-
-    const bizName = business?.name ?? null;
-    const bizCity = business?.city ?? null;
 
     return (
         <StaffPageClient
@@ -39,8 +36,6 @@ export default async function Page({
             initialRows={list.data.rows}
             pendingInvitationStaffIds={list.data.pendingInvitationStaffIds}
             showDismissed={showDismissed}
-            bizName={bizName}
-            bizCity={bizCity}
             administrators={administrators && { ...administrators, timeZone: business?.tz ?? 'Asia/Bishkek' }}
             reception={reception}
         />

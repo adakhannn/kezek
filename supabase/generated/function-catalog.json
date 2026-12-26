@@ -4076,6 +4076,26 @@
       "strict": false,
       "volatility": "v"
     },
+    "private.staff_links_follow_card()": {
+      "arguments": "",
+      "body": "f8e8449e0192d97bb19b1b6ed323d4be",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "trigger",
+      "strict": false,
+      "volatility": "v"
+    },
     "private.staff_payout_json(public.staff_payouts)": {
       "arguments": "p public.staff_payouts",
       "body": "8475c03e140080ec60ef3dbc0f44d45f",
@@ -5822,6 +5842,26 @@
       "body": "fc469aa333e76804891adcb7742ec5d5",
       "config": [
         "search_path=pg_catalog, public, pg_temp"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.accept_staff_invitation_link(text,uuid)": {
+      "arguments": "p_token_hash text, p_actor uuid",
+      "body": "38e357129c8d4c09786547e37721ef6e",
+      "config": [
+        "search_path=pg_catalog, public"
       ],
       "definer": true,
       "execute": {
@@ -7612,6 +7652,26 @@
       "strict": false,
       "volatility": "v"
     },
+    "public.cancel_staff_invitation_link(uuid,uuid,uuid)": {
+      "arguments": "p_biz uuid, p_actor uuid, p_staff uuid",
+      "body": "d18fcaea2071927e98c5c71390fcf1d0",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "boolean",
+      "strict": false,
+      "volatility": "v"
+    },
     "public.cancel_staff_time_off_request(uuid,uuid,uuid)": {
       "arguments": "p_actor uuid, p_biz uuid, p_request uuid",
       "body": "ced92aba57332f6e9830102ae92af619",
@@ -9108,6 +9168,26 @@
       "body": "7893adab414513feca02546511cb9b14",
       "config": [
         "lock_timeout=5s",
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.create_staff_invitation_link(uuid,uuid,uuid,text)": {
+      "arguments": "p_biz uuid, p_actor uuid, p_staff uuid, p_token_hash text",
+      "body": "4b6b3264ed2edd6f44aa5651fc5c5845",
+      "config": [
         "search_path=pg_catalog, public"
       ],
       "definer": true,
@@ -13849,6 +13929,26 @@
       "result": "trigger",
       "strict": false,
       "volatility": "v"
+    },
+    "public.staff_invitation_link(text,uuid)": {
+      "arguments": "p_token_hash text, p_actor uuid",
+      "body": "c40357e5ffe53493ee1293d968788b14",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "s"
     },
     "public.staff_private_fields(uuid)": {
       "arguments": "p_staff_id uuid",

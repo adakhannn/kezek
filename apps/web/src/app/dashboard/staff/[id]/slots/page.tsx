@@ -1,9 +1,11 @@
 import { formatInTimeZone } from 'date-fns-tz';
 
+import { StaffPageHead } from '../../StaffPageHead';
+
 import { getT } from '@/app/_components/i18n/server';
 import Client from '@/app/dashboard/staff/[id]/slots/Client';
 import { LoadFailedNotice } from '@/components/LoadFailedNotice';
-import Link from '@/components/ui/IntentLink';
+import { AlertBanner } from '@/components/ui/AlertBanner';
 import { getBizContextForManagers } from '@/lib/authBiz';
 import { logError } from '@/lib/log';
 import { getBusinessTimezone } from '@/lib/time';
@@ -80,11 +82,8 @@ export default async function StaffSlotsPage({
         .order('name_ru');
 
     if (svcErr) {
-        return (
-            <main className="p-6 text-[var(--status-danger-text)]">
-                {t('staff.slots.error.loadServices', 'Ошибка загрузки услуг')}: {svcErr.message}
-            </main>
-        );
+        logError('StaffSlotsPage', 'Failed to load services', { staffId: id, bizId, error: svcErr });
+        return <LoadFailedNotice page />;
     }
 
     // нормализуем под Client
@@ -99,51 +98,10 @@ export default async function StaffSlotsPage({
     const today = formatInTimeZone(new Date(), getBusinessTimezone(business?.tz), 'yyyy-MM-dd');
 
     return (
-        <main className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-6 lg:py-8 space-y-6">
-            {/* Заголовок */}
-            <div className="rounded-2xl bg-[#15171c] ring-1 ring-inset ring-white/10 text-white shadow-lg">
-                <div className="px-6 py-6 lg:px-8 lg:py-7">
-                    <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-                        <div className="space-y-2">
-                            <div className="flex items-center gap-3">
-                                <Link
-                                    href={`/dashboard/staff/${staff.id}`}
-                                    className="inline-flex items-center justify-center w-11 h-11 shrink-0 md:w-8 md:h-8 rounded-lg bg-white/10 hover:bg-white/20 transition-colors"
-                                    title={t('staff.detail.back.title', 'Вернуться к списку сотрудников')}
-                                >
-                                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-                                    </svg>
-                                </Link>
-                                <div>
-                                    <h1 className="text-2xl lg:text-3xl font-semibold tracking-tight">
-                                        {t('staff.detail.nav.slots', 'Свободное время')}
-                                    </h1>
-                                    <p className="text-sm lg:text-base text-indigo-100/90 mt-1">{staff.full_name}</p>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
+        <main className="mx-auto max-w-3xl space-y-6 p-4 sm:p-6">
+            <StaffPageHead back={{ href: `/dashboard/staff/${staff.id}`, label: String(staff.full_name ?? '') }} title={t('staff.detail.nav.slots', 'Свободное время')} />
 
-            {services.length === 0 && (
-                <div className="rounded-xl border border-[var(--status-warning-border)] bg-[var(--status-warning-soft)] px-4 py-3">
-                    <div className="flex items-start gap-2">
-                        <svg className="w-5 h-5 text-[var(--status-warning-text)] flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-                        </svg>
-                        <div>
-                            <p className="text-sm font-medium text-[var(--status-warning-text)]">
-                                {t('staff.services.none.title')}
-                            </p>
-                            <p className="text-xs text-[var(--status-warning-text)] mt-1">
-                                {t('staff.services.none.slotsHint')}
-                            </p>
-                        </div>
-                    </div>
-                </div>
-            )}
+            {services.length === 0 ? <AlertBanner variant="warning" title={t('staff.services.none.title')} message={t('staff.services.none.slotsHint')} /> : null}
 
             <Client
                 bizId={bizId}

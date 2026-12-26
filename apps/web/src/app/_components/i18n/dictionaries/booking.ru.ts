@@ -114,6 +114,8 @@ export const bookingRu = {
     'booking.visit.quick.call': 'Позвонить',
     'booking.visit.quick.whatsapp': 'WhatsApp',
     'booking.visit.quick.label': 'Связаться с заведением',
+    'booking.visit.quick.client': 'Связаться с клиентом',
+    'booking.visit.teamList': 'Записи',
     'booking.visit.dayClosedHint': 'Салону нужно уточнить время визита. Чтобы не ждать, позвоните или напишите салону.',
     'booking.visit.track.label': 'Статус записи',
     'booking.visit.track.pending': 'В ожидании',

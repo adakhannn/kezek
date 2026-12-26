@@ -17,7 +17,7 @@ function query(data: unknown) {
     const result = { data, error:null };
     return {
         select:jest.fn().mockReturnThis(), eq:jest.fn().mockReturnThis(), order:jest.fn().mockReturnThis(),
-        limit:jest.fn().mockReturnThis(), maybeSingle:jest.fn().mockResolvedValue(result),
+        limit:jest.fn().mockReturnThis(), gt:jest.fn().mockReturnThis(), maybeSingle:jest.fn().mockResolvedValue(result),
         then:(resolve: (value: typeof result) => unknown) => Promise.resolve(result).then(resolve),
     };
 }

@@ -80,7 +80,6 @@ export const receptionEn = {
     'reception.closing': 'The screen closes in {seconds} s. Press anything to stay.',
     'reception.inShift': 'This is your own visit. Finish it in your shift, where its sum is written.',
     'receptionOwner.title': 'Reception',
-    'receptionOwner.entryHint': 'Who is with a client now, who is free, how the day went, and the tablet in the salon.',
     'receptionOwner.settings': 'Tablets and people',
     'receptionOwner.hint': 'On the tablet in the salon a client points their phone camera at the QR code, chooses a master and joins the queue. A team member opens the work screen the same way: there they book, move, cancel and run the queue, and the history shows who did it.',
     'receptionOwner.limits': 'Money, reports, the client base and settings do not open on the tablet. Free on every plan, up to 2 tablets per branch. Neither a tablet nor an administrator counts as a master.',

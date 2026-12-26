@@ -54,13 +54,18 @@ export default function Client({
     const inFlight = useRef(false);
     const panelRef = useRef<HTMLElement | null>(null);
 
-    const [branchId, setBranchId] = useState('');
+    /** The only service of a branch needs no choosing, and neither does the only branch. */
+    const onlyService = (branch: string) => {
+        const own = services.filter((service) => service.branch_id === branch);
+        return own.length === 1 ? own[0].id : '';
+    };
+    const [branchId, setBranchId] = useState(() => (branches.length === 1 ? branches[0].id : ''));
     const servicesByBranch = useMemo(
         () => (branchId ? services.filter((s) => s.branch_id === branchId) : []),
         [services, branchId],
     );
 
-    const [serviceId, setServiceId] = useState('');
+    const [serviceId, setServiceId] = useState(() => onlyService(branchId));
     const [date, setDate] = useState(defaultDate);
 
     const [slots, setSlots] = useState<ScheduleSlot[]>([]);
@@ -68,11 +73,12 @@ export default function Client({
     const [err, setErr] = useState<string | null>(null);
     const uniq = Array.from(new Map(slots.map((s) => [s.start_at, s])).values());
 
-    useEffect(() => {
-        setServiceId('');
+    function chooseBranch(branch: string) {
+        setBranchId(branch);
+        setServiceId(onlyService(branch));
         setSlots([]);
         setErr(null);
-    }, [branchId]);
+    }
 
     useEffect(() => {
         setSelectedStart('');
@@ -166,7 +172,7 @@ export default function Client({
 
     return (
         <>
-            <section className="space-y-6 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-6 shadow-sm">
+            <section className="space-y-6 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 shadow-sm sm:p-6">
                 <div>
                     <h2 className="mb-4 flex items-center gap-2 text-lg font-semibold text-[var(--text-primary)]">
                         <svg className="h-5 w-5 text-[var(--accent-text)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -183,7 +189,7 @@ export default function Client({
                                 className="w-full rounded-lg border border-[var(--border-default)] bg-[var(--surface-card)] px-3 py-2.5 text-sm text-[var(--text-primary)] focus:border-[var(--focus-ring)] focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)]"
                                 value={branchId}
                                 disabled={creating}
-                                onChange={(e) => setBranchId(e.target.value)}
+                                onChange={(e) => chooseBranch(e.target.value)}
                             >
                                 <option value="">
                                     {t('bookings.desk.selectBranch', 'Выберите филиал')}
@@ -261,7 +267,12 @@ export default function Client({
                         />
                     ) : null}
 
-                    {!loading && !err && uniq.length === 0 && (
+                    {/* Nothing chosen is not «no free time». */}
+                    {!branchId || !serviceId ? (
+                        <p className="text-sm text-[var(--text-secondary)]">{branchId ? t('bookings.desk.selectService', 'Выберите услугу') : t('bookings.desk.selectBranchFirst', 'Сначала выберите филиал')}</p>
+                    ) : null}
+
+                    {branchId && serviceId && !loading && !err && uniq.length === 0 && (
                         <div className="rounded-lg border border-dashed border-[var(--border-default)] bg-[var(--surface-raised)] px-4 py-8 text-center">
                             <svg className="mx-auto mb-3 h-12 w-12 text-[var(--text-muted)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />

@@ -3,6 +3,8 @@
 import { getServiceName } from '@shared-client/i18n';
 import { useEffect, useRef, useState } from 'react';
 
+import { StaffAccess } from './StaffAccess';
+
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { weekInWords } from '@/components/scheduling/scheduleDays';
 import { AlertBanner } from '@/components/ui/AlertBanner';
@@ -81,11 +83,11 @@ export function NewCardSetupFields({ branches, setup, disabled }: { branches: Ca
     );
 }
 
-/** A card just added in one of the three ways; `setup` is null when nothing new was set on it. */
-export type NewCard = { id: string; title: string; text?: string; setup: NewCardSetup | null };
+/** A card just added in one of the three ways; `setup` is null when nothing new was set on it, `master` is whom a card without an account can invite. */
+export type NewCard = { id: string; title: string; text?: string; setup: NewCardSetup | null; master?: { name: string; phone: string | null } };
 
 /** Takes the place of the forms: what was saved with the card and what is left to do on it. */
-export function NewCardResult({ card, more }: { card: NewCard; more: (() => void) | null }) {
+export function NewCardResult({ card, more, bizName }: { card: NewCard; more: (() => void) | null; bizName: string | null }) {
     const { t } = useLanguage();
     const place = useRef<HTMLDivElement>(null);
     // The button pressed was far down the form.
@@ -110,6 +112,12 @@ export function NewCardResult({ card, more }: { card: NewCard; more: (() => void
                 {more ? <Button type="button" onClick={more}>{t('staff.new.done.more')}</Button> : null}
                 <Link href={`/dashboard/staff/${card.id}`} className={buttonStyles({ variant: 'outline' })}>{t('staff.new.done.open')}</Link>
             </div>
+            {card.master ? (
+                <section className="space-y-3 rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4">
+                    <h2 className="type-section-title text-[var(--text-primary)]">{t('staff.access.title')}</h2>
+                    <StaffAccess staff={{ id: card.id, ...card.master }} bizName={bizName} />
+                </section>
+            ) : null}
         </div>
     );
 }

@@ -2,6 +2,7 @@
 
 import { canCancel as canCancelStatus, clientBookingActions, type BookingStatus } from '@core-domain/booking';
 import { moveReason } from '@shared-client/bookingHistory';
+import { readablePhone } from '@shared-client/phoneInput';
 import type { BookingCancellationDto, BookingHistoryDto, BookingMoveDto } from '@shared-client/types';
 import { formatVisitWhen } from '@shared-client/visitFormat';
 import { useRouter } from 'next/navigation';
@@ -78,7 +79,7 @@ type BookingLayoutProps = {
     salonName?: string | null;
     /** Null when the salon's page does not open. */
     salonSlug?: string | null;
-    /** «Позвонить» and «WhatsApp»: the branch's own contacts, else the salon's (visitContacts). */
+    /** «Позвонить» and «WhatsApp»: the branch's own contacts, else the salon's (visitContacts). The team calls its client instead. */
     phone?: string | null;
     whatsapp?: string | null;
     /** The booking's business, branch and master: reschedule slots and «Записаться снова» are theirs. */
@@ -98,6 +99,8 @@ type BookingLayoutProps = {
      * «Салон уточняет время» instead of «Подтверждено», without the reason. Client and guest only.
      */
     dayClosed?: boolean;
+    /** The team's view: the list of bookings to go back to. */
+    teamList?: string | null;
 };
 
 type Place = { name: string | null; address: string | null; lat?: number | null; lon?: number | null };
@@ -176,6 +179,7 @@ export default function BookingLayoutClient({
     history = null,
     move = null,
     dayClosed = false,
+    teamList = null,
 }: BookingLayoutProps) {
     const { t, locale } = useLanguage();
     const router = useRouter();
@@ -203,13 +207,16 @@ export default function BookingLayoutClient({
     const hasMaster = !!master && master !== '—';
 
     const place: Place | null = branch ? { name: branch.name, address: branch.address, lat: branch.lat, lon: branch.lon } : null;
-    const directions = place ? directionsUrl(place) : null;
+    const directions = place && viewer !== 'staff' ? directionsUrl(place) : null;
     const branchMap = place ? mapUrl(place) : null;
-    const callHref = phone ? phoneHref(phone.replace(/[^\d+]/g, '')) : null;
     // Whom the team expects, as in the app: the name and the phone the salon already has in its own lists.
     const expected = viewer === 'staff' ? { name: clientCard?.clientName?.trim() || null, phone: clientCard?.clientPhone?.trim() || null } : null;
     const teamClient = expected?.name || expected?.phone ? expected : null;
-    const whatsappHref = whatsapp?.replace(/\D/g, '') ? whatsAppHref(whatsapp) : null;
+    // The client and the guest reach the salon, the team reaches its client.
+    const callTo = viewer === 'staff' ? expected?.phone : phone;
+    const writeTo = viewer === 'staff' ? expected?.phone : whatsapp;
+    const callHref = callTo ? phoneHref(callTo.replace(/[^\d+]/g, '')) : null;
+    const whatsappHref = writeTo?.replace(/\D/g, '') ? whatsAppHref(writeTo) : null;
     const newTab = t('booking.visit.newTab', 'откроется в новой вкладке');
     const directionsLabel = t('booking.visit.quick.directions', 'Маршрут');
 
@@ -337,7 +344,9 @@ export default function BookingLayoutClient({
 
     const backLink = isClient
         ? { href: '/cabinet/bookings', label: t('booking.details.backToBookings') }
-        : { href: '/', label: t('booking.goHome', 'Go to home') };
+        : teamList
+            ? { href: teamList, label: t('booking.visit.teamList') }
+            : { href: '/', label: t('booking.goHome', 'Go to home') };
 
     return (
         <div className="flex justify-center px-4">
@@ -354,6 +363,12 @@ export default function BookingLayoutClient({
                     />
                 ) : (
                     <>
+                        {teamList ? (
+                            <Link href={teamList} className="-mb-3 inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-[var(--accent-text)] hover:underline" data-testid="booking-team-list">
+                                <span aria-hidden="true">‹</span>
+                                {backLink.label}
+                            </Link>
+                        ) : null}
                         <h1 className="kz-type-headline text-center text-[var(--text-primary)]">
                             {t('booking.title')}
                         </h1>
@@ -382,7 +397,7 @@ export default function BookingLayoutClient({
                 {greeted ? keepBooking : null}
 
                 {directions || callHref || whatsappHref ? (
-                    <nav className="flex gap-3" aria-label={t('booking.visit.quick.label', 'Связаться с заведением')} data-testid="booking-quick-actions">
+                    <nav className="flex gap-3" aria-label={viewer === 'staff' ? t('booking.visit.quick.client') : t('booking.visit.quick.label', 'Связаться с заведением')} data-testid="booking-quick-actions">
                         {directions ? (
                             <a href={directions} target="_blank" rel="noopener noreferrer" className={tileClass} aria-label={`${directionsLabel} (${newTab})`}>
                                 <Icon><path d="M12 21s-6-5.4-6-10a6 6 0 1112 0c0 4.6-6 10-6 10z" /><circle cx="12" cy="11" r="2.2" /></Icon>
@@ -489,7 +504,7 @@ export default function BookingLayoutClient({
                         <DetailRow label={t('booking.toDecide.client')} testId="booking-details-client">
                             {teamClient.name ? <span className="block break-words">{teamClient.name}</span> : null}
                             {teamClient.phone ? (
-                                <a href={phoneHref(teamClient.phone)} className={`kz-tabular text-sm ${ROW_LINK} ${teamClient.name ? '-mt-2' : '-mt-3'}`}>{teamClient.phone}</a>
+                                <a href={phoneHref(teamClient.phone)} className={`kz-tabular text-sm ${ROW_LINK} ${teamClient.name ? '-mt-2' : '-mt-3'}`}>{readablePhone(teamClient.phone)}</a>
                             ) : null}
                         </DetailRow>
                     ) : null}
@@ -625,7 +640,8 @@ export default function BookingLayoutClient({
                 ) : null}
 
                 {/* «Вы записаны» of a client already offers «На главную». */}
-                {greeted && viewer !== 'guest' && backLink.href === '/' ? null : (
+                {/* The team has its way back at the top. */}
+                {teamList || (greeted && viewer !== 'guest' && backLink.href === '/') ? null : (
                     <div className="flex justify-center">
                         <Link href={backLink.href} className={buttonStyles({ variant: 'ghost', size: 'md' })}>
                             {backLink.label}

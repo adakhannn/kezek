@@ -1,9 +1,14 @@
 'use client';
 
-import { DEFAULT_PERCENT_MASTER, DEFAULT_PERCENT_SALON } from '@core-domain/finance/defaults';
-import { formatInTimeZone } from 'date-fns-tz';
+import { DEFAULT_PERCENT_MASTER } from '@core-domain/finance/defaults';
+import { readablePhone } from '@shared-client/phoneInput';
+import { formatVisitDate } from '@shared-client/visitFormat';
+import { useState } from 'react';
 
+import { RestoreStaffButton } from '../RestoreStaffButton';
+import { StaffAccess } from '../StaffAccess';
 import StaffForm from '../StaffForm';
+import { StaffPageHead } from '../StaffPageHead';
 
 import DangerActions from './DangerActions';
 import StaffServicesEditor from './StaffServicesEditor';
@@ -12,11 +17,14 @@ import TransferStaffDialog from './TransferStaffDialog';
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { useDashboardSections } from '@/app/dashboard/components/DashboardBizContext';
 import { useBusinessTimeZone } from '@/components/BusinessTimeZoneContext';
+import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Badge } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import Link from '@/components/ui/IntentLink';
 import { SectionHeader } from '@/components/ui/SectionHeader';
-import { StatusChip } from '@/components/ui/StatusChip';
+import { buttonStyles } from '@/components/ui/buttonStyles';
+import type { StaffAccess as Access } from '@/lib/dashboardStaffReadService';
 
 type Branch = { id: string; name: string; is_active: boolean };
 type StaffData = {
@@ -42,7 +50,6 @@ type Review = {
     client_name: string | null;
     client_phone: string | null;
 };
-
 type RatingWeights = {
     reviews: number;
     productivity: number;
@@ -51,42 +58,17 @@ type RatingWeights = {
     windowDays: number;
 };
 
-function buildRatingAdvice(
-    score: number | null,
-    t: (key: string, fallback: string) => string,
-) {
-    if (score === null) {
-        return t(
-            'staff.rating.advice.noScore',
-            'Рейтинг появится после накопления достаточного объема данных по сменам и отзывам.',
-        );
-    }
-    if (score < 60) {
-        return t(
-            'staff.rating.advice.low',
-            'Нужен фокус на базовых улучшениях: стабильность расписания, меньше опозданий и больше качественных отзывов.',
-        );
-    }
-    if (score < 80) {
-        return t(
-            'staff.rating.advice.medium',
-            'Рабочий уровень достигнут. Следующий шаг: укрепить повторные визиты и дисциплину смен.',
-        );
-    }
-    return t(
-        'staff.rating.advice.high',
-        'Сильный результат. Удерживайте качество сервиса и стабильность операционной работы.',
-    );
+/** So many reviews are on the page at once; the rest open with a tap. */
+const REVIEWS_SHOWN = 5;
+
+function ratingAdvice(score: number | null): string {
+    if (score === null) return 'staff.rating.advice.noScore';
+    if (score < 60) return 'staff.rating.advice.low';
+    return score < 80 ? 'staff.rating.advice.medium' : 'staff.rating.advice.high';
 }
 
-export default function StaffDetailPageClient({
-    staff,
-    branches,
-    reviews,
-    ratingScore,
-    ratingWeights,
-    walkIn,
-}: {
+/** The card of a master in the order it is needed: can they be booked, how do they get in, the details, the work, the dismissal. */
+export default function StaffDetailPageClient({ staff, branches, reviews, ratingScore, ratingWeights, walkIn, hasSchedule = null, access, bizName = null }: {
     staff: StaffData;
     branches: Branch[];
     reviews: Review[];
@@ -94,274 +76,140 @@ export default function StaffDetailPageClient({
     ratingWeights?: RatingWeights | null;
     /** The live queue is on: whether this master takes it. */
     walkIn?: { accepts: boolean } | null;
+    /** False: no working hours, nobody can book this master. Null: could not be read. */
+    hasSchedule?: boolean | null;
+    access: Access;
+    bizName?: string | null;
 }) {
-    const tz = useBusinessTimeZone();
     const { t } = useLanguage();
     const financeIsOff = useDashboardSections()?.finance === 'off';
-
     const activeBranches = branches.filter((branch) => branch.is_active);
-    const currentBranch = branches.find((branch) => branch.id === staff.branch_id);
-    const effectiveRatingScore = typeof ratingScore === 'number' ? ratingScore : null;
-    const masterPercent = Number(staff.percent_master ?? DEFAULT_PERCENT_MASTER);
-    const salonPercent = Number(staff.percent_salon ?? DEFAULT_PERCENT_SALON);
-    const reviewAverage =
-        reviews.length > 0
-            ? reviews.reduce((sum, review) => sum + review.rating, 0) / reviews.length
-            : null;
-    const latestReviewDate = reviews[0]?.created_at ?? null;
+    const branch = branches.find(({ id }) => id === staff.branch_id);
+    const score = typeof ratingScore === 'number' ? ratingScore : null;
+    const page = `/dashboard/staff/${staff.id}`;
+    const other = buttonStyles({ variant: 'outline' });
 
     return (
-        <div className="mx-auto max-w-[var(--container-2xl)] space-y-6 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-            <section className="rounded-[30px] border border-[var(--border-subtle)] bg-[#15171c] p-5 text-white shadow-[var(--shadow-lg)] sm:p-6">
-                <div className="flex flex-col gap-5">
-                    <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-                        <div className="space-y-3">
-                            <Link
-                                href="/dashboard/staff"
-                                className="inline-flex h-11 w-11 shrink-0 items-center md:h-9 md:w-9 justify-center rounded-lg border border-white/20 bg-white/10 transition hover:bg-white/20"
-                                title={t('staff.detail.back.title', 'Назад к списку сотрудников')}
-                                aria-label={t('staff.detail.back.title', 'Назад к списку сотрудников')}
-                            >
-                                <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-                                </svg>
-                            </Link>
-                            <div>
-                                <h1 className="type-page-title text-white">{staff.full_name}</h1>
-                                <p className="type-body mt-1 text-white/85">
-                                    {currentBranch
-                                        ? t('staff.detail.branch.current', 'Текущий филиал:') + ` ${currentBranch.name}`
-                                        : t('staff.detail.branch.missing', 'Филиал не назначен')}
-                                </p>
-                            </div>
-                            <div className="flex flex-wrap gap-2">
-                                <StatusChip
-                                    status={staff.is_active ? 'active' : 'inactive'}
-                                    label={staff.is_active ? t('staff.detail.status.active', 'Активен') : t('staff.detail.status.inactive', 'Неактивен')}
-                                    tone="solid"
-                                />
-                                {ratingWeights ? (
-                                    <Badge variant="warning" tone="outline">
-                                        {t('staff.rating.title.short', 'Рейтинг')}: {effectiveRatingScore !== null ? effectiveRatingScore.toFixed(1) : '—'}
-                                    </Badge>
-                                ) : null}
-                            </div>
-                        </div>
+        <main className="mx-auto max-w-3xl space-y-6 p-4 sm:p-6">
+            <StaffPageHead
+                back={{ href: '/dashboard/staff', label: t('staff.title') }}
+                title={staff.full_name}
+                note={[branch?.name ?? t('staff.card.branchNotSet'), readablePhone(staff.phone)].filter(Boolean).join(' · ')}
+            >
+                <Link href={`${page}/schedule`} className={other}>{t('staff.detail.nav.schedule')}</Link>
+                <Link href={`${page}/slots`} className={other}>{t('staff.detail.nav.slots')}</Link>
+                {financeIsOff ? null : <Link href={`${page}/finance`} className={other}>{t('staff.detail.nav.finance')}</Link>}
+                {activeBranches.length > 1 ? (
+                    <TransferStaffDialog staffId={staff.id} currentBranchId={staff.branch_id} branches={activeBranches.map(({ id, name }) => ({ id, name }))} />
+                ) : null}
+            </StaffPageHead>
 
-                        <div className="grid gap-2 sm:grid-cols-2">
-                            <Link
-                                href={`/dashboard/staff/${staff.id}/schedule`}
-                                className="type-label inline-flex items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-white transition hover:bg-white/20"
-                            >
-                                {t('staff.detail.nav.schedule', 'График')}
-                            </Link>
-                            <Link
-                                href={`/dashboard/staff/${staff.id}/slots`}
-                                className="type-label inline-flex items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-white transition hover:bg-white/20"
-                            >
-                                {t('staff.detail.nav.slots', 'Слоты')}
-                            </Link>
-                            {financeIsOff ? null : <Link
-                                href={`/dashboard/staff/${staff.id}/finance`}
-                                className="type-label inline-flex items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-white transition hover:bg-white/20"
-                            >
-                                {t('staff.detail.nav.finance', 'Финансы')}
-                            </Link>}
-                            {activeBranches.length > 1 ? (
-                                <TransferStaffDialog
-                                    staffId={String(staff.id)}
-                                    currentBranchId={String(staff.branch_id)}
-                                    branches={activeBranches.map((branch) => ({ id: String(branch.id), name: String(branch.name) }))}
-                                />
-                            ) : (
-                                <div className="type-caption inline-flex items-center justify-center rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-white/80">
-                                    {t('staff.detail.transfer.singleBranch', 'Перевод доступен при 2+ активных филиалах')}
-                                </div>
-                            )}
-                        </div>
-                    </div>
-
-                    <div className="grid gap-3 sm:grid-cols-3">
-                        <div className="rounded-xl border border-white/20 bg-white/10 p-3">
-                            <p className="type-caption text-white/75">{t('staff.detail.contact.email', 'Email')}</p>
-                            <p className="type-label mt-1 text-white">{staff.email || '—'}</p>
-                        </div>
-                        <div className="rounded-xl border border-white/20 bg-white/10 p-3">
-                            <p className="type-caption text-white/75">{t('staff.detail.contact.phone', 'Телефон')}</p>
-                            <p className="type-label mt-1 text-white">{staff.phone || '—'}</p>
-                        </div>
-                        <div className="rounded-xl border border-white/20 bg-white/10 p-3">
-                            <p className="type-caption text-white/75">{t('staff.detail.finance.share', 'Доли')}</p>
-                            <p className="type-label mt-1 text-white">
-                                {masterPercent}% / {salonPercent}%
-                                {staff.hourly_rate ? ` • ${staff.hourly_rate}/h` : ''}
-                            </p>
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-            <section className="grid gap-4 xl:grid-cols-3">
-                <Card variant="default" padding="md">
-                    <p className="type-label text-[var(--text-secondary)]">{t('staff.detail.overview.reviews', 'Отзывы')}</p>
-                    <p className="type-metric mt-2 text-[var(--text-primary)]">{reviews.length}</p>
-                    <p className="type-caption mt-1 text-[var(--text-muted)]">
-                        {reviewAverage !== null
-                            ? <>{t('staff.detail.overview.avgRating', 'Средний рейтинг')}: {reviewAverage.toFixed(1)}</>
-                            : t('staff.detail.reviews.empty', 'Пока нет отзывов')}
-                    </p>
-                </Card>
-                <Card variant="default" padding="md">
-                    <p className="type-label text-[var(--text-secondary)]">{t('staff.detail.overview.finance', 'Финансовые условия')}</p>
-                    <p className="type-metric mt-2 text-[var(--text-primary)]">{masterPercent}%</p>
-                    <p className="type-caption mt-1 text-[var(--text-muted)]">
-                        {t('staff.detail.overview.masterShare', 'Доля мастера')} • {salonPercent}% {t('staff.detail.overview.salonShare', 'доля бизнеса')}
-                    </p>
-                </Card>
-                <Card variant="default" padding="md">
-                    <p className="type-label text-[var(--text-secondary)]">{t('staff.detail.overview.latestSignal', 'Последний сигнал')}</p>
-                    <p className="type-body mt-2 text-[var(--text-primary)]">
-                        {latestReviewDate
-                            ? formatInTimeZone(new Date(latestReviewDate), tz, 'dd.MM.yyyy HH:mm')
-                            : t('staff.detail.overview.noSignals', 'Новых событий пока нет')}
-                    </p>
-                    <p className="type-caption mt-1 text-[var(--text-muted)]">
-                        {t('staff.detail.overview.signalHint', 'Используйте расписание и финансы как следующую операционную точку.')}
-                    </p>
-                </Card>
-            </section>
-
-            <Card variant="default" padding="lg">
-                <SectionHeader
-                    title={t('staff.detail.sections.mainInfo.title', 'Профиль и условия')}
-                    description={t('staff.detail.sections.mainInfo.desc', 'Контакты, активность, филиал и финансовые параметры сотрудника в одном блоке.')}
+            {staff.is_active ? null : (
+                <AlertBanner variant="info" title={t('staff.detail.hidden.title')} message={t('staff.detail.hidden.text')} action={<RestoreStaffButton id={staff.id} />} />
+            )}
+            {staff.is_active && hasSchedule === false ? (
+                <AlertBanner
+                    variant="warning"
+                    title={t('staff.detail.noSchedule.title')}
+                    message={t('staff.detail.noSchedule.text')}
+                    action={<Link href={`${page}/schedule#week`} className={buttonStyles({ size: 'sm', variant: 'outline' })}>{t('staff.detail.noSchedule.action')}</Link>}
                 />
-                <div className="mt-5">
-                    <StaffForm
-                        initial={{
-                            id: String(staff.id),
-                            full_name: String(staff.full_name),
-                            email: staff.email ?? null,
-                            phone: staff.phone ?? null,
-                            branch_id: String(staff.branch_id),
-                            is_active: Boolean(staff.is_active),
-                            percent_master: masterPercent,
-                            percent_salon: salonPercent,
-                            hourly_rate: staff.hourly_rate !== null && staff.hourly_rate !== undefined ? Number(staff.hourly_rate) : null,
-                            ...(walkIn ? { walk_in_enabled: walkIn.accepts } : {}),
-                        }}
-                        apiBase="/api/staff"
-                    />
-                </div>
+            ) : null}
+
+            <Card padding="md" className="space-y-4">
+                <SectionHeader title={t('staff.detail.services.title')} />
+                <StaffServicesEditor staffId={staff.id} staffBranchId={staff.branch_id} />
             </Card>
 
-            <Card variant="default" padding="lg">
-                <SectionHeader
-                    title={t('staff.detail.sections.competencies.title', 'Компетенции и услуги')}
-                    description={t('staff.detail.sections.competencies.desc', 'Назначенные услуги сотрудника и покрытие по рабочим сценариям.')}
-                />
-                <div className="mt-5">
-                    <StaffServicesEditor staffId={String(staff.id)} staffBranchId={String(staff.branch_id)} />
-                </div>
-            </Card>
-
-            {ratingWeights ? (
-                <Card variant="elevated" padding="lg" className="border-[var(--status-warning-border)]">
-                    <SectionHeader
-                        title={t('staff.rating.title', 'Рейтинг сотрудника в Kezek')}
-                        description={t('staff.rating.subtitle', 'Общий балл формируется из отзывов, продуктивности, лояльности и дисциплины.').replace('{days}', String(ratingWeights.windowDays))}
-                        badge={<Badge variant="warning">{t('staff.rating.window', 'Окно')}: {ratingWeights.windowDays}</Badge>}
-                    />
-                    <div className="mt-4 grid gap-4 md:grid-cols-2">
-                        <div className="space-y-2">
-                            <p className="type-caption font-medium text-[var(--text-secondary)]" data-testid="rating-index-caption">
-                                {t('ratings.index.caption', 'Индекс работы, видит только команда')}
-                            </p>
-                            <p className="type-caption text-[var(--text-muted)]">{buildRatingAdvice(effectiveRatingScore, t)}</p>
-                            <div className="flex flex-wrap gap-2">
-                                <Badge variant="success">{t('dashboard.rating.factor.reviews', 'Отзывы')}: {ratingWeights.reviews}%</Badge>
-                                <Badge variant="accent">{t('dashboard.rating.factor.productivity', 'Продуктивность')}: {ratingWeights.productivity}%</Badge>
-                                <Badge variant="info">{t('dashboard.rating.factor.loyalty', 'Лояльность')}: {ratingWeights.loyalty}%</Badge>
-                                <Badge variant="danger">{t('dashboard.rating.factor.discipline', 'Дисциплина')}: {ratingWeights.discipline}%</Badge>
-                            </div>
-                        </div>
-                        <div className="flex items-center justify-start md:justify-end">
-                            <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] px-4 py-3">
-                                <p className="type-caption text-[var(--text-secondary)]">{t('staff.rating.scoreLabel', 'Текущий балл')}</p>
-                                <p className="type-metric mt-1 text-[var(--text-primary)]">
-                                    {effectiveRatingScore !== null ? effectiveRatingScore.toFixed(1) : t('ratings.index.noData', 'Пока нет данных')}
-                                </p>
-                            </div>
-                        </div>
-                    </div>
+            {staff.is_active || access.has_account ? (
+                <Card padding="md" className="space-y-3">
+                    <SectionHeader title={t('staff.access.title')} />
+                    <StaffAccess staff={{ id: staff.id, name: staff.full_name, phone: staff.phone }} bizName={bizName} access={access} />
                 </Card>
             ) : null}
 
-            <Card variant="default" padding="lg">
-                <SectionHeader
-                    title={t('staff.detail.sections.reviews.title', 'Отзывы')}
-                    description={t('staff.detail.sections.reviews.desc', 'Последние оценки клиентов с контекстом услуги, времени и комментариями.')}
-                    badge={
-                        <Badge variant="neutral">
-                            {reviews.length} {t('staff.detail.reviews.count', 'отзывов')}
-                        </Badge>
-                    }
+            <Card padding="md" className="space-y-4">
+                <SectionHeader title={t('staff.detail.sections.mainInfo.title')} />
+                <StaffForm
+                    initial={{
+                        id: staff.id,
+                        full_name: staff.full_name,
+                        email: staff.email,
+                        phone: staff.phone,
+                        branch_id: staff.branch_id,
+                        is_active: staff.is_active,
+                        percent_master: Number(staff.percent_master ?? DEFAULT_PERCENT_MASTER),
+                        hourly_rate: staff.hourly_rate === null ? null : Number(staff.hourly_rate),
+                        ...(walkIn ? { walk_in_enabled: walkIn.accepts } : {}),
+                    }}
+                    money={!financeIsOff}
                 />
-
-                {reviews.length === 0 ? (
-                    <div className="py-10 text-center">
-                        <p className="type-body text-[var(--text-muted)]">
-                            {t('staff.detail.reviews.empty', 'Пока нет отзывов')}
-                        </p>
-                    </div>
-                ) : (
-                    <div className="mt-5 space-y-3">
-                        {reviews.map((review) => {
-                            const bookingDate = formatInTimeZone(new Date(review.start_at), tz, 'dd.MM.yyyy HH:mm');
-                            return (
-                                <div
-                                    key={review.id}
-                                    className="rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-4"
-                                >
-                                    <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-                                        <div>
-                                            <div className="flex items-center gap-2">
-                                                <Badge variant="warning" tone="soft">
-                                                    {review.rating}/5
-                                                </Badge>
-                                                <p className="type-caption text-[var(--text-muted)]">{bookingDate}</p>
-                                            </div>
-                                            <p className="type-label mt-2 text-[var(--text-primary)]">
-                                                {review.service_name || t('staff.detail.reviews.serviceMissing', 'Услуга не указана')}
-                                            </p>
-                                            <p className="type-caption mt-1 text-[var(--text-secondary)]">
-                                                {review.client_name || review.client_phone || t('staff.detail.reviews.client', 'Клиент')}
-                                            </p>
-                                        </div>
-                                    </div>
-                                    {review.comment ? (
-                                        <p className="type-body mt-3 border-t border-[var(--border-subtle)] pt-3 text-[var(--text-secondary)]">
-                                            {review.comment}
-                                        </p>
-                                    ) : null}
-                                </div>
-                            );
-                        })}
-                    </div>
-                )}
             </Card>
 
-            <Card variant="outlined" padding="md">
-                <p className="type-caption text-[var(--text-muted)]">
-                    {t('staff.detail.transfer.note', 'Временные переводы между филиалами задаются в разделе')}{' '}
-                    <Link href={`/dashboard/staff/${staff.id}/schedule`} className="font-medium text-[var(--accent-primary)] hover:underline">
-                        {t('staff.detail.transfer.scheduleLink', '«График»')}
-                    </Link>
-                    .
+            {ratingWeights ? (
+                <Card padding="md" className="space-y-3">
+                    <SectionHeader
+                        title={t('staff.rating.title')}
+                        description={t('staff.rating.subtitle').replace('{days}', String(ratingWeights.windowDays))}
+                        action={<p className="type-metric text-[var(--text-primary)]">{score === null ? '—' : score.toFixed(1)}</p>}
+                    />
+                    <p className="type-caption text-[var(--text-secondary)]" data-testid="rating-index-caption">{t('ratings.index.caption', 'Индекс работы, видит только команда')}</p>
+                    <p className="text-sm text-[var(--text-primary)]">{t(ratingAdvice(score))}</p>
+                    <p className="type-caption text-[var(--text-secondary)]">
+                        {[
+                            [t('dashboard.rating.factor.reviews', 'Отзывы'), ratingWeights.reviews],
+                            [t('dashboard.rating.factor.productivity', 'Продуктивность'), ratingWeights.productivity],
+                            [t('dashboard.rating.factor.loyalty', 'Лояльность'), ratingWeights.loyalty],
+                            [t('dashboard.rating.factor.discipline', 'Дисциплина'), ratingWeights.discipline],
+                        ].map(([factor, weight]) => `${factor} ${weight}%`).join(' · ')}
+                    </p>
+                </Card>
+            ) : null}
+
+            <Reviews reviews={reviews} />
+
+            {activeBranches.length > 1 ? (
+                <p className="type-caption text-[var(--text-secondary)]">
+                    {t('staff.detail.transfer.note')}{' '}
+                    <Link href={`${page}/schedule`} className="font-medium text-[var(--accent-text)] hover:underline">{t('staff.detail.transfer.scheduleLink')}</Link>.
                 </p>
-            </Card>
+            ) : null}
 
-            <DangerActions staffId={String(staff.id)} staffName={staff.full_name} />
-        </div>
+            {staff.is_active ? <DangerActions staffId={staff.id} staffName={staff.full_name} /> : null}
+        </main>
+    );
+}
+
+function Reviews({ reviews }: { reviews: Review[] }) {
+    const { t, locale } = useLanguage();
+    const tz = useBusinessTimeZone();
+    const [all, setAll] = useState(false);
+    const average = reviews.reduce((sum, { rating }) => sum + rating, 0) / (reviews.length || 1);
+    return (
+        <Card padding="md" className="space-y-3">
+            <SectionHeader
+                title={t('staff.detail.sections.reviews.title')}
+                action={reviews.length > 0 ? <p className="type-metric text-[var(--text-primary)]">{average.toFixed(1)}</p> : undefined}
+            />
+            {reviews.length === 0 ? <p className="text-sm text-[var(--text-secondary)]">{t('staff.detail.reviews.empty')}</p> : (
+                <ul className="divide-y divide-[var(--border-subtle)]">
+                    {(all ? reviews : reviews.slice(0, REVIEWS_SHOWN)).map((review) => (
+                        <li key={review.id} className="space-y-1 py-3 first:pt-0 last:pb-0">
+                            <p className="flex flex-wrap items-center gap-2 text-sm text-[var(--text-primary)]">
+                                <Badge variant="warning">{review.rating}/5</Badge>
+                                {review.client_name || readablePhone(review.client_phone) || t('staff.detail.reviews.client')}
+                            </p>
+                            <p className="type-caption text-[var(--text-secondary)]">
+                                {[review.service_name || t('staff.detail.reviews.serviceMissing'), formatVisitDate(review.start_at, locale, tz)].join(' · ')}
+                            </p>
+                            {review.comment ? <p className="break-words text-sm text-[var(--text-primary)]">{review.comment}</p> : null}
+                        </li>
+                    ))}
+                </ul>
+            )}
+            {!all && reviews.length > REVIEWS_SHOWN ? (
+                <Button type="button" variant="outline" size="sm" onClick={() => setAll(true)}>{t('staff.detail.reviews.all').replace('{count}', String(reviews.length))}</Button>
+            ) : null}
+        </Card>
     );
 }

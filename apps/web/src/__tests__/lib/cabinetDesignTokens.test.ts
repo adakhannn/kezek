@@ -11,8 +11,6 @@ const RAW = /(?:bg|text|border|ring|divide|from|via|to|outline|accent)-(?:gray|s
 const ALLOWED: Record<string, number> = {
     'dashboard/components/home/DashboardHomeHero.tsx': 3,
     'dashboard/components/home/dashboardHomeViewModel.tsx': 2,
-    'dashboard/staff/[id]/schedule/StaffSchedulePageClient.tsx': 2,
-    'dashboard/staff/[id]/slots/page.tsx': 1,
 };
 
 function sources(dir: string): string[] {

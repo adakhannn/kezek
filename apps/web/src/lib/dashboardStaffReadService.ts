@@ -5,8 +5,10 @@ import { logError, logWarn } from '@/lib/log';
 import { isBusinessInOpenRankingCity } from '@/lib/rankings/rankingsOpen';
 import { loadStaffApplicationSummary, type StaffApplicationSummary } from '@/lib/staffApplicationSummary';
 import { projectStaffDetailReviews } from '@/lib/staffDetailReviews';
+import { readLiveStaffLinks, type LiveStaffLink } from '@/lib/staffInvitationLink';
 import { listPendingInvitationStaffIds } from '@/lib/staffInvitationService';
 import { readStaffPrivateFields } from '@/lib/staffPrivateFields';
+import { readStaffReadiness } from '@/lib/staffReadiness';
 import { createSupabaseAdminClient } from '@/lib/supabaseHelpers';
 import { getServiceClient } from '@/lib/supabaseService';
 
@@ -16,7 +18,18 @@ import { getServiceClient } from '@/lib/supabaseService';
  * Every caller has resolved the manager context first (getBizContextForManagers): `supabase` acts
  * as that user (RLS), `bizId` is the current business.
  */
-export type DashboardStaffContext = { supabase: SupabaseClient; bizId: string; userId: string };
+export type DashboardStaffContext = { supabase: SupabaseClient; bizId: string; userId: string; tz?: string | null };
+
+/**
+ * What invites to a card and has no answer yet: the invitation of an account (API-06) and a link that nobody has used. A failed read is logged and
+ * reads as nothing: a new link simply replaces the one that could not be shown. Service client; the caller's right to the business is checked.
+ */
+async function readWaitingInvitations(admin: SupabaseClient, bizId: string, staffId?: string): Promise<{ invited: Set<string>; links: Map<string, LiveStaffLink> }> {
+    const [invitations, links] = await Promise.all([listPendingInvitationStaffIds(admin, bizId), readLiveStaffLinks(admin, bizId, staffId)]);
+    if (!invitations.ok) logWarn('StaffPage', 'Pending invitations unavailable', { bizId, error: invitations.error });
+    if (!links.ok) logWarn('StaffPage', 'Invitation links unavailable', { bizId, error: links.error });
+    return { invited: new Set(invitations.ok ? invitations.staffIds : []), links: links.ok ? links.links : new Map() };
+}
 
 export type DashboardStaffRow = {
     id: string;
@@ -30,13 +43,16 @@ export type DashboardStaffRow = {
     phone: string | null;
     /** The card is linked to a Kezek account; a card without one can be linked by invitation. */
     has_account: boolean;
+    /** Does a service on sale, has working hours: without either no client can be booked. Null: could not be read. */
+    has_services: boolean | null;
+    has_schedule: boolean | null;
     // join объектом, а не массивом
     branches: { name: string } | null;
 };
 
 export type DashboardStaffList = {
     rows: DashboardStaffRow[];
-    /** Cards waiting for the invited person (API-06). */
+    /** Cards waiting for the invited person: an account invited (API-06) or a link not used yet. */
     pendingInvitationStaffIds: string[];
     staffApplications: StaffApplicationSummary;
 };
@@ -50,7 +66,7 @@ export async function loadDashboardStaffList(ctx: DashboardStaffContext): Promis
         .select('id,full_name,is_active,branch_id,avatar_url,user_id,branches(name)')
         .eq('biz_id', bizId)
         .order('full_name')
-        .returns<(Omit<DashboardStaffRow, 'has_account' | 'email' | 'phone'> & { user_id: string | null })[]>();
+        .returns<(Pick<DashboardStaffRow, 'id' | 'full_name' | 'is_active' | 'branch_id' | 'avatar_url' | 'branches'> & { user_id: string | null })[]>();
 
     if (error) {
         logError('DashboardStaffPage', 'Failed to load staff', { bizId, error });
@@ -76,15 +92,16 @@ export async function loadDashboardStaffList(ctx: DashboardStaffContext): Promis
         for (const row of contactRows ?? []) contacts.set(row.id, { email: row.email, phone: row.phone });
     }
 
-    // Cards waiting for the invited person (API-06). The table is service role only; the manager's
-    // business context was resolved above, and the query is limited to that business.
+    // Service role only; the manager's business context was resolved above, and every query is limited to that business.
     let pendingInvitationStaffIds: string[] = [];
+    let readiness: Awaited<ReturnType<typeof readStaffReadiness>> = null;
     try {
-        const pending = await listPendingInvitationStaffIds(createSupabaseAdminClient(), bizId);
-        if (pending.ok) pendingInvitationStaffIds = pending.staffIds;
-        else logWarn('StaffPage', 'Pending invitations unavailable', { bizId, error: pending.error });
+        const admin = createSupabaseAdminClient();
+        const [waiting, ready] = await Promise.all([readWaitingInvitations(admin, bizId), readStaffReadiness(admin, bizId, { tz: ctx.tz })]);
+        pendingInvitationStaffIds = [...new Set([...waiting.invited, ...waiting.links.keys()])];
+        readiness = ready;
     } catch (error) {
-        logWarn('StaffPage', 'Pending invitations unavailable', { bizId, error });
+        logWarn('StaffPage', 'Invitations and readiness unavailable', { bizId, error });
     }
 
     // The account id itself stays on the server.
@@ -93,6 +110,8 @@ export async function loadDashboardStaffList(ctx: DashboardStaffContext): Promis
         email: contacts.get(row.id)?.email ?? null,
         phone: contacts.get(row.id)?.phone ?? null,
         has_account: Boolean(userIdOfCard),
+        has_services: readiness && readiness.withServices.has(row.id),
+        has_schedule: readiness && readiness.withSchedule.has(row.id),
     }));
     return { ok: true, data: { rows: listed, pendingInvitationStaffIds, staffApplications } };
 }
@@ -125,6 +144,20 @@ export type DashboardStaffDetail = {
     workIndexOpen: boolean;
     /** «Принимает живую очередь» (docs/WALK_IN_QUEUE.md §5); null: the queue is off in this business, or its state could not be read. */
     walkIn: { accepts: boolean } | null;
+    /** A week with hours, in force or planned; without one no client can be booked. Null: could not be read. */
+    hasSchedule: boolean | null;
+    access: StaffAccess;
+};
+
+/** «Вход в Kezek» of a card: who holds it, or what invites its master. */
+export type StaffAccess = {
+    has_account: boolean;
+    /** The card of whoever is looking. */
+    own: boolean;
+    /** An account the owner found was invited and has not answered (API-06). */
+    invited: boolean;
+    /** A link made earlier that nobody has used. */
+    link: LiveStaffLink | null;
 };
 
 export type DashboardStaffDetailResult =
@@ -132,7 +165,7 @@ export type DashboardStaffDetailResult =
     | { ok: false; reason: 'not_found' | 'load_failed' };
 
 export async function loadDashboardStaffDetail(ctx: DashboardStaffContext, id: string): Promise<DashboardStaffDetailResult> {
-    const { supabase, bizId } = ctx;
+    const { supabase, bizId, userId } = ctx;
 
     // Грузим сотрудника, список филиалов и конфиг рейтинга
     const [
@@ -215,9 +248,11 @@ export async function loadDashboardStaffDetail(ctx: DashboardStaffContext, id: s
         return { ok: false, reason: 'load_failed' };
     }
 
-    const [queue, card] = await Promise.all([
+    const [queue, card, readiness, waiting] = await Promise.all([
         readWalkInQueueSettings(admin, bizId),
         admin.from('staff').select('walk_in_enabled').eq('id', id).maybeSingle<{ walk_in_enabled: boolean | null }>(),
+        readStaffReadiness(admin, bizId, { tz: ctx.tz, staffId: id }),
+        staff.user_id ? null : readWaitingInvitations(admin, bizId, id),
     ]);
     if (card.error) logError('StaffDetailPage', 'Failed to read whether the master takes the live queue', { staffId: id, bizId, error: card.error });
     const walkIn = queue && queue.mode !== 'off' && !card.error ? { accepts: card.data?.walk_in_enabled !== false } : null;
@@ -260,6 +295,13 @@ export async function loadDashboardStaffDetail(ctx: DashboardStaffContext, id: s
                 : null,
             workIndexOpen,
             walkIn,
+            hasSchedule: readiness && readiness.withSchedule.has(id),
+            access: {
+                has_account: Boolean(staff.user_id),
+                own: Boolean(staff.user_id) && staff.user_id === userId,
+                invited: waiting?.invited.has(id) ?? false,
+                link: waiting?.links.get(id) ?? null,
+            },
         },
     };
 }

@@ -114,6 +114,8 @@ export const bookingKy = {
     'booking.visit.quick.call': 'Чалуу',
     'booking.visit.quick.whatsapp': 'WhatsApp',
     'booking.visit.quick.label': 'Тейлөө жайы менен байланышуу',
+    'booking.visit.quick.client': 'Кардар менен байланышуу',
+    'booking.visit.teamList': 'Жазылуулар',
     'booking.visit.dayClosedHint': 'Салон визиттин убактысын тактоосу керек. Күтпөө үчүн салонго чалыңыз же жазыңыз.',
     'booking.visit.track.label': 'Жазылуунун абалы',
     'booking.visit.track.pending': 'Күтүүдө',

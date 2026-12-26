@@ -19,7 +19,7 @@ const NOT_FOUND = 'Сотрудник не найден или доступ за
 export async function runDashboardStaffListHttp(): Promise<NextResponse> {
     const { supabase, bizId, userId, business } = await getBizContextForManagers();
     const [result, access] = await Promise.all([
-        loadDashboardStaffList({ supabase, bizId, userId }),
+        loadDashboardStaffList({ supabase, bizId, userId, tz: business?.tz }),
         readPlanAccess(getServiceClient(), bizId),
     ]);
     if (!result.ok) return createErrorResponse('internal', LOAD_FAILED, undefined, 500);
@@ -34,8 +34,8 @@ export async function runDashboardStaffListHttp(): Promise<NextResponse> {
 /** GET /api/dashboard/staff/[id]: what /dashboard/staff/[id] shows, for the mobile app. */
 export async function runDashboardStaffDetailHttp(context: unknown): Promise<NextResponse> {
     const staffId = await getRouteParamUuid(context, 'id');
-    const { supabase, bizId, userId } = await getBizContextForManagers();
-    const result = await loadDashboardStaffDetail({ supabase, bizId, userId }, staffId);
+    const { supabase, bizId, userId, business } = await getBizContextForManagers();
+    const result = await loadDashboardStaffDetail({ supabase, bizId, userId, tz: business?.tz }, staffId);
     if (!result.ok) {
         return result.reason === 'not_found'
             ? createErrorResponse('not_found', NOT_FOUND, undefined, 404)

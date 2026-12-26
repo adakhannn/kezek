@@ -53,11 +53,15 @@ export default async function BusinessSettingsPage() {
 
     // Read apart; null when it failed: the form then says so and offers a retry, never a wrong «Выключена».
     const walkInQueue = await readWalkInQueueSettings(admin, bizId);
-    const { data, error } = await admin
-        .from('businesses')
-        .select('contact_phone,contact_whatsapp,contact_email,website_url,tz,description,logo_url,cover_url,shift_open_radius_m,audience,ranking_opt_out,review_requests_enabled')
-        .eq('id', bizId)
-        .maybeSingle();
+    const [{ data, error }, me] = await Promise.all([
+        admin
+            .from('businesses')
+            .select('contact_phone,contact_whatsapp,contact_email,website_url,tz,description,logo_url,cover_url,shift_open_radius_m,audience,ranking_opt_out,review_requests_enabled')
+            .eq('id', bizId)
+            .maybeSingle(),
+        // Offered to the owner while the business has no phone: clients see it only after a press and a save.
+        owner ? admin.from('profiles').select('phone').eq('id', userId).maybeSingle().then((profile) => profile.data) : null,
+    ]);
 
     // FE-08: a blank form after a failed read would erase the real contacts on save.
     if (error) {
@@ -86,6 +90,7 @@ export default async function BusinessSettingsPage() {
                     contact_email: data?.contact_email ?? '',
                     website_url: data?.website_url ?? '',
                 }}
+                ownPhone={me?.phone ?? null}
             />
             <BusinessAudienceSettingsForm bizId={bizId} initial={toBusinessAudience(data?.audience)} />
             <RankingOptOutSettingsForm bizId={bizId} initial={data?.ranking_opt_out === true} />

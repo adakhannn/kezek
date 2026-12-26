@@ -58,7 +58,12 @@ export default function NewByName({ branches, onCreated }: { branches: CardBranc
                 setError(json?.message || t('staff.new.errors.createFailed', 'Не удалось создать сотрудника'));
                 return;
             }
-            onCreated({ id: json.data.id, title: t('staff.new.byName.created', 'Мастер «{name}» добавлен.').replace('{name}', () => fullName), setup: json.data });
+            onCreated({
+                id: json.data.id,
+                title: t('staff.new.byName.created', 'Мастер «{name}» добавлен.').replace('{name}', () => fullName),
+                setup: json.data,
+                master: { name: fullName, phone: phone.trim() || null },
+            });
             pagesChanged();
         } catch {
             setError(t('staff.new.errors.createFailed', 'Не удалось создать сотрудника'));

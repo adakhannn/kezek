@@ -84,12 +84,16 @@ test('the wish: «Ваше пожелание» for the client, «Пожелан
 test('the team reads who comes, with the phone; the client and the guest have no such row', () => {
     const clientCard = { bizId: 'biz-1', clientId: null, clientPhone: '+996555000001', clientName: 'Айда' };
     const team = renderDetails({ viewer: 'staff', clientCard });
-    expect(screen.getByTestId('booking-details-client').textContent).toBe('КлиентАйда+996555000001');
-    expect(screen.getByRole('link', { name: '+996555000001' }).getAttribute('href')).toBe('tel:+996555000001');
+    expect(screen.getByTestId('booking-details-client').textContent).toBe('КлиентАйда+996 555 000 001');
+    expect(screen.getByRole('link', { name: '+996 555 000 001' }).getAttribute('href')).toBe('tel:+996555000001');
+    // One tap reaches the client, not the salon itself.
+    const quick = within(screen.getByRole('navigation', { name: 'Связаться с клиентом' }));
+    expect(quick.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['tel:+996555000001', 'https://wa.me/996555000001']);
     expect(screen.getByRole('button', { name: 'Открыть карточку клиента: Айда' })).toBeTruthy();
     team.unmount();
     const unnamed = renderDetails({ viewer: 'staff', clientCard: { ...clientCard, clientName: ' ', clientPhone: null } });
     expect(screen.queryByTestId('booking-details-client')).toBeNull();
+    expect(screen.queryByTestId('booking-quick-actions')).toBeNull();
     unnamed.unmount();
     renderDetails({ viewer: 'client', clientCard });
     expect(screen.queryByTestId('booking-details-client')).toBeNull();
@@ -352,6 +356,12 @@ describe('booking details page (client design §4.5)', () => {
         expect(screen.getByTestId('booking-details-hint').textContent).toBe(ru['booking.visit.staffView']);
         expect(screen.queryByTestId('booking-manage')).toBeNull();
         expect(screen.getByRole('link', { name: ru['booking.goHome'] }).getAttribute('href')).toBe('/');
+    });
+
+    test('the team goes back to its list of bookings, from the top of the page', () => {
+        renderDetails({ viewer: 'staff', teamList: '/dashboard/bookings' });
+        expect(screen.getByRole('link', { name: 'Записи' }).getAttribute('href')).toBe('/dashboard/bookings');
+        expect(screen.queryByRole('link', { name: ru['booking.goHome'] })).toBeNull();
     });
 
     test('a guest with an upcoming booking is told to contact the salon', () => {

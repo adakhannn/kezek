@@ -13,6 +13,16 @@ jest.mock('@/lib/supabaseHelpers', () => ({
     }),
 }));
 jest.mock('@/app/booking/[id]/BookingLayoutClient', () => ({ __esModule: true, default: () => null }));
+jest.mock('@/lib/log', () => ({ logError: jest.fn(), logWarn: jest.fn(), logDebug: jest.fn() }));
+const ownCards = jest.fn();
+jest.mock('@/lib/supabaseService', () => ({
+    getServiceClient: () => ({
+        rpc: async () => ({ data: null, error: { message: 'BOOKING_FORBIDDEN' } }),
+        from: () => ({ select: () => ({ eq: () => ({ eq: () => ({ limit: ownCards }) }) }) }),
+    }),
+}));
+const isBusinessOwner = jest.fn();
+jest.mock('@/lib/staffApplicationApprovalService', () => ({ isBusinessOwner: (...args: unknown[]) => isBusinessOwner(...args) }));
 
 const row = {
     id: 'b-1',
@@ -39,6 +49,8 @@ async function pageProps(): Promise<ComponentProps<typeof BookingLayoutClient>> 
 }
 
 beforeEach(() => {
+    isBusinessOwner.mockResolvedValue(false);
+    ownCards.mockResolvedValue({ data: [], error: null });
     maybeSingle.mockResolvedValue({ data: row, error: null });
 });
 
@@ -71,4 +83,16 @@ test('anyone else who reads it through RLS (a master, a manager) gets the staff 
     const props = await pageProps();
     expect(props.viewer).toBe('staff');
     expect(props.review).toBeNull();
+    expect(props.teamList).toBeNull();
+});
+
+test('the owner goes back to the bookings of the business, a master to their own', async () => {
+    getUser.mockResolvedValue({ data: { user: { id: 'staff-user' } } });
+    ownCards.mockResolvedValue({ data: [{ id: 'staff-1' }], error: null });
+    await expect(pageProps()).resolves.toMatchObject({ teamList: '/staff/bookings' });
+    isBusinessOwner.mockResolvedValue(true);
+    await expect(pageProps()).resolves.toMatchObject({ teamList: '/dashboard/bookings' });
+    // The card is shown without the way back when it could not be found.
+    isBusinessOwner.mockRejectedValue(new Error('boom'));
+    await expect(pageProps()).resolves.toMatchObject({ viewer: 'staff', teamList: null });
 });

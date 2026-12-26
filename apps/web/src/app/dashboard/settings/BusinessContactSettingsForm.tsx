@@ -1,5 +1,6 @@
 'use client';
 
+import { isPhoneIncomplete, readablePhone } from '@shared-client/phoneInput';
 import { useState } from 'react';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
@@ -15,9 +16,11 @@ import { bizHeaders } from '@/lib/requestedBusinessHeader';
 type Props = {
     bizId: string;
     initial: Required<PublicContactFields>;
+    /** The phone of the owner's own profile, offered while the business has none. */
+    ownPhone?: string | null;
 };
 
-export function BusinessContactSettingsForm({ bizId, initial }: Props) {
+export function BusinessContactSettingsForm({ bizId, initial, ownPhone = null }: Props) {
     const { t } = useLanguage();
     const [form, setForm] = useState(initial);
     const [saving, setSaving] = useState(false);
@@ -58,10 +61,13 @@ export function BusinessContactSettingsForm({ bizId, initial }: Props) {
         }
     }
 
+    /** One press instead of typing a number Kezek knows already. */
+    const fill = (field: 'contact_phone' | 'contact_whatsapp', phone: string, label: string) => (
+        <Button type="button" variant="outline" size="sm" onClick={() => setForm((current) => ({ ...current, [field]: phone }))}>{label}</Button>
+    );
+
     return (
         <form id="contacts" onSubmit={onSubmit} className="scroll-mt-20 space-y-5">
-            {message ? <AlertBanner variant={message.variant} message={message.text} /> : null}
-
             <Card variant="elevated" padding="lg">
                 <div className="mb-5">
                     <h2 className="type-section-title text-[var(--text-primary)]">{t('business.contactSettings.heading')}</h2>
@@ -70,21 +76,31 @@ export function BusinessContactSettingsForm({ bizId, initial }: Props) {
                     </p>
                 </div>
                 <div className="grid gap-4 md:grid-cols-2">
-                    <PhoneField
-                        label={t('business.contactSettings.phone')}
-                        autoComplete="off"
-                        value={form.contact_phone ?? ''}
-                        onChange={(phone) => setForm((current) => ({ ...current, contact_phone: phone }))}
-                        helperText={t('business.contactSettings.phoneHint')}
-                    />
-                    <PhoneField
-                        label={t('business.contactSettings.whatsapp')}
-                        foreignHint={false}
-                        autoComplete="off"
-                        value={form.contact_whatsapp ?? ''}
-                        onChange={(phone) => setForm((current) => ({ ...current, contact_whatsapp: phone }))}
-                        helperText={t('business.contactSettings.whatsappHint')}
-                    />
+                    <div className="space-y-2">
+                        <PhoneField
+                            label={t('business.contactSettings.phone')}
+                            autoComplete="off"
+                            value={form.contact_phone ?? ''}
+                            onChange={(phone) => setForm((current) => ({ ...current, contact_phone: phone }))}
+                            helperText={t('business.contactSettings.phoneHint')}
+                        />
+                        {ownPhone && !form.contact_phone
+                            ? fill('contact_phone', ownPhone, t('business.contactSettings.useMine').replace('{phone}', () => readablePhone(ownPhone).replaceAll(' ', '\u00a0')))
+                            : null}
+                    </div>
+                    <div className="space-y-2">
+                        <PhoneField
+                            label={t('business.contactSettings.whatsapp')}
+                            foreignHint={false}
+                            autoComplete="off"
+                            value={form.contact_whatsapp ?? ''}
+                            onChange={(phone) => setForm((current) => ({ ...current, contact_whatsapp: phone }))}
+                            helperText={t('business.contactSettings.whatsappHint')}
+                        />
+                        {form.contact_phone && !form.contact_whatsapp && !isPhoneIncomplete(form.contact_phone)
+                            ? fill('contact_whatsapp', form.contact_phone, t('business.contactSettings.sameNumber'))
+                            : null}
+                    </div>
                     <Input
                         label={t('business.contactSettings.email')}
                         value={form.contact_email ?? ''}
@@ -103,6 +119,8 @@ export function BusinessContactSettingsForm({ bizId, initial }: Props) {
                 </div>
             </Card>
 
+            {/* Next to the button: on a phone the top of the form is out of sight by now. */}
+            {message ? <AlertBanner variant={message.variant} message={message.text} /> : null}
             <div className="flex justify-end">
                 <Button type="submit" isLoading={saving} disabled={saving}>
                     {t('business.contactSettings.save')}

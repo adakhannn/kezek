@@ -30,6 +30,17 @@ test.each([
     expect(screen.getByLabelText('Сайт')).toBeTruthy();
 });
 
+test('the owner’s own number is one press away, and the same one for WhatsApp; nothing is public before the save', () => {
+    global.fetch = jest.fn();
+    render(<BusinessContactSettingsForm bizId="biz-1" initial={{ ...initial, contact_phone: '' }} ownPhone="+996555123456" />);
+    expect(screen.queryByRole('button', { name: 'Тот же номер' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /^Указать мой номер: \+996\s555\s123\s456$/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Тот же номер' }));
+    expect(screen.queryByRole('button', { name: /номер/ })).toBeNull();
+    expect(screen.getAllByDisplayValue(/555 123 456/)).toHaveLength(2);
+    expect(global.fetch).not.toHaveBeenCalled();
+});
+
 it('allows correction after an error and displays the saved server values', async () => {
     global.fetch = jest.fn().mockResolvedValueOnce({ok:false,json:async()=>({ok:false,error:'validation',message:'HTTPS required'})})
         .mockResolvedValueOnce({ok:true,json:async()=>({ok:true,data:initial})});

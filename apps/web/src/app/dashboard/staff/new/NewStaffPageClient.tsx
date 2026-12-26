@@ -14,10 +14,13 @@ import type { CardBranch } from '@/lib/newCardSetup';
 /** The same three ways as the app's ManageStaffNewScreen: yourself, by name, by Kezek account. */
 export default function NewStaffPageClient({
     branches,
+    bizName = null,
     canAddSelfAsStaff = false,
     linkStaff = null,
 }: {
     branches: CardBranch[];
+    /** For the text that goes with an invitation. */
+    bizName?: string | null;
     canAddSelfAsStaff?: boolean;
     linkStaff?: { id: string; name: string } | null;
 }) {
@@ -25,7 +28,7 @@ export default function NewStaffPageClient({
     const [card, setCard] = useState<NewCard | null>(null);
 
     function content() {
-        if (card) return <NewCardResult card={card} more={linkStaff ? null : () => setCard(null)} />;
+        if (card) return <NewCardResult card={card} bizName={bizName} more={linkStaff ? null : () => setCard(null)} />;
         if (linkStaff) return <NewFromUser branches={branches} linkStaff={linkStaff} onCreated={setCard} />;
         if (branches.length === 0) return <AddBranchFirst />;
         return (

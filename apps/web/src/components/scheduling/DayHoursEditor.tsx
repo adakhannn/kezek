@@ -4,8 +4,8 @@ import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import type { ScheduleDay, TimeRange } from '@/lib/scheduling/model';
 
 export const timeInputClass =
-    'min-h-[44px] w-[6.5rem] rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-card)] ' +
-    'px-3 text-[16px] text-[var(--text-primary)] focus:border-[var(--focus-ring)] focus:outline-none sm:w-[7.25rem] sm:text-sm disabled:opacity-50';
+    'min-h-[44px] w-[6.75rem] rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-card)] ' +
+    'px-2 text-[16px] text-[var(--text-primary)] focus:border-[var(--focus-ring)] focus:outline-none sm:w-[7.25rem] sm:px-3 sm:text-sm disabled:opacity-50';
 const linkButtonClass =
     'inline-flex min-h-[44px] items-center text-sm font-medium text-[var(--accent-primary)] hover:underline disabled:opacity-50';
 const removeButtonClass =

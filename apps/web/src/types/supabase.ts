@@ -6760,6 +6760,91 @@ export type Database = {
                     }
                 ];
             };
+            "staff_invitation_links": {
+                Row: {
+                    "accepted_at": string | null;
+                    "accepted_by": string | null;
+                    "biz_id": string;
+                    "created_at": string;
+                    "created_by": string | null;
+                    "expires_at": string;
+                    "id": string;
+                    "staff_id": string;
+                    "status": string;
+                    "token_hash": string;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "accepted_at"?: string | null;
+                    "accepted_by"?: string | null;
+                    "biz_id": string;
+                    "created_at"?: string;
+                    "created_by"?: string | null;
+                    "expires_at"?: string;
+                    "id"?: string;
+                    "staff_id": string;
+                    "status"?: string;
+                    "token_hash": string;
+                };
+                Update: {
+                    "accepted_at"?: string | null;
+                    "accepted_by"?: string | null;
+                    "biz_id"?: string;
+                    "created_at"?: string;
+                    "created_by"?: string | null;
+                    "expires_at"?: string;
+                    "id"?: string;
+                    "staff_id"?: string;
+                    "status"?: string;
+                    "token_hash"?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "staff_invitation_links_accepted_by_fkey";
+                        columns: [
+                            "accepted_by"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "auth_users_view";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "staff_invitation_links_biz_id_fkey";
+                        columns: [
+                            "biz_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "businesses";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "staff_invitation_links_created_by_fkey";
+                        columns: [
+                            "created_by"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "auth_users_view";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "staff_invitation_links_staff_id_fkey";
+                        columns: [
+                            "staff_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "staff";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    }
+                ];
+            };
             "staff_invitations": {
                 Row: {
                     "biz_id": string;
@@ -10124,6 +10209,13 @@ export type Database = {
                 };
                 Returns: Json;
             };
+            "accept_staff_invitation_link": {
+                Args: {
+                    "p_actor": string;
+                    "p_token_hash": string;
+                };
+                Returns: Json;
+            };
             "addauth": {
                 Args: {
                     "": string;
@@ -10810,6 +10902,14 @@ export type Database = {
                 };
                 Returns: Json;
             };
+            "cancel_staff_invitation_link": {
+                Args: {
+                    "p_actor": string;
+                    "p_biz": string;
+                    "p_staff": string;
+                };
+                Returns: boolean;
+            };
             "cancel_staff_time_off_request": {
                 Args: {
                     "p_actor": string;
@@ -11481,6 +11581,15 @@ export type Database = {
                     "p_reason": string;
                     "p_staff": string;
                     "p_to": string;
+                };
+                Returns: Json;
+            };
+            "create_staff_invitation_link": {
+                Args: {
+                    "p_actor": string;
+                    "p_biz": string;
+                    "p_staff": string;
+                    "p_token_hash": string;
                 };
                 Returns: Json;
             };
@@ -14914,6 +15023,13 @@ export type Database = {
             "staff_day_ahead": {
                 Args: {
                     "p_staff": string;
+                };
+                Returns: Json;
+            };
+            "staff_invitation_link": {
+                Args: {
+                    "p_actor": string;
+                    "p_token_hash": string;
                 };
                 Returns: Json;
             };

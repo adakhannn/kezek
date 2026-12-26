@@ -114,6 +114,8 @@ export const bookingEn = {
     'booking.visit.quick.call': 'Call',
     'booking.visit.quick.whatsapp': 'WhatsApp',
     'booking.visit.quick.label': 'Contact the business',
+    'booking.visit.quick.client': 'Contact the client',
+    'booking.visit.teamList': 'Bookings',
     'booking.visit.dayClosedHint': 'The salon needs to confirm the time of your visit. To avoid waiting, call or message the salon.',
     'booking.visit.track.label': 'Booking status',
     'booking.visit.track.pending': 'Pending',

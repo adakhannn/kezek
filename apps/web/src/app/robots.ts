@@ -11,7 +11,7 @@ export default function robots(): MetadataRoute.Robots {
         rules: {
             userAgent: '*',
             allow: '/',
-            disallow: ['/admin', '/administrator', '/api', '/auth', '/cabinet', '/dashboard', '/staff', '/select-business', '/select-cabinet', '/reception', '/q', '/rr', '/weekly-digest'],
+            disallow: ['/admin', '/administrator', '/api', '/auth', '/cabinet', '/dashboard', '/invite', '/staff', '/select-business', '/select-cabinet', '/reception', '/q', '/rr', '/weekly-digest'],
         },
         sitemap: `${getPublicSiteOrigin()}/sitemap.xml`,
     };

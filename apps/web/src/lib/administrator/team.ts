@@ -1,11 +1,10 @@
-import { createHash, randomBytes } from 'node:crypto';
-
 import type { NextResponse } from 'next/server';
 import { z } from 'zod';
 
 import { serverAdministratorsRu } from '@/app/_components/i18n/dictionaries/serverAdministrators.ru';
 import { createErrorResponse, createSuccessResponse } from '@/lib/apiErrorHandler';
 import { getBizContextForManagers } from '@/lib/authBiz';
+import { hashInvitationToken, isInvitationToken, newInvitationToken } from '@/lib/invitationToken';
 import { checkRateLimit, RateLimitConfigs, rateLimitDeniedResponse } from '@/lib/rateLimit';
 import { resolveRequestAuthContext } from '@/lib/requestAuthContext';
 import { getRouteParamUuid } from '@/lib/routeParams';
@@ -62,10 +61,6 @@ function refusal(error: { message: string; code?: string }): NextResponse {
     throw error;
 }
 
-/** The token lives in the link only: the database stores its sha256. */
-export const hashInvitationToken = (token: string) => createHash('sha256').update(token).digest('hex');
-const TOKEN = /^[A-Za-z0-9_-]{43}$/;
-
 export async function readAdministrators(admin: DbClient, bizId: string, actorId: string): Promise<{ ok: true; view: AdministratorsView } | { ok: false; response: NextResponse }> {
     const { data, error } = await admin.rpc('business_administrators', { p_biz: bizId, p_actor: actorId });
     if (error) return { ok: false, response: refusal(error) };
@@ -90,14 +85,13 @@ export async function runAdministratorInviteHttp(req: Request): Promise<NextResp
     const { bizId, userId } = await getBizContextForManagers();
     const body = await validateRequest(req, inviteSchema);
     if (!body.success) return body.response;
-    const token = randomBytes(32).toString('base64url');
+    const token = newInvitationToken();
     const { data, error } = await getServiceClient().rpc('create_administrator_invitation', {
         p_biz: bizId, p_actor: userId, p_token_hash: hashInvitationToken(token), p_all_branches: body.data.all_branches,
         p_branch_ids: nullableArg(body.data.all_branches ? null : body.data.branch_ids), p_target: nullableArg(body.data.user_id),
     });
     if (error) return refusal(error);
     const row = data as unknown as { id: string; expires_at: string };
-    // After «#»: the token is not sent to the server with the address, so it stays out of access logs and referrers.
     return createSuccessResponse({ id: row.id, expires_at: row.expires_at, link: `${getPublicSiteOrigin()}/administrator/invite#${token}` });
 }
 
@@ -141,7 +135,7 @@ async function invitationCall(req: Request, scope: string) {
     if (!budget.success) return rateLimitDeniedResponse(budget);
     const body = await validateRequest(req, tokenSchema);
     if (!body.success) return body.response;
-    if (!TOKEN.test(body.data.token)) return refusal({ message: 'ADMINISTRATOR_LINK_INVALID' });
+    if (!isInvitationToken(body.data.token)) return refusal({ message: 'ADMINISTRATOR_LINK_INVALID' });
     return { p_token_hash: hashInvitationToken(body.data.token), p_actor: auth.user.id };
 }
 

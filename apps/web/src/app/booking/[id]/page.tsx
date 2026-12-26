@@ -12,6 +12,7 @@ import { receiptSalon } from '@/lib/bookingReceipt';
 import { visitContacts, type BranchContactFields, type PublicContactFields } from '@/lib/businessContacts';
 import { logError } from '@/lib/log';
 import { canWaitForDecision, readBookingDayClosed } from '@/lib/scheduling/bookingDayClosed';
+import { isBusinessOwner } from '@/lib/staffApplicationApprovalService';
 import { createSupabaseServerClient } from '@/lib/supabaseHelpers';
 import { getServiceClient } from '@/lib/supabaseService';
 
@@ -54,6 +55,15 @@ async function optional<T>(step: string, bookingId: string, read: () => Promise<
         logError('BookingPage', step, { bookingId, error });
         return null;
     }
+}
+
+/** The list of bookings the reader of the team came from: the owner's or the master's; null for anybody else (the platform). */
+async function bookingListOf(userId: string, bizId: string): Promise<string | null> {
+    const admin = getServiceClient();
+    if (await isBusinessOwner({ admin, userId, bizId })) return '/dashboard/bookings';
+    const { data, error } = await admin.from('staff').select('id').eq('biz_id', bizId).eq('user_id', userId).limit(1);
+    if (error) throw error;
+    return data?.length ? '/staff/bookings' : null;
 }
 
 export default async function BookingPage({
@@ -144,7 +154,7 @@ export default async function BookingPage({
     // RLS also lets the business's staff read the booking; only its client gets the client's actions.
     const { data: auth } = await supabase.auth.getUser();
     const viewer = auth?.user?.id && auth.user.id === data.client_id ? 'client' : 'staff';
-    const [cancellation, history, move, dayClosed] = await Promise.all([
+    const [cancellation, history, move, dayClosed, teamList] = await Promise.all([
         viewer === 'client' && data.status === 'cancelled'
             ? optional('Failed to load the cancellation', id, async () => publicCancellation(await readBookingCancellation(getServiceClient(), id)))
             : null,
@@ -157,6 +167,9 @@ export default async function BookingPage({
         // «Закрыть и решить позже»: the client is not told «Подтверждено» for a day the master or the branch does not work.
         viewer === 'client' && canWaitForDecision(data.status, data.start_at)
             ? optional('Failed to check the closed day', id, () => readBookingDayClosed(getServiceClient(), id))
+            : null,
+        viewer === 'staff' && auth?.user?.id && data.biz_id
+            ? optional('Failed to find the list of the reader', id, () => bookingListOf(auth.user!.id, String(data.biz_id)))
             : null,
     ]);
 
@@ -191,6 +204,7 @@ export default async function BookingPage({
                 history={history}
                 move={move}
                 dayClosed={dayClosed === true}
+                teamList={teamList}
             />
     );
 }

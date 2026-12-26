@@ -18,6 +18,7 @@ type SearchParams = Promise<{ staff?: string | string[] }>;
  */
 export default async function NewStaffPage({ searchParams }: { searchParams?: SearchParams }) {
     let branches: CardBranch[] = [];
+    let bizName: string | null = null;
     let errorMessage: string | null = null;
     let loadFailed = false;
     let canAddSelfAsStaff = false;
@@ -26,6 +27,7 @@ export default async function NewStaffPage({ searchParams }: { searchParams?: Se
     const linkId = typeof params.staff === 'string' ? params.staff : null;
     try {
         const { supabase, bizId, business, userId } = await getBizContextForManagers();
+        bizName = business?.name ?? null;
 
         // FE-08: a failed read is an error, not "no branches".
         const read = await readCardBranches(supabase, bizId);
@@ -52,5 +54,5 @@ export default async function NewStaffPage({ searchParams }: { searchParams?: Se
     }
     if (errorMessage !== null) return <main className="p-6 text-[var(--status-danger-text)]">{errorMessage}</main>;
     if (loadFailed) return <LoadFailedNotice page />;
-    return <NewStaffPageClient branches={branches} canAddSelfAsStaff={canAddSelfAsStaff} linkStaff={linkStaff} />;
+    return <NewStaffPageClient branches={branches} bizName={bizName} canAddSelfAsStaff={canAddSelfAsStaff} linkStaff={linkStaff} />;
 }

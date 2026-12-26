@@ -24,52 +24,38 @@ export default function DangerActions({ staffId, staffName }: { staffId: string;
             const res = await fetch(`/api/staff/${encodeURIComponent(staffId)}/dismiss`, { method: 'POST' });
             const json = await res.json().catch(() => ({}));
             if (!res.ok || !json.ok) {
-                setErr(json.message || json.error || `HTTP_${res.status}`);
+                // `error` is a code (conflict); the sentence for the person is `message`.
+                setErr(json.message || t('staff.danger.dismiss.failed'));
                 return;
             }
             r.push('/dashboard/staff?dismissed=1');
             pagesChanged();
-            setConfirming(false);
-        } catch (e: unknown) {
-            setErr(e instanceof Error ? e.message : String(e));
+        } catch {
+            setErr(t('staff.danger.dismiss.failed'));
         } finally {
+            setConfirming(false);
             setBusy(false);
         }
     }
 
     return (
-        <div className="space-y-4 rounded-xl border border-[var(--status-danger-border)] bg-gradient-to-r from-red-50 to-orange-50 p-6 shadow-lg dark:from-red-900/20 dark:to-orange-900/20">
-            <div className="flex items-center gap-3">
-                <svg className="h-6 w-6 flex-shrink-0 text-[var(--status-danger-text)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-                </svg>
-                <h3 className="text-lg font-bold text-[var(--status-danger-text)]">{t('staff.danger.title', 'Опасная зона')}</h3>
-            </div>
-
+        <section className="space-y-2 border-t border-[var(--border-subtle)] pt-5">
             {err ? <AlertBanner variant="danger" message={err} /> : null}
-
-            <div>
-                <Button variant="danger" disabled={busy} onClick={() => setConfirming(true)} isLoading={busy}>
-                    {busy
-                        ? t('staff.danger.dismiss.processing', 'Выполняем…')
-                        : t('staff.danger.dismiss.button', 'Уволить сотрудника')}
-                </Button>
-                <p className="mt-2 text-xs leading-relaxed text-[var(--status-danger-text)]">
-                    {t('staff.danger.dismiss.desc', 'Сотрудник будет скрыт, но все данные сохранятся. Можно восстановить позже.')}
-                </p>
-            </div>
-
+            <Button type="button" variant="outline" className="text-[var(--status-danger-text)]!" disabled={busy} onClick={() => setConfirming(true)}>
+                {t('staff.danger.dismiss.button')}
+            </Button>
+            <p className="type-caption text-[var(--text-secondary)]">{t('staff.danger.dismiss.desc')}</p>
             <ConfirmDialog
                 open={confirming}
                 onClose={() => setConfirming(false)}
                 onConfirm={dismiss}
-                title={t('staff.danger.dismiss.title', 'Уволить сотрудника?')}
-                message={t('staff.danger.dismiss.confirm', '{name} потеряет доступ к кабинету этого бизнеса.').replace('{name}', staffName)}
-                confirmLabel={t('staff.actions.dismiss', 'Уволить')}
+                title={t('staff.danger.dismiss.title')}
+                message={t('staff.danger.dismiss.confirm').replace('{name}', () => staffName)}
+                confirmLabel={t('staff.actions.dismiss')}
                 cancelLabel={t('common.cancel', 'Отмена')}
                 confirmVariant="danger"
                 isLoading={busy}
             />
-        </div>
+        </section>
     );
 }

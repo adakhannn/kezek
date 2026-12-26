@@ -4860,6 +4860,22 @@ end;
 $function$
 ;
 
+-- signature: private.staff_links_follow_card()
+CREATE OR REPLACE FUNCTION private.staff_links_follow_card()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+begin
+    if new.user_id is not null or not coalesce(new.is_active, false) or new.biz_id is distinct from old.biz_id then
+        update public.staff_invitation_links set status = 'cancelled' where staff_id = new.id and status = 'pending';
+    end if;
+    return null;
+end;
+$function$
+;
+
 -- signature: private.staff_payout_json(public.staff_payouts)
 CREATE OR REPLACE FUNCTION private.staff_payout_json(p public.staff_payouts)
  RETURNS jsonb
@@ -7183,6 +7199,42 @@ begin
         perform private.billing_event(p_biz, p_user, 'offer.accepted', jsonb_build_object('offer_version', v_current));
     end if;
     return jsonb_build_object('offer_version', v_row.offer_version, 'accepted_at', v_row.accepted_at);
+end;
+$function$
+;
+
+-- signature: public.accept_staff_invitation_link(text,uuid)
+CREATE OR REPLACE FUNCTION public.accept_staff_invitation_link(p_token_hash text, p_actor uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_staff uuid;
+    v_offer jsonb;
+begin
+    select l.staff_id into v_staff from public.staff_invitation_links l where l.token_hash = p_token_hash;
+    if not found then raise exception using errcode = 'P0002', message = 'STAFF_LINK_INVALID'; end if;
+    -- The order of accept_staff_invitation: the invitation of the card, then the card.
+    perform 1 from public.staff_invitations i where i.staff_id = v_staff and i.status = 'pending' for update;
+    perform 1 from public.staff s where s.id = v_staff for no key update;
+    -- Under the locks: every refusal is checked again, against what is committed now.
+    v_offer := public.staff_invitation_link(p_token_hash, p_actor);
+    if (v_offer ->> 'accepted')::boolean then return v_offer; end if;
+    -- Before the card: the trigger takes back only the links that still wait.
+    update public.staff_invitation_links set status = 'accepted', accepted_by = p_actor, accepted_at = now()
+        where token_hash = p_token_hash and status = 'pending';
+    if not found then raise exception using errcode = 'PT409', message = 'STAFF_LINK_USED'; end if;
+    begin
+        update public.staff set user_id = p_actor where id = v_staff;
+    exception when unique_violation then
+        -- Another card of this business became theirs at the same moment.
+        raise exception using errcode = 'PT409', message = 'STAFF_LINK_ALREADY_STAFF';
+    end;
+    -- An account found by the owner was invited to the same card: the card is taken.
+    update public.staff_invitations set status = 'cancelled', decided_at = now() where staff_id = v_staff and status = 'pending';
+    return v_offer || jsonb_build_object('accepted', true);
 end;
 $function$
 ;
@@ -12231,6 +12283,23 @@ end;
 $function$
 ;
 
+-- signature: public.cancel_staff_invitation_link(uuid,uuid,uuid)
+CREATE OR REPLACE FUNCTION public.cancel_staff_invitation_link(p_biz uuid, p_actor uuid, p_staff uuid)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+begin
+    if not coalesce(public.finance_can_manage_business(p_actor, p_biz), false) then
+        raise exception using errcode = '42501', message = 'STAFF_LINK_FORBIDDEN';
+    end if;
+    update public.staff_invitation_links set status = 'cancelled' where biz_id = p_biz and staff_id = p_staff and status = 'pending';
+    return found;
+end;
+$function$
+;
+
 -- signature: public.cancel_staff_time_off_request(uuid,uuid,uuid)
 CREATE OR REPLACE FUNCTION public.cancel_staff_time_off_request(p_actor uuid, p_biz uuid, p_request uuid)
  RETURNS jsonb
@@ -15633,6 +15702,33 @@ begin
     return jsonb_build_object('ok', true, 'id', v_row.id, 'date_from', v_row.date_from, 'date_to', v_row.date_to, 'reason', v_row.reason,
         'kind', v_row.kind, 'created_at', v_row.created_at, 'cancelled_at', v_row.cancelled_at, 'over_rule_days', v_over,
         'open_bookings', v_open);
+end;
+$function$
+;
+
+-- signature: public.create_staff_invitation_link(uuid,uuid,uuid,text)
+CREATE OR REPLACE FUNCTION public.create_staff_invitation_link(p_biz uuid, p_actor uuid, p_staff uuid, p_token_hash text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_card public.staff;
+    v_expires timestamptz;
+begin
+    if not coalesce(public.finance_can_manage_business(p_actor, p_biz), false) then
+        raise exception using errcode = '42501', message = 'STAFF_LINK_FORBIDDEN';
+    end if;
+    -- The card first, then its links: the order of every command here and of the trigger.
+    select * into v_card from public.staff s where s.id = p_staff and s.biz_id = p_biz for no key update;
+    if not found then raise exception using errcode = 'P0002', message = 'STAFF_LINK_CARD_NOT_FOUND'; end if;
+    if v_card.user_id is not null then raise exception using errcode = 'PT409', message = 'STAFF_LINK_CARD_LINKED'; end if;
+    if not coalesce(v_card.is_active, false) then raise exception using errcode = 'PT409', message = 'STAFF_LINK_CARD_CLOSED'; end if;
+    update public.staff_invitation_links set status = 'cancelled' where staff_id = p_staff and status = 'pending';
+    insert into public.staff_invitation_links(biz_id, staff_id, token_hash, created_by) values (p_biz, p_staff, p_token_hash, p_actor)
+        returning expires_at into v_expires;
+    return jsonb_build_object('expires_at', v_expires);
 end;
 $function$
 ;
@@ -25605,6 +25701,52 @@ begin
     end if;
 
     return new;
+end;
+$function$
+;
+
+-- signature: public.staff_invitation_link(text,uuid)
+CREATE OR REPLACE FUNCTION public.staff_invitation_link(p_token_hash text, p_actor uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_link public.staff_invitation_links;
+    v_card public.staff;
+    v_names jsonb;
+begin
+    if p_actor is null then raise exception using errcode = '42501', message = 'STAFF_LINK_FORBIDDEN'; end if;
+    select * into v_link from public.staff_invitation_links l where l.token_hash = p_token_hash;
+    if not found then raise exception using errcode = 'P0002', message = 'STAFF_LINK_INVALID'; end if;
+    select * into v_card from public.staff s where s.id = v_link.staff_id and s.biz_id = v_link.biz_id;
+    v_names := jsonb_build_object(
+        'business_name', (select z.name from public.businesses z where z.id = v_link.biz_id),
+        'branch_name', (select b.name from public.branches b where b.id = v_card.branch_id),
+        'staff_name', v_card.full_name);
+    if v_link.status = 'accepted' then
+        -- The person who used the link may open it again while the card is theirs and open; nobody else.
+        if v_link.accepted_by = p_actor and v_card.user_id = p_actor and v_card.is_active then
+            return v_names || jsonb_build_object('accepted', true);
+        end if;
+        raise exception using errcode = 'PT409', message = 'STAFF_LINK_USED';
+    end if;
+    -- The right of whoever made the link is read now, not on the day they made it.
+    if v_link.status <> 'pending' or v_card.id is null or v_card.user_id is not null or not coalesce(v_card.is_active, false)
+       or not coalesce(public.finance_can_manage_business(v_link.created_by, v_link.biz_id), false) then
+        raise exception using errcode = 'PT409', message = 'STAFF_LINK_CANCELLED';
+    end if;
+    if v_link.expires_at <= now() then raise exception using errcode = 'PT409', message = 'STAFF_LINK_EXPIRED'; end if;
+    if private.business_owner(p_actor, v_link.biz_id) then raise exception using errcode = 'PT409', message = 'STAFF_LINK_OWN_BUSINESS'; end if;
+    if exists (select 1 from public.staff s where s.biz_id = v_link.biz_id and s.user_id = p_actor) then
+        raise exception using errcode = 'PT409', message = 'STAFF_LINK_ALREADY_STAFF';
+    end if;
+    -- An account with a card is not deleted: the person would wait for a deletion that does not come.
+    if exists (select 1 from public.account_deletion_requests d where d.user_id = p_actor and d.status = 'pending') then
+        raise exception using errcode = 'PT409', message = 'STAFF_LINK_ACCOUNT_CLOSING';
+    end if;
+    return v_names || jsonb_build_object('accepted', false);
 end;
 $function$
 ;

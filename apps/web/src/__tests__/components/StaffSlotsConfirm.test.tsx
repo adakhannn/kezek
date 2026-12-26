@@ -13,8 +13,8 @@ const props = {
     bizId: 'biz-1',
     staffId: 'staff-1',
     staffName: 'Адахан',
-    services: [{ id: 'svc-1', name: 'Стрижка', duration_min: 60, branch_id: 'branch-1' }],
-    branches: [{ id: 'branch-1', name: 'Центр' }],
+    services: [{ id: 'svc-1', name: 'Стрижка', duration_min: 60, branch_id: 'branch-1' }, { id: 'svc-2', name: 'Укладка', duration_min: 30, branch_id: 'branch-1' }],
+    branches: [{ id: 'branch-1', name: 'Центр' }, { id: 'branch-2', name: 'Юг' }],
     defaultDate: '2999-01-10',
 };
 
@@ -62,6 +62,18 @@ describe('staff free slots (FE-12)', () => {
             clientId: null, clientName: null, clientPhone: null,
         }));
         await waitFor(() => expect(getFreeSlotsForServiceDay).toHaveBeenCalledTimes(2));
+    });
+
+    test('nothing chosen is not «no free time»; the only branch and the only service are chosen already', async () => {
+        const { unmount } = render(<Client {...props} />);
+        expect(screen.getByText('Сначала выберите филиал', { selector: 'p' })).toBeTruthy();
+        expect(screen.queryByText('Попробуйте другой день или другую услугу.')).toBeNull();
+        expect(getFreeSlotsForServiceDay).not.toHaveBeenCalled();
+        unmount();
+
+        render(<Client {...props} branches={props.branches.slice(0, 1)} services={props.services.slice(0, 1)} />);
+        expect(await screen.findByRole('button', { name: /10:00/ })).toBeTruthy();
+        expect(getFreeSlotsForServiceDay).toHaveBeenCalledWith(expect.objectContaining({ serviceId: 'svc-1' }));
     });
 
     test('"Вернуться" drops the selection', async () => {

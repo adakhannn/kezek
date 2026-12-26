@@ -2,7 +2,7 @@
 
 import { closedDayText, readClosedDay } from '@shared-client/branchClosures';
 import { clsx } from 'clsx';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { addDaysYmd, formatScheduleDay } from './scheduleDays';
 
@@ -77,20 +77,21 @@ export function SchedulePeriodNav({ snapshot, change, disabled = false }: {
  * The resolved schedule of the shown days, one row per day. With `onEdit` (the manager's page) a
  * row of today or later opens that day; without it (the employee) the list is read-only.
  */
-export function ScheduleDays({ snapshot, branches, homeBranchId, onEdit, emptyAction }: {
+export function ScheduleDays({ snapshot, branches, homeBranchId, onEdit, announceEmpty = true }: {
     snapshot: ScheduleSnapshot;
     branches: { id: string; name: string }[];
     homeBranchId?: string;
     onEdit?: (day: EffectiveDay) => void;
-    emptyAction?: ReactNode;
+    /** False where the page itself says above the list that there is no schedule. */
+    announceEmpty?: boolean;
 }) {
     const { t, locale } = useLanguage();
     const allEmpty = snapshot.days.length > 0 && snapshot.days.every(day => day.source === 'unconfigured');
     const tomorrow = addDaysYmd(snapshot.today, 1);
     const branchName = (id: string | null) => branches.find(b => b.id === id)?.name || t('scheduleForm.branchUnavailable', "Филиал недоступен");
     return <div className="space-y-3">
-        {allEmpty && (onEdit
-            ? <AlertBanner variant="info" title={t('scheduleForm.emptyOwnerTitle')} message={t('scheduleForm.emptyOwnerHint')} action={emptyAction} />
+        {allEmpty && announceEmpty && (onEdit
+            ? <AlertBanner variant="info" title={t('scheduleForm.emptyOwnerTitle')} message={t('scheduleForm.emptyOwnerHint')} />
             : <AlertBanner variant="info" title={t('scheduleForm.emptyTitle', "График не задан")} message={t('scheduleForm.emptyHint', "Руководитель назначит рабочие часы. До этого запись клиентов недоступна.")} />)}
         <Card padding="none" className="divide-y divide-[var(--border-subtle)] overflow-hidden">
             {snapshot.days.map(day => {

@@ -19,7 +19,7 @@ const bizId = '22222222-2222-4222-8222-222222222222';
 /** A PostgREST builder whose every filter returns itself and which resolves to `result`. */
 function builder(result: { data: unknown; error: unknown }) {
     const chain: Record<string, unknown> = {};
-    for (const method of ['select', 'eq', 'order', 'limit', 'returns', 'in']) chain[method] = jest.fn(() => chain);
+    for (const method of ['select', 'eq', 'order', 'limit', 'returns', 'in', 'gt']) chain[method] = jest.fn(() => chain);
     chain.maybeSingle = jest.fn(async () => result);
     chain.then = (resolve: (value: typeof result) => unknown) => Promise.resolve(result).then(resolve);
     return chain;
@@ -37,7 +37,10 @@ describe('GET /api/dashboard/staff (the app\'s /dashboard/staff)', () => {
     test('the staff of the current business, pending invitations and the business name', async () => {
         const supabase = client({ staff: { data: [{ id: staffId, full_name: 'A', is_active: true, branch_id: 'b', branches: { name: 'Центр' } }], error: null } });
         (getBizContextForManagers as jest.Mock).mockResolvedValue({ supabase, bizId, userId: 'u', business: { name: 'Low Fade', city: null } });
-        (createSupabaseAdminClient as jest.Mock).mockReturnValue(client({ staff_invitations: { data: [{ staff_id: staffId }, { staff_id: staffId }], error: null } }));
+        (createSupabaseAdminClient as jest.Mock).mockReturnValue(client({
+            staff_invitations: { data: [{ staff_id: staffId }, { staff_id: staffId }], error: null },
+            staff_invitation_links: { data: [{ staff_id: staffId, created_at: '2026-12-26', expires_at: '2027-01-02' }], error: null },
+        }));
 
         const data = await expectSuccessResponse(await getList(), 200);
 
@@ -48,6 +51,28 @@ describe('GET /api/dashboard/staff (the app\'s /dashboard/staff)', () => {
             business: { name: 'Low Fade', city: null },
         });
         expect(supabase.from).toHaveBeenCalledWith('staff');
+    });
+
+    test('who can be booked: a service on sale and a week with hours', async () => {
+        const [ready, bare] = [staffId, '33333333-3333-4333-8333-333333333333'];
+        const card = (id: string) => ({ id, full_name: 'A', is_active: true, branch_id: 'b', user_id: null, branches: null });
+        const supabase = client({ staff: { data: [card(ready), card(bare)], error: null } });
+        const week = (staff_id: string, days: unknown) => ({ staff_id, effective_from: '2026-01-01', revision: 1, days });
+        const tables = {
+            service_staff: { data: [{ staff_id: ready }], error: null },
+            staff_schedule_versions: { data: [week(ready, { 1: { intervals: [{ start: '09:00', end: '18:00' }], breaks: [] } }), week(bare, {})], error: null as unknown },
+        };
+        const admin = client(tables);
+        (createSupabaseAdminClient as jest.Mock).mockReturnValue(admin);
+        const load = () => loadDashboardStaffList({ supabase: supabase as never, bizId, userId: 'u', tz: 'Asia/Bishkek' });
+        await expect(load()).resolves.toMatchObject({ data: { rows: [{ id: ready, has_services: true, has_schedule: true }, { id: bare, has_services: false, has_schedule: false }] } });
+        // Only this business, and only services that are sold.
+        const links = admin.from.mock.results[admin.from.mock.calls.findIndex(([table]) => table === 'service_staff')].value as Record<string, jest.Mock>;
+        expect(links.eq.mock.calls).toEqual(expect.arrayContaining([['service.biz_id', bizId], ['service.active', true], ['is_active', true]]));
+
+        // One of the reads failed: nobody is called unready.
+        tables.staff_schedule_versions.error = { message: 'boom' };
+        await expect(load()).resolves.toMatchObject({ ok: true, data: { rows: [{ has_services: null, has_schedule: null }, { has_services: null, has_schedule: null }] } });
     });
 
     test('contacts closed to `authenticated` come from the service role, limited to this business', async () => {
@@ -125,6 +150,25 @@ describe('GET /api/dashboard/staff/[id] and /schedule-context', () => {
         }));
         const supabase = client({ branches: { data: [{ id: 'b1', name: 'Центр', is_active: true, city: 'osh' }], error: null } });
         await expect(loadDashboardStaffDetail({ supabase: supabase as never, bizId, userId: 'u' }, staffId)).resolves.toMatchObject({ ok: true, data: { walkIn } });
+    });
+
+    test.each([
+        ['no account: the link that waits', null, { has_account: false, own: false, invited: true, link: { created_at: '2026-12-26', expires_at: '2027-01-02' } }],
+        ['the card of a master', 'master', { has_account: true, own: false, invited: false, link: null }],
+        ['the own card of the owner', 'u', { has_account: true, own: true, invited: false, link: null }],
+    ])('«Вход в Kezek», %s', async (_title, user_id, access) => {
+        const { readStaffPrivateFields } = await import('@/lib/staffPrivateFields');
+        const { getServiceClient } = await import('@/lib/supabaseService');
+        (readStaffPrivateFields as jest.Mock).mockResolvedValue({ data: { id: staffId, biz_id: bizId, full_name: 'A', branch_id: 'b1', is_active: true, user_id }, error: null });
+        const admin = client({
+            staff_invitations: { data: [{ staff_id: staffId }], error: null },
+            staff_invitation_links: { data: [{ staff_id: staffId, created_at: '2026-12-26', expires_at: '2027-01-02' }], error: null },
+            service_staff: { data: [], error: null }, staff_schedule_versions: { data: [], error: null },
+        });
+        (getServiceClient as jest.Mock).mockReturnValue(admin);
+        const supabase = client({ branches: { data: [{ id: 'b1', name: 'Центр', is_active: true, city: 'osh' }], error: null } });
+        await expect(loadDashboardStaffDetail({ supabase: supabase as never, bizId, userId: 'u' }, staffId)).resolves.toMatchObject({ ok: true, data: { hasSchedule: false, access } });
+        expect(admin.from.mock.calls.some(([table]) => table === 'staff_invitation_links')).toBe(user_id === null);
     });
 
     // `explicitScheduling` and `legacy` stay in the answer: installed apps choose their editor by them.

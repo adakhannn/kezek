@@ -18,7 +18,7 @@ jest.mock('@/lib/supabaseService', () => ({
     getServiceClient: jest.fn(),
 }));
 
-// API-06: a manager cancels the pending invitation of a card of their business.
+// API-06: a manager takes back what invites to a card of their business: the invitation of an account and the link.
 describe('/api/staff/[id]/invitation/cancel', () => {
     const staffId = '11111111-1111-4111-8111-111111111111';
     const bizId = '22222222-2222-4222-8222-222222222222';
@@ -27,6 +27,13 @@ describe('/api/staff/[id]/invitation/cancel', () => {
         createMockRequest(`http://localhost/api/staff/${staffId}/invitation/cancel`, { method: 'POST' }),
         { params: Promise.resolve({ id: staffId }) },
     );
+
+    const mockAdmin = (result: Parameters<typeof createTableMock>[0], linkTakenBack: unknown = { data: false, error: null }) => {
+        const admin = createTableMock(result);
+        admin.rpc.mockResolvedValue(linkTakenBack);
+        (getServiceClient as jest.Mock).mockReturnValue(admin);
+        return admin;
+    };
 
     beforeEach(() => {
         jest.clearAllMocks();
@@ -54,12 +61,12 @@ describe('/api/staff/[id]/invitation/cancel', () => {
     });
 
     test('cancels the pending invitation of this card in this business', async () => {
-        const admin = createTableMock({ staff_invitations: { data: [{ id: 'inv-id' }] } });
-        (getServiceClient as jest.Mock).mockReturnValue(admin);
+        const admin = mockAdmin({ staff_invitations: { data: [{ id: 'inv-id' }] } });
 
         const data = await expectSuccessResponse(await cancel(), 200);
 
         expect(data).toMatchObject({ invitation_id: 'inv-id' });
+        expect(admin.rpc.mock.calls).toEqual([['cancel_staff_invitation_link', { p_biz: bizId, p_actor: 'manager-id', p_staff: staffId }]]);
         expectBusinessScoped(admin, 'staff_invitations', bizId);
         expect(admin.queries).toHaveLength(1);
         const [query] = admin.queries;
@@ -74,9 +81,13 @@ describe('/api/staff/[id]/invitation/cancel', () => {
         expect(admin.queries.map((recorded) => recorded.table)).not.toContain('staff');
     });
 
-    test('404 when the card has no pending invitation in this business', async () => {
-        const admin = createTableMock({ staff_invitations: { data: [] } });
-        (getServiceClient as jest.Mock).mockReturnValue(admin);
+    test('a card with a link only: the link is taken back', async () => {
+        mockAdmin({ staff_invitations: { data: [] } }, { data: true, error: null });
+        expect(await expectSuccessResponse(await cancel(), 200)).toMatchObject({ invitation_id: null });
+    });
+
+    test('404 when nothing invites to the card in this business', async () => {
+        const admin = mockAdmin({ staff_invitations: { data: [] } });
 
         const body = await expectErrorResponse(await cancel(), 404, 'not_found');
         expect(body.message).toBe('У этого сотрудника нет ожидающего приглашения');
@@ -84,9 +95,9 @@ describe('/api/staff/[id]/invitation/cancel', () => {
     });
 
     test('500 when the update fails', async () => {
-        const admin = createTableMock({ staff_invitations: { error: { message: 'timeout' } } });
-        (getServiceClient as jest.Mock).mockReturnValue(admin);
-
+        mockAdmin({ staff_invitations: { error: { message: 'timeout' } } });
+        await expectErrorResponse(await cancel(), 500, 'internal');
+        mockAdmin({ staff_invitations: { data: [{ id: 'inv-id' }] } }, { data: null, error: { message: 'timeout' } });
         await expectErrorResponse(await cancel(), 500, 'internal');
     });
 });

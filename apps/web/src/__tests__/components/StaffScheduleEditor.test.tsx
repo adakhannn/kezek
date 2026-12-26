@@ -248,8 +248,55 @@ describe('owner schedule page', () => {
         expect(within(dialog).queryByRole('button', { name: 'Закрыть и решить позже' })).toBeNull();
     });
 
+    describe('a master without a schedule', () => {
+        const unset = [day(TODAY), day('2026-12-06')];
+
+        test('the hours of the branch are offered and saved with one tap; two weeks of empty days fold', async () => {
+            const fetchMock = mockApi({ days: unset });
+            renderEditor();
+            const banner = (await screen.findByText('Часы филиала: Пн–Вс 09:00–20:00')).closest('[role="status"]') as HTMLElement;
+            expect(screen.getByText('Ближайшие дни').closest('details')?.open).toBe(false);
+            expect(screen.queryByText('График мастера не задан')).toBeNull();
+            expect(screen.queryByText('Есть несохранённые изменения')).toBeNull();
+            expect(posts(fetchMock)).toEqual([]);
+
+            fireEvent.click(within(banner).getByRole('button', { name: 'Сохранить график' }));
+            await screen.findByText('Обычный график сохранён.');
+            const hours = { intervals: [{ start: '09:00', end: '20:00' }], breaks: [] };
+            expect(posts(fetchMock)).toEqual([{ kind: 'week', from: TODAY, branchId: BRANCH, expectedRevision: 3,
+                days: { 1: hours, 2: hours, 3: hours, 4: hours, 5: hours, 6: hours, 7: hours } }]);
+        });
+
+        test('changed hours are the owner’s own: they can be saved or dropped', async () => {
+            const fetchMock = mockApi({ days: unset });
+            renderEditor();
+            await screen.findByText(/^Часы филиала: /);
+            fireEvent.click(screen.getByLabelText('Воскресенье: Рабочий день'));
+            expect(screen.queryByText(/^Часы филиала: /)).toBeNull();
+            expect(screen.getByText('Есть несохранённые изменения')).not.toBeNull();
+            fireEvent.click(screen.getByRole('button', { name: 'Сохранить график' }));
+            await screen.findByText('Обычный график сохранён.');
+            expect(posts(fetchMock)[0].days[7]).toEqual({ intervals: [], breaks: [] });
+        });
+
+        test('without the hours of the branch the week is ticked by hand', async () => {
+            mockApi({ days: unset, branchFails: true });
+            renderEditor();
+            await screen.findByText('График не задан: отметьте рабочие дни и укажите часы.');
+            expect((screen.getByLabelText('Понедельник: Рабочий день') as HTMLInputElement).checked).toBe(false);
+        });
+
+        test('a schedule planned for later is not talked over', async () => {
+            const planned = { from: '2027-02-01', branchId: BRANCH, days: { ...emptyDraftWeek, 1: { intervals: [{ start: '10:00', end: '19:00' }], breaks: [] } } };
+            mockApi({ days: unset, draft: { days: emptyDraftWeek, branchId: BRANCH, source: 'unconfigured', revision: 3, planned: [planned] } as never });
+            renderEditor();
+            await screen.findByTestId('planned-week-2027-02-01');
+            expect(screen.queryByText(/^Часы филиала: /)).toBeNull();
+        });
+    });
+
     test('regular week: tick Monday, copy it to the weekdays, confirm once', async () => {
-        const fetchMock = mockApi();
+        const fetchMock = mockApi({ draft: { days: emptyDraftWeek, branchId: BRANCH, source: 'week', revision: 3 } });
         renderEditor();
         fireEvent.click(await screen.findByLabelText('Понедельник: Рабочий день'));
         fireEvent.change(screen.getByLabelText('Понедельник: Начало'), { target: { value: '10:00' } });

@@ -7,6 +7,7 @@ const getUser=jest.fn();
 const mockHolds=jest.fn();
 const mockRedirect=jest.fn((url:string)=>{throw new Error(`redirect ${url}`);});
 jest.mock('@/lib/supabaseService',()=>({getServiceClient:()=>({})}));
+jest.mock('@/lib/staffApplicationApprovalService',()=>({isBusinessOwner:async()=>false}));
 jest.mock('@/lib/administrator/branchHeld',()=>({holdsBookingBranch:(...args:unknown[])=>mockHolds(...args)}));
 jest.mock('@supabase/ssr',()=>({createServerClient:()=>({
     from:()=>({select:()=>({eq:()=>({maybeSingle})})}),rpc,auth:{getUser:()=>getUser()},
