@@ -220,6 +220,8 @@ export function ProfileScreenSections({ data }: Props) {
                     <ListGroup inset>
                         <ListRow icon="shield-checkmark-outline" iconTone="neutral" title={t('cabinet.profile.account.privacy')} onPress={data.openPrivacy} />
                         <ListRow icon="document-text-outline" iconTone="neutral" title={t('cabinet.profile.account.terms')} onPress={data.openTerms} />
+                        {/* Asked for by the licence of the maps, in these words. */}
+                        <ListRow icon="map-outline" iconTone="neutral" title={t('cabinet.profile.account.mapTerms')} numberOfLines={2} onPress={data.openMapTerms} />
                     </ListGroup>
                     <AccountDeletionCard userId={data.user?.id} />
                 </Section>

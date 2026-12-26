@@ -44,6 +44,17 @@ test('ratings freshness is the recalculate-ratings run, not the newest metric ro
         lastSuccessAt: '2026-11-01T03:00:00Z', lastStartedAt: '2026-11-01T03:00:00Z', runningCount: 0 }] });
     expect(stale.ok && stale.data.healthCheck.checks.ratings).toMatchObject({ ok: false, daysSinceLastRun: 9 });
 });
+test('a database near the end of its plan is reported every day until there is room', async () => {
+    const run = [{ job: 'recalculate-ratings', status: 'healthy' as const, lastSuccessAt: '2026-11-10T03:00:00Z', lastStartedAt: '2026-11-10T03:00:00Z', runningCount: 0 }];
+    const room = { ok: true, sizeMb: 71, limitMb: 500, percent: 14, largest: [] };
+    const calm = dependencies();
+    const quiet = await runHealthCheckAlerts({ ...calm, cronStatuses: run, database: room });
+    expect(quiet.ok && quiet.data.healthCheck).toMatchObject({ ok: true, checks: { database: room } });
+    expect(calm.sendAlertEmail).not.toHaveBeenCalled();
+    const deps = dependencies();
+    await runHealthCheckAlerts({ ...deps, cronStatuses: run, database: { ...room, ok: false, sizeMb: 412, percent: 82 } });
+    expect(deps.sendAlertEmail).toHaveBeenCalledWith([expect.objectContaining({ type: 'warning', message: 'Database size: 412 of 500 MB (82%)' })]);
+});
 test('missed cron execution becomes an explicit alert', async () => {
     const deps = dependencies();
     const result = await runHealthCheckAlerts({ ...deps, cronStatuses: [{ job: 'close-shifts', status: 'overdue',

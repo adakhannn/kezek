@@ -32,14 +32,20 @@ type YandexApi = {
 
 type YMap = {
     geoObjects: { add: (o: unknown) => void; removeAll: () => void };
-    setCenter: (coords: [number, number], zoom?: number, opts?: { duration?: number }) => void;
+    setCenter: (coords: [number, number], zoom?: number, opts?: { duration?: number; useMapMargin?: boolean }) => void;
     container?: { fitToViewport: () => void };
+    margin?: { setDefaultMargin: (margin: [number, number, number, number]) => void };
     destroy: () => void;
 };
 
 const DEFAULT_CENTER: [number, number] = [40.5146, 72.803]; // Osh
 const DEFAULT_ZOOM = 12;
 const NEARBY_ZOOM = 14;
+/**
+ * The strip along the bottom edge with «В Карты», «Условия» and the logo of Yandex, and the gap above it (`bottom-10`).
+ * Their licence forbids covering it and lets them block the key (docs/OPERATIONS.md, «Нормы внешних сервисов»).
+ */
+const YANDEX_MARKS_HEIGHT = 40;
 
 type Props = {
     yandexMapsApiKey?: string | null;
@@ -55,6 +61,9 @@ export default function MapPageClient({ yandexMapsApiKey, initialAudience = null
     const ymapsMapRef = useRef<YMap | null>(null);
     const placemarksRef = useRef<unknown[]>([]);
     const listContainerRef = useRef<HTMLDivElement>(null);
+    const cardRef = useRef<HTMLElement>(null);
+    /** How near a press in the list wants the map; a press on a pin leaves it as it is. */
+    const wantedZoomRef = useRef<number | undefined>(undefined);
 
     const [branches, setBranches] = useState<BranchItem[]>([]);
     const [nearbyList, setNearbyList] = useState<BranchItem[] | null>(null);
@@ -198,14 +207,25 @@ export default function MapPageClient({ yandexMapsApiKey, initialAudience = null
 
     const handleBranchSelect = useCallback((branch: BranchItem) => {
         setSelectedId(branch.id);
+        wantedZoomRef.current = NEARBY_ZOOM;
         ymapsMapRef.current?.setCenter([branch.lat, branch.lon], NEARBY_ZOOM, { duration: 200 });
     }, []);
 
     useEffect(() => {
         if (mobileView !== 'map' || !mapReady) return;
-        const timeoutId = window.setTimeout(() => ymapsMapRef.current?.container?.fitToViewport(), 0);
+        const timeoutId = window.setTimeout(() => {
+            const map = ymapsMapRef.current;
+            map?.container?.fitToViewport();
+            const zoom = wantedZoomRef.current;
+            wantedZoomRef.current = undefined;
+            // Where the card takes most of the map (a phone), the chosen salon is moved to the part above the card.
+            const card = cardRef.current;
+            if (!map?.margin || !card || !selectedBranch || card.offsetWidth * 2 <= (mapRef.current?.offsetWidth ?? 0)) return;
+            map.margin.setDefaultMargin([0, 0, card.offsetHeight + YANDEX_MARKS_HEIGHT, 0]);
+            map.setCenter([selectedBranch.lat, selectedBranch.lon], zoom, { duration: 200, useMapMargin: true });
+        }, 0);
         return () => window.clearTimeout(timeoutId);
-    }, [mapReady, mobileView]);
+    }, [mapReady, mobileView, selectedBranch]);
 
     const handleFindNearest = useCallback(() => {
         setGeoError(null);
@@ -237,6 +257,7 @@ export default function MapPageClient({ yandexMapsApiKey, initialAudience = null
                     } else {
                         setGeoError(null);
                         if (data[0] && ymapsMapRef.current) {
+                            wantedZoomRef.current = NEARBY_ZOOM;
                             ymapsMapRef.current.setCenter([data[0].lat, data[0].lon], NEARBY_ZOOM, { duration: 300 });
                         }
                         listContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
@@ -413,10 +434,11 @@ export default function MapPageClient({ yandexMapsApiKey, initialAudience = null
                     {selectedBranch ? (
                         <MapBranchCard
                             key={selectedBranch.id}
+                            ref={cardRef}
                             branch={selectedBranch}
                             availability={availability.get(selectedBranch.id)}
                             // Above the «карта недоступна» veil too: «Записаться» must stay reachable without the map.
-                            className="kz-sheet-in absolute bottom-3 left-3 right-3 z-20 sm:left-4 sm:right-auto sm:w-[22rem]"
+                            className="kz-sheet-in absolute bottom-10 left-3 right-3 z-20 sm:left-4 sm:right-auto sm:w-[22rem]"
                         />
                     ) : null}
                 </div>

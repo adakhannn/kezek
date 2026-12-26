@@ -5,17 +5,49 @@ jest.mock('@/lib/cronExecutionHealth', () => ({
     readCronExecutionHealth: jest.fn(),
 }));
 jest.mock('@/lib/backgroundQueueHealth', () => ({ readBackgroundQueueHealth: jest.fn().mockResolvedValue([]) }));
+jest.mock('@/lib/databaseSizeHealth', () => ({
+    ...jest.requireActual('@/lib/databaseSizeHealth'),
+    readDatabaseSizeHealth: jest.fn(),
+}));
 import { runAdminHealthCheck } from '@/lib/adminHealthCheckService';
 import { readCronExecutionHealth } from '@/lib/cronExecutionHealth';
+import { readDatabaseSizeHealth } from '@/lib/databaseSizeHealth';
+
+const room = { ok: true, sizeMb: 71, limitMb: 500, percent: 14, largest: [] };
+/** Every source answers and nothing is wrong. */
+const quietTables = (table: string) => {
+    const result = { data: table.endsWith('day_metrics') ? { metric_date: new Date().toISOString() } : null, count: 0, error: null };
+    const query = { select: jest.fn(), eq: jest.fn(), lt: jest.fn(), order: jest.fn(), limit: jest.fn(),
+        maybeSingle: jest.fn(async () => result), then: (resolve: (value: typeof result) => unknown) => Promise.resolve(result).then(resolve) };
+    for (const method of [query.select, query.eq, query.lt, query.order, query.limit]) method.mockReturnValue(query);
+    return query;
+};
 
 describe('adminHealthCheckService', () => {
     const admin = {
         from: jest.fn(),
+        rpc: jest.fn(),
     };
 
     beforeEach(() => {
         jest.clearAllMocks();
         jest.mocked(readCronExecutionHealth).mockResolvedValue(freshRatingsRun as never);
+        jest.mocked(readDatabaseSizeHealth).mockResolvedValue(room);
+    });
+
+    test('a database that is running out of room is a problem of the whole system', async () => {
+        admin.from.mockImplementation(quietTables);
+        const calm = await runAdminHealthCheck({ admin });
+        expect(calm.ok && calm.data).toMatchObject({ ok: true, alerts: [], checks: { database: room } });
+
+        const full = { ...room, ok: false, sizeMb: 480, percent: 96 };
+        jest.mocked(readDatabaseSizeHealth).mockResolvedValue(full);
+        const crowded = await runAdminHealthCheck({ admin });
+        expect(crowded.ok && crowded.data).toMatchObject({ ok: false, checks: { database: full }, services: { core: { status: 'fail' } },
+            alerts: [{ type: 'error', message: 'Database size: 480 of 500 MB (96%)' }] });
+
+        jest.mocked(readDatabaseSizeHealth).mockRejectedValue(new Error('DATABASE_SIZE_UNAVAILABLE'));
+        expect(await runAdminHealthCheck({ admin })).toMatchObject({ ok: false, statusCode: 500 });
     });
 
     test('returns successful health payload for healthy system', async () => {

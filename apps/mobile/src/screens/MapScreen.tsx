@@ -30,7 +30,7 @@ import { useToast } from '../contexts/ToastContext';
 import { useNetworkStatus } from '../hooks/useNetworkStatus';
 import { useLanguage, type Translate } from '../i18n';
 import { apiRequest } from '../lib/api';
-import { mapPageMayLoad, yandexMapsLang, type LatLon } from '../lib/yandexMaps/shared';
+import { mapPageMayLoad, YANDEX_MARKS_HEIGHT, yandexMapsLang, type LatLon } from '../lib/yandexMaps/shared';
 import { useYandexMapsSetup } from '../lib/yandexMaps/useYandexMapsSetup';
 import type { RootStackParamList } from '../navigation/types';
 import { shortAddress } from '../utils/address';
@@ -363,6 +363,8 @@ export default function MapScreen() {
     const mapLoading = !mapBlocker && (keyLoading || listLoading || status === 'loading');
     const mapReady = !mapBlocker && !mapLoading;
     const cardOpen = !!selected && (view === 'list' || mapReady);
+    // The map ends where the card (or the phone's own buttons) begins: the marks of Yandex along its edge stay in sight.
+    const covered = cardOpen ? cardHeight : bottomInset;
 
     return (
         <View style={styles.container} testID="map-screen">
@@ -411,6 +413,7 @@ export default function MapScreen() {
                                 setSupportMultipleWindows={false}
                                 overScrollMode="never"
                                 bounces={false}
+                                containerStyle={{ marginBottom: covered }}
                                 style={styles.webView}
                                 testID="mobile-map-webview"
                             />
@@ -427,8 +430,9 @@ export default function MapScreen() {
 
                         {view === 'map' && mapReady && !emptySide ? (
                             <View
-                                style={[styles.locate, { bottom: (cardOpen ? cardHeight : bottomInset) + space.lg }]}
+                                style={[styles.locate, { bottom: covered + YANDEX_MARKS_HEIGHT + space.sm }]}
                                 pointerEvents="box-none"
+                                testID="map-locate-place"
                             >
                                 <FloatingIconButton
                                     icon="locate"
@@ -454,7 +458,7 @@ export default function MapScreen() {
                         entries={entries}
                         nearby={nearby}
                         busy={busy}
-                        bottomPadding={(cardOpen ? cardHeight : bottomInset) + space.lg}
+                        bottomPadding={covered + space.lg}
                         availability={availability}
                         onFindNearby={() => void findNearby('list')}
                         onOpen={openFromList}

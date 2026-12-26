@@ -12,6 +12,7 @@ import { TimeoutError } from '../../lib/fetchWithTimeout';
 import { supabase } from '../../lib/supabase';
 import { useSessionUser } from '../../hooks/useSessionUser';
 import { PROFILE_WEB_PATH, TELEGRAM_LINK_WEB_PATH, openWebAsCurrentUser, webPageUrl } from '../../lib/webLinks';
+import { YANDEX_MAPS_TERMS_URL } from '../../lib/yandexMaps/shared';
 import { fetchNotificationEmails, linkGoogleIdentity, unlinkLoginMethod } from './profileApi';
 import {
     deriveLoginConnections,
@@ -259,9 +260,9 @@ export function useProfileScreenData() {
         }
     };
 
-    const openWebPage = async (path: '/privacy' | '/terms') => {
+    const openDocument = async (url: string) => {
         try {
-            await Linking.openURL(webPageUrl(path));
+            await Linking.openURL(url);
         } catch {
             showToast(t('cabinet.profile.account.openError'), 'error');
         }
@@ -314,8 +315,9 @@ export function useProfileScreenData() {
         telegramUsername,
         isRefreshing: account.isRefetching || profileQuery.isRefetching,
         saveProfile,
-        openPrivacy: () => void openWebPage('/privacy'),
-        openTerms: () => void openWebPage('/terms'),
+        openPrivacy: () => void openDocument(webPageUrl('/privacy')),
+        openTerms: () => void openDocument(webPageUrl('/terms')),
+        openMapTerms: () => void openDocument(YANDEX_MAPS_TERMS_URL),
         isSaving: updateProfileMutation.isPending,
     };
 }

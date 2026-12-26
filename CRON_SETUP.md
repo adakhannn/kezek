@@ -23,7 +23,7 @@ select vault.create_secret('https://kezek.vercel.app', 'kezek_cron_origin', 'Ori
 -- при ротации: select vault.update_secret(id, '<новое значение>') from vault.secrets where name = 'kezek_cron_secret';
 ```
 
-При смене `CRON_SECRET` в Vercel нужен новый деплой и то же значение в Vault; при смене домена — новый `kezek_cron_origin`. Последние ответы видны в `net._http_response` (хранятся 6 часов), запуски — в `cron.job_run_details`.
+При смене `CRON_SECRET` в Vercel нужен новый деплой и то же значение в Vault; при смене домена — новый `kezek_cron_origin`. Последние ответы видны в `net._http_response` (хранятся 6 часов), запуски — в `cron.job_run_details` (хранятся неделю).
 
 | Задание | Путь после `/api/cron/` | Расписание UTC (Vercel / pg_cron) | Допустимый возраст последнего успеха |
 | --- | --- | --- | --- |
@@ -37,7 +37,7 @@ select vault.create_secret('https://kezek.vercel.app', 'kezek_cron_origin', 'Ori
 | WhatsApp inbox | `whatsapp-inbox` | `30 0 * * *` / `*/2 * * * *` | 30 минут, если worker включён |
 | Итоги недели ([WEEKLY_DIGEST](docs/digest/WEEKLY_DIGEST.md)) | `weekly-digest` | `15 2 * * *` / `5 * * * *` | 2 часа (без pg_cron — сутки: 08:15 Бишкека в понедельник и вторник; claim догоняет неделю до конца вторника) |
 
-Помимо HTTP-заданий pg_cron выполняет SQL-обслуживание без вызова приложения: `purge_expired_holds` (каждую минуту), `cleanup_expired_whatsapp_otp_codes_hourly` (`0 * * * *`, удаляет коды старше суток) и `kezek_cleanup_telegram_profile_links` (`17 3 * * *`, удаляет запросы привязки Telegram, истёкшие больше суток назад). С 18 ноября все они объявлены в миграциях (WhatsApp-задача до этого существовала только в проде, Telegram-очистка не запускалась вовсе — ENG-104).
+Помимо HTTP-заданий pg_cron выполняет SQL-обслуживание без вызова приложения: `purge_expired_holds` (каждую минуту), `cleanup_expired_whatsapp_otp_codes_hourly` (`0 * * * *`, удаляет коды старше суток) и `kezek_cleanup_telegram_profile_links` (`17 3 * * *`, удаляет запросы привязки Telegram, истёкшие больше суток назад). Ночью база убирает за собой сама: `kezek_job_log_cleanup` (`41 21 * * *`) удаляет запуски старше недели, `kezek_service_log_vacuum` (`46 21 * * *`) возвращает место в обоих журналах ([зачем](docs/OPERATIONS.md#нормы-внешних-сервисов)); его команда — один `VACUUM`, рядом с другими командами он не выполнится. С 18 ноября все они объявлены в миграциях (WhatsApp-задача до этого существовала только в проде, Telegram-очистка не запускалась вовсе — ENG-104).
 
 Asia/Bishkek — UTC+6. Расписание хостинга задано в UTC; границы финансового дня и агрегатов определяются часовым поясом бизнеса. Pro / Enterprise допускают минутное расписание, но вызовы расходуют ресурсы Functions. Vercel не повторяет неуспешный cron автоматически: восстановление должно переживать следующий плановый запуск. [Лимиты Vercel](https://vercel.com/docs/schedules/cron-jobs/usage-and-pricing), [поведение cron](https://vercel.com/docs/schedules/cron-jobs/manage-cron-jobs).
 

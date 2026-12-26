@@ -3,6 +3,7 @@
 import { publicReviewRating } from '@shared-client/reviewRating';
 import type { VisitLocale } from '@shared-client/visitFormat';
 import { clsx } from 'clsx';
+import type { Ref } from 'react';
 
 import { branchBookingHref } from './branchBookingHref';
 import type { MapBranchAvailability } from './mapAvailability';
@@ -181,7 +182,7 @@ export { SalonRowSkeleton as MapBranchRowSkeleton } from '@/app/_components/home
  * heart saves this branch (favorites CONTRACT §5A; hidden while the feature is off). The photo and the
  * name open the salon page too: people tap them first; «Записаться» stays the link for a keyboard.
  */
-export function MapBranchCard({ branch, availability, className }: { branch: MapBranch; availability: MapBranchAvailability | undefined; className?: string }) {
+export function MapBranchCard({ branch, availability, className, ref }: { branch: MapBranch; availability: MapBranchAvailability | undefined; className?: string; ref?: Ref<HTMLElement> }) {
     const { translate, nearest, none, promo, rating, distance } = useBranchTexts(branch, availability);
     const address = shortAddress(branch.address);
     const salonHref = branch.businessSlug ? branchBookingHref(branch.businessSlug, branch.id) : null;
@@ -212,6 +213,7 @@ export function MapBranchCard({ branch, availability, className }: { branch: Map
     const titleClass = 'grid min-w-0 flex-1 grid-cols-[48px_minmax(0,1fr)] items-center gap-3';
     return (
         <section
+            ref={ref}
             className={clsx('rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-3', className)}
             aria-label={branchLabel({ branch, ratingText: branchRatingText(branch, translate), distance, promo, nearest, none, t: translate })}
             data-testid="map-branch-card"

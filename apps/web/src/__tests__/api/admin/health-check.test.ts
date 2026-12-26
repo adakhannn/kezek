@@ -75,7 +75,7 @@ describe('/api/admin/health-check', () => {
     describe('Успешная проверка здоровья', () => {
         test('должен успешно вернуть результаты проверки здоровья', async () => {
             const today = new Date().toISOString();
-            mockAdmin.rpc.mockImplementation((name: string) => ({ abortSignal: async () => ({ data: name === 'read_cron_execution_health' ? cronJobs.map(job => ({ job: job.id, last_started_at: today, last_completed_at: today, last_success_at: today, last_failure_at: null, oldest_running_at: null, running_count: 0 })) : { pending:0,due:0,processing:0,failed:0,ambiguous:0,oldest_due_age_seconds:0 }, error:null }) }));
+            mockAdmin.rpc.mockImplementation((name: string) => ({ abortSignal: async () => ({ data: name === 'database_size_health' ? { bytes: 71 * 1024 * 1024, largest: [{ table: 'public.bookings', bytes: 1024 }] } : name === 'read_cron_execution_health' ? cronJobs.map(job => ({ job: job.id, last_started_at: today, last_completed_at: today, last_success_at: today, last_failure_at: null, oldest_running_at: null, running_count: 0 })) : { pending:0,due:0,processing:0,failed:0,ambiguous:0,oldest_due_age_seconds:0 }, error:null }) }));
 
             mockSupabase.auth.getUser.mockResolvedValue({
                 data: {

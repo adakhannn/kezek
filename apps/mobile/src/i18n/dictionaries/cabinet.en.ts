@@ -150,6 +150,7 @@ export const cabinetEn: Record<keyof typeof cabinetRu, string> = {
     'cabinet.profile.account.title': 'Account and documents',
     'cabinet.profile.account.privacy': 'Privacy policy',
     'cabinet.profile.account.terms': 'Terms of use',
+    'cabinet.profile.account.mapTerms': 'Yandex.Maps Terms of Use',
     'cabinet.profile.account.deleteConfirmTitle': 'Delete your account?',
     'cabinet.profile.account.openError': 'Could not open the page. Check your connection and try again.',
     'cabinet.profile.saved': 'Profile updated',

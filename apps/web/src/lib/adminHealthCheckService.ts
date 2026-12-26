@@ -3,6 +3,7 @@ import { formatInTimeZone } from 'date-fns-tz';
 
 import { readBackgroundQueueHealth, type BackgroundQueueHealth } from '@/lib/backgroundQueueHealth';
 import { ratingsRecalcFreshness, readCronExecutionHealth, type CronHealthStatus } from '@/lib/cronExecutionHealth';
+import { databaseSizeAlert, readDatabaseSizeHealth, type DatabaseSizeHealth } from '@/lib/databaseSizeHealth';
 import { logError } from '@/lib/log';
 import { TZ } from '@/lib/time';
 
@@ -31,6 +32,7 @@ type HealthCheckResult = {
     checks: {
         cronExecutions: { ok: boolean; jobs: CronHealthStatus[] };
         backgroundQueues: { ok: boolean; queues: BackgroundQueueHealth[] };
+        database: DatabaseSizeHealth;
         shifts: {
             ok: boolean;
             openShiftsOlderThan2Days: number;
@@ -98,9 +100,14 @@ export async function runAdminHealthCheck({ admin }: { admin: Pick<SupabaseClien
 
     let cronStatuses: CronHealthStatus[];
     let queueStatuses: BackgroundQueueHealth[];
-    try { [cronStatuses, queueStatuses] = await Promise.all([readCronExecutionHealth(admin, now), readBackgroundQueueHealth(admin)]); }
+    let database: DatabaseSizeHealth;
+    try {
+        [cronStatuses, queueStatuses, database] = await Promise.all([
+            readCronExecutionHealth(admin, now), readBackgroundQueueHealth(admin), readDatabaseSizeHealth(admin),
+        ]);
+    }
     catch (error) {
-        logError('HealthCheck', 'Error reading cron and queue health', error);
+        logError('HealthCheck', 'Error reading cron, queue and database health', error);
         return { ok: false, statusCode: 500, errorType: 'internal', message: 'Cron health data is unavailable' };
     }
 
@@ -172,7 +179,9 @@ export async function runAdminHealthCheck({ admin }: { admin: Pick<SupabaseClien
         message: `Cron ${job.job}: ${job.status}`, details: { ...job } });
     const unhealthyQueues = queueStatuses.filter(queue => queue.status === 'failed' || queue.status === 'backlog');
     for (const queue of unhealthyQueues) alerts.push({ type: 'error', message: `Queue ${queue.job}: ${queue.status}`, details: { ...queue } });
-    const coreOk = shiftsOk && ratingsOk && promotionsOk && unhealthyCron.length === 0 && unhealthyQueues.length === 0;
+    const sizeAlert = databaseSizeAlert(database);
+    if (sizeAlert) alerts.push(sizeAlert);
+    const coreOk = shiftsOk && ratingsOk && promotionsOk && database.ok && unhealthyCron.length === 0 && unhealthyQueues.length === 0;
 
     return {
         ok: true,
@@ -212,6 +221,7 @@ export async function runAdminHealthCheck({ admin }: { admin: Pick<SupabaseClien
             checks: {
                 cronExecutions: { ok: unhealthyCron.length === 0, jobs: cronStatuses },
                 backgroundQueues: { ok: unhealthyQueues.length === 0, queues: queueStatuses },
+                database,
                 shifts: {
                     ok: shiftsOk,
                     openShiftsOlderThan2Days: openShiftsCount,

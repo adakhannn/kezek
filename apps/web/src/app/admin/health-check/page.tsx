@@ -81,7 +81,7 @@ export default async function HealthCheckPage() {
                 </section>
             )}
 
-            <section className="grid gap-4 md:grid-cols-3">
+            <section className="grid gap-4 md:grid-cols-2">
                 <div
                     className={`rounded-xl border p-4 shadow-sm ${
                         data.checks.shifts.ok
@@ -182,6 +182,43 @@ export default async function HealthCheckPage() {
                             {data.checks.promotions.ok ? t('common.ok', 'ОК') : t('common.warning', 'Предупреждение')}
                         </span>
                     </div>
+                </div>
+
+                <div
+                    className={`rounded-xl border p-4 shadow-sm ${
+                        data.checks.database.ok
+                            ? 'border-emerald-200 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950/30'
+                            : 'border-amber-200 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/30'
+                    }`}
+                >
+                    <div className="flex items-center justify-between gap-2">
+                        <div>
+                            <p className="text-xs font-medium uppercase tracking-wide text-gray-600 dark:text-gray-300">
+                                {t('admin.healthCheck.checks.database.title', 'База данных')}
+                            </p>
+                            <p className="mt-1 text-sm text-gray-800 dark:text-gray-100">
+                                {t('admin.healthCheck.checks.database.used', 'Занято {used} МБ из {limit} МБ ({percent} %)')
+                                    .replace('{used}', String(data.checks.database.sizeMb))
+                                    .replace('{limit}', String(data.checks.database.limitMb))
+                                    .replace('{percent}', String(data.checks.database.percent))}
+                            </p>
+                        </div>
+                        <span
+                            className={`inline-flex h-8 min-w-[2rem] items-center justify-center rounded-full px-2 text-xs font-semibold ${
+                                data.checks.database.ok
+                                    ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200'
+                                    : 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200'
+                            }`}
+                        >
+                            {data.checks.database.ok ? t('common.ok', 'ОК') : t('common.warning', 'Предупреждение')}
+                        </span>
+                    </div>
+                    <p className="mt-2 text-xs text-gray-600 dark:text-gray-400">
+                        {t('admin.healthCheck.checks.database.largest', 'Больше всего занимают')}:{' '}
+                        {data.checks.database.largest
+                            .map((row) => [row.table, t('admin.healthCheck.checks.database.mb', '{size} МБ').replace('{size}', String(row.sizeMb))].join(' '))
+                            .join(', ')}
+                    </p>
                 </div>
             </section>
 

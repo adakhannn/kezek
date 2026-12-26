@@ -26,6 +26,8 @@
 
 Источники условий: [API metrics cleanup](supabase/migrations_archive/20260215000000_create_api_metrics_table.sql), [finance logs cleanup](supabase/migrations_archive/20260214000000_create_finance_operation_logs.sql), [funnel/bookings cleanup](supabase/migrations_archive/20260222000000_data_retention_cleanup.sql), [актуальная profile activity проверка](supabase/migrations_archive/20260727010000_fix_profile_retention_activity.sql), [Telegram cleanup](supabase/migrations_archive/20260422011000_add_telegram_mobile_auth_attempts_cleanup.sql), [account deletion lifecycle](supabase/migrations_archive/20260706020000_account_deletion_lifecycle.sql).
 
+Служебные журналы расширений Postgres (запуски pg_cron, ответы pg_net) убирает сама база, без этого cron: [CRON_SETUP](CRON_SETUP.md). Данных клиентов в них нет.
+
 ## Границы текущей политики
 
 - История записи (`booking_events`) живёт столько же, сколько запись. Набранный текст причины стирается раньше, как только с записи снимают клиента: удаление аккаунта, удаление данных гостя, обезличивание выше. Автор события (`actor_id`) обнуляется при удалении его аккаунта; роль, код причины и время остаются. Запросы «Не смогу принять» (`booking_cancel_requests`) живут столько же; их текст стирается тогда же, а ещё при удалении аккаунта мастера, который его написал.

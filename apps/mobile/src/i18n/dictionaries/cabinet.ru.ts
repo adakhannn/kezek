@@ -154,6 +154,7 @@ export const cabinetRu = {
     'cabinet.profile.account.title': 'Аккаунт и документы',
     'cabinet.profile.account.privacy': 'Политика конфиденциальности',
     'cabinet.profile.account.terms': 'Условия использования',
+    'cabinet.profile.account.mapTerms': 'Условия использования сервиса Яндекс.Карты',
     'cabinet.profile.account.deleteConfirmTitle': 'Удалить аккаунт?',
     'cabinet.profile.account.openError': 'Не удалось открыть страницу. Проверьте интернет и попробуйте снова.',
     'cabinet.profile.saved': 'Профиль обновлен',

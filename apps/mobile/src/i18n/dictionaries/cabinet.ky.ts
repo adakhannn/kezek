@@ -150,6 +150,7 @@ export const cabinetKy: Record<keyof typeof cabinetRu, string> = {
     'cabinet.profile.account.title': 'Аккаунт жана документтер',
     'cabinet.profile.account.privacy': 'Купуялык саясаты',
     'cabinet.profile.account.terms': 'Колдонуу шарттары',
+    'cabinet.profile.account.mapTerms': 'Яндекс.Карталар кызматын колдонуу шарттары',
     'cabinet.profile.account.deleteConfirmTitle': 'Аккаунтту өчүрөсүзбү?',
     'cabinet.profile.account.openError': 'Баракты ачуу мүмкүн болгон жок. Интернетти текшерип, кайра аракет кылыңыз.',
     'cabinet.profile.saved': 'Профиль жаңыланды',

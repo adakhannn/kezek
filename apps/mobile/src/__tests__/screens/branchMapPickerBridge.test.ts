@@ -165,6 +165,7 @@ function fakeYmaps(geocode: (request: unknown, options: Record<string, unknown>)
     const mapHandlers: Record<string, Handler> = {};
     const placemarks: { coords: number[]; handlers: Record<string, () => void> }[] = [];
     const maps: { center: number[]; zoom: number }[] = [];
+    const page = { options: null as unknown, fits: 0 };
     const geoObject = (coords: number[], props: Record<string, unknown>) => ({
         geometry: { getCoordinates: () => coords },
         properties: { get: (key: string) => props[key] },
@@ -174,9 +175,11 @@ function fakeYmaps(geocode: (request: unknown, options: Record<string, unknown>)
     });
     const api = {
         ready: (ok: () => void) => ok(),
-        Map: function Map(this: Record<string, unknown>, _id: string, opts: { center: number[]; zoom: number }) {
+        Map: function Map(this: Record<string, unknown>, _id: string, opts: { center: number[]; zoom: number }, options: unknown) {
             const state = { center: opts.center, zoom: opts.zoom };
             maps.push(state);
+            page.options = options;
+            this.container = { fitToViewport: () => { page.fits += 1; } };
             this.events = { add: (type: string, cb: Handler) => { mapHandlers[type] = cb; } };
             this.geoObjects = { add: () => undefined };
             this.getZoom = () => state.zoom;
@@ -191,14 +194,16 @@ function fakeYmaps(geocode: (request: unknown, options: Record<string, unknown>)
         },
         geocode: (request: unknown, options: Record<string, unknown>) => geocode(request, options),
     };
-    return { api, mapHandlers, placemarks, maps, geoObject, collection };
+    return { api, mapHandlers, placemarks, maps, page, geoObject, collection };
 }
 
 function runPage(html: string, ymaps: ReturnType<typeof fakeYmaps>) {
     const posted: Record<string, unknown>[] = [];
     let script: Record<string, (() => void) | string | boolean> = {};
+    const listeners: Record<string, () => void> = {};
     const window: Record<string, unknown> = {
         ReactNativeWebView: { postMessage: (data: string) => posted.push(JSON.parse(data)) },
+        addEventListener: (type: string, listener: () => void) => { listeners[type] = listener; },
     };
     const context = vm.createContext({
         window,
@@ -220,7 +225,7 @@ function runPage(html: string, ymaps: ReturnType<typeof fakeYmaps>) {
         (context as Record<string, unknown>).ymaps = ymaps.api;
         (script.onload as () => void)();
     };
-    return { posted, window, script: () => script, load };
+    return { posted, window, script: () => script, load, resize: () => listeners.resize() };
 }
 
 const last = <T,>(items: T[]): T => items[items.length - 1];
@@ -301,6 +306,15 @@ describe('map picker page (mapPickerHtml)', () => {
         expect(last(page.posted)).toMatchObject({ type: 'pick', lat: 42.87, lon: 74.61, address: 'проспект Чуй, 120', from: 'search' });
         expect(ymaps.maps[0].center).toEqual([42.87, 74.61]);
         expect(ymaps.maps[0].zoom).toBe(16);
+    });
+
+    test('the marks of Yandex are not switched off and stay on the edge when the sheet under the map grows (B-087)', () => {
+        const ymaps = fakeYmaps(async () => null);
+        const page = runPage(buildMapPickerHtml({ ...base, start: resolveMapPickerStart({ point: null }) }), ymaps);
+        page.load();
+        expect(ymaps.page.options).toEqual({ yandexMapDisablePoiInteractivity: true });
+        page.resize();
+        expect(ymaps.page.fits).toBe(1);
     });
 
     test('a script that fails to load is reported', () => {

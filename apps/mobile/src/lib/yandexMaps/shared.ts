@@ -7,6 +7,16 @@
 /** Osh centre (Kezek serves Osh first): the start of a map with nothing better to show. */
 export const DEFAULT_MAP_CENTER = { lat: 40.5283, lon: 72.7985 } as const;
 
+/** The terms of Yandex Maps: their licence asks a mobile app for this link next to its own documents. */
+export const YANDEX_MAPS_TERMS_URL = 'https://yandex.ru/legal/maps_termsofuse';
+
+/**
+ * The strip along the bottom edge of a map with «В Карты», «Условия» and the logo of Yandex. Their licence
+ * forbids hiding or covering it and lets them block the key without a word (docs/OPERATIONS.md, «Нормы
+ * внешних сервисов»), so nothing of ours is drawn over it.
+ */
+export const YANDEX_MARKS_HEIGHT = 32;
+
 export type LatLon = { lat: number; lon: number };
 
 export type MapLoadErrorReason = 'script' | 'timeout' | 'init';

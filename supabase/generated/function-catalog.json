@@ -9244,6 +9244,26 @@
       "strict": false,
       "volatility": "s"
     },
+    "public.database_size_health()": {
+      "arguments": "",
+      "body": "3ed4fb580565a1376fbb3f76390d7ec5",
+      "config": [
+        "search_path=pg_catalog"
+      ],
+      "definer": false,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "s"
+    },
     "public.day_off_board(uuid,uuid,uuid)": {
       "arguments": "p_actor uuid, p_biz uuid, p_staff uuid",
       "body": "6e1c7444d617effb7fc1d87bb01e919f",

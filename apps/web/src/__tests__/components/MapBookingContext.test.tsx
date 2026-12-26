@@ -22,18 +22,22 @@ jest.mock('@/app/_components/i18n/LanguageProvider', () => ({
 const templates: string[] = [];
 const placemarks: Array<{ coords: [number, number]; props: Record<string, unknown>; options: Record<string, unknown> }> = [];
 const mapOptions: unknown[] = [];
+const setCenter = jest.fn();
+const setDefaultMargin = jest.fn();
 const ymapsMock = {
     Map: class {
         constructor(_element: HTMLElement, _state: object, options: object) { mapOptions.push(options); }
         geoObjects = { add: jest.fn(), removeAll: jest.fn() };
         controls = { add: jest.fn() };
-        setCenter = jest.fn();
+        container = { fitToViewport: jest.fn() };
+        margin = { setDefaultMargin };
+        setCenter = setCenter;
         destroy = jest.fn();
     },
     control: { ZoomControl: class {} },
     Placemark: class {
-        events = { add: jest.fn() };
-        constructor(coords: [number, number], props: Record<string, unknown>, options: Record<string, unknown>) {
+        events = { add: jest.fn((_type: string, press: () => void) => { pins.set(this.coords.join(), press); }) };
+        constructor(private coords: [number, number], props: Record<string, unknown>, options: Record<string, unknown>) {
             placemarks.push({ coords, props, options });
         }
     },
@@ -44,6 +48,8 @@ const ymapsMock = {
         },
     },
 };
+/** The last pin drawn at a place, and what a press on it does. */
+const pins = new Map<string, () => void>();
 const mockLoadYandexMaps = jest.fn(async () => ymapsMock as unknown);
 jest.mock('@/lib/yamaps', () => ({ loadYandexMaps: () => mockLoadYandexMaps() }));
 
@@ -106,6 +112,9 @@ function mockFetch({ availability = 'ok' as 'ok' | 'fail' } = {}) {
 beforeEach(() => {
     templates.length = 0;
     placemarks.length = 0;
+    pins.clear();
+    setCenter.mockClear();
+    setDefaultMargin.mockClear();
     clearMapAvailabilityCache();
     (window as unknown as { ymaps?: unknown }).ymaps = ymapsMock;
 });
@@ -174,6 +183,44 @@ it('keeps rows, card and pins without times when S3 fails', async () => {
     fireEvent.click(row);
     expect(within(screen.getByTestId('map-branch-card')).getByRole('link', { name: 'Записаться' }).getAttribute('href')).toBe('/b/test-biz?branch=branch-1');
     expect(templates.every((html) => html.includes('data-free="false"'))).toBe(true);
+});
+
+describe('the card and the marks of Yandex (B-087)', () => {
+    /** jsdom has no layout: the map is 351 or 900 wide, the card as on a phone or as on a desktop. */
+    const layout = (mapWidth: number, cardWidth: number) => {
+        const size = (name: 'offsetWidth' | 'offsetHeight', value: (element: HTMLElement) => number) =>
+            jest.spyOn(HTMLElement.prototype, name, 'get').mockImplementation(function (this: HTMLElement) { return value(this); });
+        size('offsetWidth', (element) => (element.dataset.testid === 'map-branch-card' ? cardWidth : mapWidth));
+        size('offsetHeight', (element) => (element.dataset.testid === 'map-branch-card' ? 313 : 480));
+    };
+    afterEach(() => jest.restoreAllMocks());
+    const openMap = async () => {
+        mockFetch();
+        render(<MapPageClient />);
+        const row = await screen.findByRole('button', { name: /^Other, Branch Two/ });
+        await waitFor(() => expect(pins.size).toBe(2));
+        return row;
+    };
+
+    it('leaves the strip along the edge free, and on a phone the chosen salon is above the card', async () => {
+        layout(351, 327);
+        fireEvent.click(await openMap());
+        expect(screen.getByTestId('map-branch-card').className).toContain('bottom-10');
+        await waitFor(() => expect(setDefaultMargin).toHaveBeenLastCalledWith([0, 0, 353, 0]));
+        expect(setCenter).toHaveBeenLastCalledWith([40.1, 72.1], 14, { duration: 200, useMapMargin: true });
+
+        // A press on a pin: the same, but the map stays as near as it was.
+        act(() => pins.get('40,72')!());
+        await waitFor(() => expect(setCenter).toHaveBeenLastCalledWith([40, 72], undefined, { duration: 200, useMapMargin: true }));
+    });
+
+    it('a wide map stays where it is: the card takes a corner', async () => {
+        layout(900, 352);
+        fireEvent.click(await openMap());
+        await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
+        expect(setDefaultMargin).not.toHaveBeenCalled();
+        expect(setCenter.mock.calls).toEqual([[[40.1, 72.1], 14, { duration: 200 }]]);
+    });
 });
 
 it('shows the 2.4 : 1 salon cover on the card only when the salon has one', async () => {

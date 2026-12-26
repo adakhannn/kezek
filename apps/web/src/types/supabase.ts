@@ -11616,6 +11616,10 @@ export type Database = {
                 };
                 Returns: Json;
             };
+            "database_size_health": {
+                Args: Record<PropertyKey, never>;
+                Returns: Json;
+            };
             "day_off_board": {
                 Args: {
                     "p_actor": string;

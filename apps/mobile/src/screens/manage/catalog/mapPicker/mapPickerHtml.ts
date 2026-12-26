@@ -133,9 +133,10 @@ const PAGE_SCRIPT = `
                 zoom: C.start.zoom,
                 controls: []
             }, {
-                suppressMapOpenBlock: true,
                 yandexMapDisablePoiInteractivity: true
             });
+            // The sheet under the map grows with a long address: without this the bottom edge of the map is cut off.
+            window.addEventListener('resize', function () { if (map) map.container.fitToViewport(); });
             map.events.add('click', function (e) {
                 var coords = e.get('coords');
                 if (!coords || coords.length < 2) return;

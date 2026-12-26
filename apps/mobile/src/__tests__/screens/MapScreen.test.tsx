@@ -1,11 +1,12 @@
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { BackHandler, Linking } from 'react-native';
+import { BackHandler, Linking, StyleSheet } from 'react-native';
 import * as Location from 'expo-location';
 import { useNetworkState } from 'expo-network';
 
 import { apiRequest } from '../../lib/api';
+import { YANDEX_MARKS_HEIGHT } from '../../lib/yandexMaps/shared';
 import { createTranslate } from '../../i18n';
 import MapScreen, { mapBranchA11yLabel } from '../../screens/MapScreen';
 import { addIsoDays, homeToday } from '../../screens/home/homeAvailability';
@@ -144,6 +145,22 @@ describe('MapScreen', () => {
         await waitFor(() => expect(lastMarkers()).toEqual(['br-1', 'br-3']));
         fireEvent.press(screen.getByTestId('map-category-__all__'));
         await waitFor(() => expect(lastMarkers()).toEqual(['br-1', 'br-2', 'br-3']));
+    });
+
+    test('the card and the locate button leave the marks of Yandex on the edge of the map in sight (B-087)', async () => {
+        const webView = await readyMap();
+        const map = () => StyleSheet.flatten(screen.getByTestId('mobile-map-webview').props.containerStyle);
+        const locate = () => StyleSheet.flatten(screen.getByTestId('map-locate-place').props.style).bottom;
+        expect(map()).toEqual({ marginBottom: 0 });
+        expect(locate()).toBeGreaterThanOrEqual(YANDEX_MARKS_HEIGHT);
+
+        act(() => { webView.props.onMessage(post({ type: 'select', id: 'br-1' })); });
+        fireEvent(screen.getByTestId('map-branch-card'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 360, height: 320 } } });
+        expect(map()).toEqual({ marginBottom: 320 });
+        expect(locate()).toBeGreaterThanOrEqual(320 + YANDEX_MARKS_HEIGHT);
+
+        fireEvent.press(screen.getByTestId('map-card-close'));
+        expect(map()).toEqual({ marginBottom: 0 });
     });
 
     test('a marker tap opens the native card; «Записаться» opens the salon page on the branch, «Маршрут» the route', async () => {

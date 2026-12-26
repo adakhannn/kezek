@@ -1,5 +1,6 @@
 import type { BackgroundQueueHealth } from '@/lib/backgroundQueueHealth';
 import { ratingsRecalcFreshness, type CronHealthStatus } from '@/lib/cronExecutionHealth';
+import { databaseSizeAlert, type DatabaseSizeHealth } from '@/lib/databaseSizeHealth';
 import { logError } from '@/lib/log';
 import type { DbTableClient } from '@/lib/supabaseTypes';
 
@@ -79,6 +80,7 @@ async function collectHealthCheckAlerts({
     sendAlertEmail,
     cronStatuses = [],
     queueStatuses = [],
+    database = null,
 }: {
     admin: AdminClient;
     formatDate: (date: Date, tz: string, format: string) => string;
@@ -87,6 +89,7 @@ async function collectHealthCheckAlerts({
     sendAlertEmail: EmailSenderLike;
     cronStatuses?: CronHealthStatus[];
     queueStatuses?: BackgroundQueueHealth[];
+    database?: DatabaseSizeHealth | null;
 }): Promise<
     | {
           ok: true;
@@ -126,6 +129,8 @@ async function collectHealthCheckAlerts({
         alerts.push({ type: job.status === 'unobserved' ? 'warning' : 'error',
             message: `Cron ${job.job}: ${job.status}`, details: { ...job } });
     }
+    const sizeAlert = database ? databaseSizeAlert(database) : null;
+    if (sizeAlert) alerts.push(sizeAlert);
     const twoDaysAgo = new Date(now);
     twoDaysAgo.setDate(twoDaysAgo.getDate() - 2);
     const twoDaysAgoYmd = formatDate(twoDaysAgo, tz, 'yyyy-MM-dd');
@@ -406,6 +411,7 @@ async function collectHealthCheckAlerts({
         checks: {
             cronExecutions: { ok: unhealthyCron.length === 0, jobs: cronStatuses },
             backgroundQueues: { ok: unhealthyQueues.length === 0, queues: queueStatuses },
+            database,
             shifts: {
                 ok: openShiftsCount === 0,
                 openShiftsOlderThan2Days: openShiftsCount,

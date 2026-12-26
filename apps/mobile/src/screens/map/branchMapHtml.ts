@@ -162,8 +162,13 @@ const PAGE_SCRIPT = `
                 zoom: C.zoom,
                 controls: []
             }, {
-                suppressMapOpenBlock: true,
                 yandexMapDisablePoiInteractivity: true
+            });
+            // The card of a chosen salon opens under the map: the map is fitted to what is left, the salon in the middle of it.
+            window.addEventListener('resize', function () {
+                if (!map) return;
+                map.container.fitToViewport();
+                if (selected && marks[selected]) map.panTo(marks[selected].geometry.getCoordinates(), { duration: 250 });
             });
             // At street level every salon is its own marker, so a cluster never hides one for good.
             // Not inverted: a white disc with an ink ring and a dark count (direction C: no indigo fill).

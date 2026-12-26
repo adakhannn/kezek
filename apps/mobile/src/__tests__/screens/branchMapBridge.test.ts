@@ -242,12 +242,14 @@ function fakeYmaps() {
     const mapHandlers: Record<string, () => void> = {};
     const placemarks: Placemark[] = [];
     const clusterers: { options: Record<string, unknown>; objects: Placemark[] }[] = [];
-    const state = { center: [0, 0], zoom: 0, bounds: null as unknown, added: [] as unknown[] };
+    const state = { center: [0, 0], zoom: 0, bounds: null as unknown, added: [] as unknown[], options: null as unknown, fits: 0 };
     const api = {
         ready: (ok: () => void) => ok(),
-        Map: function Map(this: Record<string, unknown>, _id: string, opts: { center: number[]; zoom: number }) {
+        Map: function Map(this: Record<string, unknown>, _id: string, opts: { center: number[]; zoom: number }, options: unknown) {
             state.center = opts.center;
             state.zoom = opts.zoom;
+            state.options = options;
+            this.container = { fitToViewport: () => { state.fits += 1; } };
             this.events = { add: (type: string, cb: () => void) => { mapHandlers[type] = cb; } };
             this.geoObjects = { add: (o: unknown) => state.added.push(o) };
             this.getZoom = () => state.zoom;
@@ -277,8 +279,10 @@ function fakeYmaps() {
 function runPage(html: string, ymaps: ReturnType<typeof fakeYmaps>) {
     const posted: Record<string, unknown>[] = [];
     let script: Record<string, (() => void) | string | boolean> = {};
+    const listeners: Record<string, () => void> = {};
     const window: Record<string, unknown> = {
         ReactNativeWebView: { postMessage: (data: string) => posted.push(JSON.parse(data)) },
+        addEventListener: (type: string, listener: () => void) => { listeners[type] = listener; },
     };
     const context = vm.createContext({
         window,
@@ -297,7 +301,7 @@ function runPage(html: string, ymaps: ReturnType<typeof fakeYmaps>) {
         (script.onload as () => void)();
     };
     const run = (command: BranchMapCommand) => vm.runInContext(buildBranchMapCommand(command), vm.createContext({ window }));
-    return { posted, script: () => script, load, run };
+    return { posted, script: () => script, load, run, resize: () => listeners.resize() };
 }
 
 describe('branch map page (branchMapHtml)', () => {
@@ -361,6 +365,24 @@ describe('branch map page (branchMapHtml)', () => {
 
         ymaps.mapHandlers.click();
         expect(page.posted[page.posted.length - 1]).toEqual({ type: 'mapTap', source: BRANCH_MAP_SOURCE });
+    });
+
+    test('the marks of Yandex are not switched off; a card under the map leaves the chosen salon in the middle (B-087)', () => {
+        const ymaps = fakeYmaps();
+        const page = runPage(buildBranchMapHtml(config), ymaps);
+        page.load();
+        expect(ymaps.state.options).toEqual({ yandexMapDisablePoiInteractivity: true });
+        page.run(markersCommand([row(), row({ id: 'br-2', lat: 40.52, lon: 72.8 })], false));
+
+        ymaps.state.center = [41, 74];
+        page.resize();
+        expect(ymaps.state.fits).toBe(1);
+        expect(ymaps.state.center).toEqual([41, 74]);
+
+        page.run({ type: 'select', id: 'br-2' });
+        page.resize();
+        expect(ymaps.state.fits).toBe(2);
+        expect(ymaps.state.center).toEqual([40.52, 72.8]);
     });
 
     test('direction C: a branch free today gets the violet core, chosen or not', () => {

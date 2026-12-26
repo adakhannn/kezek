@@ -239,15 +239,17 @@ describe('ProfileScreen', () => {
         expect(await screen.findByText('Повторить')).toBeTruthy();
     });
 
-    test('opens the privacy policy and terms on the website', async () => {
+    test('opens the privacy policy and terms on the website, the terms of the maps at Yandex', async () => {
         const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
         renderWithProviders(<ProfileScreen />);
 
         fireEvent.press(await screen.findByText('Политика конфиденциальности'));
         fireEvent.press(await screen.findByText('Условия использования'));
+        fireEvent.press(await screen.findByText('Условия использования сервиса Яндекс.Карты'));
 
-        await waitFor(() => expect(openURL).toHaveBeenCalledTimes(2));
-        expect(openURL.mock.calls.map(([url]) => new URL(url).pathname)).toEqual(['/privacy', '/terms']);
+        await waitFor(() => expect(openURL).toHaveBeenCalledTimes(3));
+        expect(openURL.mock.calls.map(([url]) => new URL(url).pathname)).toEqual(['/privacy', '/terms', '/legal/maps_termsofuse']);
+        expect(new URL(openURL.mock.calls[2][0]).host).toBe('yandex.ru');
         openURL.mockRestore();
     });
 

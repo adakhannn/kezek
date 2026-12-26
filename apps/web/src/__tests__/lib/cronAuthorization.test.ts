@@ -5,6 +5,7 @@ jest.mock('@/lib/analyticsDailyCronService', () => ({ runAnalyticsDailyCron: jes
 jest.mock('@/lib/analyticsHourlyLoadCronService', () => ({ recalcHourlyForDate: jest.fn() }));
 jest.mock('@/lib/dataRetentionCronService', () => ({ runDataRetention: jest.fn() }));
 jest.mock('@/lib/recalculateRatingsCronService', () => ({ runRecalculateRatingsCron: jest.fn() }));
+jest.mock('@/lib/databaseSizeHealth', () => ({ readDatabaseSizeHealth: jest.fn().mockResolvedValue(null) }));
 jest.mock('@/lib/healthCheckAlertsCronService', () => ({ runHealthCheckAlerts: jest.fn() }));
 jest.mock('@/lib/closeShiftsCronService', () => ({ runCloseShiftsCron: jest.fn() }));
 jest.mock('@/lib/alerts', () => ({ sendAlertEmail: jest.fn() }));

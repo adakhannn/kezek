@@ -23,7 +23,9 @@ describe('healthCheckAlertsCronHttpService', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     process.env.CRON_SECRET = 'test-secret';
-    (getServiceClient as jest.Mock).mockReturnValue({ from: jest.fn() });
+    (getServiceClient as jest.Mock).mockReturnValue({ from: jest.fn(), rpc: jest.fn((name: string) => ({
+      abortSignal: async () => ({ data: name === 'database_size_health' ? { bytes: 1024 * 1024, largest: [] } : null, error: null }),
+    })) });
   });
 
   test('returns auth error for invalid secret', async () => {
@@ -55,7 +57,7 @@ describe('healthCheckAlertsCronHttpService', () => {
     );
     const body = await response.json();
 
-    expect(runHealthCheckAlerts).toHaveBeenCalled();
+    expect(runHealthCheckAlerts).toHaveBeenCalledWith(expect.objectContaining({ database: expect.objectContaining({ ok: true, sizeMb: 1 }) }));
     expect(response.status).toBe(200);
     expect(body.data.alertSent).toBe(false);
   });

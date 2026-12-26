@@ -15891,6 +15891,26 @@ end;
 $function$
 ;
 
+-- signature: public.database_size_health()
+CREATE OR REPLACE FUNCTION public.database_size_health()
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'pg_catalog'
+AS $function$
+    select jsonb_build_object(
+        'bytes', pg_database_size(current_database()),
+        'largest', (
+            select jsonb_agg(jsonb_build_object('table', t.name, 'bytes', t.bytes) order by t.bytes desc, t.name)
+              from (select n.nspname || '.' || c.relname as name, pg_total_relation_size(c.oid) as bytes
+                      from pg_class c
+                      join pg_namespace n on n.oid = c.relnamespace
+                     where c.relkind in ('r', 'm')
+                     order by 2 desc, 1
+                     limit 5) t));
+$function$
+;
+
 -- signature: public.day_off_board(uuid,uuid,uuid)
 CREATE OR REPLACE FUNCTION public.day_off_board(p_actor uuid, p_biz uuid, p_staff uuid)
  RETURNS jsonb
