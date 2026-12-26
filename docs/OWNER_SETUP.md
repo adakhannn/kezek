@@ -72,11 +72,11 @@ expo.dev → проект Kezek → **Environment variables** → Add. Окру�
 
 ## Почта (R25-21)
 
-Нужен свой домен (пункт 1): `kezek.vercel.app` для почты не подходит.
+Адрес `kelchi.kg` есть с 27.12.2026 (`kezek.vercel.app` для почты не подходит).
 
-1. [resend.com](https://resend.com) → **Domains → Add domain** → введите поддомен для писем, например `mail.<ваш домен>`.
-2. Resend покажет DNS-записи (SPF, DKIM). Добавьте их у регистратора домена и дождитесь статуса **Verified**.
-3. В Vercel задайте `EMAIL_FROM` (например `Kezek <noreply@mail.<ваш домен>>`) и `ALERT_EMAIL_TO` — ваш адрес для алертов. Затем Redeploy.
+1. [resend.com](https://resend.com) → **Domains → Add domain** → `mail.kelchi.kg`.
+2. Resend покажет DNS-записи (SPF, DKIM). Их добавляют в Vercel, а не у регистратора: **Domains → kelchi.kg → DNS Records**. Дождитесь статуса **Verified**.
+3. В Vercel задайте `EMAIL_FROM` (`Kelchi <noreply@mail.kelchi.kg>`) и `ALERT_EMAIL_TO` — ваш адрес для алертов. Затем Redeploy.
 4. Проверка: сделайте тестовую запись с email и дождитесь письма.
 
 ## Переменные окружения в Vercel
