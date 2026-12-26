@@ -35,7 +35,7 @@ describe('branchDeleteRouteService', () => {
             ok: false,
             status: 403,
             error: 'forbidden',
-            message: 'Удалить филиал может только команда Kezek',
+            message: 'Удалить филиал может только команда Kelchi',
         });
     });
 

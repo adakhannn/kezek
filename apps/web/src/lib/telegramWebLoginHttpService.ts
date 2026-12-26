@@ -34,7 +34,7 @@ export const runTelegramWebLoginHttp = withLocalizedMessages(async function runT
             if (body.action === 'create' || body.action === 'finish') {
                 const auth = await createSupabaseServerClient();
                 const { data: { user } } = await auth.auth.getUser();
-                if (user) return fail('Вы уже вошли в Kezek. Для смены аккаунта сначала выйдите.', 409);
+                if (user) return fail('Вы уже вошли в Kelchi. Для смены аккаунта сначала выйдите.', 409);
             }
             if (body.action === 'create') {
                 const bot = process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME?.replace(/^@/, '') || '';
@@ -55,7 +55,7 @@ export const runTelegramWebLoginHttp = withLocalizedMessages(async function runT
             if (body.action === 'finish' && (!Number.isSafeInteger(body.telegramId) || body.telegramId <= 0)) return fail('Сначала подтвердите аккаунт.');
             let result = await transitionWebLogin(body.token, body.action, browser, body.telegramId);
             if (result.error === 'not_linked' && body.action === 'finish') {
-                // A Telegram new to Kezek gets an account, as with the legacy widget. Only for the account the bot
+                // A Telegram new to Kelchi gets an account, as with the legacy widget. Only for the account the bot
                 // approved in this browser; the attempt is still open, the second transition consumes it.
                 const attempt = await readWebLogin(body.token, browser!);
                 if (attempt?.status === 'approved' && Number(attempt.account?.id) === body.telegramId
@@ -64,7 +64,7 @@ export const runTelegramWebLoginHttp = withLocalizedMessages(async function runT
                 }
             }
             if (result.error) return fail(result.error === 'not_linked'
-                ? 'Этот Telegram ещё не подключён к профилю Kezek. Войдите другим способом и подключите Telegram в личном кабинете.'
+                ? 'Этот Telegram ещё не подключён к профилю Kelchi. Войдите другим способом и подключите Telegram в личном кабинете.'
                 : 'Запрос истёк, отменён или уже использован. Начните вход заново.', 409);
             if (body.action === 'cancel') return reply({ ok: true, data: { status: 'cancelled' } });
             if (!result.user_id) return fail('Не удалось определить профиль.', 409);

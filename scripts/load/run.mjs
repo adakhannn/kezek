@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Local load test for Kezek (R25-28). Runs ONLY against a local stack: local Supabase
+// Local load test for Kelchi (R25-28). Runs ONLY against a local stack: local Supabase
 // (`pnpm db:start:check` + `node scripts/e2e-seed.mjs`) and a local web server. Every URL is checked
-// by guard.mjs before the first request; *.vercel.app, *.supabase.co, kezek.kg, the production project
+// by guard.mjs before the first request; *.vercel.app, *.supabase.co, kelchi.kg, the production project
 // ref and any non-loopback host are refused. There is no override.
 //
 //   node scripts/load/run.mjs --base-url http://localhost:3100            # all scenarios, ramp 10/50/100

@@ -120,7 +120,7 @@ API-адрес из заголовка, ответ 2xx) выключают пи�
   `service_role`; роль проверяется в SQL ещё раз (`finance_can_manage_business` для чтения, владелец или платформенный
   админ для настроек). Логи — коды и id, без адресов и имён; `logSafe` маскирует ссылку отписки.
 - Обработчики данных итогов (Resend, Expo, Anthropic) названы на живой странице политики 15.12.2026 —
-  [/privacy#processors](https://kezek.vercel.app/privacy#processors). Юристу остаётся основание трансграничной передачи.
+  [/privacy#processors](https://kelchi.kg/privacy#processors). Юристу остаётся основание трансграничной передачи.
 
 ## Стоимость
 

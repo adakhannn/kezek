@@ -48,7 +48,7 @@ function LegalCaption({ t }: { t: SignInPageViewProps['t'] }) {
     );
 }
 
-/** «Вход в Kezek» (client design §4.8): one column, outline methods with brand icons, the legal line. */
+/** «Вход в Kelchi» (client design §4.8): one column, outline methods with brand icons, the legal line. */
 export function SignInPageView({
     t,
     sending,
@@ -64,7 +64,7 @@ export function SignInPageView({
     return (
         <AuthShell
             testId="sign-in"
-            title={t('auth.signIn.title', 'Вход в Kezek')}
+            title={t('auth.signIn.title', 'Вход в Kelchi')}
             lead={t('auth.signIn.lead', 'Без пароля — через аккаунт, который у вас уже есть.')}
             footer={(
                 <div className="space-y-6">

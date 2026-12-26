@@ -254,7 +254,7 @@ export function useTelegramSignInFlow({
                     'Content-Type': 'application/json',
                 },
                 body: JSON.stringify({
-                    appName: 'Kezek Mobile',
+                    appName: 'Kelchi Mobile',
                     codeChallenge: proof.codeChallenge,
                     platform: Platform.OS,
                     device: Constants.deviceName ?? null,

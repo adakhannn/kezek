@@ -51,7 +51,7 @@ const deliveries = () => jest.mocked(sendOutboxDelivery).mock.calls.map(([, deli
 
 beforeEach(() => {
     jest.clearAllMocks();
-    process.env.EMAIL_FROM = 'Kezek <no-reply@kezek.test>';
+    process.env.EMAIL_FROM = 'Kelchi <no-reply@kezek.test>';
     rows = [notice('staff')];
     finished = [];
     unsent = null;

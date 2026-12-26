@@ -16,7 +16,7 @@ jest.mock('../../../contexts/ConfirmContext', () => ({ useConfirm: () => ({ conf
 
 const api = apiRequest as jest.MockedFunction<typeof apiRequest>;
 const route = { bizId: 'biz-1', bizName: 'Low Fade', tz: null };
-const LINK = 'https://kezek.vercel.app/b/low-fade/booking';
+const LINK = 'https://kelchi.kg/b/low-fade/booking';
 const navigate = jest.fn();
 const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction' });
 

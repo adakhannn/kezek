@@ -67,7 +67,7 @@ describe('notifyNewRankingPlaces', () => {
         expect(messages).toHaveLength(2);
         expect(messages[0]).toMatchObject({
             to: 'ExponentPushToken[aaaaaaaaaaaa]',
-            title: 'You are in the Kezek top masters ranking',
+            title: 'You are in the Kelchi top masters ranking',
             body: 'No. 2 · Barber · Osh · 11/2026',
             data: { type: 'ranking', periodKind: 'month', periodStart: '2026-11-01', city: 'osh', specialty: 'barber', place: 2 },
         });

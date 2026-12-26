@@ -13,7 +13,7 @@ import { staffErrorMessage } from '../../manageStaff/errors';
 import { ensureCurrentBusiness } from '../currentBusiness';
 
 /*
- * The business's Kezek subscription (docs/billing/TARIFFS.md, API: docs/api/BUSINESS_WORKFLOWS.md
+ * The business's Kelchi subscription (docs/billing/TARIFFS.md, API: docs/api/BUSINESS_WORKFLOWS.md
  * «Тариф и оплата»): GET /api/dashboard/billing and its owner commands, the invoice and the payment
  * report. Money of invoices is in tyiyn (1 som = 100), plan prices are whole som.
  */

@@ -37,6 +37,6 @@ describe('legal pages follow the language of the request (FE-10)', () => {
     it('keeps the Russian texts by default', async () => {
         const { container } = render(await PrivacyPage());
         expect(container.textContent).toContain('Настоящая Политика конфиденциальности определяет порядок обработки');
-        expect((await privacyMetadata()).title).toBe('Политика конфиденциальности — Kezek');
+        expect((await privacyMetadata()).title).toBe('Политика конфиденциальности — Kelchi');
     });
 });

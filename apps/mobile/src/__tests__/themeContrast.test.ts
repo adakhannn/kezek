@@ -109,7 +109,7 @@ describe('semantic theme contrast', () => {
 
 /** Direction C «Ритм», the dark column of docs/design/CLIENT_DESIGN_DIRECTION.md §2.1–§2.2. */
 describe('direction C tokens (dark, app)', () => {
-    test('the palette is the spec: graphite surfaces, ink actions, the three logo colours on time', () => {
+    test('the palette is the spec: graphite surfaces, ink actions, violet, amber and magenta on time', () => {
         expect(colors.surface).toMatchObject({ canvas: '#0b0c0f', page: '#0b0c0f', card: '#15171c', elevated: '#1d2026', emphasis: '#1d2026' });
         expect(colors.text).toMatchObject({ primary: '#f1f3f6', secondary: '#a6acb8', tertiary: '#878d99', muted: '#878d99' });
         expect(colors.border).toMatchObject({ subtle: '#262a31', light: '#343943' });
@@ -117,7 +117,7 @@ describe('direction C tokens (dark, app)', () => {
         expect(colors.selected).toMatchObject({ fill: '#f1f3f6', border: '#f1f3f6', onFill: '#0b0c0f' });
         expect(colors.availability).toEqual({ free: '#a888f2', freeSoft: '#221b33', busy: '#2a2e36', now: '#fc9619', nowText: '#ffb457' });
         expect(colors.tone.promo).toMatchObject({ fg: '#ff7db8', bg: '#3a1627' });
-        expect(colors.brand.ribbon).toEqual(['#fc9619', '#e32790', '#6d35d0']);
+        expect(colors.brand.violet).toBe('#a888f2');
     });
 
     test('no blue-black surface or indigo action is left in the shared tokens', () => {

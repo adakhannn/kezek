@@ -72,7 +72,7 @@ export async function runStaffCreate({
     if (fullName.length > 100) {
         return { ok: false, status: 400, error: 'validation', message: serverStaffRu['server.staff.staffNameTooLong'] };
     }
-    // A master without a Kezek account (salon onboarding): the phone is optional, typed with spaces or
+    // A master without a Kelchi account (salon onboarding): the phone is optional, typed with spaces or
     // dashes, and stored as E.164 so a later invitation by phone finds the account.
     const phone = normalizeStaffPhone(body.phone);
     if (phone === false) {

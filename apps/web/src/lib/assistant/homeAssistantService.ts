@@ -21,7 +21,7 @@ import { getServiceClient } from '@/lib/supabaseService';
  *   POST /api/public/assistant/find   {text} → the businesses that fit, at most HOME_ASSISTANT_LIMITS.maxResults.
  * One short model call reads the message against the list of businesses with the booking chat on and answers with numbers
  * from that list: no text of the model reaches the page, so neither a message nor a business name can make it say anything.
- * The conversation itself is the chosen business's own chat (§v3) and its own quota. Kezek pays for this call, so it has
+ * The conversation itself is the chosen business's own chat (§v3) and its own quota. Kelchi pays for this call, so it has
  * a daily ceiling of its own in the shared limiter, which denies when it cannot be read.
  */
 export const HOME_ASSISTANT_ROUTE = '/api/public/assistant/find';
@@ -30,7 +30,7 @@ const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
 
 export const HOME_ASSISTANT_LIMITS = {
-    /** Messages of all visitors together in 24 hours: the ceiling of what Kezek pays (a message costs about $0.005–0.05). */
+    /** Messages of all visitors together in 24 hours: the ceiling of what Kelchi pays (a message costs about $0.005–0.05). */
     messagesPerDay: 200,
     /** Per address: a mobile operator puts many people behind one. */
     perAddressPerMinute: 5,
@@ -47,7 +47,7 @@ const REFUSAL_FALLBACK_BETA = 'server-side-fallback-2026-07-01';
 
 /** Frozen: any byte change here invalidates the prompt cache. */
 export const HOME_ASSISTANT_SYSTEM_PROMPT = [
-    'You help a visitor of Kezek, an online booking service in Kyrgyzstan, find the business to book at.',
+    'You help a visitor of Kelchi, an online booking service in Kyrgyzstan, find the business to book at.',
     'You get a numbered JSON list of businesses (name, addresses, services) and the visitor\'s message in Russian, Kyrgyz (often typed without ң, ө, ү) or English.',
     'Answer with the numbers of the businesses that fit the message, the best first, at most 5.',
     'First decide previous: true when the visitor refers to a place or a master they have already been to without naming it, in any language ("the same place", "where I was last time", "as usual", "to my master"); otherwise false.',

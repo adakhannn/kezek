@@ -40,7 +40,7 @@ export function billingOverviewFixture(patch: Partial<BillingOverview> = {}): Bi
             features: [],
         },
         plans: FIXTURE_PLANS,
-        offer: { version: 'v1', url: 'https://kezek.vercel.app/legal/business-offer', tariff_rules_url: 'https://kezek.vercel.app/legal/tariff-rules', accepted: false, accepted_at: null, accepted_by_me: false },
+        offer: { version: 'v1', url: 'https://kelchi.kg/legal/business-offer', tariff_rules_url: 'https://kelchi.kg/legal/tariff-rules', accepted: false, accepted_at: null, accepted_by_me: false },
         tax_profile: { mode: 'none', vat_percent: null, sales_tax_percent: null },
         terms: { grace_days: 7, trial_days: 14, renewal_notice_days: 7, refund_days: 14 },
         open_invoices: [],

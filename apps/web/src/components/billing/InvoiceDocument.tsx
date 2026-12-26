@@ -231,7 +231,7 @@ export function InvoiceDocument({
             <section className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] p-4 print:border-gray-400">
                 <dl className="divide-y divide-[var(--border-subtle)]">
                     <Row label={t('billing.invoice.service', 'Услуга')}>
-                        {t('billing.invoice.serviceText', 'Доступ к сервису Kezek, тариф «{plan}»').replace('{plan}', planName)}
+                        {t('billing.invoice.serviceText', 'Доступ к сервису Kelchi, тариф «{plan}»').replace('{plan}', planName)}
                     </Row>
                     <Row label={t('billing.invoice.kind', 'Вид')}>{periodKindLabel(invoice.period_kind, t)}</Row>
                     <Row label={t('billing.invoice.cycle', 'Период оплаты')}>{cycleLabel(invoice.billing_cycle, t)}</Row>

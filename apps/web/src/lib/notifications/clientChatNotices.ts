@@ -122,7 +122,7 @@ async function deliver(admin: SupabaseClient, row: NoticeRow, business: Business
                     reply_markup: { inline_keyboard: [[{ text: button, url }]] },
                 })]
                 : from ? (contact?.emails ?? []).slice(0, 1).map((email) => delivery('email', `email:${userId}`, {
-                    from, to: [email], subject: `Kezek: ${title}`, text: `${body}\n\n${url}`,
+                    from, to: [email], subject: `Kelchi: ${title}`, text: `${body}\n\n${url}`,
                     html: `<p>${escapeHtml(body)}</p><p><a href="${escapeHtml(url)}">${escapeHtml(button)}</a></p>`,
                 })) : [];
         const results = await Promise.allSettled(deliveries.map((one) => sendOutboxDelivery(event, one, fetchImpl, {

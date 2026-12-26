@@ -42,7 +42,7 @@ export type DashboardStaffRow = {
     /** Contacts the owner already sees on the card; the app uses them to tell apart namesakes. */
     email: string | null;
     phone: string | null;
-    /** The card is linked to a Kezek account; a card without one can be linked by invitation. */
+    /** The card is linked to a Kelchi account; a card without one can be linked by invitation. */
     has_account: boolean;
     /** Does a service on sale, has working hours: without either no client can be booked. Null: could not be read. */
     has_services: boolean | null;
@@ -150,7 +150,7 @@ export type DashboardStaffDetail = {
     access: StaffAccess;
 };
 
-/** «Вход в Kezek» of a card: who holds it, or what invites its master. */
+/** «Вход в Kelchi» of a card: who holds it, or what invites its master. */
 export type StaffAccess = {
     has_account: boolean;
     /** The card of whoever is looking. */

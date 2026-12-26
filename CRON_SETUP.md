@@ -15,7 +15,9 @@ node scripts/generate-cron-manifests.mjs --check
 
 Задания с `externalSchedule` (частые) в Vercel запускаются раз в сутки как запасной вариант, а по `externalSchedule` их вызывает сама база: [миграция pg_cron](supabase/migrations/20261117090000_pg_cron_http_jobs.sql) планирует `private.call_cron_endpoint(...)`, который через pg_net отправляет `GET <origin>/api/cron/...` с заголовком `Authorization: Bearer <CRON_SECRET>`. Workflow GitHub Actions для этого не подошёл: GitHub запускал расписания этого репозитория с опозданием на часы, а частый workflow за 4 часа не стартовал ни разу.
 
-Адрес и секрет — данные окружения, а не схемы: они лежат в Supabase Vault под именами `kezek_cron_origin` (например, `https://kezek.vercel.app`, без пути) и `kezek_cron_secret` (то же значение, что `CRON_SECRET` в Vercel). Без них функция ничего не делает, поэтому локальные и CI-базы наружу не ходят. Задать или сменить их можно SQL-запросом от роли `postgres`:
+Таймеры намеренно ходят на служебный адрес `kezek.vercel.app`, а не на `kelchi.kg`: он принадлежит проекту Vercel и не может истечь. Если купленный домен однажды не продлят, `CRON_SECRET` не уйдёт чужому серверу, а задания не встанут. `/api` на этом адресе никуда не переводится ([правила](docs/DOMAIN_LOSS_RUNBOOK.md#прежний-адрес-остаётся)).
+
+Адрес и секрет — данные окружения, а не схемы: они лежат в Supabase Vault под именами `kezek_cron_origin` (сейчас `https://kezek.vercel.app`, без пути) и `kezek_cron_secret` (то же значение, что `CRON_SECRET` в Vercel). Без них функция ничего не делает, поэтому локальные и CI-базы наружу не ходят. Задать или сменить их можно SQL-запросом от роли `postgres`:
 
 ```sql
 select vault.create_secret('<CRON_SECRET>', 'kezek_cron_secret', 'Bearer secret for /api/cron/* calls made by pg_cron');
@@ -23,7 +25,7 @@ select vault.create_secret('https://kezek.vercel.app', 'kezek_cron_origin', 'Ori
 -- при ротации: select vault.update_secret(id, '<новое значение>') from vault.secrets where name = 'kezek_cron_secret';
 ```
 
-При смене `CRON_SECRET` в Vercel нужен новый деплой и то же значение в Vault; при смене домена — новый `kezek_cron_origin`. Последние ответы видны в `net._http_response` (хранятся 6 часов), запуски — в `cron.job_run_details` (хранятся неделю).
+При смене `CRON_SECRET` в Vercel нужен новый деплой и то же значение в Vault; смена публичного адреса сайта `kezek_cron_origin` не трогает. Последние ответы видны в `net._http_response` (хранятся 6 часов), запуски — в `cron.job_run_details` (хранятся неделю).
 
 | Задание | Путь после `/api/cron/` | Расписание UTC (Vercel / pg_cron) | Допустимый возраст последнего успеха |
 | --- | --- | --- | --- |

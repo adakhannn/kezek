@@ -8,7 +8,8 @@ import { RootStackParamList } from './types';
  * Конфигурация глубоких ссылок для навигации
  */
 export const linking: LinkingOptions<RootStackParamList> = {
-    prefixes: ['kezek://', 'https://kezek.vercel.app'],
+    // kezek.vercel.app: the links and QR codes given out before 27 December 2026.
+    prefixes: ['kezek://', 'https://kelchi.kg', 'https://kezek.vercel.app'],
     // A tapped booking push ({ bookingId }) opens kezek://booking/<id>, like a link.
     async getInitialURL() {
         return (await Linking.getInitialURL()) ?? (await initialNotificationUrl());

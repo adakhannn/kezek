@@ -133,7 +133,7 @@ export const bookingHistoryRu = {
     'bookingHistory.actor.admin': 'администратор',
     'bookingHistory.actor.branch_admin': 'администратор филиала',
     'bookingHistory.actor.master': 'мастер',
-    'bookingHistory.actor.platform': 'поддержка Kezek',
+    'bookingHistory.actor.platform': 'поддержка Kelchi',
     'bookingHistory.actor.system': 'автоматически',
     'bookingHistory.via.whatsapp': 'через WhatsApp',
     'bookingHistory.via.queue': 'живая очередь',

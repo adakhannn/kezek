@@ -16,8 +16,8 @@ import type { RootStackParamList } from '../../navigation/types';
 import { rankingKeys, rankingsApi, type StaffRankingState } from '../rankings/rankingsApi';
 
 /**
- * The master's part of the Kezek ranking (docs/RATINGS_V2.md §3), as the website's staff cabinet:
- * the consent switch «Участвовать в рейтинге лучших мастеров Kezek» and the master's places.
+ * The master's part of the Kelchi ranking (docs/RATINGS_V2.md §3), as the website's staff cabinet:
+ * the consent switch «Участвовать в рейтинге лучших мастеров Kelchi» and the master's places.
  * GET/POST /api/staff/ranking-consent with the master's card. Shown only when the answer says
  * rankingsOpen (audit P2: the business's city has a public top); while loading, after a failure or
  * on an older server without the field the block stays hidden, as the website's card.

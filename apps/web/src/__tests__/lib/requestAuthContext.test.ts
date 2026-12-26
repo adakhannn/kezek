@@ -22,7 +22,7 @@ describe('resolveRequestAuthContext', () => {
         jest.mocked(createSupabaseServerClient).mockResolvedValue(session(null) as never);
         jest.mocked(createClient).mockReturnValue(session(null) as never);
 
-        for (const [locale, message] of [['ru', 'Войдите в Kezek заново'], ['ky', 'Kezekке кайра кириңиз'], ['en', 'Sign in to Kezek again']] as const) {
+        for (const [locale, message] of [['ru', 'Войдите в Kelchi заново'], ['ky', 'Kelchi\'ге кайра кириңиз'], ['en', 'Sign in to Kelchi again']] as const) {
             const response = await resolveRequestAuthContext(request(headers as Record<string, string>), 'Test');
             expect(response).toBeInstanceOf(NextResponse);
             const answer = await localizeApiResponse(response as NextResponse, locale);

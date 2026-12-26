@@ -164,13 +164,13 @@ describe('SignInScreen', () => {
 
     test('рендерится без ошибок', () => {
         render(<SignInScreen />);
-        expect(screen.getByText('Вход в Kezek')).toBeTruthy();
+        expect(screen.getByText('Вход в Kelchi')).toBeTruthy();
     });
 
     test('ui-level: client design §4.8 — title, one lead line, outline methods, the legal caption', () => {
         render(<SignInScreen />);
 
-        expect(screen.getByRole('header', { name: 'Вход в Kezek' })).toBeTruthy();
+        expect(screen.getByRole('header', { name: 'Вход в Kelchi' })).toBeTruthy();
         expect(screen.getByText('Без пароля — через аккаунт, который у вас уже есть.')).toBeTruthy();
         // The divider and the session helper are gone.
         expect(screen.queryByText('Быстрые способы входа')).toBeNull();

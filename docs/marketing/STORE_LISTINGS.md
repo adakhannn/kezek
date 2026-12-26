@@ -1,4 +1,4 @@
-# Kezek: store listings and launch copy
+# Kelchi: store listings and launch copy
 
 Status: draft for the owner, 28 November 2026. Prepared by the marketing role; nothing is published.
 The owner publishes in Google Play Console and App Store Connect.
@@ -11,7 +11,7 @@ before publishing.
 Copy rules applied: no payment wording (the app takes no payments), money in «сом» / «som», Russian
 addresses the reader as «вы» and uses «ё», English uses «Business dashboard», «Staff workspace»,
 «My account». No numbers, ratings or testimonials that we cannot prove. The address is
-https://kezek.vercel.app (never kezek.kg).
+https://kelchi.kg (never kezek.kg).
 
 Character counts below were produced by a script (`[...text].length`, i.e. Unicode code points;
 line breaks count as one character each). Format: `count / limit`.
@@ -41,7 +41,7 @@ line breaks count as one character each). Format: `count / limit`.
 
 ---
 
-> **Слово «салон» (15 декабря 2026).** Kezek — не только для салонов ([GLOSSARY](../GLOSSARY.md#как-называть-место-куда-записываются)), поэтому описания называют услуги. «Салон» оставлен только в названии приложения: это главное поисковое слово магазинов. Если владелец решит убрать его и там: «Kezek: онлайн-запись, Ош» (24 / 30), «Kezek: онлайн жазылуу, Ош» (25 / 30), “Kezek: book services in Osh” (27 / 30); тогда «салон» / «salon» можно добавить в ключевые слова App Store.
+> **Слово «салон» (15 декабря 2026).** Kelchi — не только для салонов ([GLOSSARY](../GLOSSARY.md#как-называть-место-куда-записываются)), поэтому описания называют услуги. «Салон» оставлен только в названии приложения: это главное поисковое слово магазинов. Если владелец решит убрать его и там: «Kelchi: онлайн-запись, Ош» (24 / 30), «Kelchi: онлайн жазылуу, Ош» (25 / 30), “Kelchi: book services in Osh” (27 / 30); тогда «салон» / «salon» можно добавить в ключевые слова App Store.
 
 ## Russian (ru)
 
@@ -50,7 +50,7 @@ line breaks count as one character each). Format: `count / limit`.
 App name:
 
 ```text
-Kezek — запись в салоны Оша
+Kelchi — запись в салоны Оша
 ```
 Count: 27 / 30
 
@@ -64,7 +64,7 @@ Count: 65 / 80
 Full description (the same text is used as the App Store description):
 
 ```text
-Kezek — онлайн-запись на услуги в Оше: стрижка, маникюр, массаж, косметология и другие. Выберите услугу, мастера и свободное время — без звонков и переписок.
+Kelchi — онлайн-запись на услуги в Оше: стрижка, маникюр, массаж, косметология и другие. Выберите услугу, мастера и свободное время — без звонков и переписок.
 
 ДЛЯ КЛИЕНТОВ
 • Каталог бизнесов Оша: поиск по названию или адресу, популярные категории, ближайшие филиалы и карта.
@@ -92,10 +92,10 @@ Kezek — онлайн-запись на услуги в Оше: стрижка,
 • Сотрудники: графики, отсутствия, временный перевод в другой филиал, доля от выручки и ставка.
 • Финансы по сменам и сотрудникам. Аналитика: записи, конверсия, выручка, загрузка по часам, доля акций.
 • Пакеты визитов: создавайте и оформляйте клиентам.
-• Рейтинг бизнеса, филиалов и сотрудников в Kezek и отзывы клиентов.
+• Рейтинг бизнеса, филиалов и сотрудников в Kelchi и отзывы клиентов.
 • Подключите бизнес заявкой из приложения: после проверки он будет привязан к вашему аккаунту.
 
-Kezek работает и на сайте: kezek.vercel.app
+Kelchi работает и на сайте: kelchi.kg
 ```
 Count: 2443 / 4000
 
@@ -110,7 +110,7 @@ Count: 74 (replaces one line; the full text stays under the limit)
 What's new:
 
 ```text
-Первая версия Kezek в Google Play.
+Первая версия Kelchi в Google Play.
 • Каталог бизнесов Оша, карта и поиск рядом.
 • Онлайн-запись к мастеру, перенос и отмена записи.
 • Кабинет сотрудника: записи, график, смена и статистика.
@@ -124,7 +124,7 @@ Count: 300 / 500
 Name:
 
 ```text
-Kezek: запись в салоны Оша
+Kelchi: запись в салоны Оша
 ```
 Count: 26 / 30
 
@@ -144,7 +144,7 @@ Count: 167 / 170
 
 Description: the [full description above](#google-play-ru-ru) (2443 / 4000).
 
-Keywords (comma-separated, no spaces, no words from the name «Kezek», «запись», «салоны», «Оша» — so no «Ош» either):
+Keywords (comma-separated, no spaces, no words from the name «Kelchi», «запись», «салоны», «Оша» — so no «Ош» either):
 
 ```text
 маникюр,барбершоп,стрижка,парикмахерская,брови,ресницы,косметолог,мастер,красота,бронь,онлайн
@@ -154,7 +154,7 @@ Count: 93 / 100, 11 keywords, 176 UTF-8 bytes
 What's New (Apple shows it only from the second version; keep it for 1.0.1+):
 
 ```text
-Первая версия Kezek в App Store: каталог бизнесов Оша, онлайн-запись, перенос и отмена записи, кабинет сотрудника и кабинет бизнеса. Русский, кыргызский и английский языки.
+Первая версия Kelchi в App Store: каталог бизнесов Оша, онлайн-запись, перенос и отмена записи, кабинет сотрудника и кабинет бизнеса. Русский, кыргызский и английский языки.
 ```
 Count: 172 / 4000
 
@@ -175,7 +175,7 @@ block is provided in case it appears, or for reuse on the site and in social pos
 App name:
 
 ```text
-Kezek — салонго жазылуу
+Kelchi — салонго жазылуу
 ```
 Count: 23 / 30
 
@@ -189,7 +189,7 @@ Count: 69 / 80
 Full description:
 
 ```text
-Kezek — Ош шаарында кызматтарга онлайн жазылуу: чач кыркуу, маникюр, массаж, косметология жана башкалар. Кызматты, чеберди жана бош убакытты тандаңыз — чалуусуз жана кат алышуусуз.
+Kelchi — Ош шаарында кызматтарга онлайн жазылуу: чач кыркуу, маникюр, массаж, косметология жана башкалар. Кызматты, чеберди жана бош убакытты тандаңыз — чалуусуз жана кат алышуусуз.
 
 КАРДАРЛАР ҮЧҮН
 • Оштогу бизнестердин каталогу: аталышы же дареги боюнча издөө, популярдуу категориялар, жакынкы филиалдар жана карта.
@@ -217,10 +217,10 @@ Kezek — Ош шаарында кызматтарга онлайн жазылу
 • Кызматкерлер: графиктер, жок болгон күндөр, башка филиалга убактылуу которуу, кирешедеги үлүш жана ставка.
 • Сменалар жана кызматкерлер боюнча каржы. Аналитика: жазылуулар, конверсия, киреше, сааттар боюнча жүктөм, акциялардын үлүшү.
 • Визит пакеттери: түзүңүз жана кардарларга тариздеңиз.
-• Kezek'теги бизнестин, филиалдардын жана кызматкерлердин рейтинги, кардарлардын пикирлери.
+• Kelchi'деги бизнестин, филиалдардын жана кызматкерлердин рейтинги, кардарлардын пикирлери.
 • Бизнесиңизди колдонмодон арыз берип кошуңуз: текшерүүдөн кийин ал аккаунтуңузга байланат.
 
-Kezek сайтта да иштейт: kezek.vercel.app
+Kelchi сайтта да иштейт: kelchi.kg
 ```
 Count: 2712 / 4000
 
@@ -235,7 +235,7 @@ Count: 75 (replaces one line)
 What's new:
 
 ```text
-Kezek'тин Google Play'деги биринчи версиясы.
+Kelchi'нин Google Play'деги биринчи версиясы.
 • Оштогу бизнестердин каталогу, карта жана жакындан издөө.
 • Чеберге онлайн жазылуу, жазылууну жылдыруу жана жокко чыгаруу.
 • Кызматкердин кабинети: жазылуулар, график, смена жана статистика.
@@ -249,7 +249,7 @@ Count: 352 / 500
 Name:
 
 ```text
-Kezek: Оштогу салондорго кезек
+Kelchi: Оштогу салондорго кезек
 ```
 Count: 30 / 30
 
@@ -269,7 +269,7 @@ Count: 147 / 170
 
 Description: the [full description above](#google-play-ky-kg) (2712 / 4000).
 
-Keywords (no words from the name «Kezek», «Оштогу», «салондорго», «кезек»):
+Keywords (no words from the name «Kelchi», «Оштогу», «салондорго», «кезек»):
 
 ```text
 маникюр,барбершоп,чач,чачтарач,каш,кирпик,косметолог,чебер,сулуулук,жазылуу,онлайн,Кыргызстан
@@ -279,7 +279,7 @@ Count: 93 / 100, 12 keywords, 175 UTF-8 bytes
 What's New (from the second version):
 
 ```text
-Kezek'тин App Store'догу биринчи версиясы: Оштогу бизнестердин каталогу, онлайн жазылуу, жазылууну жылдыруу жана жокко чыгаруу, кызматкердин кабинети жана бизнес кабинети. Орус, кыргыз жана англис тилдери.
+Kelchi'нин App Store'догу биринчи версиясы: Оштогу бизнестердин каталогу, онлайн жазылуу, жазылууну жылдыруу жана жокко чыгаруу, кызматкердин кабинети жана бизнес кабинети. Орус, кыргыз жана англис тилдери.
 ```
 Count: 205 / 4000
 
@@ -292,7 +292,7 @@ Count: 205 / 4000
 App name:
 
 ```text
-Kezek: Osh salon booking
+Kelchi: Osh salon booking
 ```
 Count: 24 / 30
 
@@ -306,7 +306,7 @@ Count: 79 / 80
 Full description (also the App Store description):
 
 ```text
-Kezek is online booking for services in Osh: haircuts, nails, massage, skin care and more. Pick a service, a master and a free time — no calls, no back-and-forth messages.
+Kelchi is online booking for services in Osh: haircuts, nails, massage, skin care and more. Pick a service, a master and a free time — no calls, no back-and-forth messages.
 
 FOR CLIENTS
 • A catalogue of businesses in Osh: search by name or address, popular categories, nearby branches and a map.
@@ -334,10 +334,10 @@ FOR OWNERS AND MANAGERS
 • Staff: schedules, absences, temporary transfers to another branch, revenue share and rate.
 • Finance by shift and by employee. Analytics: bookings, conversion, revenue, load by hour, promotions' share.
 • Visit packages: create them and issue them to clients.
-• Kezek ratings for the business, branches and staff, and client reviews.
+• Kelchi ratings for the business, branches and staff, and client reviews.
 • Connect your business with an application in the app: once it is approved, the business is linked to your account.
 
-Kezek also works on the web: kezek.vercel.app
+Kelchi also works on the web: kelchi.kg
 ```
 Count: 2466 / 4000
 
@@ -352,7 +352,7 @@ Count: 74 (replaces one line)
 What's new:
 
 ```text
-The first version of Kezek on Google Play.
+The first version of Kelchi on Google Play.
 • A catalogue of businesses in Osh, a map and nearby search.
 • Online booking with a master, rescheduling and cancelling.
 • Staff workspace: bookings, schedule, shift and statistics.
@@ -366,7 +366,7 @@ Count: 331 / 500
 Name:
 
 ```text
-Kezek: Osh salon booking
+Kelchi: Osh salon booking
 ```
 Count: 24 / 30
 
@@ -386,7 +386,7 @@ Count: 158 / 170
 
 Description: the [full description above](#google-play-en-us) (2466 / 4000).
 
-Keywords (no words from the name «Kezek», «Osh», «salon», «booking»):
+Keywords (no words from the name «Kelchi», «Osh», «salon», «booking»):
 
 ```text
 barber,haircut,nails,manicure,brows,lashes,beauty,stylist,appointment,schedule,Kyrgyzstan,master
@@ -396,7 +396,7 @@ Count: 96 / 100, 12 keywords, 96 UTF-8 bytes
 What's New (from the second version):
 
 ```text
-The first version of Kezek on the App Store: a catalogue of businesses in Osh, online booking, rescheduling and cancelling, Staff workspace and Business dashboard. Russian, Kyrgyz and English.
+The first version of Kelchi on the App Store: a catalogue of businesses in Osh, online booking, rescheduling and cancelling, Staff workspace and Business dashboard. Russian, Kyrgyz and English.
 ```
 Count: 192 / 4000
 
@@ -458,7 +458,7 @@ General rules for all shots:
 
 | # | Screen (file) | State and data to show | Caption ru | Caption ky | Caption en |
 | --- | --- | --- | --- | --- | --- |
-| O1 | Overview (`screens/manage/overview/ManageOverviewScreen.tsx`) | «Тестовый бизнес 1», quick actions, «Рейтинг бизнеса в Kezek» card | Кабинет бизнеса в телефоне | Бизнес кабинети телефонуңузда | Your Business dashboard in your pocket |
+| O1 | Overview (`screens/manage/overview/ManageOverviewScreen.tsx`) | «Тестовый бизнес 1», quick actions, «Рейтинг бизнеса в Kelchi» card | Кабинет бизнеса в телефоне | Бизнес кабинети телефонуңузда | Your Business dashboard in your pocket |
 | O2 | Bookings, day calendar (`screens/manage/bookings/BookingsCalendarTab.tsx`) | One day, 2–3 masters, bookings in different statuses | День по мастерам | Күн чеберлер боюнча | The day by master |
 | O3 | Quick desk (`screens/manage/bookings/QuickDeskTab.tsx`) | Walk-in form filled with a made-up client, service and time | Быстрая запись на стойке | Стойкада тез жазуу | Quick booking at the front desk |
 | O4 | Staff schedule (`screens/manageStaff/ManageStaffScheduleScreen.tsx`) | A week with hours, one absence | Графики и отсутствия сотрудников | Кызматкерлердин графиги жана жок болгон күндөрү | Staff schedules and absences |
@@ -499,9 +499,9 @@ before publishing; the rest were confirmed in code and need only a look in the r
 | 23 | Finance by shift and employee; analytics (bookings, conversion, revenue, load by hour, promo share) | `src/screens/manage/finance/*`, `src/screens/manage/analytics/ManageAnalyticsScreen.tsx`, `ops.finance.*`, `ops.analytics.*` | Analytics shows data only after periodic calculation (`ops.analytics.emptyHint`) — matters for screenshot O5 |
 | 24 | Visit packages: create and issue to clients | `src/screens/manage/visitPackages/*`, `SellPackageModal.tsx`, `ops.packages.*` | The UI says «Продать пакет»; the copy says «оформляйте» to avoid implying payment in the app |
 | 25 | Ratings of business, branches and staff; client reviews visible to the owner | `ops.home.rating.title`, `src/screens/manage/catalog/BranchRatingCard.tsx`, `manageStaff.staff.rating.title`, `manageStaff.staff.detail.sections.reviews.title`, `docs/RATINGS_HOW_IT_WORKS.md` | — |
-| 26 | Connect a business by application, linked to the account after review | `src/screens/apply/BusinessApplyScreen.tsx`, `parity.apply.page.*` | Review is done by Kezek staff on the web |
+| 26 | Connect a business by application, linked to the account after review | `src/screens/apply/BusinessApplyScreen.tsx`, `parity.apply.page.*` | Review is done by Kelchi staff on the web |
 | 27 | **gate** «Каталог бизнесов Оша» | Prod is test-scale; test businesses are public (memory, launch blockers) | The listing describes the service; at launch the catalogue should contain real Osh businesses and hide «Тестовый бизнес» |
-| 28 | Website kezek.vercel.app | `app.json` (intent filters), `docs/DOMAIN_LOSS_RUNBOOK.md` | Replace in all texts when a new domain is bought |
+| 28 | Website kelchi.kg | `app.json` (intent filters), `docs/DOMAIN_LOSS_RUNBOOK.md` | The address of the service since 27.12.2026 |
 | 29 | No payment in the app | Owner decision in `.claude/skills/kezek-engineering/SKILL.md` | The copy never mentions payment. Note: the client booking details still show «Оплачено пакетом» (`cabinet.details.paidWithPackage`) — avoid that screen state in screenshots |
 | 30 | English screen names «Business dashboard», «Staff workspace», «My account» | `parity.en.ts` (`parity.workspaces.*`), `staff.en.ts`, `nav.en.ts` | The English tab labels in the app are «Business» and «Work», and the staff header `nav.staff` is «Workspace»; the copy follows the owner's terms |
 | 31 | **gate** Cyrillic keywords fit Apple's 100 limit | Count lines under the keyword blocks (characters and UTF-8 bytes) | The ru/ky keyword strings are under 100 characters but about 175–200 UTF-8 bytes. If App Store Connect rejects them as too long, drop words from the end until it accepts |
@@ -538,7 +538,7 @@ before publishing; the rest were confirmed in code and need only a look in the r
 
 **Остаётся гейтом (зависит от владельца):**
 - `BOOKING_NOTIFICATION_WORKER_ENABLED=true` в Vercel (OWNER_ACTIONS №17): без него не уходят ни Telegram, ни push — тогда и строку о напоминаниях публиковать нельзя.
-- Telegram: перенос домена бота на kezek.vercel.app (№4) — без него не работают вход и привязка Telegram.
+- Telegram: вход и привязка идут через бота и от домена не зависят (27.12.2026); домен у @BotFather нужен только запасному виджету (№39).
 - Push: ключ FCM (№9), APNs при сборке iOS, новая сборка EAS (№16), проверка на телефоне — только потом вариант с push.
 - Вход: `WHATSAPP_OTP_HASH_SECRET` (№5), Apple-вход (№6–7) до проверки App Store; до этого способы входа не перечислять.
 - Каталог с реальными салонами Оша и скрытые тестовые бизнесы (№13) до скриншотов и запуска.

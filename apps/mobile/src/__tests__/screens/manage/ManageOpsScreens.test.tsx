@@ -83,7 +83,7 @@ describe('business management screens', () => {
         expect(mockNavigate).toHaveBeenCalledWith('ManageBookings', { bizId: 'biz-1', bizName: 'Low Fade', tz: 'Asia/Bishkek' });
     });
 
-    test('the overview: the work index is team-only, «Пока нет данных» without a score, the masters in the Kezek ranking', async () => {
+    test('the overview: the work index is team-only, «Пока нет данных» without a score, the masters in the Kelchi ranking', async () => {
         mockApi((endpoint) => {
             if (endpoint === '/api/dashboard/overview') {
                 return {

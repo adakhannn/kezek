@@ -3,7 +3,7 @@ export const homeEn = {
     'home.search.placeholder': 'Name, service or address',
     'home.empty': 'The catalog is empty for now',
     'home.empty.title': 'Nothing found',
-    'home.seo.title': 'Kezek — online service booking in Kyrgyzstan',
+    'home.seo.title': 'Kelchi — online service booking in Kyrgyzstan',
     'home.seo.description': 'Find the right service, compare options, and book online without calls or chats.',
     'home.pagination.prev': '← Previous',
     'home.pagination.next': 'Next →',

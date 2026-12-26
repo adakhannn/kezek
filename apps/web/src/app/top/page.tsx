@@ -35,7 +35,7 @@ export async function generateMetadata(): Promise<Metadata> {
     const t = getT(await getServerLocale());
     return {
         title: t('ratings.top.title', 'Лучшие мастера'),
-        description: t('ratings.top.subtitle', 'Рейтинг по отзывам клиентов Kezek за месяц и за год.'),
+        description: t('ratings.top.subtitle', 'Рейтинг по отзывам клиентов Kelchi за месяц и за год.'),
         alternates: generateAlternates('/top'),
     };
 }
@@ -88,7 +88,7 @@ export default async function TopMastersPage({ searchParams }: { searchParams: P
         <div className="mx-auto w-full max-w-[48rem] space-y-6 px-4 py-6 sm:py-8" data-testid="top-masters-page">
             <header className="space-y-2">
                 <h1 className="kz-type-title text-[var(--text-primary)]">{t('ratings.top.title', 'Лучшие мастера')}</h1>
-                <p className="kz-type-body text-[var(--text-secondary)]">{t('ratings.top.subtitle', 'Рейтинг по отзывам клиентов Kezek за месяц и за год.')}</p>
+                <p className="kz-type-body text-[var(--text-secondary)]">{t('ratings.top.subtitle', 'Рейтинг по отзывам клиентов Kelchi за месяц и за год.')}</p>
             </header>
 
             <TopFilters

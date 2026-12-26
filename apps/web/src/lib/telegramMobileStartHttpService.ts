@@ -27,7 +27,7 @@ export async function runTelegramMobileStartHttp(
     const result = await runTelegramMobileStartRoute({
         codeChallenge: body.codeChallenge,
         source: {
-            appName: (typeof body.appName === 'string' ? body.appName.trim().slice(0, 120) : '') || 'Kezek Mobile',
+            appName: (typeof body.appName === 'string' ? body.appName.trim().slice(0, 120) : '') || 'Kelchi Mobile',
             device: (typeof body.device === 'string' ? body.device.trim().slice(0, 120) : '') || null,
             region: (typeof body.region === 'string' ? body.region.trim().slice(0, 120) : '') || null,
             platform: (typeof body.platform === 'string' ? body.platform.trim().slice(0, 120) : '') || null,

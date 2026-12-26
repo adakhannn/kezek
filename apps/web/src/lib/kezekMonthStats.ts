@@ -4,7 +4,7 @@ import { logError } from '@/lib/log';
 import type { DbRpcClient, DbTableClient } from '@/lib/supabaseTypes';
 
 /**
- * «Kezek в этом месяце» on the cabinet home (audit P18): what the service brought the business since the 1st of
+ * «Kelchi в этом месяце» on the cabinet home (audit P18): what the service brought the business since the 1st of
  * the month in its time zone. Online bookings (bookings.created_via = 'online', holds excluded) and new clients
  * (first visit ever in the business) come from business_reports, the same numbers as «Отчёты»; reviews are the
  * reviews written this month on the business's bookings. Secondary: a failed read hides the card.

@@ -92,7 +92,7 @@ export const financeEn = {
     'finance.auditLog.field.percentSalon': 'Business share, %',
     'finance.auditLog.field.hourlyRate': 'Hourly rate',
     'finance.auditLog.loadErrorTitle': 'Failed to load the change log',
-    'finance.biz.defaultName': 'Your business on Kezek',
+    'finance.biz.defaultName': 'Your business on Kelchi',
     'finance.empty.description': 'The figures appear once masters close their first shifts.',
     'finance.empty.title': 'No data yet',
     'finance.error.title': 'Couldn\'t load the finances',

@@ -23,7 +23,7 @@ import { applyStyles as styles } from './applyStyles';
 
 const MY_APPLICATION = ['my-business-application'];
 
-/** The website's /business/apply: connect a new business to Kezek (an application to the administrator). */
+/** The website's /business/apply: connect a new business to Kelchi (an application to the administrator). */
 export default function BusinessApplyScreen() {
     const { t } = useLanguage();
     const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
@@ -59,7 +59,7 @@ export default function BusinessApplyScreen() {
         }
     };
 
-    // «Для бизнеса» of the website: what Kezek gives, how it looks, the price and a contact.
+    // «Для бизнеса» of the website: what Kelchi gives, how it looks, the price and a contact.
     const about = (
         <Button
             title={t('parity.apply.page.about')}

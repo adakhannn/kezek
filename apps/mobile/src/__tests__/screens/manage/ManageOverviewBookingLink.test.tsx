@@ -27,7 +27,7 @@ jest.mock('../../../contexts/ToastContext', () => ({ useToast: () => ({ showToas
 
 const api = apiRequest as jest.MockedFunction<typeof apiRequest>;
 const t = createTranslate('ru');
-const LINK = 'https://kezek.vercel.app/b/low-fade/booking';
+const LINK = 'https://kelchi.kg/b/low-fade/booking';
 
 function overview(overrides: Partial<DashboardOverview> = {}): DashboardOverview {
     return {
@@ -117,12 +117,12 @@ describe('owner home: «Ваша ссылка для клиентов» (the web
     });
 });
 
-describe('owner home: «Kezek в этом месяце» (audit P18, the website card)', () => {
+describe('owner home: «Kelchi в этом месяце» (audit P18, the website card)', () => {
     test('three numbers of the month with the website wording', async () => {
         serve(overview({ kezekMonth: { from: '2026-12-01', onlineBookings: 14, newClients: 0, reviews: 3 } }));
         renderScreen();
 
-        expect(await screen.findByText('Kezek в этом месяце', {}, { timeout: 5000 })).toBeTruthy();
+        expect(await screen.findByText('Kelchi в этом месяце', {}, { timeout: 5000 })).toBeTruthy();
         expect(screen.getByTestId('overview-kezek-month-onlineBookings').props.accessibilityLabel).toBe('Онлайн-записи: 14');
         // A real zero is shown: it is what the month brought so far.
         expect(screen.getByTestId('overview-kezek-month-newClients').props.accessibilityLabel).toBe('Новые клиенты: 0');

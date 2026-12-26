@@ -82,7 +82,7 @@ describe('mobileBookingAuthService', () => {
         expect(result).toEqual({
             ok: false,
             error: 'auth',
-            message: 'Войдите в Kezek заново',
+            message: 'Войдите в Kelchi заново',
             status: 401,
         });
     });

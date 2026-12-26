@@ -19,14 +19,14 @@ describe('localized page titles (M3)', () => {
     });
 
     test('no English default on a Russian page', () => {
-        expect(String(rootMetadata('ru').title)).toBe('Kezek — онлайн-запись на услуги в Кыргызстане');
+        expect(String(rootMetadata('ru').title)).toBe('Kelchi — онлайн-запись на услуги в Кыргызстане');
     });
 
     test.each([
-        [null, 'Запись — Kezek'],
-        ['ru', 'Запись — Kezek'],
-        ['ky', 'Жазылуу — Kezek'],
-        ['en', 'Booking — Kezek'],
+        [null, 'Запись — Kelchi'],
+        ['ru', 'Запись — Kelchi'],
+        ['ky', 'Жазылуу — Kelchi'],
+        ['en', 'Booking — Kelchi'],
     ] as const)('the booking details page is titled in the cookie locale %s', async (locale, title) => {
         mockLocale.value = locale;
         await expect(bookingMetadata()).resolves.toEqual({ title });

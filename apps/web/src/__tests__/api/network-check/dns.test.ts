@@ -12,7 +12,7 @@ import { GET } from '@/app/api/network-check/dns/route';
 import { DNS_LOOKUP_FAILED_MESSAGE } from '@/lib/networkCheckDnsService';
 import { RateLimitConfigs, withRateLimit } from '@/lib/rateLimit';
 
-const request = () => new Request('https://kezek.vercel.app/api/network-check/dns?host=evil.example.com&name=x', {
+const request = () => new Request('https://kelchi.kg/api/network-check/dns?host=evil.example.com&name=x', {
     headers: { 'x-host': 'evil.example.com', 'user-agent': 'probe-test' },
 });
 

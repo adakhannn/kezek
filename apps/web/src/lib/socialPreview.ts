@@ -16,7 +16,7 @@ export const DEFAULT_PREVIEW_IMAGE = { url: '/og.png', width: 1200, height: 630 
 export function socialPreview({ image, ...own }: { title?: string; description?: string; url?: string; image?: string | null } = {}): OpenGraph {
     return {
         type: 'website',
-        siteName: 'Kezek',
+        siteName: 'Kelchi',
         ...own,
         images: [image ? { url: image } : DEFAULT_PREVIEW_IMAGE],
     };

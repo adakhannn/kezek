@@ -55,7 +55,7 @@ export function BillingPageClient({ bizId, initial }: { bizId: string; initial: 
     const header = (
         <PageHeader
             title={t('billing.title', 'Тариф и оплата')}
-            description={t('billing.description', 'Тариф вашего бизнеса в Kezek, лимиты, счета и оплаты.')}
+            description={t('billing.description', 'Тариф вашего бизнеса в Kelchi, лимиты, счета и оплаты.')}
         />
     );
 

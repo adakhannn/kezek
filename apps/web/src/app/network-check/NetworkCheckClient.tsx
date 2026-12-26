@@ -117,7 +117,7 @@ export default function NetworkCheckClient() {
     };
 
     const rows: Array<{ id: ProbeId; label: string; host: string }> = [
-        { id: 'site', label: t('networkCheck.probe.site', 'Сайт Kezek'), host: device?.siteHost ?? '' },
+        { id: 'site', label: t('networkCheck.probe.site', 'Сайт Kelchi'), host: device?.siteHost ?? '' },
         { id: 'rest', label: t('networkCheck.probe.rest', 'Supabase REST'), host: SUPABASE ? `${SUPABASE.host}/rest/v1/` : '—' },
         { id: 'auth', label: t('networkCheck.probe.auth', 'Supabase Auth'), host: SUPABASE ? `${SUPABASE.host}/auth/v1/health` : '—' },
         { id: 'control', label: t('networkCheck.probe.control', 'Cloudflare (контроль)'), host: new URL(CLOUDFLARE_CONTROL_URL).host },
@@ -138,9 +138,9 @@ export default function NetworkCheckClient() {
     return (
         <div className="mx-auto w-full max-w-md space-y-3 px-4 py-4 text-[var(--text-primary)]">
             <div>
-                <h1 className="text-lg font-semibold">{t('networkCheck.title', 'Проверка связи Kezek')}</h1>
+                <h1 className="text-lg font-semibold">{t('networkCheck.title', 'Проверка связи Kelchi')}</h1>
                 <p className="text-xs text-[var(--text-secondary)]">
-                    {t('networkCheck.intro', 'Откройте страницу в сети, где Kezek не работает, и пришлите снимок экрана.')}
+                    {t('networkCheck.intro', 'Откройте страницу в сети, где Kelchi не работает, и пришлите снимок экрана.')}
                 </p>
             </div>
 

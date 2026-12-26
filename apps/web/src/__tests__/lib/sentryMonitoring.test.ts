@@ -106,7 +106,7 @@ describe('event scrubbing', () => {
     test('request: no cookies, body or query; headers from an allow-list; URL without code and fragment', () => {
         const event = scrubEvent({
             request: {
-                url: 'https://kezek.vercel.app/auth/callback?code=secret-code&next=%2Fcabinet#access_token=secret-token',
+                url: 'https://kelchi.kg/auth/callback?code=secret-code&next=%2Fcabinet#access_token=secret-token',
                 cookies: { 'sb-auth-token': 'secret-cookie' },
                 data: '{"password":"secret-body"}',
                 query_string: 'code=secret-code',
@@ -125,7 +125,7 @@ describe('event scrubbing', () => {
     test('a review link /r/<token> loses its token in the URL, the transaction and breadcrumbs (docs/REVIEW_REQUESTS.md)', () => {
         const token = 'Re04bhYe-KmzjSiTjVkvOr-2KXCGXwXGbfqlC_6lXhc';
         const event = scrubEvent({
-            request: { url: `https://kezek.vercel.app/r/${token}` },
+            request: { url: `https://kelchi.kg/r/${token}` },
             transaction: `/r/${token}`,
             breadcrumbs: [{ category: 'navigation', data: { from: '/', to: `/r/${token}` } }],
         }, { dropConsole: true });

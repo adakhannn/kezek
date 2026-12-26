@@ -2,7 +2,7 @@
 
 **Status:** active  
 **Created:** 2026-04-01  
-**Purpose:** define what must be true before a UI task in Kezek is considered complete.
+**Purpose:** define what must be true before a UI task in Kelchi is considered complete.
 
 This applies to:
 

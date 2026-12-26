@@ -104,7 +104,7 @@ describe('signed-out navigation (C1)', () => {
         expect(await screen.findByText('business-screen:salon-1')).toBeTruthy();
         view.unmount();
 
-        initialUrl = 'https://kezek.vercel.app/b/salon-2/booking';
+        initialUrl = 'https://kelchi.kg/b/salon-2/booking';
         render(tree());
         expect(await screen.findByText('booking-screen:salon-2')).toBeTruthy();
     });

@@ -204,7 +204,7 @@ export const billingEn: Record<keyof typeof billingRu, string> = {
     'billing.invoice.paidAt': 'Paid',
     'billing.invoice.payments': 'Payment reports',
     'billing.invoice.loadError': 'Could not load the invoice',
-    'billing.invoice.purposeText': 'Payment for invoice {number}, Kezek subscription',
+    'billing.invoice.purposeText': 'Payment for invoice {number}, Kelchi subscription',
 
     'billing.pay.title': 'Payment details',
     'billing.pay.amountNote': 'Pay {amount} in one payment: partial payments are not accepted.',

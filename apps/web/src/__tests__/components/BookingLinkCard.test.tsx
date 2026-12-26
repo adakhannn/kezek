@@ -16,7 +16,7 @@ function setLanguage(locale: keyof typeof dictionaries) {
     return dictionary;
 }
 
-const URL_VALUE = 'https://kezek.vercel.app/b/salon-one/booking';
+const URL_VALUE = 'https://kelchi.kg/b/salon-one/booking';
 
 function setNavigator({ clipboard, share }: { clipboard?: unknown; share?: unknown }) {
     Object.defineProperty(navigator, 'clipboard', { value: clipboard, configurable: true });
@@ -30,7 +30,7 @@ describe('publicBookingUrl', () => {
         else process.env.NEXT_PUBLIC_SITE_ORIGIN = original;
     });
 
-    it('is built from the site origin, kezek.vercel.app by default, never kezek.kg', () => {
+    it('is built from the site origin, kelchi.kg by default, never kezek.kg', () => {
         delete process.env.NEXT_PUBLIC_SITE_ORIGIN;
         expect(publicBookingUrl('salon-one')).toBe(URL_VALUE);
         process.env.NEXT_PUBLIC_SITE_ORIGIN = 'https://new-domain.example/';

@@ -156,7 +156,7 @@ describe('GET /api/dashboard/staff/[id] and /schedule-context', () => {
         ['no account: the link that waits', null, { has_account: false, own: false, account: null, invited: true, link: { created_at: '2026-12-26', expires_at: '2027-01-02' } }],
         ['the card of a master', 'master', { has_account: true, own: false, account: { name: 'Айгуль', contact: 'ai•••@example.kg', administrator: false }, invited: false, link: null }],
         ['the own card of the owner', 'u', { has_account: true, own: true, account: null, invited: false, link: null }],
-    ])('«Вход в Kezek», %s', async (_title, user_id, access) => {
+    ])('«Вход в Kelchi», %s', async (_title, user_id, access) => {
         const { readStaffPrivateFields } = await import('@/lib/staffPrivateFields');
         const { getServiceClient } = await import('@/lib/supabaseService');
         (readStaffPrivateFields as jest.Mock).mockResolvedValue({ data: { id: staffId, biz_id: bizId, full_name: 'A', branch_id: 'b1', is_active: true, user_id }, error: null });

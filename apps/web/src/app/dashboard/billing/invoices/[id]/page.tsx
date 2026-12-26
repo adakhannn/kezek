@@ -19,7 +19,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function generateMetadata(): Promise<Metadata> {
     const t = await getT();
-    return { title: t('billing.invoice.metaTitle', 'Счёт — Kezek'), robots: { index: false, follow: false } };
+    return { title: t('billing.invoice.metaTitle', 'Счёт — Kelchi'), robots: { index: false, follow: false } };
 }
 
 /** The printable invoice of the current business (GET /api/dashboard/billing/invoices/[id] data). */

@@ -172,7 +172,7 @@ export async function planReviewRequest(
         return emails.map(email => ({
             key: keyFor('email', email), channel: 'email' as const,
             payload: {
-                from, to: [email], subject: `Kezek: ${texts.title} — ${oneLine(texts.business)}`.slice(0, 200),
+                from, to: [email], subject: `Kelchi: ${texts.title} — ${oneLine(texts.business)}`.slice(0, 200),
                 html: buildHtmlPersonal(html, client.name, 'client', locale),
                 text: `${texts.body}\n\n${texts.action}: ${url}\n\n${texts.note}`,
             },

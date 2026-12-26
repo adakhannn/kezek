@@ -166,7 +166,7 @@ describe('DashboardScreen (O1)', () => {
 
     test('clients can book and nobody has come yet: the link to send opens the day until somebody books', async () => {
         resetCurrentBusiness();
-        const link = 'https://kezek.vercel.app/b/low-fade/booking';
+        const link = 'https://kelchi.kg/b/low-fade/booking';
         const overview = (done: Parameters<typeof launchChecklistFixture>[0], hadClients: boolean) => {
             const launchChecklist = launchChecklistFixture(done);
             return { bookingsToday: 0, launchChecklist, needOnboarding: !launchChecklist.ready, bookingLink: link, hadClients };
@@ -326,14 +326,14 @@ describe('DashboardScreen (O1)', () => {
         const openUrl = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
         mockApi({ businesses: [BIZ] });
         api.mockImplementation(async (endpoint: string) => {
-            if (endpoint === '/auth/web-handoff') return { ok: true, url: 'https://kezek.vercel.app/auth/handoff?code=one-time-code' };
+            if (endpoint === '/auth/web-handoff') return { ok: true, url: 'https://kelchi.kg/auth/handoff?code=one-time-code' };
             if (endpoint === '/api/mobile/manager/businesses') return { ok: true, data: [BIZ] };
             return { ok: true, data: [], page: { next_offset: null } };
         });
         renderScreen();
         fireEvent.press(await screen.findByText('Открыть веб-кабинет'));
 
-        await waitFor(() => expect(openUrl).toHaveBeenCalledWith('https://kezek.vercel.app/auth/handoff?code=one-time-code'));
+        await waitFor(() => expect(openUrl).toHaveBeenCalledWith('https://kelchi.kg/auth/handoff?code=one-time-code'));
         expect(api).toHaveBeenCalledWith('/auth/web-handoff', { method: 'POST', body: JSON.stringify({ next: '/select-business' }) });
     });
 

@@ -12,12 +12,12 @@ import { checkStaffRemoval } from '@/lib/staffRemovalPolicy';
 import { getServiceClient } from '@/lib/supabaseService';
 
 /**
- * The Kezek account a master's card is linked to. The owner sees enough of it to notice that another person took the card by the link: the name and
+ * The Kelchi account a master's card is linked to. The owner sees enough of it to notice that another person took the card by the link: the name and
  * a masked address. The id stays on the server.
  */
 export type StaffAccount = { name: string | null; contact: string | null; administrator: boolean };
 
-/** The number, else the address. An account made through Telegram or by a confirmed number has an address that Kezek made up for it. */
+/** The number, else the address. An account made through Telegram or by a confirmed number has an address that Kelchi made up for it. */
 function contactOf({ email, phone }: { email?: string | null; phone?: string | null }): string | null {
     const number = maskClientPhone(phone);
     if (number) return number;

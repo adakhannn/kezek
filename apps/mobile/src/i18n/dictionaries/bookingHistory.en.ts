@@ -133,7 +133,7 @@ export const bookingHistoryEn: Record<keyof typeof bookingHistoryRu, string> = {
     'bookingHistory.actor.admin': 'administrator',
     'bookingHistory.actor.branch_admin': 'branch administrator',
     'bookingHistory.actor.master': 'master',
-    'bookingHistory.actor.platform': 'Kezek support',
+    'bookingHistory.actor.platform': 'Kelchi support',
     'bookingHistory.actor.system': 'automatically',
     'bookingHistory.via.whatsapp': 'via WhatsApp',
     'bookingHistory.via.queue': 'live queue',

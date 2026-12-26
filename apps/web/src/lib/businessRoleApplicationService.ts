@@ -43,7 +43,7 @@ export function getUserDisplayName(user: AuthUser) {
     const meta = user.user_metadata ?? {};
     const fullName = typeof meta.full_name === 'string' ? meta.full_name.trim() : '';
     const name = typeof meta.name === 'string' ? meta.name.trim() : '';
-    return fullName || name || user.email || user.phone || 'Пользователь Kezek';
+    return fullName || name || user.email || user.phone || 'Пользователь Kelchi';
 }
 
 export type BusinessRoleApplicant = { name: string; email: string | null; phone: string | null };

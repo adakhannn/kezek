@@ -14,9 +14,9 @@ jest.mock('@/app/dashboard/branches/[id]/BranchRatingCard', () => ({ __esModule:
 
 const branch = { id: 'branch-1', name: 'Филиал 1 Бизнеса 2', address: null, is_active: true, lat: null, lon: null, contact_phone: null, contact_whatsapp: null, contact_email: null, website_url: null, inherit_business_contacts: true };
 const cases = [
-    ['ru', 'Бизнес', 'Ваш бизнес в Kezek'],
-    ['en', 'Business', 'Your business in Kezek'],
-    ['ky', 'Бизнес', 'Kezekтеги бизнесиңиз'],
+    ['ru', 'Бизнес', 'Ваш бизнес в Kelchi'],
+    ['en', 'Business', 'Your business in Kelchi'],
+    ['ky', 'Бизнес', 'Kelchi\'деги бизнесиңиз'],
 ] as const;
 
 test.each(cases)('%s supplies both existing business-context keys', (locale, label, fallback) => {

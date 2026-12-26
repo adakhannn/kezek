@@ -119,7 +119,7 @@ export const authKy: Record<keyof typeof authRu, string> = {
     'auth.whatsapp.signInFailed': 'Кирүү мүмкүн болгон жок.',
     'auth.whatsapp.signInSuccess': 'Сиз ийгиликтүү кирдиңиз.',
     'auth.whatsapp.unexpectedFormat': 'Кирүү ишке ашкан жок. Кайра аракет кылыңыз.',
-    'auth.signIn.title': 'Kezek\'ке кирүү',
+    'auth.signIn.title': 'Kelchi\'ге кирүү',
     'auth.signIn.lead': 'Сырсөзсүз — бар аккаунтуңуз аркылуу.',
     'auth.signIn.legal': 'Улантсаңыз, шарттарга жана купуялык саясатына макул болосуз.',
     'auth.signIn.terms': 'Шарттар',

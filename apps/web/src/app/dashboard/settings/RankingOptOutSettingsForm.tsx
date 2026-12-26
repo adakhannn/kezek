@@ -10,7 +10,7 @@ import { bizHeaders } from '@/lib/requestedBusinessHeader';
 
 /**
  * «Не участвовать в рейтинге лучших мастеров» (businesses.ranking_opt_out, docs/RATINGS_V2.md §3): the
- * owner keeps the whole salon out of the Kezek masters ranking, even for masters who agreed. Saved at once.
+ * owner keeps the whole salon out of the Kelchi masters ranking, even for masters who agreed. Saved at once.
  */
 export function RankingOptOutSettingsForm({ bizId, initial }: { bizId: string; initial: boolean }) {
     const { t } = useLanguage();
@@ -47,7 +47,7 @@ export function RankingOptOutSettingsForm({ bizId, initial }: { bizId: string; i
 
     return (
         <Card variant="elevated" padding="lg" data-testid="ranking-opt-out-settings">
-            <h2 className="type-section-title text-[var(--text-primary)]">{t('ratings.settings.title', 'Рейтинг мастеров Kezek')}</h2>
+            <h2 className="type-section-title text-[var(--text-primary)]">{t('ratings.settings.title', 'Рейтинг мастеров Kelchi')}</h2>
             {message ? <AlertBanner variant={message.variant} message={message.text} compact className="mt-3" /> : null}
             <label className="mt-3 flex items-start gap-3">
                 <input

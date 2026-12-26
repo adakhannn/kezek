@@ -39,7 +39,7 @@ const PURPOSES: readonly LegalKey[] = [
     'legal.privacy.s3.i6',
 ];
 const RECIPIENTS: readonly LegalKey[] = ['legal.privacy.s5.i1', 'legal.privacy.s5.i2', 'legal.privacy.s5.i3'];
-/** Processors acting on Kezek's behalf (docs/legal/PRIVACY_DRAFT.md §6): who, what data, why, where, how long. */
+/** Processors acting on Kelchi's behalf (docs/legal/PRIVACY_DRAFT.md §6): who, what data, why, where, how long. */
 const PROCESSORS: ReadonlyArray<[LegalKey, LegalKey]> = [
     ['legal.privacy.processors.supabase.label', 'legal.privacy.processors.supabase.text'],
     ['legal.privacy.processors.vercel.label', 'legal.privacy.processors.vercel.text'],
@@ -236,7 +236,7 @@ export default async function PrivacyPage() {
                             </p>
                             <div className="mt-4 rounded-[var(--radius-control)] bg-[var(--surface-raised)] p-4">
                                 <p className="text-sm text-[var(--text-primary)]">
-                                    <strong>{t('legal.common.serviceLabel')}</strong> Kezek<br/>
+                                    <strong>{t('legal.common.serviceLabel')}</strong> Kelchi<br/>
                                     <strong>{t('legal.common.websiteLabel')}</strong> <a href={getPublicSiteOrigin()} className="text-[var(--accent-text)] hover:underline">{getPublicSiteHost()}</a><br/>
                                     <strong>{t('legal.common.supportLabel')}</strong> {t('legal.common.supportText')}
                                 </p>

@@ -122,7 +122,7 @@ export async function getRecipient(admin: AdminClient, userId: string, fallback:
 
     const storedEmails = uniqueEmails((notificationEmails ?? []).map((item: { email?: string | null }) => item.email));
     // Without a verified notification address, only the account's confirmed sign-in e-mail. Never
-    // the address typed into an application form (fallback.email): anyone signed in could make Kezek
+    // the address typed into an application form (fallback.email): anyone signed in could make Kelchi
     // mail any inbox with their own business name in the text (security package 3A).
     let fallbackEmail: string | null = null;
     if (!storedEmails.length) {
@@ -233,7 +233,7 @@ export async function notifyStaffApplicationSubmitted(admin: AdminClient, applic
     }
 
     const origin = getApplicationNotificationOrigin();
-    const businessName = business.name || 'Kezek';
+    const businessName = business.name || 'Kelchi';
     const applicant = await getRecipient(admin, application.applicant.id, application.applicant);
     await notifyRecipient(applicant, applicantNotification({
         kind: 'staffApplicant',
@@ -264,7 +264,7 @@ export async function notifyStaffApplicationApproved(admin: AdminClient, params:
         if (error) logError('ApplicationNotification', 'Approved staff application business lookup failed', error);
         return;
     }
-    const businessName = business.name || 'Kezek';
+    const businessName = business.name || 'Kelchi';
     const origin = getApplicationNotificationOrigin();
     const applicant = await getRecipient(admin, params.applicantUserId, {});
     await notifyRecipient(applicant, applicantNotification({
@@ -306,7 +306,7 @@ export async function notifyOwnerApplicationSubmitted(admin: AdminClient, applic
         return;
     }
     const origin = getApplicationNotificationOrigin();
-    const businessName = business.name || 'Kezek';
+    const businessName = business.name || 'Kelchi';
     const applicant = await getRecipient(admin, application.applicant.id, application.applicant);
     await notifyRecipient(applicant, applicantNotification({
         kind: 'ownerApplicant',
@@ -334,7 +334,7 @@ export async function notifyBusinessApplicationApproved(admin: AdminClient, para
         if (error) logError('ApplicationNotification', 'Approved business application lookup failed', error);
         return;
     }
-    const businessName = application.business_name || 'Kezek';
+    const businessName = application.business_name || 'Kelchi';
     const origin = getApplicationNotificationOrigin();
     const applicant = await getRecipient(admin, application.applicant_user_id, {
         name: application.contact_name,
@@ -363,7 +363,7 @@ export async function notifyBusinessApplicationRejected(admin: AdminClient, para
         if (error) logError('ApplicationNotification', 'Rejected business application lookup failed', error);
         return;
     }
-    const businessName = application.business_name || 'Kezek';
+    const businessName = application.business_name || 'Kelchi';
     const reason = typeof application.review_note === 'string' ? application.review_note.trim() || null : null;
     const origin = getApplicationNotificationOrigin();
     const applicant = await getRecipient(admin, application.applicant_user_id, {
@@ -384,7 +384,7 @@ export async function notifyOwnerApplicationApproved(admin: AdminClient, params:
         if (error) logError('ApplicationNotification', 'Approved owner application business lookup failed', error);
         return;
     }
-    const businessName = business.name || 'Kezek';
+    const businessName = business.name || 'Kelchi';
     const origin = getApplicationNotificationOrigin();
     const applicant = await getRecipient(admin, params.applicantUserId, {});
     await notifyRecipient(applicant, applicantNotification({
@@ -400,7 +400,7 @@ export async function notifyOwnerApplicationApproved(admin: AdminClient, params:
  * client cabinet. E-mail and Telegram only: no approved WhatsApp template exists for invitations.
  */
 export async function notifyStaffInvitationCreated(admin: AdminClient, params: { invitedUserId: string; businessName: string; branchName?: string | null }) {
-    const businessName = params.businessName || 'Kezek';
+    const businessName = params.businessName || 'Kelchi';
     const branchName = params.branchName?.trim() || null;
     const origin = getApplicationNotificationOrigin();
     const invitee = await getRecipient(admin, params.invitedUserId, {});

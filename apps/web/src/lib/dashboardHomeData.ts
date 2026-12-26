@@ -63,7 +63,7 @@ export type DashboardHomeData = {
      * favorites; null when FAVORITES_ENABLED is off or the read failed.
      */
     favoritesTotal: number | null;
-    /** «Kezek в этом месяце» (audit P18): online bookings, new clients, reviews since the 1st; null if unreadable. */
+    /** «Kelchi в этом месяце» (audit P18): online bookings, new clients, reviews since the 1st; null if unreadable. */
     kezekMonth: KezekMonthStats | null;
 };
 

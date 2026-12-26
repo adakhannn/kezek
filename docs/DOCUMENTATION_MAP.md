@@ -8,44 +8,44 @@
 
 ## Руководства и справочники
 
-Документов: 135.
+Документов: 136.
 
 | Документ | Путь |
 | --- | --- |
-| [HTTP API Kezek](../API_DOCUMENTATION.md) | `API_DOCUMENTATION.md` |
+| [HTTP API Kelchi](../API_DOCUMENTATION.md) | `API_DOCUMENTATION.md` |
 | [Проверки API и сервисов](../API_TESTING.md) | `API_TESTING.md` |
-| [Contributing To Kezek](../CONTRIBUTING.md) | `CONTRIBUTING.md` |
+| [Contributing To Kelchi](../CONTRIBUTING.md) | `CONTRIBUTING.md` |
 | [Cron: Vercel, выполнение и восстановление](../CRON_SETUP.md) | `CRON_SETUP.md` |
 | [Хранение, очистка и анонимизация данных](../DATA_RETENTION.md) | `DATA_RETENTION.md` |
 | [Генератор API-заготовки](../DX_GENERATORS.md) | `DX_GENERATORS.md` |
 | [E2E-проверки WEB](../E2E_TESTING.md) | `E2E_TESTING.md` |
-| [Переменные окружения Kezek](../ENV_GUIDE.md) | `ENV_GUIDE.md` |
-| [Настройка среды Kezek](../GETTING_STARTED.md) | `GETTING_STARTED.md` |
+| [Переменные окружения Kelchi](../ENV_GUIDE.md) | `ENV_GUIDE.md` |
+| [Настройка среды Kelchi](../GETTING_STARTED.md) | `GETTING_STARTED.md` |
 | [HOWTO: добавить новую сущность (пример: `Coupons`)](../HOWTO_NEW_ENTITY_COUPONS.md) | `HOWTO_NEW_ENTITY_COUPONS.md` |
-| [Kezek — продукты и их назначение](../KEZEK_PRODUCTS.md) | `KEZEK_PRODUCTS.md` |
+| [Kelchi — продукты и их назначение](../KEZEK_PRODUCTS.md) | `KEZEK_PRODUCTS.md` |
 | [Health checks и уведомления об ошибках](../MONITORING_AND_ALERTS.md) | `MONITORING_AND_ALERTS.md` |
 | [API-метрики, финансовые логи и бизнес-аналитика](../MONITORING_AND_ANALYTICS.md) | `MONITORING_AND_ANALYTICS.md` |
 | [Предпочтения и доставка уведомлений](../NOTIFICATIONS_PREFERENCES.md) | `NOTIFICATIONS_PREFERENCES.md` |
 | [Измерение производительности](../PERFORMANCE_MONITORING.md) | `PERFORMANCE_MONITORING.md` |
-| [Архитектура Kezek](../PROJECT_DOCUMENTATION.md) | `PROJECT_DOCUMENTATION.md` |
+| [Архитектура Kelchi](../PROJECT_DOCUMENTATION.md) | `PROJECT_DOCUMENTATION.md` |
 | [Ограничение частоты API-запросов](../RATE_LIMITING.md) | `RATE_LIMITING.md` |
-| [Kezek](../README.md) | `README.md` |
+| [Kelchi](../README.md) | `README.md` |
 | [Staging-окружение](../STAGING_ENVIRONMENT.md) | `STAGING_ENVIRONMENT.md` |
-| [Swagger и OpenAPI в Kezek](../SWAGGER_SETUP.md) | `SWAGGER_SETUP.md` |
-| [Kezek — функциональная модель системы](../SYSTEM_FEATURES_DOCUMENTATION.md) | `SYSTEM_FEATURES_DOCUMENTATION.md` |
+| [Swagger и OpenAPI в Kelchi](../SWAGGER_SETUP.md) | `SWAGGER_SETUP.md` |
+| [Kelchi — функциональная модель системы](../SYSTEM_FEATURES_DOCUMENTATION.md) | `SYSTEM_FEATURES_DOCUMENTATION.md` |
 | [Telegram: реализованные сценарии и настройка](../TELEGRAM_AUTH_IMPLEMENTATION.md) | `TELEGRAM_AUTH_IMPLEMENTATION.md` |
-| [Проверки Kezek](../TESTING_GUIDE.md) | `TESTING_GUIDE.md` |
+| [Проверки Kelchi](../TESTING_GUIDE.md) | `TESTING_GUIDE.md` |
 | [WhatsApp: конфигурация текущих интеграций](../WHATSAPP_SETUP.md) | `WHATSAPP_SETUP.md` |
 | [Конфигурация мобильного приложения](../apps/mobile/ENV_SETUP.md) | `apps/mobile/ENV_SETUP.md` |
 | [Учётная запись Expo](../apps/mobile/EXPO_LOGIN.md) | `apps/mobile/EXPO_LOGIN.md` |
 | [Отладка мобильного приложения](../apps/mobile/HOW_TO_DEBUG.md) | `apps/mobile/HOW_TO_DEBUG.md` |
-| [Kezek Mobile](../apps/mobile/README.md) | `apps/mobile/README.md` |
+| [Kelchi Mobile](../apps/mobile/README.md) | `apps/mobile/README.md` |
 | [Smoke-сценарии mobile](../apps/mobile/SMOKE_TESTS.md) | `apps/mobile/SMOKE_TESTS.md` |
 | [Проверки мобильного приложения](../apps/mobile/TESTING.md) | `apps/mobile/TESTING.md` |
 | [Диагностика мобильного приложения](../apps/mobile/TROUBLESHOOTING.md) | `apps/mobile/TROUBLESHOOTING.md` |
 | [Переводы мобильного приложения](../apps/mobile/src/i18n/README.md) | `apps/mobile/src/i18n/README.md` |
 | [Отладка производительности web](../apps/web/PERFORMANCE_DEBUGGING.md) | `apps/web/PERFORMANCE_DEBUGGING.md` |
-| [Kezek Web](../apps/web/README.md) | `apps/web/README.md` |
+| [Kelchi Web](../apps/web/README.md) | `apps/web/README.md` |
 | [Playwright reference](../apps/web/e2e/README.md) | `apps/web/e2e/README.md` |
 | [Локальный справочник API-тестов](../apps/web/src/__tests__/api/TESTING_GUIDE.md) | `apps/web/src/__tests__/api/TESTING_GUIDE.md` |
 | [Структура модульных словарей](../apps/web/src/app/_components/i18n/dictionaries/README.md) | `apps/web/src/app/_components/i18n/dictionaries/README.md` |
@@ -71,29 +71,29 @@
 | [Модель работы с датами](DATE_HANDLING_MODEL.md) | `docs/DATE_HANDLING_MODEL.md` |
 | [Известные риски дат и периодов](DATE_HANDLING_RISKS.md) | `docs/DATE_HANDLING_RISKS.md` |
 | [Каталог документов](DOCUMENTATION_MAP.md) | `docs/DOCUMENTATION_MAP.md` |
-| [Потеря домена kezek.kg: что сделано и что осталось владельцу](DOMAIN_LOSS_RUNBOOK.md) | `docs/DOMAIN_LOSS_RUNBOOK.md` |
+| [Адрес сайта: потеря kezek.kg и переезд на kelchi.kg](DOMAIN_LOSS_RUNBOOK.md) | `docs/DOMAIN_LOSS_RUNBOOK.md` |
 | [Инженерные проблемы Kezek](ENGINEERING_FINDINGS.md) | `docs/ENGINEERING_FINDINGS.md` |
 | [Явные расписания сотрудников — состояние реализации](EXPLICIT_STAFF_SCHEDULES.md) | `docs/EXPLICIT_STAFF_SCHEDULES.md` |
 | [Избранное](FAVORITES.md) | `docs/FAVORITES.md` |
 | [Финансовый API: навигация по исходникам](FINANCE_API.md) | `docs/FINANCE_API.md` |
-| [Правила финансов Kezek](FINANCE_RULES.md) | `docs/FINANCE_RULES.md` |
-| [Глоссарий Kezek](GLOSSARY.md) | `docs/GLOSSARY.md` |
+| [Правила финансов Kelchi](FINANCE_RULES.md) | `docs/FINANCE_RULES.md` |
+| [Глоссарий Kelchi](GLOSSARY.md) | `docs/GLOSSARY.md` |
 | [Локальная проверка Telegram](LOCAL_TELEGRAM_TESTING.md) | `docs/LOCAL_TELEGRAM_TESTING.md` |
 | [Mobile Google Auth: конфигурация приложения и среды](MOBILE_GOOGLE_AUTH_EPIC2_CONFIG.md) | `docs/MOBILE_GOOGLE_AUTH_EPIC2_CONFIG.md` |
 | [Mobile Google Auth: rollout и разбор отказов](MOBILE_GOOGLE_AUTH_ROLLOUT_RUNBOOK.md) | `docs/MOBILE_GOOGLE_AUTH_ROLLOUT_RUNBOOK.md` |
 | [Mobile WhatsApp: подключение provider-конфигурации](MOBILE_WHATSAPP_PROVIDER_SETUP.md) | `docs/MOBILE_WHATSAPP_PROVIDER_SETUP.md` |
 | [Module Boundaries](MODULE_BOUNDARIES.md) | `docs/MODULE_BOUNDARIES.md` |
 | [Первая задача разработчика](ONBOARDING.md) | `docs/ONBOARDING.md` |
-| [Эксплуатация Kezek](OPERATIONS.md) | `docs/OPERATIONS.md` |
+| [Эксплуатация Kelchi](OPERATIONS.md) | `docs/OPERATIONS.md` |
 | [Взгляд со стороны, 23 декабря 2026](OUTSIDE_REVIEW_2026-12-23.md) | `docs/OUTSIDE_REVIEW_2026-12-23.md` |
 | [Действия владельца](OWNER_ACTIONS.md) | `docs/OWNER_ACTIONS.md` |
 | [Настройки, которые делает владелец](OWNER_SETUP.md) | `docs/OWNER_SETUP.md` |
 | [Повторный глубокий анализ проекта — 17 ноября 2026](PROJECT_REVIEW_2026-11-17.md) | `docs/PROJECT_REVIEW_2026-11-17.md` |
 | [Ревью проекта 2026-11-25: серьёзные баги и что мешает считать проект готовым](PROJECT_REVIEW_2026-11-25.md) | `docs/PROJECT_REVIEW_2026-11-25.md` |
-| [Текущее состояние Kezek](PROJECT_STATUS.md) | `docs/PROJECT_STATUS.md` |
-| [Как считается рейтинг в Kezek](RATINGS_HOW_IT_WORKS.md) | `docs/RATINGS_HOW_IT_WORKS.md` |
+| [Текущее состояние Kelchi](PROJECT_STATUS.md) | `docs/PROJECT_STATUS.md` |
+| [Как считается рейтинг в Kelchi](RATINGS_HOW_IT_WORKS.md) | `docs/RATINGS_HOW_IT_WORKS.md` |
 | [Рейтинги v2: отзывы для клиентов, индекс для владельца, рейтинг мастеров](RATINGS_V2.md) | `docs/RATINGS_V2.md` |
-| [Документация Kezek](README.md) | `docs/README.md` |
+| [Документация Kelchi](README.md) | `docs/README.md` |
 | [«Записаться снова»](REBOOK.md) | `docs/REBOOK.md` |
 | [Ресепшен: планшет в салоне](RECEPTION_DESK.md) | `docs/RECEPTION_DESK.md` |
 | [Пора вернуться: напоминание о повторном визите](RETURN_REMINDERS.md) | `docs/RETURN_REMINDERS.md` |
@@ -125,19 +125,20 @@
 | [ИИ-помощник «Помощник» (v1, 30 декабря 2026; v2 — запись из чата, 31 декабря 2026; v3 — «Записаться в чате» для клиентов)](assistant/ASSISTANT.md) | `docs/assistant/ASSISTANT.md` |
 | [«Запись через Telegram» (ИИ-ассистент v5)](assistant/TELEGRAM_ASSISTANT.md) | `docs/assistant/TELEGRAM_ASSISTANT.md` |
 | [«Запись через WhatsApp» (ИИ-ассистент v4)](assistant/WHATSAPP_ASSISTANT.md) | `docs/assistant/WHATSAPP_ASSISTANT.md` |
-| [Тарифы Kezek для бизнесов — правила и устройство](billing/TARIFFS.md) | `docs/billing/TARIFFS.md` |
+| [Тарифы Kelchi для бизнесов — правила и устройство](billing/TARIFFS.md) | `docs/billing/TARIFFS.md` |
 | [Kezek: рынок и тарифная модель для бизнеса](billing/research/01_market_and_tariffs.md) | `docs/billing/research/01_market_and_tariffs.md` |
 | [Юридическая записка: платные тарифы Kezek для бизнеса](billing/research/02_legal_memo.md) | `docs/billing/research/02_legal_memo.md` |
 | [Kezek: подписки (тарифы) — налоги, документы, учёт, спецификация данных](billing/research/03_accounting.md) | `docs/billing/research/03_accounting.md` |
+| [Имя и знак Kelchi](brand/README.md) | `docs/brand/README.md` |
 | [Администратор бизнеса и общий ноутбук «Ресепшен»](design/ADMIN_AND_RECEPTION.md) | `docs/design/ADMIN_AND_RECEPTION.md` |
 | [Client design direction (app and website)](design/CLIENT_DESIGN_DIRECTION.md) | `docs/design/CLIENT_DESIGN_DIRECTION.md` |
 | [Client redesign plan — work packages](design/CLIENT_REDESIGN_PLAN.md) | `docs/design/CLIENT_REDESIGN_PLAN.md` |
 | [Ресепшен: планшет в салоне и телефон клиента](design/RECEPTION_BY_QR.md) | `docs/design/RECEPTION_BY_QR.md` |
-| [График работы в Kezek: разбор и предложение](design/SCHEDULE_SIMPLIFICATION.md) | `docs/design/SCHEDULE_SIMPLIFICATION.md` |
+| [График работы в Kelchi: разбор и предложение](design/SCHEDULE_SIMPLIFICATION.md) | `docs/design/SCHEDULE_SIMPLIFICATION.md` |
 | [«Итоги недели» — еженедельная сводка владельцу (31 декабря 2026)](digest/WEEKLY_DIGEST.md) | `docs/digest/WEEKLY_DIGEST.md` |
-| [Публичная оферта для бизнесов (тарифы Kezek) — черновик](legal/BUSINESS_OFFER_DRAFT.md) | `docs/legal/BUSINESS_OFFER_DRAFT.md` |
-| [Правила тарифов и оплаты Kezek — черновик](legal/TARIFF_RULES_DRAFT.md) | `docs/legal/TARIFF_RULES_DRAFT.md` |
-| [Kezek: store listings and launch copy](marketing/STORE_LISTINGS.md) | `docs/marketing/STORE_LISTINGS.md` |
+| [Публичная оферта для бизнесов (тарифы Kelchi) — черновик](legal/BUSINESS_OFFER_DRAFT.md) | `docs/legal/BUSINESS_OFFER_DRAFT.md` |
+| [Правила тарифов и оплаты Kelchi — черновик](legal/TARIFF_RULES_DRAFT.md) | `docs/legal/TARIFF_RULES_DRAFT.md` |
+| [Kelchi: store listings and launch copy](marketing/STORE_LISTINGS.md) | `docs/marketing/STORE_LISTINGS.md` |
 | [Mobile UI guide](mobile/UI_GUIDE.md) | `docs/mobile/UI_GUIDE.md` |
 | [@core-domain](../packages/core-domain/README.md) | `packages/core-domain/README.md` |
 | [Booking Domain Module](../packages/core-domain/src/booking/README.md) | `packages/core-domain/src/booking/README.md` |
@@ -164,8 +165,8 @@
 | [TELEGRAM_LINKING_ADR](TELEGRAM_LINKING_ADR.md) | `docs/TELEGRAM_LINKING_ADR.md` |
 | [UI Acceptance Checklist](UI_ACCEPTANCE_CHECKLIST.md) | `docs/UI_ACCEPTANCE_CHECKLIST.md` |
 | [Design: (A) cancelling a client's booking, (B) switching sections off](design/CANCELLATION_AND_SECTIONS_DESIGN.md) | `docs/design/CANCELLATION_AND_SECTIONS_DESIGN.md` |
-| [Политика конфиденциальности Kezek — черновик](legal/PRIVACY_DRAFT.md) | `docs/legal/PRIVACY_DRAFT.md` |
-| [Условия использования Kezek — черновик](legal/TERMS_DRAFT.md) | `docs/legal/TERMS_DRAFT.md` |
+| [Политика конфиденциальности Kelchi — черновик](legal/PRIVACY_DRAFT.md) | `docs/legal/PRIVACY_DRAFT.md` |
+| [Условия использования Kelchi — черновик](legal/TERMS_DRAFT.md) | `docs/legal/TERMS_DRAFT.md` |
 | [Проверка финальной сборки приложения](mobile/BUILD_CHECKLIST.md) | `docs/mobile/BUILD_CHECKLIST.md` |
 
 ## Исторические планы и отчёты

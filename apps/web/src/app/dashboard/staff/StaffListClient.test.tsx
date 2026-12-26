@@ -20,7 +20,7 @@ test('a line leads to the card and says what keeps clients from booking', () => 
     expect(row('Мастер 1').textContent).not.toMatch(/Нет |Приглашение|Центр/);
     expect(row('Мастер 2').textContent).toContain('Нет услуг');
     expect(row('Мастер 2').textContent).toContain('Нет графика');
-    expect(row('Мастер 2').textContent).toContain('Нет входа в Kezek');
+    expect(row('Мастер 2').textContent).toContain('Нет входа в Kelchi');
     // Dismissal is on the card, behind a question.
     expect(screen.queryByRole('button')).toBeNull();
 });

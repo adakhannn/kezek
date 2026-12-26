@@ -113,7 +113,7 @@ async function play(locale: ReportsLocale, scene: Scene) {
             from: () => { const silent = query('anon'); return silent; },
             rpc: async () => ({ data: { slots: [{ staff_id: STAFF, branch_id: BRANCH, start_at: '2026-12-16T04:00:00Z', end_at: '2026-12-16T05:00:00Z' }], next_cursor: null }, error: null }),
         },
-        origin: 'https://kezek.vercel.app',
+        origin: 'https://kelchi.kg',
         readSalonPage: async () => page(),
         readHours: async () => ({}),
         findOwner: async () => null,

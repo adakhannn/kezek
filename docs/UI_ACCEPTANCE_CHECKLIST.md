@@ -80,7 +80,7 @@ If an item is not applicable, mark it explicitly as `n/a`.
 
 ## 9. Platform Consistency
 
-- Does this screen feel like part of the same Kezek product family?
+- Does this screen feel like part of the same Kelchi product family?
 - Are semantic colors and statuses consistent with web/mobile counterparts?
 - Does the screen keep the same interaction logic as similar flows elsewhere?
 - If the platform behavior differs, is there a strong reason?

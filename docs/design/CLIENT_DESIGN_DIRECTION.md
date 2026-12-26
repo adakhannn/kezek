@@ -46,7 +46,7 @@ Principles:
 | Speed to booking | 9 | 9 | 9 | Tile → row → ✓ → «Выбрать время» → slot → «Дальше» → «Записаться»: 6 taps from home with no branch/master steps. |
 | Content | 9 | 8 | 9 | Nearest time and strip per salon; prices and durations on every row. Salon: needs the real opening hours (package S). |
 | Craft | 8 | 8 | 8 | 4-pt rhythm, tabular digits, ky fits; to verify at 130 % font in the build. |
-| Character | 9 | 8 | 9 | The rhythm strip and the three meaningful logo colours are recognisably Kezek. |
+| Character | 9 | 8 | 9 | The rhythm strip and the three meaningful logo colours are recognisably Kelchi. |
 | Motion | 8 | 8 | 8 | Strip fill, sheet slide-up, press; all ≤ 600 ms, reduced-motion fallback specified (§6). |
 | Accessibility | 8 | 8 | 8 | Strip has a text alternative and a shape cue (§3.3); contrast pairs in §2.2 pass. |
 
@@ -89,7 +89,7 @@ Web variable names keep the existing names where the role is the same (so existi
 | status tones | existing `--status-*` | existing `colors.tone.*` | unchanged | unchanged | Status pills only |
 | audience: women (W-001) | `#f0e6cf`, edge `#85743f` | `#2b2a18`, edge `#948c5a` | `--audience-women`, `--audience-women-edge` | `audience.women.tint`, `.edge` | The home question row and the audience switch only, when that side is chosen |
 | audience: men (W-001) | `#d5e5dc`, edge `#4f7a66` | `#15291f`, edge `#638f79` | `--audience-men`, `--audience-men-edge` | `audience.men.tint`, `.edge` | The same |
-| brand ribbon | `#fc9619 → #e32790 → #6d35d0` | same | `--brand-ribbon` | `brand.ribbon` | Logo, booking progress line, success ring — nothing else |
+| brand violet (27.12.2026, instead of the three-colour ribbon) | `#6d35d0` | `#a888f2` | `--brand` | `brand.violet` | Booking progress line, success ring — nothing else. The mark itself: [brand](../brand/README.md) |
 
 Retired on client screens: indigo `#4f46e5` / `#4338ca`, `#a5b4fc`, `colors.gradient.*`, `tone.accent`, the orange promo tone. Staff and owner screens follow whatever gate DC1 decides (plan).
 
@@ -394,7 +394,7 @@ Copy is ru / ky / en; existing strings are kept unless a new text is given. New 
 5. `DaySwitch` (§3.2), 12 top.
 6. Section «Свободно сегодня» / «Бүгүн бош убакыт бар» / «Free today» (tomorrow: «Свободно завтра» / «Эртең бош убакыт бар» / «Free tomorrow»; another day: «Свободно {date}» / «{date} бош убакыт бар» / «Free on {date}») — salons with a free start on that day, sorted by the nearest start, rows with strips. No count next to the title.
 7. Section «Позже» / «Кийинчерээк» / «Later» — the other salons, sorted by their nearest start (salons with nothing in 14 days last), rows without strips.
-8. After the lists, one group of rows: «Рядом со мной», «Лучшие мастера», «Вы недавно смотрели» (when there are any) — existing entries restyled; then the business line «Вы владелец салона? **Подключить Kezek**» (existing copy, ink2 with an ink 600 link).
+8. After the lists, one group of rows: «Рядом со мной», «Лучшие мастера», «Вы недавно смотрели» (when there are any) — existing entries restyled; then the business line «Вы владелец салона? **Подключить Kelchi**» (existing copy, ink2 with an ink 600 link).
 9. Footer (web only), then the `SearchDock` (§3.4).
 
 **Desktop (≥ 900 px):** two columns, gap 40. Left 360 px, sticky top 16: question + audience, tiles (4 per row), day switch, the inline search field. Right: the sections, rows in 2 columns (≥ 1100 px) or 1.
@@ -471,7 +471,7 @@ Header «Акции», salon name + rating line. Cards: surface radius 12; 40 pr
 
 ### 5.11 Sign-in (and Verify, WhatsApp, auth pages)
 
-As built in A4/W5 with C tokens: canvas, Kezek wordmark, `title` «Вход в Kezek», ink2 subtitle; methods as 52-high **outline** buttons (surface + hairline-strong ring, ink label, brand icon colours only on icons; Apple's own button on iOS); no ink primary on this screen except «Подтвердить» on Verify; legal line ink3 with ink links; errors as the danger banner.
+As built in A4/W5 with C tokens: canvas, Kelchi wordmark, `title` «Вход в Kelchi», ink2 subtitle; methods as 52-high **outline** buttons (surface + hairline-strong ring, ink label, brand icon colours only on icons; Apple's own button on iOS); no ink primary on this screen except «Подтвердить» on Verify; legal line ink3 with ink links; errors as the danger banner.
 
 ### 5.12 404, error, not found
 

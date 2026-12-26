@@ -79,7 +79,7 @@ describe('branches of the map (GET /api/branches/map)', () => {
             { id: 'cat-hair', label: 'Парикмахерские', count: 2 },
             { id: 'cat-x', label: 'cat-x', count: 1 },
         ]);
-        // Kezek's own categories are named in the language of the app.
+        // Kelchi's own categories are named in the language of the app.
         expect(branchMapCategories([row({ categoryId: 'massazh', categoryName: 'Массаж' })], 'en')).toEqual([{ id: 'massazh', label: 'Massage', count: 1 }]);
         expect(filterBranchesByCategory(branches, ALL_CATEGORIES)).toHaveLength(5);
         expect(filterBranchesByCategory(branches, 'cat-hair').map((b) => b.id)).toEqual(['br-1', 'br-3']);
@@ -180,8 +180,8 @@ describe('the list and «Рядом со мной»', () => {
 describe('map page navigation', () => {
     test('the page and frames stay, a tapped outside link opens outside', () => {
         const open = jest.fn();
-        const base = 'https://kezek.vercel.app/';
-        expect(mapPageMayLoad({ url: 'https://kezek.vercel.app/' }, base, open)).toBe(true);
+        const base = 'https://kelchi.kg/';
+        expect(mapPageMayLoad({ url: 'https://kelchi.kg/' }, base, open)).toBe(true);
         expect(mapPageMayLoad({ url: 'https://api-maps.yandex.ru/frame', isTopFrame: false }, base, open)).toBe(true);
         expect(mapPageMayLoad({ url: 'about:blank' }, base, open)).toBe(true);
         expect(mapPageMayLoad({ url: 'https://yandex.ru/legal/maps_termsofuse' }, base, open)).toBe(false);
@@ -190,7 +190,7 @@ describe('map page navigation', () => {
 
     test('«В Карты» on Android opens the page of Yandex Maps, a link to no web page leaves the map alone (B-087)', () => {
         const open = jest.fn();
-        const base = 'https://kezek.vercel.app/';
+        const base = 'https://kelchi.kg/';
         const intent = (page: string) =>
             `intent://maps.yandex.ru/?z=14&ll=72.79,40.5#Intent;scheme=http;package=ru.yandex.yandexmaps;S.browser_fallback_url=${page};end`;
         expect(mapPageMayLoad({ url: intent('https://yandex.ru/maps/?z=14&ll=72.79,40.5') }, base, open)).toBe(false);
@@ -212,26 +212,26 @@ describe('map page navigation', () => {
         expect(open).not.toHaveBeenCalled();
     });
 
-    test.each(['https://kezek.vercel.app', 'https://kezek.vercel.app/'])(
+    test.each(['https://kelchi.kg', 'https://kelchi.kg/'])(
         'only the exact origin of the page stays in the WebView (audit M16, base %s)', (base) => {
             const open = jest.fn();
             for (const url of [
-                'https://kezek.vercel.app',
-                'https://kezek.vercel.app/top?x=1',
-                'https://KEZEK.vercel.app/',
-                'https://kezek.vercel.app:443/',
+                'https://kelchi.kg',
+                'https://kelchi.kg/top?x=1',
+                'https://KELCHI.kg/',
+                'https://kelchi.kg:443/',
             ]) {
                 expect(mapPageMayLoad({ url }, base, open)).toBe(true);
             }
             for (const url of [
-                'https://kezek.vercel.app.evil.com/',
-                'https://kezek.vercel.app.evil.com',
-                'https://kezek.vercel.app@evil.com/',
-                'https://user:pass@kezek.vercel.app/',
-                'https://evil.com/?https://kezek.vercel.app/',
-                'http://kezek.vercel.app/',
-                'https://kezek.vercel.app:8443/',
-                'https://evilkezek.vercel.app/',
+                'https://kelchi.kg.evil.com/',
+                'https://kelchi.kg.evil.com',
+                'https://kelchi.kg@evil.com/',
+                'https://user:pass@kelchi.kg/',
+                'https://evil.com/?https://kelchi.kg/',
+                'http://kelchi.kg/',
+                'https://kelchi.kg:8443/',
+                'https://evilkelchi.kg/',
             ]) {
                 expect(mapPageMayLoad({ url }, base, open)).toBe(false);
                 expect(open).toHaveBeenLastCalledWith(url);
@@ -240,17 +240,17 @@ describe('map page navigation', () => {
 
     test('without a page address every top-level http link leaves the app', () => {
         const open = jest.fn();
-        expect(mapPageMayLoad({ url: 'https://kezek.vercel.app/' }, undefined, open)).toBe(false);
-        expect(mapPageMayLoad({ url: 'https://kezek.vercel.app/' }, 'not a url', open)).toBe(false);
+        expect(mapPageMayLoad({ url: 'https://kelchi.kg/' }, undefined, open)).toBe(false);
+        expect(mapPageMayLoad({ url: 'https://kelchi.kg/' }, 'not a url', open)).toBe(false);
         expect(open).toHaveBeenCalledTimes(2);
     });
 });
 
 describe('exactHttpOrigin', () => {
     test('gives the origin of http(s) addresses only, never one with credentials', () => {
-        expect(exactHttpOrigin('https://kezek.vercel.app/path')).toBe('https://kezek.vercel.app');
+        expect(exactHttpOrigin('https://kelchi.kg/path')).toBe('https://kelchi.kg');
         expect(exactHttpOrigin('http://localhost:8081/')).toBe('http://localhost:8081');
-        expect(exactHttpOrigin('https://a@kezek.vercel.app/')).toBeNull();
+        expect(exactHttpOrigin('https://a@kelchi.kg/')).toBeNull();
         expect(exactHttpOrigin('javascript:alert(1)')).toBeNull();
         expect(exactHttpOrigin('file:///data/index.html')).toBeNull();
         expect(exactHttpOrigin('')).toBeNull();

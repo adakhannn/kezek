@@ -15,7 +15,7 @@ export const serverBillingRu = {
     'server.billing.onlyOwner': 'Тарифом и оплатой управляет только владелец бизнеса.',
     'server.billing.noAccess': 'Нет доступа к тарифу этого бизнеса.',
     'server.billing.notLaunched': 'Тарифы ещё не запущены.',
-    'server.billing.sellerMissing': 'Счета пока не выставляются: реквизиты Kezek не заполнены.',
+    'server.billing.sellerMissing': 'Счета пока не выставляются: реквизиты Kelchi не заполнены.',
     'server.billing.offerMissing': 'Оферта для бизнесов ещё не опубликована.',
     'server.billing.offerOutdated': 'Оферта обновилась. Ознакомьтесь с новой версией и примите её.',
     'server.billing.offerNotAccepted': 'Примите оферту и правила тарифов, чтобы получить счёт.',

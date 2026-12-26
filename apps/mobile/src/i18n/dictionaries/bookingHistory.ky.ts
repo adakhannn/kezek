@@ -133,7 +133,7 @@ export const bookingHistoryKy: Record<keyof typeof bookingHistoryRu, string> = {
     'bookingHistory.actor.admin': 'администратор',
     'bookingHistory.actor.branch_admin': 'филиалдын администратору',
     'bookingHistory.actor.master': 'чебер',
-    'bookingHistory.actor.platform': 'Kezek колдоо кызматы',
+    'bookingHistory.actor.platform': 'Kelchi колдоо кызматы',
     'bookingHistory.actor.system': 'автоматтык түрдө',
     'bookingHistory.via.whatsapp': 'WhatsApp аркылуу',
     'bookingHistory.via.queue': 'тирүү кезек',

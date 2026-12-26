@@ -119,7 +119,7 @@ export const authEn: Record<keyof typeof authRu, string> = {
     'auth.whatsapp.signInFailed': 'Could not sign in.',
     'auth.whatsapp.signInSuccess': 'You are signed in.',
     'auth.whatsapp.unexpectedFormat': 'Could not sign in. Please try again.',
-    'auth.signIn.title': 'Sign in to Kezek',
+    'auth.signIn.title': 'Sign in to Kelchi',
     'auth.signIn.lead': 'No password — use an account you already have.',
     'auth.signIn.legal': 'By continuing, you agree to the terms and the privacy policy.',
     'auth.signIn.terms': 'Terms',

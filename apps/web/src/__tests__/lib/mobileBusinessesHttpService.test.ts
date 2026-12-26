@@ -19,7 +19,7 @@ describe('mobileBusinessesHttpService', () => {
     test('delegates valid request to mobile businesses service', async () => {
         (listMobileBusinesses as jest.Mock).mockResolvedValue({
             ok: true,
-            data: [{ id: 'biz-1', name: 'Kezek' }],
+            data: [{ id: 'biz-1', name: 'Kelchi' }],
         });
 
         const response = await runMobileBusinessesHttp(

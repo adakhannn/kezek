@@ -8,7 +8,7 @@ export const PRODUCTION_BACKEND = {
     supabaseUrl: 'https://beulnmftzbmtbdlgurht.supabase.co',
     supabaseAnonKey:
         'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJldWxubWZ0emJtdGJkbGd1cmh0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTQ5OTMwMjYsImV4cCI6MjA3MDU2OTAyNn0.3P9TqjuJv6FKviacU_yQZu8TzXFh7eqVEZilDg6rEko',
-    apiUrl: 'https://kezek.vercel.app',
+    apiUrl: 'https://kelchi.kg',
 };
 
 export type AppEnv = 'production' | 'preview' | 'development';
@@ -58,7 +58,7 @@ export function androidConfig(
 
 export default ({ config }: ConfigContext): ExpoConfig => ({
     ...config,
-    name: config.name ?? 'Kezek',
+    name: config.name ?? 'Kelchi',
     slug: config.slug ?? 'kezek-mobile',
     android: androidConfig(config.android),
     plugins: [...(config.plugins ?? []), ...sentryPlugins()],

@@ -777,7 +777,7 @@ describe('a visitor without an account', () => {
         expect(JSON.stringify(rpc.mock.calls)).not.toContain(TOKEN);
         expect(checkRateLimit).toHaveBeenCalledTimes(2);
         expect(checkVerifiedUserRateLimits).not.toHaveBeenCalled();
-        expect(JSON.stringify(sent[0].messages)).toContain('not signed in to Kezek');
+        expect(JSON.stringify(sent[0].messages)).toContain('not signed in to Kelchi');
         expect(JSON.stringify(sent[1].messages)).toContain('not_signed_in');
     });
 

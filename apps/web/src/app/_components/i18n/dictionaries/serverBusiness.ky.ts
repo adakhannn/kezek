@@ -3,7 +3,7 @@
 // src/lib/serverMessages.ts imports these, to answer in the language of the request.
 export const serverBusinessKy = {
     // Business registration applications (/api/business-applications)
-    'server.business.applicationSignInRequired': 'Арыз жөнөтүүдөн мурун Kezek аккаунтуна кириңиз.',
+    'server.business.applicationSignInRequired': 'Арыз жөнөтүүдөн мурун Kelchi аккаунтуна кириңиз.',
     'server.business.applicationSubmitFailed': 'Арызды жөнөтүү мүмкүн болгон жок',
     'server.business.applicationRequiredFields': 'Атыңызды, бизнестин аталышын жана телефонду көрсөтүңүз.',
     'server.business.applicationInvalidEmail': 'Туура email дарегин көрсөтүңүз.',
@@ -15,7 +15,7 @@ export const serverBusinessKy = {
     'server.business.applicationTooLarge': 'Арыз өтө чоң. Текстти кыскартып, кайра жөнөтүңүз.',
 
     // Application policy (applicationPolicy.ts)
-    'server.business.policyBusinessExists': 'Мындай аталыштагы бизнес Kezek системасында бар. Кайталанган карточка түзбөстөн, ээсинин мүмкүнчүлүгүн сураңыз.',
+    'server.business.policyBusinessExists': 'Мындай аталыштагы бизнес Kelchi системасында бар. Кайталанган карточка түзбөстөн, ээсинин мүмкүнчүлүгүн сураңыз.',
     'server.business.policyBlocked': 'Арыз жөнөтүү модератор тарабынан убактылуу бөгөттөлгөн. Эгер бул ката болсо, колдоо кызматына кайрылыңыз.',
     'server.business.policyPendingDuplicate': 'Мындай арыз кароону күтүп жатат.',
     'server.business.policyActiveLimit': 'Активдүү арыздардын максималдуу санына жеттиңиз. Чечимди күтүңүз же керексиз арызды жокко чыгарыңыз.',

@@ -42,7 +42,7 @@ describe('X-Kezek-Locale request header', () => {
         setRequestLocale('en');
         await apiRequest('/profile/locale', { method: 'POST', headers: { 'x-extra': '1' }, body: '{}' });
 
-        expect(mockedFetch.mock.calls[0][0]).toBe('https://kezek.vercel.app/api/profile/locale');
+        expect(mockedFetch.mock.calls[0][0]).toBe('https://kelchi.kg/api/profile/locale');
         expect(sentHeaders()).toMatchObject({
             'X-Kezek-Locale': 'en',
             'x-extra': '1',
@@ -52,14 +52,14 @@ describe('X-Kezek-Locale request header', () => {
 
     test('fetchWithTimeout sends the language with the sign-in requests', async () => {
         setRequestLocale('ky');
-        await fetchWithTimeout('https://kezek.vercel.app/api/auth/whatsapp/mobile/start', {
+        await fetchWithTimeout('https://kelchi.kg/api/auth/whatsapp/mobile/start', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
         });
         expect(sentHeaders()).toEqual({ 'Content-Type': 'application/json', 'X-Kezek-Locale': 'ky' });
 
         setRequestLocale('ru');
-        await fetchWithTimeout('https://kezek.vercel.app/api/auth/telegram/mobile/status?nonce=n');
+        await fetchWithTimeout('https://kelchi.kg/api/auth/telegram/mobile/status?nonce=n');
         expect(sentHeaders()).toEqual({ 'X-Kezek-Locale': 'ru' });
     });
 });

@@ -223,7 +223,7 @@ Do not hide unused sections automatically. A one-time suggestion on the home scr
 
 ## B5. Where it lives
 - Site and app: **«Настройки → Разделы»**, first block in settings. Two groups: «Разделы меню» and «Автоматические функции». Each row: name, one line of meaning, switch, and a tariff lock when relevant.
-- Found again: last menu line for the owner «Ещё разделы» with the number hidden, only when something is off. The home launch checklist has a card «Что ещё умеет Kezek» for a new business.
+- Found again: last menu line for the owner «Ещё разделы» with the number hidden, only when something is off. The home launch checklist has a card «Что ещё умеет Kelchi» for a new business.
 - Direct link, old push or bookmark to a hidden section: «Раздел выключен» with «Включить» for the owner, or «Попросите владельца включить» for others. Existing data is one tap away.
 
 ## B6. Work per surface
@@ -293,11 +293,11 @@ Result for two visits of 500 som (one in cash, one from a package of 5 visits fo
 a manager. With shifts closed and nobody marking, visits stay «Подтверждено»: no package visit is taken and no review request is sent.
 
 **Case 4. The opposite reading.** If shifts go on working behind a hidden section, the owner pays masters by hand and does not
-record it. On switching on, Kezek shows a debt for all those weeks that has in fact been paid.
+record it. On switching on, Kelchi shows a debt for all those weeks that has in fact been paid.
 
 ### Two options
 
-**Option 1 (recommended). Off means Kezek does not count money, and says so.** Follows the owner's words.
+**Option 1 (recommended). Off means Kelchi does not count money, and says so.** Follows the owner's words.
 - No new shifts, no reopening, no payouts, no hour corrections. Visits are finished by «Пришёл», and the master gets that action
   for his own visits.
 - Each off period is stored. Reports, payouts, the cash report, the master's earnings and the export show «С 3 по 17 января

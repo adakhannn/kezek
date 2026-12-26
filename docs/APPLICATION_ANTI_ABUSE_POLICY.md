@@ -73,7 +73,7 @@ All new tables and RPC functions are restricted to `service_role`; public and au
 
 ## Notification e-mail
 
-Application notifications are e-mailed only to addresses proven to belong to the recipient account: the verified, enabled rows of `user_notification_emails`, otherwise the sign-in e-mail when it is confirmed (`email_confirmed_at`). The e-mail typed into the business registration form is a contact for the reviewer and never a recipient: otherwise any account could make Kezek mail arbitrary inboxes with a business name of its choice ([businessRoleApplicationNotificationService.ts](../apps/web/src/lib/businessRoleApplicationNotificationService.ts), [OPERATIONS](OPERATIONS.md#письма-только-на-подтверждённые-адреса)).
+Application notifications are e-mailed only to addresses proven to belong to the recipient account: the verified, enabled rows of `user_notification_emails`, otherwise the sign-in e-mail when it is confirmed (`email_confirmed_at`). The e-mail typed into the business registration form is a contact for the reviewer and never a recipient: otherwise any account could make Kelchi mail arbitrary inboxes with a business name of its choice ([businessRoleApplicationNotificationService.ts](../apps/web/src/lib/businessRoleApplicationNotificationService.ts), [OPERATIONS](OPERATIONS.md#письма-только-на-подтверждённые-адреса)).
 
 Role submissions carry `policy_version`. Version `0` keeps the pre-deployment production client compatible during rollout; the new client sends version `1`, enabling mandatory structured owner-proof enforcement without a database/UI deployment race.
 

@@ -10,9 +10,9 @@ import type { RootStackParamList } from '../../navigation/types';
 
 import { styles } from './homeScreenStyles';
 
-/** The Home tab's header title: the Kezek wordmark (no «Главная», no «CRM СИСТЕМА» tagline). */
+/** The Home tab's header title: the Kelchi logo, no «Главная». */
 export function HomeHeaderTitle() {
-    return <Logo variant="wordmark" height={24} />;
+    return <Logo variant="wordmark" height={28} />;
 }
 
 /**

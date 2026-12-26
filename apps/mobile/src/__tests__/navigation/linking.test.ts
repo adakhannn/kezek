@@ -18,23 +18,25 @@ describe('linking config', () => {
         expect(config.Booking.path).toBe('b/:slug/booking');
         expect(linking.config?.initialRouteName).toBe('Main');
         expect(config.BookingDetails.parse.id('7d9f1c2e-3b4a-4c5d-8e6f-0a1b2c3d4e5f')).toBe('7d9f1c2e-3b4a-4c5d-8e6f-0a1b2c3d4e5f');
-        expect(linking.prefixes).toEqual(['kezek://', 'https://kezek.vercel.app']);
+        expect(linking.prefixes).toEqual(['kezek://', 'https://kelchi.kg', 'https://kezek.vercel.app']);
     });
 
     test('the verified Android App Link claims only the web paths the app opens itself (R25-16)', () => {
         const https = appJson.expo.android.intentFilters
             .flatMap((filter) => filter.data)
             .filter((data) => 'scheme' in data && data.scheme === 'https');
-        expect(https).toEqual([
-            { scheme: 'https', host: 'kezek.vercel.app', pathPrefix: '/b/' },
-            { scheme: 'https', host: 'kezek.vercel.app', pathPrefix: '/booking/' },
+        const pages = [
+            '/b/',
+            '/booking/',
             // A review request link (docs/REVIEW_REQUESTS.md) opens the review screen.
-            { scheme: 'https', host: 'kezek.vercel.app', pathPrefix: '/r/' },
+            '/r/',
             // A return reminder link (return reminders CONTRACT §5B) opens the reminder screen.
-            { scheme: 'https', host: 'kezek.vercel.app', pathPrefix: '/rr/' },
+            '/rr/',
             // The QR of the tablet in a salon (docs/RECEPTION_DESK.md) opens the phone's side of the reception.
-            { scheme: 'https', host: 'kezek.vercel.app', pathPrefix: '/q/' },
-        ]);
+            '/q/',
+        ];
+        // The links given out before the move to kelchi.kg open the app too.
+        expect(https).toEqual(['kelchi.kg', 'kezek.vercel.app'].flatMap((host) => pages.map((pathPrefix) => ({ scheme: 'https', host, pathPrefix }))));
         // The web cabinet handoff, magic link and password reset stay in the browser.
         const config = linking.config?.screens as Record<string, any>;
         expect(config.Business.path.startsWith('b/')).toBe(true);

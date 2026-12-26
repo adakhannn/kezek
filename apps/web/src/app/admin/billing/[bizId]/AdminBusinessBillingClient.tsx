@@ -216,7 +216,7 @@ export function AdminBusinessBillingClient({ bizId }: { bizId: string }) {
             </AdminFormSection>
 
             <div className="grid gap-6 lg:grid-cols-2">
-                <AdminFormSection title={t('adminBilling.card.issueInvoice', 'Выставить счёт')} description={t('adminBilling.card.issueInvoiceHint', 'Счёт от имени Kezek; промокод привяжется к подписке.')}>
+                <AdminFormSection title={t('adminBilling.card.issueInvoice', 'Выставить счёт')} description={t('adminBilling.card.issueInvoiceHint', 'Счёт от имени Kelchi; промокод привяжется к подписке.')}>
                     <IssueInvoiceForm bizId={data.business.id} plans={plans} onDone={done} />
                 </AdminFormSection>
                 <AdminFormSection title={t('adminBilling.card.promo', 'Промокод')}>

@@ -188,7 +188,7 @@ export function RoleApplicationForm({
         setSuccess(null);
 
         if (!isAuthenticated) {
-            setError(t('business.roleApply.form.errors.signInFirst', 'Сначала войдите в аккаунт Kezek, чтобы заявка была привязана именно к вам.'));
+            setError(t('business.roleApply.form.errors.signInFirst', 'Сначала войдите в аккаунт Kelchi, чтобы заявка была привязана именно к вам.'));
             return;
         }
         if (!bizId) {

@@ -30,7 +30,7 @@ export function buildOpenApi() {
     for (const source of sources) hash.update(source).update('\0').update(fs.readFileSync(path.join(repoRoot, source), 'utf8').replace(/\r\n/g, '\n')).update('\0');
     const base = {
         openapi: '3.0.3',
-        info: { title: 'Kezek HTTP API', version: '0.1.0', description: 'Source inventory of explicit Next route exports. Only operations marked reviewed have typed wire contracts. Inventory-only operations do not specify authentication, input or response schemas. This is not a deployment or full compatibility guarantee. See SWAGGER_SETUP.md and API_DOCUMENTATION.md in the repository.' },
+        info: { title: 'Kelchi HTTP API', version: '0.1.0', description: 'Source inventory of explicit Next route exports. Only operations marked reviewed have typed wire contracts. Inventory-only operations do not specify authentication, input or response schemas. This is not a deployment or full compatibility guarantee. See SWAGGER_SETUP.md and API_DOCUMENTATION.md in the repository.' },
         servers: [{ url: '/', description: 'Same origin. Clients configure their own approved base URL.' }],
         'x-reviewed-source-sha256': hash.digest('hex'),
         'x-reviewed-sources': sources,

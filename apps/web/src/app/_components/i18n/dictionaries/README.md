@@ -60,7 +60,7 @@ Cookie `kezek_lang`, без неё — первый язык браузера, �
 ```typescript
 // auth.ky.ts
 export const authKy = {
-    'auth.title': 'Kezek',
+    'auth.title': 'Kelchi',
     'auth.subtitle': '...',
     // ... остальные ключи
 } as const;

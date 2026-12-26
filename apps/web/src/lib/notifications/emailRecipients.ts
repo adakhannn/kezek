@@ -14,7 +14,7 @@ export function buildEmailRecipients(
         // Only verified, enabled addresses of the client's account (user_notification_emails, proven
         // by sync_user_notification_email): never the e-mail typed into a guest booking form or an
         // account's unconfirmed address. Anyone can type any address there, so mailing it would let
-        // strangers make Kezek send booking letters to arbitrary inboxes (security package 3A).
+        // strangers make Kelchi send booking letters to arbitrary inboxes (security package 3A).
         // A guest booking therefore gets no client e-mail; the salon still sees the typed address.
         if (clientData.notifyEmail) {
             for (const email of clientData.notificationEmails) {

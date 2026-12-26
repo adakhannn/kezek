@@ -111,7 +111,7 @@ export function DashboardHomeClient(props: DashboardHomeClientProps) {
                 ratingScore={props.ratingScore}
                 ratingConfigScope={props.ratingConfigScope}
                 ratingFactors={viewModel.ratingFactors}
-                title={t('dashboard.rating.title', 'Рейтинг бизнеса в Kezek')}
+                title={t('dashboard.rating.title', 'Рейтинг бизнеса в Kelchi')}
                 subtitleTemplate={t(
                     'dashboard.rating.subtitle',
                     'Каждый день влияет на итоговый балл за последние {days} дней.',

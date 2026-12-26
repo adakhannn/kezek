@@ -20,7 +20,7 @@ function options(fetchImpl: jest.Mock, overrides: Partial<VerifyTurnstileOptions
         token: 'widget-token',
         secret: REAL_SECRET,
         expectedAction: 'guest_booking',
-        allowedHostnames: ['kezek.vercel.app', 'localhost'],
+        allowedHostnames: ['kelchi.kg', 'localhost'],
         fetchImpl: fetchImpl as unknown as typeof fetch,
         ...overrides,
     };
@@ -28,7 +28,7 @@ function options(fetchImpl: jest.Mock, overrides: Partial<VerifyTurnstileOptions
 
 describe('verifyTurnstileToken', () => {
     test('passes a successful answer for an allowed host and the expected action', async () => {
-        const fetchImpl = answer({ success: true, hostname: 'kezek.vercel.app', action: 'guest_booking' });
+        const fetchImpl = answer({ success: true, hostname: 'kelchi.kg', action: 'guest_booking' });
         await expect(verifyTurnstileToken(options(fetchImpl, { remoteIp: '203.0.113.7', idempotencyKey: 'key-1' })))
             .resolves.toEqual({ outcome: 'pass' });
         expect(fetchImpl).toHaveBeenCalledTimes(1);
@@ -80,7 +80,7 @@ describe('verifyTurnstileToken', () => {
     });
 
     test('fails a token issued for another action', async () => {
-        const fetchImpl = answer({ success: true, hostname: 'kezek.vercel.app', action: 'login' });
+        const fetchImpl = answer({ success: true, hostname: 'kelchi.kg', action: 'login' });
         await expect(verifyTurnstileToken(options(fetchImpl))).resolves.toEqual({ outcome: 'fail', reason: 'action-mismatch' });
     });
 
@@ -137,7 +137,7 @@ describe('turnstile configuration', () => {
             method: 'POST',
             headers: { host: 'localhost:3000', 'x-forwarded-host': 'preview-kezek.vercel.app' },
         });
-        expect(getTurnstileAllowedHostnames(req)).toEqual(expect.arrayContaining(['kezek.vercel.app', 'preview-kezek.vercel.app', 'localhost']));
+        expect(getTurnstileAllowedHostnames(req)).toEqual(expect.arrayContaining(['kelchi.kg', 'preview-kezek.vercel.app', 'localhost']));
     });
 
     test('the Cloudflare idempotency key is a stable UUID per request id and token', () => {

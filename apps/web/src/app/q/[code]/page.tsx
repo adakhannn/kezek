@@ -14,7 +14,7 @@ export const runtime = 'nodejs';
 /** Not indexed (robots.ts disallows /q too), and the code leaves the page with no link. */
 export async function generateMetadata(): Promise<Metadata> {
     const t = await getT();
-    return { title: `${t('queue.client.join')} — Kezek`, robots: { index: false, follow: false }, referrer: 'no-referrer' };
+    return { title: `${t('queue.client.join')} — Kelchi`, robots: { index: false, follow: false }, referrer: 'no-referrer' };
 }
 
 /** Where the QR of the salon's tablet leads (docs/RECEPTION_DESK.md). Opening it changes nothing: a tablet opens by a press only. */

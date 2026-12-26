@@ -54,13 +54,13 @@ describe('auth screens in Kyrgyz', () => {
             </LanguageProvider>,
         );
 
-        expect(await screen.findByText("Kezek'ке кирүү", {}, { timeout: 5000 })).toBeTruthy();
+        expect(await screen.findByText("Kelchi'ге кирүү", {}, { timeout: 5000 })).toBeTruthy();
         expect(screen.getByText('Google менен улантуу')).toBeTruthy();
         expect(screen.getByText('Кыргызча')).toBeTruthy();
 
         fireEvent.press(screen.getByLabelText('Тил: Кыргызча'));
         fireEvent.press(screen.getByTestId('language-option-ru'));
-        expect(screen.getByText('Вход в Kezek')).toBeTruthy();
+        expect(screen.getByText('Вход в Kelchi')).toBeTruthy();
         expect(screen.getByText('Продолжить с Google')).toBeTruthy();
         expect(SecureStore.setItemAsync).toHaveBeenCalledWith(LOCALE_STORAGE_KEY, expect.stringContaining('"locale":"ru"'));
     });

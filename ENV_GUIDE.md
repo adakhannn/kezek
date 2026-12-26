@@ -1,4 +1,4 @@
-# Переменные окружения Kezek
+# Переменные окружения Kelchi
 
 Статус: справочник конфигурации, уточнён 28 ноября 2026. Сопровождение: разработка и эксплуатация. Значения реальных окружений здесь не хранятся.
 
@@ -20,9 +20,9 @@
 | --- | --- | --- |
 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | URL и публичный ключ одного согласованного Supabase-проекта | Клиентские значения; не заменяют RLS/ACL |
 | `SUPABASE_SERVICE_ROLE_KEY` | Привилегированные server operations | Только сервер; helpers в [supabaseService](apps/web/src/lib/supabaseService.ts) и [supabaseHelpers](apps/web/src/lib/supabaseHelpers.ts) |
-| `NEXT_PUBLIC_SITE_ORIGIN` | Origin приложения, ссылки и возвраты | Для локальной среды обычно `http://localhost:3000`; сверять callback allowlist отдельно |
+| `NEXT_PUBLIC_SITE_ORIGIN` | Origin приложения, ссылки и возвраты | На проде `https://kelchi.kg`, для локальной среды обычно `http://localhost:3000`; встраивается при сборке; прежний адрес `https://kezek.vercel.app` в этой переменной не действует ([siteOrigin.ts](apps/web/src/lib/siteOrigin.ts)); сверять callback allowlist отдельно |
 | `NEXT_PUBLIC_TZ` | Часовой пояс приложения | Договорённости: [DATE_HANDLING_MODEL](docs/DATE_HANDLING_MODEL.md) |
-| `RESEND_API_KEY`, `EMAIL_FROM` | Отправка email | Отсутствие email key не является проверенным dry-run для всей цепочки уведомлений |
+| `RESEND_API_KEY`, `EMAIL_FROM` | Отправка email | Пустой `EMAIL_FROM` выключает письма; адрес на потерянном `kezek.kg` заменяется на `Kelchi <noreply@mail.kelchi.kg>` ([env.ts](apps/web/src/lib/env.ts)). Отсутствие email key не является проверенным dry-run для всей цепочки уведомлений |
 | `RATE_LIMIT_TRUSTED_IP_HEADER` | Явный single-IP ingress header для limiter | Edge обязан удалять/перезаписывать клиентское значение; без подтверждённой policy production IP limits дают503. [Контракт](RATE_LIMITING.md) |
 | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Redis limiter и performance aggregates | Limiter в production и performance reads требуют общий Redis; missing/error дают503. Performance export не отменяет business result. Детали: [RATE_LIMITING](RATE_LIMITING.md) |
 | `CRON_SECRET`, `VERCEL_CRON_SECRET` | Секрет доступа cron с fallback в handlers | Все handlers отклоняют отсутствующий/некорректный secret до работы; автоматический заголовок Vercel требует `CRON_SECRET` и нового deployment после изменения: [CRON_SETUP](CRON_SETUP.md) |

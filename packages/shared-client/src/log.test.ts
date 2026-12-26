@@ -46,19 +46,19 @@ describe('toLoggable', () => {
 describe('sanitizeText', () => {
     test('a review link loses its token (docs/REVIEW_REQUESTS.md), also inside a URL', () => {
         const token = 'Re04bhYe-KmzjSiTjVkvOr-2KXCGXwXGbfqlC_6lXhc';
-        expect(sanitizeText(`GET https://kezek.vercel.app/r/${token} failed`)).toBe('GET https://kezek.vercel.app/r/[REDACTED] failed');
+        expect(sanitizeText(`GET https://kelchi.kg/r/${token} failed`)).toBe('GET https://kelchi.kg/r/[REDACTED] failed');
         expect(sanitizeText('/r/short')).toBe('/r/short');
     });
     test('a return reminder link loses its token (docs/RETURN_REMINDERS.md), with or without ?stop=1', () => {
         const token = 'Re04bhYe-KmzjSiTjVkvOr-2KXCGXwXGbfqlC_6lXhc';
-        expect(sanitizeText(`GET https://kezek.vercel.app/rr/${token}?stop=1 failed`)).toBe('GET https://kezek.vercel.app/rr/[REDACTED]?stop=1 failed');
+        expect(sanitizeText(`GET https://kelchi.kg/rr/${token}?stop=1 failed`)).toBe('GET https://kelchi.kg/rr/[REDACTED]?stop=1 failed');
         expect(sanitizeText(`/rr/${token}`)).toBe('/rr/[REDACTED]');
         expect(sanitizeText('/rr/short')).toBe('/rr/short');
         expect(sanitizeText(`/rr/${token}x`)).toBe(`/rr/${token}x`);
     });
     test('a weekly digest unsubscribe link loses its token (docs/digest/WEEKLY_DIGEST.md)', () => {
         const token = 'Re04bhYe-KmzjSiTjVkvOr-2KXCGXwXGbfqlC_6lXhc';
-        expect(sanitizeText(`POST https://kezek.vercel.app/api/weekly-digest/unsubscribe/${token} failed`)).toBe('POST https://kezek.vercel.app/api/weekly-digest/unsubscribe/[REDACTED] failed');
+        expect(sanitizeText(`POST https://kelchi.kg/api/weekly-digest/unsubscribe/${token} failed`)).toBe('POST https://kelchi.kg/api/weekly-digest/unsubscribe/[REDACTED] failed');
         expect(sanitizeText(`/weekly-digest/unsubscribe/${token}`)).toBe('/weekly-digest/unsubscribe/[REDACTED]');
         expect(sanitizeText('/weekly-digest/unsubscribe/short')).toBe('/weekly-digest/unsubscribe/short');
     });

@@ -302,7 +302,7 @@ const sub = n => json(svc(`select to_jsonb(s) from business_subscriptions s wher
 
     // ---- Invoices need seller, offer, buyer and acceptance.
     expectFailure(svc(`select issue_billing_invoice('${biz(8)}','studio','month',null,'${owner}',null);`), /BILLING_SELLER_MISSING/);
-    sql(svc(`select update_billing_settings('{"seller":{"name":"ИП Kezek","inn":"${INN}","address":"Osh","bank_name":"Bank","account":"1234567890123456"},
+    sql(svc(`select update_billing_settings('{"seller":{"name":"ИП Kelchi","inn":"${INN}","address":"Osh","bank_name":"Bank","account":"1234567890123456"},
       "tax_profile":{"mode":"none","effective_from":"2026-12-01"}}'::jsonb,'${admin}');`));
     expectFailure(svc(`select issue_billing_invoice('${biz(8)}','studio','month',null,'${owner}',null);`), /BILLING_OFFER_MISSING/);
     sql(svc(`select update_billing_settings('{"offer_version":"v1","offer_url":"/legal/business-offer"}'::jsonb,'${admin}');`));

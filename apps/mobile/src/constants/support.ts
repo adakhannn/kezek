@@ -1,5 +1,5 @@
 /**
- * Kezek's support contact, the one the website publishes on its legal pages («Поддержка:» in
+ * Kelchi's support contact, the one the website publishes on its legal pages («Поддержка:» in
  * legal.common.supportText of apps/web, docs/legal/PRIVACY_DRAFT.md; owner's decision of 28 Nov 2026,
  * R25-24). Change it in both places together.
  */

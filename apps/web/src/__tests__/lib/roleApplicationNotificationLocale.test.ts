@@ -68,32 +68,32 @@ type Scenario = [string, (admin: ReturnType<typeof adminWith>['admin']) => Promi
 // name, run, expected subjects per locale (applicant first, then reviewers), expected link paths
 const scenarios: Scenario[] = [
     ['staff application submitted', (admin) => notifyStaffApplicationSubmitted(admin, staffApplication), {
-        ky: ['Kezek: «Salon <1>» бизнесине арызыңыз жөнөтүлдү', 'Kezek: «Salon <1>» бизнесине кызматкердин жаңы арызы'],
-        en: ['Kezek: your application to “Salon <1>” has been sent', 'Kezek: new employee application to “Salon <1>”'],
+        ky: ['Kelchi: «Salon <1>» бизнесине арызыңыз жөнөтүлдү', 'Kelchi: «Salon <1>» бизнесине кызматкердин жаңы арызы'],
+        en: ['Kelchi: your application to “Salon <1>” has been sent', 'Kelchi: new employee application to “Salon <1>”'],
     }, ['/business/staff-apply', '/dashboard/role-applications']],
     ['staff application approved', (admin) => notifyStaffApplicationApproved(admin, { applicantUserId: 'applicant', businessId: 'biz' }), {
-        ky: ['Kezek: «Salon <1>» бизнесине кызматкер катары арызыңыз жактырылды'],
-        en: ['Kezek: your employee application to “Salon <1>” has been approved'],
+        ky: ['Kelchi: «Salon <1>» бизнесине кызматкер катары арызыңыз жактырылды'],
+        en: ['Kelchi: your employee application to “Salon <1>” has been approved'],
     }, ['/dashboard']],
     ['business application submitted', (admin) => notifyBusinessApplicationSubmitted(admin, { id: 'application', businessName: 'New <Biz>', applicant }), {
-        ky: ['Kezek: «New <Biz>» бизнесин кошуу арызыңыз жөнөтүлдү', 'Kezek: «New <Biz>» бизнесин кошуунун жаңы арызы'],
-        en: ['Kezek: your application to add “New <Biz>” has been sent', 'Kezek: new application to add “New <Biz>”'],
+        ky: ['Kelchi: «New <Biz>» бизнесин кошуу арызыңыз жөнөтүлдү', 'Kelchi: «New <Biz>» бизнесин кошуунун жаңы арызы'],
+        en: ['Kelchi: your application to add “New <Biz>” has been sent', 'Kelchi: new application to add “New <Biz>”'],
     }, ['/business/apply', '/admin/business-applications']],
     ['owner application submitted', (admin) => notifyOwnerApplicationSubmitted(admin, staffApplication), {
-        ky: ['Kezek: «Salon <1>» бизнесинин ээси болуу арызыңыз жөнөтүлдү', 'Kezek: «Salon <1>» бизнесинин ээсинин жаңы арызы'],
-        en: ['Kezek: your owner application for “Salon <1>” has been sent', 'Kezek: new owner application for “Salon <1>”'],
+        ky: ['Kelchi: «Salon <1>» бизнесинин ээси болуу арызыңыз жөнөтүлдү', 'Kelchi: «Salon <1>» бизнесинин ээсинин жаңы арызы'],
+        en: ['Kelchi: your owner application for “Salon <1>” has been sent', 'Kelchi: new owner application for “Salon <1>”'],
     }, ['/business/owner-apply', '/admin/role-applications']],
     ['business application approved', (admin) => notifyBusinessApplicationApproved(admin, { applicationId: 'application' }), {
-        ky: ['Kezek: «New <Biz>» бизнеси кошулду'],
-        en: ['Kezek: “New <Biz>” has been added'],
+        ky: ['Kelchi: «New <Biz>» бизнеси кошулду'],
+        en: ['Kelchi: “New <Biz>” has been added'],
     }, ['/dashboard']],
     ['owner application approved', (admin) => notifyOwnerApplicationApproved(admin, { applicantUserId: 'applicant', businessId: 'biz' }), {
-        ky: ['Kezek: «Salon <1>» бизнесинин ээсинин жеткилиги иштетилди'],
-        en: ['Kezek: owner access to “Salon <1>” is active'],
+        ky: ['Kelchi: «Salon <1>» бизнесинин ээсинин жеткилиги иштетилди'],
+        en: ['Kelchi: owner access to “Salon <1>” is active'],
     }, ['/dashboard']],
     ['staff invitation', (admin) => notifyStaffInvitationCreated(admin, { invitedUserId: 'applicant', businessName: 'Salon <1>', branchName: 'Center & 2' }), {
-        ky: ['Kezek: «Salon <1>» командасына чакыруу'],
-        en: ['Kezek: invitation to the “Salon <1>” team'],
+        ky: ['Kelchi: «Salon <1>» командасына чакыруу'],
+        en: ['Kelchi: invitation to the “Salon <1>” team'],
     }, ['/cabinet']],
 ];
 
@@ -129,8 +129,8 @@ test('Kyrgyz and English texts in full for the invitation, with the branch', asy
         await notifyStaffInvitationCreated(adminWith({ applicant: locale }).admin, { invitedUserId: 'applicant', businessName: 'Salon <1>', branchName: 'Center & 2' });
         const [email] = emails();
         expect(email.text).toBe(locale === 'ky'
-            ? '«Salon <1>» («Center & 2» филиалы) сизди командага чакырат. Чакырууну кабыл алуу же четке кагуу үчүн Kezek жеке кабинетиңизди ачыңыз: https://example.invalid/cabinet'
-            : '“Salon <1>” (branch “Center & 2”) invites you to join the team. Open your Kezek account to accept or decline the invitation: https://example.invalid/cabinet');
+            ? '«Salon <1>» («Center & 2» филиалы) сизди командага чакырат. Чакырууну кабыл алуу же четке кагуу үчүн Kelchi жеке кабинетиңизди ачыңыз: https://example.invalid/cabinet'
+            : '“Salon <1>” (branch “Center & 2”) invites you to join the team. Open your Kelchi account to accept or decline the invitation: https://example.invalid/cabinet');
         expect(email.html).toContain(locale === 'ky' ? '<b>Salon &lt;1&gt;</b> (<b>Center &amp; 2</b> филиалы) сизди командага чакырат.' : '<b>Salon &lt;1&gt;</b> (branch <b>Center &amp; 2</b>) invites you');
     }
 });
@@ -140,18 +140,18 @@ test('each recipient gets their own language; null and unknown stay Russian', as
     await notifyStaffApplicationSubmitted(admin, staffApplication);
     expect(profileSelects.every((columns) => columns.split(',').includes('preferred_locale'))).toBe(true);
     expect(subjects()).toEqual([
-        ['applicant@example.invalid', 'Kezek: «Salon <1>» бизнесине арызыңыз жөнөтүлдү'],
-        ['owner@example.invalid', 'Kezek: новая заявка сотрудника в «Salon <1>»'],
+        ['applicant@example.invalid', 'Kelchi: «Salon <1>» бизнесине арызыңыз жөнөтүлдү'],
+        ['owner@example.invalid', 'Kelchi: новая заявка сотрудника в «Salon <1>»'],
     ]);
 
     jest.clearAllMocks();
     await notifyBusinessApplicationSubmitted(adminWith({ applicant: 'de', 'admin-ky': 'ky', 'admin-en': 'en', 'admin-ru': null }, ['admin-ky', 'admin-en', 'admin-ru']).admin,
         { id: 'application', businessName: 'Biz', applicant });
     expect(subjects()).toEqual(expect.arrayContaining([
-        ['applicant@example.invalid', 'Kezek: заявка на подключение «Biz» отправлена'],
-        ['admin-ky@example.invalid', 'Kezek: «Biz» бизнесин кошуунун жаңы арызы'],
-        ['admin-en@example.invalid', 'Kezek: new application to add “Biz”'],
-        ['admin-ru@example.invalid', 'Kezek: новая заявка на подключение «Biz»'],
+        ['applicant@example.invalid', 'Kelchi: заявка на подключение «Biz» отправлена'],
+        ['admin-ky@example.invalid', 'Kelchi: «Biz» бизнесин кошуунун жаңы арызы'],
+        ['admin-en@example.invalid', 'Kelchi: new application to add “Biz”'],
+        ['admin-ru@example.invalid', 'Kelchi: новая заявка на подключение «Biz»'],
     ]));
     expect(subjects()).toHaveLength(4);
 });

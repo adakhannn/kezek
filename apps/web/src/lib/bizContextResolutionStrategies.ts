@@ -75,14 +75,14 @@ export async function resolveForSuperAdmin(
         .maybeSingle();
 
     if (kezekError) {
-        logError('AuthBiz', 'Error loading Kezek business for super admin', {
+        logError('AuthBiz', 'Error loading Kelchi business for super admin', {
             error: kezekError.message,
             userId,
         });
         throw new BizAccessError('SERVICE_UNAVAILABLE', 'BUSINESS_CONTEXT_UNAVAILABLE');
     }
     if (bizKezek?.id) {
-        logDebug('AuthBiz', 'Using Kezek business for super admin', {
+        logDebug('AuthBiz', 'Using Kelchi business for super admin', {
             bizId: bizKezek.id,
             bizName: bizKezek.name,
         });

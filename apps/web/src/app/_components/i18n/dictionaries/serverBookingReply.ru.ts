@@ -22,7 +22,7 @@ export const serverBookingReplyRu = {
     'server.bookingReply.started': 'Время записи уже наступило. Изменить её теперь может только заведение.',
     'server.bookingReply.notPossible': 'Эту запись отсюда изменить нельзя. Свяжитесь с заведением.',
     'server.bookingReply.phone': 'Телефон: {phone}',
-    'server.bookingReply.notFound': 'Не нашёл эту запись в вашем аккаунте. Откройте «Мои записи» в Kezek.',
+    'server.bookingReply.notFound': 'Не нашёл эту запись в вашем аккаунте. Откройте «Мои записи» в Kelchi.',
     'server.bookingReply.day': 'На какой день перенести?',
     'server.bookingReply.noDays': 'В эти дни у мастера нет свободного времени. Посмотрите другие дни.',
     'server.bookingReply.noMoreDays': 'Свободного времени у мастера больше нет. Запись остаётся как была.',

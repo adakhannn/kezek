@@ -10,7 +10,7 @@ import type { BookingRow } from '@/lib/notifications/types';
 jest.mock('@/lib/pushTokens', () => ({ listPushTokens: jest.fn().mockResolvedValue([]) }));
 jest.mock('@/lib/env', () => ({
     ...jest.requireActual('@/lib/env'),
-    getSiteOrigin: () => 'https://example.invalid', getEmailFrom: () => 'Kezek <synthetic@example.invalid>',
+    getSiteOrigin: () => 'https://example.invalid', getEmailFrom: () => 'Kelchi <synthetic@example.invalid>',
     getWhatsAppReviewRequestTemplateName: () => 'kezek_review', getWhatsAppReturnReminderTemplateName: () => 'kezek_return',
     getWhatsAppBookingTemplateLanguage: (locale: string) => ({ default: 'ru', ky: 'ky_KG', en: 'en' } as Record<string, string>)[locale],
 }));

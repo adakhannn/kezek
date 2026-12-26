@@ -4,8 +4,8 @@ import type { BookingRow, ParticipantData } from '@/lib/notifications/types';
 
 jest.mock('@/lib/notifications/ParticipantDataService');
 jest.mock('@/lib/env', () => ({
-    getEmailFrom: () => 'Kezek <synthetic@example.invalid>',
-    getSiteOrigin: () => 'https://kezek.vercel.app',
+    getEmailFrom: () => 'Kelchi <synthetic@example.invalid>',
+    getSiteOrigin: () => 'https://kelchi.kg',
     getTimezone: () => 'Asia/Bishkek',
 }));
 
@@ -32,5 +32,5 @@ test('links in notifications use the configured origin, not the lost kezek.kg do
 
     const { details } = await prepareBookingNotificationContext(new ParticipantDataService({} as never, {} as never), booking);
 
-    expect(details.origin).toBe('https://kezek.vercel.app');
+    expect(details.origin).toBe('https://kelchi.kg');
 });

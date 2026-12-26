@@ -18,7 +18,7 @@ describe('section error pages', () => {
     const reload = jest.fn();
     beforeEach(() => {
         jest.clearAllMocks();
-        Object.defineProperty(window, 'location', { configurable: true, value: { reload, href: 'https://kezek.vercel.app/cabinet?x=1' } });
+        Object.defineProperty(window, 'location', { configurable: true, value: { reload, href: 'https://kelchi.kg/cabinet?x=1' } });
     });
 
     test.each([

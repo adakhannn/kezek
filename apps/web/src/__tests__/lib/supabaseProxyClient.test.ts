@@ -11,7 +11,7 @@ import {
 import { browserSupabaseClientOptions, browserSupabaseProxyConfig, displayAvatarUrl } from '@/lib/supabaseProxyClient';
 
 const SUPABASE = 'https://project-ref.supabase.co';
-const SITE = 'https://kezek.vercel.app';
+const SITE = 'https://kelchi.kg';
 const config = resolveSupabaseProxyConfig(SUPABASE, `${SITE}/sb/`)!;
 
 describe('proxy configuration', () => {
@@ -225,7 +225,7 @@ describe('displayAvatarUrl', () => {
     });
 
     test('photos elsewhere and local previews are untouched', () => {
-        expect(displayAvatarUrl('blob:https://kezek.vercel.app/1', SUPABASE, '/sb')).toBe('blob:https://kezek.vercel.app/1');
+        expect(displayAvatarUrl('blob:https://kelchi.kg/1', SUPABASE, '/sb')).toBe('blob:https://kelchi.kg/1');
         expect(displayAvatarUrl('https://t.me/i/userpic/1.jpg', SUPABASE, '/sb')).toBe('https://t.me/i/userpic/1.jpg');
     });
 });

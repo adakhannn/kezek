@@ -1,11 +1,11 @@
 // Public plan catalog /pricing and the link from the business application page (docs/billing/TARIFFS.md §9).
 // Launch period (docs/AUDIT_2026-12-21.md U12, U13, P1, P23): see pricing.ru.ts.
 export const pricingEn = {
-    'pricing.meta.title': 'Kezek plans for businesses and masters',
-    'pricing.meta.description': 'Kezek is free for every business right now: the launch period. Online booking, calendar and reminders for clients. Plan prices in som start after the launch period.',
+    'pricing.meta.title': 'Kelchi plans for businesses and masters',
+    'pricing.meta.description': 'Kelchi is free for every business right now: the launch period. Online booking, calendar and reminders for clients. Plan prices in som start after the launch period.',
     'pricing.title': 'Plans for businesses and masters',
     'pricing.subtitle': 'Online booking and the calendar come with every plan, including the free one. Paid plans add masters, branches, finance, promotions and analytics.',
-    'pricing.launch.title': 'Kezek is free for every business right now: the launch period',
+    'pricing.launch.title': 'Kelchi is free for every business right now: the launch period',
     'pricing.launch.body': 'The prices below start after the launch period. We will let you know in advance, and every connected business gets {days} days of the Team plan for free.',
     'pricing.unavailable': 'The plans could not be loaded. Refresh the page a little later.',
     'pricing.card.afterLaunch': '{period}, after the launch period',
@@ -25,7 +25,7 @@ export const pricingEn = {
     'pricing.compare.analytics': 'Day and month summary',
     'pricing.soon': 'Coming soon: WhatsApp messages to clients and e-mail.',
     'pricing.faq.title': 'Questions and answers',
-    'pricing.faq.nowQ': 'How much does Kezek cost now?',
+    'pricing.faq.nowQ': 'How much does Kelchi cost now?',
     'pricing.faq.nowA': 'Nothing. During the launch period every section is free for every business.',
     'pricing.faq.launchQ': 'What happens after the launch period?',
     'pricing.faq.launchA': 'We will let you know in advance. Every connected business gets {days} days of the Team plan for free; then you choose a plan or stay on the free Start plan.',
@@ -40,8 +40,8 @@ export const pricingEn = {
     'pricing.faq.sectionsQ': 'Can I remove sections I do not need?',
     'pricing.faq.sectionsA': 'Yes, you can hide them in the dashboard. The plan price stays the same.',
     'pricing.cta.apply': 'Connect a business',
-    'pricing.cta.dashboard': 'Already with Kezek: plan and billing',
+    'pricing.cta.dashboard': 'Already with Kelchi: plan and billing',
     'pricing.links.offer': 'Public offer for businesses',
     'pricing.links.rules': 'Tariff and payment rules',
-    'pricing.applyLink': 'Plans and prices: Kezek is free for every business right now',
+    'pricing.applyLink': 'Plans and prices: Kelchi is free for every business right now',
 } as const;

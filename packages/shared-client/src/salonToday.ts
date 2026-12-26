@@ -1,4 +1,4 @@
-/** The time zone of a business whose own zone is missing or unknown: Kezek works in Kyrgyzstan. */
+/** The time zone of a business whose own zone is missing or unknown: Kelchi works in Kyrgyzstan. */
 export const DEFAULT_SALON_TZ = 'Asia/Bishkek';
 
 function dayIn(tz: string, at: Date): string | null {

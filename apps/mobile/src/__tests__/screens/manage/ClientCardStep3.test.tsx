@@ -337,7 +337,7 @@ describe('reception «Из базы»: QuickDesk', () => {
         fireEvent.press(await screen.findByText('Из базы', undefined, WAIT));
         fireEvent.changeText(screen.getByTestId('desk-client-search'), '+996700000000');
         const row = await screen.findByTestId('desk-client-found-2', undefined, WAIT);
-        expect(within(row).getByText(/Аккаунт Kezek — ещё не ваш клиент/)).toBeTruthy();
+        expect(within(row).getByText(/Аккаунт Kelchi — ещё не ваш клиент/)).toBeTruthy();
         expect(screen.queryByTestId('desk-client-found-2-card')).toBeNull();
         expect(screen.getByTestId('desk-client-found-1-card')).toBeTruthy();
         fireEvent.press(row);

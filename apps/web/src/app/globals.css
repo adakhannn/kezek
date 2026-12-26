@@ -61,8 +61,9 @@
   --audience-women-edge: #85743f;
   --audience-men: #d5e5dc;
   --audience-men-edge: #4f7a66;
-  /* logo gradient: only the logo, the booking progress line, the success ring, the sign-in mark */
-  --brand-ribbon: linear-gradient(90deg, #fc9619 0%, #e32790 55%, #6d35d0 100%);
+  /* the brand violet: the booking progress line and the success ring; --brand-line draws the strings of the sign */
+  --brand: #6d35d0;
+  --brand-line: #6d35d0;
 
   /* status pills keep their tones */
   --status-success: #0f9f6e;
@@ -236,6 +237,8 @@
     --on-ink: #0b0c0f;
     --selected-fill: #1d2026;
 
+    --brand: #a888f2;
+    --brand-line: #ffffff;
     --free: #a888f2;
     --free-soft: #221b33;
     --busy: #2a2e36;
@@ -619,6 +622,47 @@ select:disabled {
   }
   to {
     stroke-dashoffset: 0;
+  }
+}
+
+/* The sign of the logo on its nail: it sways once when a screen greets, and while a pointer is on the logo. */
+@keyframes kz-sign-sway {
+  0%,
+  100% {
+    transform: rotate(0deg);
+    animation-timing-function: ease-out;
+  }
+  25% {
+    transform: rotate(4deg);
+    animation-timing-function: ease-in-out;
+  }
+  60% {
+    transform: rotate(-3deg);
+    animation-timing-function: ease-in-out;
+  }
+  85% {
+    transform: rotate(1.2deg);
+    animation-timing-function: ease-in;
+  }
+}
+
+.kz-sign {
+  transform-origin: 256px 86px;
+}
+
+.kz-sign-greets .kz-sign {
+  animation: kz-sign-sway 1.8s 1;
+}
+
+@media (hover: hover) {
+  .kz-sign-link:hover .kz-sign {
+    animation: kz-sign-sway 1.8s 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kz-sign {
+    animation: none !important;
   }
 }
 

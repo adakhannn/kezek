@@ -1,14 +1,14 @@
 // /network-check: the page that shows what blocks Supabase in a visitor's network (R25-31).
 export const networkCheckRu = {
     'networkCheck.meta.title': 'Проверка сети',
-    'networkCheck.title': 'Проверка связи Kezek',
-    'networkCheck.intro': 'Откройте страницу в сети, где Kezek не работает, и пришлите снимок экрана.',
+    'networkCheck.title': 'Проверка связи Kelchi',
+    'networkCheck.intro': 'Откройте страницу в сети, где Kelchi не работает, и пришлите снимок экрана.',
     'networkCheck.verdict.running': 'Идёт проверка…',
     'networkCheck.verdict.reachable': 'Supabase доступен',
     'networkCheck.verdict.blockedDns': 'Supabase заблокирован: похоже по имени (DNS) или сбросом соединения',
     'networkCheck.verdict.blockedIp': 'Supabase заблокирован: похоже по адресу (IP)',
     'networkCheck.verdict.undetermined': 'Не удалось определить',
-    'networkCheck.probe.site': 'Сайт Kezek',
+    'networkCheck.probe.site': 'Сайт Kelchi',
     'networkCheck.probe.rest': 'Supabase REST',
     'networkCheck.probe.auth': 'Supabase Auth',
     'networkCheck.probe.control': 'Cloudflare (контроль)',

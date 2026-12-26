@@ -195,7 +195,7 @@ export const staffKy: Record<keyof typeof staffRu, string> = {
     'staff.dashboard.notOwnerTitle': 'Сиз бизнестин ээси эмессиз',
     'staff.dashboard.notOwnerMessage': 'Катталгандан кийин бизнестериңиз ушул жерде көрүнөт',
     'staff.dashboard.webErrorTitle': 'Веб-кабинетти ачуу мүмкүн болбоду',
-    'staff.dashboard.webErrorMessage': 'Kezek сайтын браузерде ачып, бизнес бөлүмүнө өтүңүз.',
+    'staff.dashboard.webErrorMessage': 'Kelchi сайтын браузерде ачып, бизнес бөлүмүнө өтүңүз.',
     'staff.dashboard.title': 'Бизнес',
     'staff.dashboard.openWeb': 'Веб-кабинетти ачуу',
     'staff.dashboard.emptyTitle': 'Бизнестер жок',

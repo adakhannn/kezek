@@ -152,7 +152,7 @@ async function readPerson(admin: Pick<DbClient, 'from' | 'auth'>, userId: string
     const p = profile as { full_name: string | null; phone: string | null } | null;
     const name = [p?.full_name, meta.full_name, meta.fullName, user?.phone ? `+${user.phone.replace(/^\+/, '')}` : null, user?.email]
         .map((value) => (typeof value === 'string' ? value.trim() : ''))
-        .find(Boolean) ?? 'Kezek';
+        .find(Boolean) ?? 'Kelchi';
     return {
         name,
         phone: p?.phone ?? (user?.phone ? `+${user.phone.replace(/^\+/, '')}` : null),

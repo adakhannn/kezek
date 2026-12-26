@@ -4,7 +4,7 @@
  */
 export const supportRu = {
     'support.title': 'Поддержка',
-    'support.caption': 'По любым вопросам о Kezek пишите на e-mail или в WhatsApp.',
+    'support.caption': 'По любым вопросам о Kelchi пишите на e-mail или в WhatsApp.',
     'support.email': 'E-mail',
     'support.whatsapp': 'WhatsApp',
     'support.emailHint': 'Откроет почтовое приложение',

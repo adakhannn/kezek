@@ -39,7 +39,7 @@ function Shot({ src, alt, eager = false }: { src: string; alt: string; eager?: b
 }
 
 /**
- * «Для бизнеса»: what Kezek gives to somebody who takes clients by appointment, how it looks, how to start and whom to
+ * «Для бизнеса»: what Kelchi gives to somebody who takes clients by appointment, how it looks, how to start and whom to
  * ask (docs/OUTSIDE_REVIEW_2026-12-23.md). Every public «Подключить бизнес» leads here, the button here opens the
  * application. Only what works today is promised: no e-mail, WhatsApp or push reminders (docs/AUDIT_2026-12-21.md U12,
  * U13). The price follows billing_settings.launched_at, as on /pricing.

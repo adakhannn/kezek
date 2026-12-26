@@ -148,7 +148,7 @@ describe('the review request screen', () => {
 describe('links to the review screen', () => {
     const screens = linking.config!.screens as Record<string, unknown>;
 
-    test('https://kezek.vercel.app/r/<token> and kezek://review/<token> open it', () => {
+    test('https://kelchi.kg/r/<token> and kezek://review/<token> open it', () => {
         expect(screens.ReviewRequest).toEqual(expect.objectContaining({ path: 'r/:token', alias: ['review/:token'] }));
     });
 });

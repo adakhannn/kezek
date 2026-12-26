@@ -46,7 +46,7 @@ function setup(contact: Partial<Contact> = {}, options: { salons?: SalonChoice[]
     const book = jest.fn();
     const findOwner = jest.fn(async (): Promise<string | null> => null);
     const deps = {
-        store: store as unknown as WhatsAppAssistantStore, origin: 'https://kezek.vercel.app', findOwner,
+        store: store as unknown as WhatsAppAssistantStore, origin: 'https://kelchi.kg', findOwner,
         modelEnabled: () => false, runLoop, bookSignedIn: book, bookGuest: book, now: () => NOW,
     } as unknown as HandlerDeps;
     const send = (patch: Partial<InboundLease>) => handleInbound(deps, {

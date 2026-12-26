@@ -23,7 +23,7 @@ export const serverBookingReplyEn: Record<keyof typeof serverBookingReplyRu, str
     'server.bookingReply.started': 'The time of the booking has come. Only the business can change it now.',
     'server.bookingReply.notPossible': 'This booking cannot be changed here. Please contact the business.',
     'server.bookingReply.phone': 'Phone: {phone}',
-    'server.bookingReply.notFound': 'I could not find this booking in your account. Open My bookings in Kezek.',
+    'server.bookingReply.notFound': 'I could not find this booking in your account. Open My bookings in Kelchi.',
     'server.bookingReply.day': 'Which day should I move it to?',
     'server.bookingReply.noDays': 'There is no free time on these days. Look at other days.',
     'server.bookingReply.noMoreDays': 'There is no more free time. The booking stays as it was.',

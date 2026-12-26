@@ -8,7 +8,7 @@ import { listManagerPushRecipients } from '@/lib/notifications/managerPushRecipi
 jest.mock('@/lib/notifications/ParticipantDataService');
 jest.mock('@/lib/pushTokens', () => ({ listPushTokens: jest.fn() }));
 jest.mock('@/lib/notifications/managerPushRecipients', () => ({ listManagerPushRecipients: jest.fn() }));
-jest.mock('@/lib/env', () => ({ getEmailFrom: jest.fn(() => 'Kezek <synthetic@example.invalid>'), getSiteOrigin: () => 'https://example.invalid', getTimezone: () => 'Asia/Bishkek',
+jest.mock('@/lib/env', () => ({ getEmailFrom: jest.fn(() => 'Kelchi <synthetic@example.invalid>'), getSiteOrigin: () => 'https://example.invalid', getTimezone: () => 'Asia/Bishkek',
     getWhatsAppBookingTemplateName: jest.fn(), getWhatsAppBookingTemplateLanguage: jest.fn() }));
 
 const TEMPLATES = { confirmed: 'kezek_booking_confirmed', cancelled: 'kezek_booking_cancelled', reminder: 'kezek_booking_reminder' };
@@ -184,7 +184,7 @@ describe('reminders before the visit', () => {
         const plan = await planBookingNotifications(cancelAdmin(), booking, type);
         expect(staffData).not.toHaveBeenCalled(); expect(ownerData).not.toHaveBeenCalled();
         expect(plan.map(value => value.channel)).toEqual(['email', 'telegram', 'whatsapp']);
-        expect(plan[0].payload).toEqual(expect.objectContaining({ to: ['client@example.invalid'], subject: 'Kezek: Booking reminder' }));
+        expect(plan[0].payload).toEqual(expect.objectContaining({ to: ['client@example.invalid'], subject: 'Kelchi: Booking reminder' }));
         expect(plan[0].payload.attachments).toBeUndefined();
         expect(plan[0].payload.reply_to).toBeUndefined();
         expect(plan[1].payload.text).toContain('Booking reminder');

@@ -469,13 +469,13 @@ describe('ProfileScreen', () => {
         const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
         mockedApiRequest.mockImplementation(apiAnswers({
             '/auth/telegram/profile-link': Object.assign(new Error('off'), { status: 503 }),
-            '/auth/web-handoff': { ok: true, url: 'https://kezek.vercel.app/auth/handoff?code=x' },
+            '/auth/web-handoff': { ok: true, url: 'https://kelchi.kg/auth/handoff?code=x' },
         }));
         renderWithProviders(<ProfileScreen />);
 
         fireEvent.press(await screen.findByLabelText('Подключить Telegram'));
 
-        await waitFor(() => expect(openURL).toHaveBeenCalledWith('https://kezek.vercel.app/auth/handoff?code=x'));
+        await waitFor(() => expect(openURL).toHaveBeenCalledWith('https://kelchi.kg/auth/handoff?code=x'));
         const handoff = mockedApiRequest.mock.calls.find(([endpoint]) => endpoint === '/auth/web-handoff');
         expect(JSON.parse(handoff?.[1].body as string)).toEqual({ next: '/cabinet/profile#telegram-connection' });
         openURL.mockRestore();

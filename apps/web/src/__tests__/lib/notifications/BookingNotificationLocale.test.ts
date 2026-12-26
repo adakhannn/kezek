@@ -6,7 +6,7 @@ import type { BookingRow, ParticipantData } from '@/lib/notifications/types';
 // No app installs: push tokens are covered in BookingNotificationPlanner.test.ts.
 jest.mock('@/lib/pushTokens', () => ({ listPushTokens: jest.fn().mockResolvedValue([]) }));
 jest.mock('@/lib/notifications/managerPushRecipients', () => ({ listManagerPushRecipients: jest.fn().mockResolvedValue([]) }));
-jest.mock('@/lib/env', () => ({ getEmailFrom: () => 'Kezek <synthetic@example.invalid>', getSiteOrigin: () => 'https://example.invalid', getTimezone: () => 'Asia/Bishkek',
+jest.mock('@/lib/env', () => ({ getEmailFrom: () => 'Kelchi <synthetic@example.invalid>', getSiteOrigin: () => 'https://example.invalid', getTimezone: () => 'Asia/Bishkek',
     getWhatsAppBookingTemplateName: () => 'kezek_booking_confirmed',
     getWhatsAppBookingTemplateLanguage: (locale: string) => ({ default: 'ru', ky: 'ky_KG', en: 'en' } as Record<string, string>)[locale] }));
 
@@ -40,10 +40,10 @@ test('client, staff and owner each get their own language on every channel; null
 
     const emails = plan.filter(value => value.channel === 'email').map(value => value.payload);
     expect(emails.map(payload => [(payload.to as string[])[0], payload.subject])).toEqual([
-        ['client@example.invalid', 'Kezek: Жазылуу ырасталды'],
-        ['staff@example.invalid', 'Kezek: Booking confirmed'],
-        ['owner@example.invalid', 'Kezek: Запись подтверждена'],
-        ['office@example.invalid', 'Kezek: Запись подтверждена'],
+        ['client@example.invalid', 'Kelchi: Жазылуу ырасталды'],
+        ['staff@example.invalid', 'Kelchi: Booking confirmed'],
+        ['owner@example.invalid', 'Kelchi: Запись подтверждена'],
+        ['office@example.invalid', 'Kelchi: Запись подтверждена'],
     ]);
     expect(emails[0].text).toContain('Кызмат: Чач кыркуу');
     expect(emails[1].text).toContain('Service: Haircut');

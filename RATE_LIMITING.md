@@ -125,7 +125,7 @@ SDK retries и auto-pipelining отключены, telemetry SDK отключе�
 | --- | --- | --- |
 | Отправки на номер | 3 / 15 минут и 10 / 24 часа | 429 `phone_rate_limit`, `phone_daily_limit` |
 | Неверные коды на номер | 15 / 24 часа, затем блок номера на 24 часа (ни отправки, ни проверки) | 429 `phone_blocked` |
-| Все отправки Kezek | 300 / 24 часа, затем отправка остановлена и ошибка в Sentry (`logError`) | 429 `global_daily_cap` |
+| Все отправки Kelchi | 300 / 24 часа, затем отправка остановлена и ошибка в Sentry (`logError`) | 429 `global_daily_cap` |
 | Привязка номера в профиле, на аккаунт | 3 / 15 минут и 10 / 24 часа | 429 `account_rate_limit`, `account_daily_limit` |
 | Страны | только `WHATSAPP_OTP_ALLOWED_COUNTRY_CODES` = `['996']`, ровно 9 национальных цифр | 400 `country_not_supported` |
 

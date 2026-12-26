@@ -256,7 +256,7 @@ export function AdminBillingSettingsClient() {
         <div className="space-y-6">
             <PageHeader
                 title={t('adminBilling.settings.title', 'Настройки тарифов')}
-                description={t('adminBilling.settings.description', 'Реквизиты Kezek, налоговый профиль, оферта, сроки, каталог тарифов, промокоды, запуск и выгрузки.')}
+                description={t('adminBilling.settings.description', 'Реквизиты Kelchi, налоговый профиль, оферта, сроки, каталог тарифов, промокоды, запуск и выгрузки.')}
                 actions={<Link href="/admin/billing" className={buttonStyles({ variant: 'ghost', size: 'sm' })}>{t('adminBilling.card.back', '← Все подписки')}</Link>}
             />
             {flash ? <AlertBanner variant="success" message={flash} onClose={() => setFlash(null)} closeLabel={t('common.close', 'Закрыть')} /> : null}

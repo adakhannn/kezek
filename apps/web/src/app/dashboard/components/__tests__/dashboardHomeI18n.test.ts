@@ -8,7 +8,7 @@ import { launchStepText } from '../home/launchTexts';
 import { launchChecklist } from './launchFixture';
 
 const props = {
-    bizName: 'Kezek Studio',
+    bizName: 'Kelchi Studio',
     bizCity: 'Osh',
     formattedDate: '2026-07-31T00:00:00.000Z',
     timezone: 'Asia/Bishkek',

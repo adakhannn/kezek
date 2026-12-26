@@ -1,7 +1,7 @@
 import { buildShiftCloseEmail, readNotificationLocales, sendShiftCloseNotification, type ShiftCloseNotificationData } from '@/lib/notifications/shiftNotifications';
 
 // FE-10: the shift-close letter is in each recipient's preferred_locale; NULL stays Russian.
-jest.mock('@/lib/env', () => ({ getResendApiKey: () => 'synthetic-key', getEmailFrom: () => 'Kezek <synthetic@example.invalid>' }));
+jest.mock('@/lib/env', () => ({ getResendApiKey: () => 'synthetic-key', getEmailFrom: () => 'Kelchi <synthetic@example.invalid>' }));
 jest.mock('@/lib/log', () => ({ logDebug: jest.fn(), logError: jest.fn() }));
 
 const data: ShiftCloseNotificationData = {
@@ -13,7 +13,7 @@ const data: ShiftCloseNotificationData = {
 describe('buildShiftCloseEmail', () => {
     test('Russian keeps the pre-FE-10 text', () => {
         const email = buildShiftCloseEmail(data, 'ru');
-        expect(email.subject).toBe('Kezek: Смена закрыта за 20.11.2026');
+        expect(email.subject).toBe('Kelchi: Смена закрыта за 20.11.2026');
         expect(email.text).toBe(`
 Смена закрыта
 
@@ -31,7 +31,7 @@ Aida <A> закрыл(а) смену за 20.11.2026
 - Доплата: 99.50 сом
 
 
-Подробности доступны в личном кабинете Kezek.
+Подробности доступны в личном кабинете Kelchi.
         `);
         expect(email.html).toContain('<h1>Смена закрыта</h1>');
         expect(email.html).toContain('<p>Aida &lt;A&gt; закрыл(а) смену за 20.11.2026</p>');
@@ -40,7 +40,7 @@ Aida <A> закрыл(а) смену за 20.11.2026
 
     test('Kyrgyz: texts, the kyDateFormat date and сом', () => {
         const email = buildShiftCloseEmail(data, 'ky');
-        expect(email.subject).toBe('Kezek: 20.11.2026 күнкү смена жабылды');
+        expect(email.subject).toBe('Kelchi: 20.11.2026 күнкү смена жабылды');
         expect(email.text).toContain('Aida <A> 20.11.2026 күнкү сменаны жапты');
         expect(email.text).toContain('Жыйынтыктар:\n- Кардарлардын саны: 3\n- Жалпы киреше: 1500.00 сом\n- Кызматкерге: 900.50 сом\n- Бизнеске: 599.50 сом');
         expect(email.text).toContain('- Иштелген сааттар: 8.25');
@@ -48,13 +48,13 @@ Aida <A> закрыл(а) смену за 20.11.2026
         expect(email.text).toContain('- Кошумча төлөм: 99.50 сом');
         expect(email.html).toContain('<h1>Смена жабылды</h1>');
         expect(email.html).toContain('<span class="label">Сменанын күнү:</span>');
-        expect(email.html).toContain('Толук маалымат Kezek жеке кабинетиңизде жеткиликтүү.');
+        expect(email.html).toContain('Толук маалымат Kelchi жеке кабинетиңизде жеткиликтүү.');
         expect(email.html).not.toMatch(/Смена закрыта|Итоги|Сотруднику/);
     });
 
     test('English: texts, a month-name date and som', () => {
         const email = buildShiftCloseEmail(data, 'en');
-        expect(email.subject).toBe('Kezek: Shift closed for 20 Nov 2026');
+        expect(email.subject).toBe('Kelchi: Shift closed for 20 Nov 2026');
         expect(email.text).toContain('Aida <A> closed the shift for 20 Nov 2026');
         expect(email.text).toContain('- Total revenue: 1500.00 som');
         expect(email.text).toContain('- To the employee: 900.50 som');
@@ -78,15 +78,15 @@ describe('sendShiftCloseNotification', () => {
     test('the employee and the owner each get their own language', async () => {
         await sendShiftCloseNotification({ ...data, staffLocale: 'ky', ownerLocale: 'en' });
         expect(sent().map((body) => [body.to[0], body.subject])).toEqual([
-            ['staff@example.invalid', 'Kezek: 20.11.2026 күнкү смена жабылды'],
-            ['owner@example.invalid', 'Kezek: Shift closed for 20 Nov 2026'],
+            ['staff@example.invalid', 'Kelchi: 20.11.2026 күнкү смена жабылды'],
+            ['owner@example.invalid', 'Kelchi: Shift closed for 20 Nov 2026'],
         ]);
     });
 
     test('a null, absent or unknown locale stays Russian', async () => {
         await sendShiftCloseNotification({ ...data, staffLocale: null, ownerLocale: 'de' });
         await sendShiftCloseNotification({ ...data });
-        expect(sent().map((body) => body.subject)).toEqual(Array(4).fill('Kezek: Смена закрыта за 20.11.2026'));
+        expect(sent().map((body) => body.subject)).toEqual(Array(4).fill('Kelchi: Смена закрыта за 20.11.2026'));
     });
 });
 

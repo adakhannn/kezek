@@ -37,9 +37,9 @@ test('the language of the Telegram app; Russian when it is another one or unknow
 });
 
 test.each([
-    ['ky', 'Kezekке кирүү. Суроонун коду: ABC123', serverTelegramSignInKy],
-    ['en', 'Sign-in to Kezek. Request code: ABC123', serverTelegramSignInEn],
-    ['ru', 'Вход в Kezek. Код запроса: ABC123', serverTelegramSignInRu],
+    ['ky', 'Kelchi\'ге кирүү. Суроонун коду: ABC123', serverTelegramSignInKy],
+    ['en', 'Sign-in to Kelchi. Request code: ABC123', serverTelegramSignInEn],
+    ['ru', 'Вход в Kelchi. Код запроса: ABC123', serverTelegramSignInRu],
 ] as const)('website sign-in asks in %s, with the code and buttons of the same language', async (code, text, dictionary) => {
     await handleWebLoginUpdate(start(`kw1_${token}`, code));
     expect(said().text).toContain(text);

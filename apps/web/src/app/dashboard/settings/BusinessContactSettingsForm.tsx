@@ -61,7 +61,7 @@ export function BusinessContactSettingsForm({ bizId, initial, ownPhone = null }:
         }
     }
 
-    /** One press instead of typing a number Kezek knows already. */
+    /** One press instead of typing a number Kelchi knows already. */
     const fill = (field: 'contact_phone' | 'contact_whatsapp', phone: string, label: string) => (
         <Button type="button" variant="outline" size="sm" onClick={() => setForm((current) => ({ ...current, [field]: phone }))}>{label}</Button>
     );

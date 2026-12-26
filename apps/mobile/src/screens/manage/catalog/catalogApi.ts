@@ -127,7 +127,7 @@ export type BusinessSettings = ContactFields & {
     shift_open_radius_m?: number | null;
     /** Who the salon is for (docs/AUDIENCE_SPLIT.md); missing on an older server. */
     audience?: BusinessAudience;
-    /** The business keeps out of the Kezek masters ranking (docs/RATINGS_V2.md §3); missing on an older server. */
+    /** The business keeps out of the Kelchi masters ranking (docs/RATINGS_V2.md §3); missing on an older server. */
     ranking_opt_out?: boolean;
     /** «Просить клиентов оставить отзыв» (docs/REVIEW_REQUESTS.md); missing on an older server. */
     review_requests_enabled?: boolean;

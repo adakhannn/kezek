@@ -100,7 +100,7 @@ test.each([
 test('an ended session asks to sign in again, not «Not signed in»', async () => {
     const rpc = jest.fn().mockReturnValue(bookingRpcResult({ data: null, error: { message: 'BOOKING_AUTH_REQUIRED', code: '42501' } }));
     const response = await createInternalBookingRequest({ rpc }, { requestId }, {}, 'verified-staff') as NextResponse;
-    expect((await response.json()).message).toBe('Войдите в Kezek заново');
+    expect((await response.json()).message).toBe('Войдите в Kelchi заново');
 });
 
 // 20261223090000: the booking trigger refuses a master's absence day with SCHEDULE_OUTSIDE_WORKING_HOURS.

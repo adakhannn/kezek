@@ -23,7 +23,7 @@ export const runtime = 'nodejs';
 
 export async function generateMetadata(): Promise<Metadata> {
     const t = await getT();
-    return { title: t('dashboard.meta.title', 'Kezek — кабинет бизнеса') };
+    return { title: t('dashboard.meta.title', 'Kelchi — кабинет бизнеса') };
 }
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {

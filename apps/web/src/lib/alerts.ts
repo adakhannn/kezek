@@ -65,7 +65,7 @@ export async function sendAlertEmail(alerts: Alert[]): Promise<AlertEmailResult>
     const errorCount = alerts.filter((a) => a.type === 'error').length;
     const warningCount = alerts.filter((a) => a.type === 'warning').length;
 
-    const subject = `🚨 Kezek Alert: ${errorCount} ошибок, ${warningCount} предупреждений`;
+    const subject = `🚨 Kelchi Alert: ${errorCount} ошибок, ${warningCount} предупреждений`;
 
     const html = `
 <!DOCTYPE html>
@@ -85,8 +85,8 @@ export async function sendAlertEmail(alerts: Alert[]): Promise<AlertEmailResult>
 </head>
 <body>
     <div class="container">
-        <h1>🚨 Kezek System Alert</h1>
-        <p>Обнаружены проблемы в системе Kezek:</p>
+        <h1>🚨 Kelchi System Alert</h1>
+        <p>Обнаружены проблемы в системе Kelchi:</p>
         
         ${alerts
             .map(
@@ -103,7 +103,7 @@ export async function sendAlertEmail(alerts: Alert[]): Promise<AlertEmailResult>
             .join('')}
         
         <div class="footer">
-            <p>Это автоматическое уведомление от системы мониторинга Kezek.</p>
+            <p>Это автоматическое уведомление от системы мониторинга Kelchi.</p>
             <p>Проверьте панель администрирования: <a href="${healthCheckUrl()}">Health Check</a></p>
         </div>
     </div>

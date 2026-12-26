@@ -11,7 +11,7 @@ import { createSupabaseFetch, SUPABASE_REQUEST_TIMEOUT_MS } from './supabaseFetc
 
 /**
  * App side of the optional Supabase proxy (R25-31, B1). `EXPO_PUBLIC_SUPABASE_PROXY_URL` (absolute, e.g.
- * `https://kezek.vercel.app/sb`) is inlined into the build by EAS. Set: direct first, the proxy only where the
+ * `https://kelchi.kg/sb`) is inlined into the build by EAS. Set: direct first, the proxy only where the
  * direct address is blocked (audit A3). Unset: the proxy is off, requests and photo URLs go to Supabase exactly as before. Needs a new build; installed builds are not affected.
  */
 export function appSupabaseUrl(): string | undefined {

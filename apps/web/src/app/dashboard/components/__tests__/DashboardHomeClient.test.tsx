@@ -46,7 +46,7 @@ describe('DashboardHomeClient', () => {
     test('рендерит базовый dashboard summary и быстрые действия', () => {
         render(
             <DashboardHomeClient
-                bizName="Kezek Studio"
+                bizName="Kelchi Studio"
                 bizCity="Almaty"
                 formattedDate="2026-03-22T00:00:00.000Z" timezone="Asia/Bishkek"
                 bookingsToday={8}
@@ -71,7 +71,7 @@ describe('DashboardHomeClient', () => {
             />,
         );
 
-        expect(screen.getByText('Kezek Studio')).toBeTruthy();
+        expect(screen.getByText('Kelchi Studio')).toBeTruthy();
         expect(screen.getByText('Быстрые действия')).toBeTruthy();
         expect(screen.queryByText('Статус интеграций')).toBeNull();
         expect(
@@ -101,9 +101,9 @@ describe('DashboardHomeClient', () => {
         const fresh = { ...emptyProps, hadClients: false };
 
         test('a new business sees its three steps and nothing else: one is open, the others wait in a line', () => {
-            render(<DashboardHomeClient {...fresh} bizName={null} bookingLink="https://kezek.vercel.app/b/salon/booking" canAddSelfAsStaff />);
+            render(<DashboardHomeClient {...fresh} bizName={null} bookingLink="https://kelchi.kg/b/salon/booking" canAddSelfAsStaff />);
 
-            expect(screen.getByRole('heading', { level: 1, name: 'Ваш бизнес в Kezek' })).toBeTruthy();
+            expect(screen.getByRole('heading', { level: 1, name: 'Ваш бизнес в Kelchi' })).toBeTruthy();
             const checklist = screen.getByTestId('launch-checklist');
             expect(checklist.getAttribute('data-stage')).toBe('setup');
             expect(within(checklist).getByText('Сделано 0 из 3')).toBeTruthy();
@@ -135,11 +135,11 @@ describe('DashboardHomeClient', () => {
         });
 
         test('clients can book: the link to send them opens the page, what is recommended follows', () => {
-            render(<DashboardHomeClient {...fresh} launchChecklist={launchChecklist('ready')} bookingLink="https://kezek.vercel.app/b/salon/booking" />);
+            render(<DashboardHomeClient {...fresh} launchChecklist={launchChecklist('ready')} bookingLink="https://kelchi.kg/b/salon/booking" />);
 
             const card = screen.getByTestId('booking-link-card');
             expect(within(card).getByText('Готово! Клиенты могут записаться')).toBeTruthy();
-            expect(within(card).getByRole('link', { name: 'Открыть страницу' }).getAttribute('href')).toBe('https://kezek.vercel.app/b/salon/booking');
+            expect(within(card).getByRole('link', { name: 'Открыть страницу' }).getAttribute('href')).toBe('https://kelchi.kg/b/salon/booking');
             const checklist = screen.getByTestId('launch-checklist');
             expect(checklist.getAttribute('data-stage')).toBe('advice');
             expect(within(checklist).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([

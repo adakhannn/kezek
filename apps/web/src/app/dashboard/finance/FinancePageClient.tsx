@@ -12,7 +12,7 @@ type FinancePageClientProps = {
 export default function FinancePageClient({ bizName, bizCity }: FinancePageClientProps) {
     const { t } = useLanguage();
 
-    const displayBizName = bizName || t('finance.biz.defaultName', 'Ваш бизнес в Kezek');
+    const displayBizName = bizName || t('finance.biz.defaultName', 'Ваш бизнес в Kelchi');
 
     return (
         <div className="mx-auto max-w-7xl px-3 sm:px-4 lg:px-8 py-4 sm:py-6 lg:py-8 space-y-4 sm:space-y-6">

@@ -3,7 +3,7 @@
 // src/lib/serverMessages.ts imports these, to answer in the language of the request.
 export const serverBusinessEn = {
     // Business registration applications (/api/business-applications)
-    'server.business.applicationSignInRequired': 'Sign in to your Kezek account before submitting an application.',
+    'server.business.applicationSignInRequired': 'Sign in to your Kelchi account before submitting an application.',
     'server.business.applicationSubmitFailed': 'Could not submit the application',
     'server.business.applicationRequiredFields': 'Enter your name, business name, and phone.',
     'server.business.applicationInvalidEmail': 'Enter a valid email address.',
@@ -15,7 +15,7 @@ export const serverBusinessEn = {
     'server.business.applicationTooLarge': 'The application is too large. Shorten the text and send it again.',
 
     // Application policy (applicationPolicy.ts)
-    'server.business.policyBusinessExists': 'A business with this name already exists in Kezek. Request owner access instead of creating a duplicate listing.',
+    'server.business.policyBusinessExists': 'A business with this name already exists in Kelchi. Request owner access instead of creating a duplicate listing.',
     'server.business.policyBlocked': 'Applications have been temporarily blocked by a moderator. Contact support if you think this is a mistake.',
     'server.business.policyPendingDuplicate': 'This application is already waiting for review.',
     'server.business.policyActiveLimit': 'You already have the maximum number of active applications. Wait for a decision or cancel an unnecessary application.',

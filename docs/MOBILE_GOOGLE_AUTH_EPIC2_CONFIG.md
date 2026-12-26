@@ -1,6 +1,6 @@
 # Mobile Google Auth: конфигурация приложения и среды
 
-> **Адрес устарел (22.12.2026).** Домен kezek.kg потерян; сайт работает на https://kezek.vercel.app. Что меняется в настройках входа и ссылках приложения при переезде — [DOMAIN_LOSS_RUNBOOK](DOMAIN_LOSS_RUNBOOK.md).
+> **Адрес устарел (22.12.2026).** Домен kezek.kg потерян; с 27.12.2026 сайт работает на https://kelchi.kg. Что меняется в настройках входа и ссылках приложения при переезде — [DOMAIN_LOSS_RUNBOOK](DOMAIN_LOSS_RUNBOOK.md).
 
 Статус: текущий source-справочник, сверка 2026-11-01. Google/Supabase settings, signing credentials и runtime: `NOT_RUN` / не проверены. Владелец: mobile authentication / operations. Старые галочки «credentials существуют» и «env checked» удалены как неподтверждённое состояние среды.
 

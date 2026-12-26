@@ -46,7 +46,7 @@
 ### 2.2. Линковка Telegram к текущему пользователю (`/api/auth/telegram/link`)
 
 1. **Фронт** (`TelegramLinkWidget.tsx` / компоненты кабинета):
-   - пользователь уже аутентифицирован в Kezek;
+   - пользователь уже аутентифицирован в Kelchi;
    - Telegram Login Widget отдаёт `TelegramAuthData`;
    - фронт отправляет его `POST /api/auth/telegram/link`.
 

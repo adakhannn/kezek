@@ -15,7 +15,7 @@ export const headerRu = {
     'header.roleBusiness.captionRoles': 'Переключить кабинет',
     'header.menu': 'Меню',
     'header.auth.serviceUnavailable': 'Сервис временно недоступен',
-    'header.logo.home': 'Kezek — на главную',
+    'header.logo.home': 'Kelchi — на главную',
     'header.signOutConfirm.title': 'Выйти из аккаунта?',
     'header.signOutConfirm.message': 'Записи и данные сохранятся. Чтобы увидеть их снова, нужно будет войти.',
 } as const;

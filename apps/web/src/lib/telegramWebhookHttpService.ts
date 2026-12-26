@@ -84,7 +84,7 @@ function buildSourceText(locale: ReportsLocale, params: {
     const unknown = telegramSignInText(locale, 'unknown');
 
     return telegramSignInText(locale, 'ask', {
-        app: params.appName || 'Kezek Mobile',
+        app: params.appName || 'Kelchi Mobile',
         time: formatAttemptTime(params.createdAt, locale),
         region: params.region || unknown,
         device: platformWithDevice || unknown,

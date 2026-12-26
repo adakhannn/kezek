@@ -34,7 +34,7 @@ type StaffState = { optIn: boolean; businessOptOut: boolean; places: Place[]; ra
 
 /**
  * The master's cabinet (docs/RATINGS_V2.md §3): the consent switch «Участвовать в рейтинге лучших мастеров
- * Kezek» and the master's top-10 places. GET/POST /api/staff/ranking-consent.
+ * Kelchi» and the master's top-10 places. GET/POST /api/staff/ranking-consent.
  */
 export function StaffRankingCard() {
     const { t, locale } = useLanguage();
@@ -97,7 +97,7 @@ export function StaffRankingCard() {
                     data-testid="ranking-consent"
                 />
                 <span className="text-sm text-gray-800 dark:text-gray-200">
-                    {t('ratings.staff.consent', 'Участвовать в рейтинге лучших мастеров Kezek: имя, фото и место работы будут видны всем')}
+                    {t('ratings.staff.consent', 'Участвовать в рейтинге лучших мастеров Kelchi: имя, фото и место работы будут видны всем')}
                 </span>
             </label>
             {state?.businessOptOut ? (
@@ -128,7 +128,7 @@ export function StaffRankingCard() {
 
 type OwnerState = { optedOut: boolean; consenting: number; total: number; places: Array<Place & { staff_id: string; full_name: string }>; rankingsOpen?: boolean };
 
-/** The owner's block on the cabinet home: the business's masters in the Kezek rankings. GET /api/dashboard/rankings. */
+/** The owner's block on the cabinet home: the business's masters in the Kelchi rankings. GET /api/dashboard/rankings. */
 export function OwnerRankingsCard() {
     const { t, locale } = useLanguage();
     const [state, setState] = useState<OwnerState | null>(null);
@@ -148,7 +148,7 @@ export function OwnerRankingsCard() {
 
     return (
         <section className="rounded-2xl border border-indigo-200 bg-indigo-50/70 p-4 shadow-sm dark:border-indigo-900 dark:bg-indigo-950/30" data-testid="owner-rankings-card">
-            <p className="type-label text-indigo-900 dark:text-indigo-100">{t('ratings.owner.title', 'Ваши мастера в рейтинге Kezek')}</p>
+            <p className="type-label text-indigo-900 dark:text-indigo-100">{t('ratings.owner.title', 'Ваши мастера в рейтинге Kelchi')}</p>
             {state.optedOut ? (
                 <p className="type-caption mt-1 text-indigo-800/80 dark:text-indigo-200/90">{t('ratings.owner.optedOut', 'Участие бизнеса в рейтинге отключено в настройках.')}</p>
             ) : (

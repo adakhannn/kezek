@@ -98,7 +98,7 @@ export function billingErrorMessage(failure: Pick<BillingApiFailure, 'error' | '
     if (!failure) return t('billing.error.generic', 'Не удалось выполнить действие. Попробуйте ещё раз.');
     const { error, code, details } = failure;
     switch (code) {
-        case 'BILLING_SELLER_MISSING': return t('billing.error.sellerMissing', 'Счета пока не выставляются: реквизиты Kezek не заполнены. Попробуйте позже.');
+        case 'BILLING_SELLER_MISSING': return t('billing.error.sellerMissing', 'Счета пока не выставляются: реквизиты Kelchi не заполнены. Попробуйте позже.');
         case 'BILLING_OFFER_MISSING': return t('billing.error.offerMissing', 'Оферта для бизнесов ещё не опубликована. Попробуйте позже.');
         case 'BILLING_PLAN_NOT_FOUND': return t('billing.error.planNotFound', 'Тариф не найден. Обновите страницу.');
         case 'BILLING_FREE_PLAN': return t('billing.error.freePlan', 'Тариф «Старт» бесплатный: счёт не нужен.');

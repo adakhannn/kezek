@@ -1,6 +1,6 @@
 # «Запись через Telegram» (ИИ-ассистент v5)
 
-Тот же ассистент, что в [«Записи через WhatsApp»](WHATSAPP_ASSISTANT.md), в боте Kezek в Telegram. Разговор, инструменты, черновики «ИИ готовит, клиент подтверждает», квота тарифа и потолок расходов — общие. Здесь описано только то, чем Telegram отличается.
+Тот же ассистент, что в [«Записи через WhatsApp»](WHATSAPP_ASSISTANT.md), в боте Kelchi в Telegram. Разговор, инструменты, черновики «ИИ готовит, клиент подтверждает», квота тарифа и потолок расходов — общие. Здесь описано только то, чем Telegram отличается.
 
 Миграция [20261231150000_telegram_assistant.sql](../../supabase/migrations/20261231150000_telegram_assistant.sql), код [telegramAssistant](../../apps/web/src/lib/telegramAssistant) поверх общего ядра [bookingChat](../../apps/web/src/lib/bookingChat), изолированный SQL-тест [test-telegram-assistant-isolated.cjs](../../scripts/test-telegram-assistant-isolated.cjs). Что делает владелец платформы — [OWNER_ACTIONS](../OWNER_SETUP.md#запись-через-telegram).
 

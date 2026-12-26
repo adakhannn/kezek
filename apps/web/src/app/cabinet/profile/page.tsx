@@ -9,7 +9,7 @@ import { createSupabaseServerClient } from '@/lib/supabaseHelpers';
 
 export async function generateMetadata(): Promise<Metadata> {
     const t = await getT();
-    return { title: t('cabinet.meta.title', 'Kezek — личный кабинет') };
+    return { title: t('cabinet.meta.title', 'Kelchi — личный кабинет') };
 }
 
 export const dynamic = 'force-dynamic';

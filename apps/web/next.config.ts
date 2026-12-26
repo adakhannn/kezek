@@ -1,6 +1,8 @@
 import { withSentryConfig } from '@sentry/nextjs';
 import type { NextConfig } from 'next';
 
+import { DEFAULT_SITE_ORIGIN, FORMER_SITE_HOST } from './src/lib/siteOrigin';
+
 const localTunnelHost = process.env.NODE_ENV === 'development' && process.env.LOCAL_AUTH_PUBLIC_ORIGIN
     ? new URL(process.env.LOCAL_AUTH_PUBLIC_ORIGIN).hostname
     : null;
@@ -81,13 +83,23 @@ const securityHeaders = [
     }
 ];
 
+/**
+ * The address of the site until 27 December 2026. Links and QR codes given out before lead to it, so its pages send
+ * people on to the new address (docs/DOMAIN_LOSS_RUNBOOK.md). What is not a page stays where it is: the installed app,
+ * the timers of the database, Telegram and Meta call the API there, Android reads /.well-known there, and the sign-in
+ * with Yandex that the app began there ends there, its cookies belong to that host. A tab opened before the move can
+ * still cancel a booking. Temporary (307): a browser remembers a permanent redirect, and the move could not be undone.
+ */
+const FORMER_HOST_PAGE =
+    '/:page((?!api/|admin/api/|dashboard/api/|sb/|_|\\.well-known/|auth/callback|booking/[^/]+/cancel$|.*\\.[a-z0-9]+$).*)';
+
 const nextConfig: NextConfig = {
     // Разрешаем dev-ресурсы только для текущего временного HTTPS-туннеля.
     allowedDevOrigins: localTunnelHost ? [localTunnelHost] : [],
     // Билд должен падать при ошибках типов
     typescript: { ignoreBuildErrors: false },
 
-    // /favicon.ico отдаём нашу иконку (icon-192.png), а не дефолтную от Vercel/Next
+    // /favicon.ico отдаём нашу иконку (favicon-48.png), а не дефолтную от Vercel/Next
     async rewrites() {
         return {
             // Sentry Uptime reaches a page instead of the health route, so the function of the pages stays started
@@ -99,11 +111,23 @@ const nextConfig: NextConfig = {
                     destination: '/uptime',
                 },
             ],
-            afterFiles: [{ source: '/favicon.ico', destination: '/icon-192.png' }],
+            afterFiles: [{ source: '/favicon.ico', destination: '/favicon-48.png' }],
             fallback: [],
         };
     },
     
+    // Прежний адрес сайта: страницы ведут на новый, остальное продолжает отвечать
+    async redirects() {
+        return [
+            {
+                source: FORMER_HOST_PAGE,
+                has: [{ type: 'host' as const, value: FORMER_SITE_HOST }],
+                destination: `${DEFAULT_SITE_ORIGIN}/:page`,
+                permanent: false,
+            },
+        ];
+    },
+
     // Оптимизации для bundle size
     compiler: {
         // Errors only (ARCH-04): the unused tracing code of the Sentry SDK is left out of the bundles.

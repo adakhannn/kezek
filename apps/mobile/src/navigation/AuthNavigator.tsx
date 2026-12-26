@@ -66,7 +66,7 @@ export default function AuthNavigator() {
             <Stack.Screen
                 name="SignIn"
                 component={SignInScreen}
-                // «Вход в Kezek» is the page title: the header keeps only the close button.
+                // «Вход в Kelchi» is the page title: the header keeps only the close button.
                 options={{ title: t('nav.signIn'), headerTitle: '', headerLeft: () => <AuthCloseButton /> }}
             />
             <Stack.Screen name="Verify" component={VerifyScreen} options={{ title: t('nav.verify') }} />

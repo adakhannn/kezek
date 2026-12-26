@@ -16,7 +16,7 @@ import type { Reception } from '../../../screens/manage/reception/receptionApi';
 import { createTestQueryClient } from '../../testQueryClient';
 
 jest.mock('../../../lib/api', () => ({ apiRequest: jest.fn() }));
-jest.mock('../../../lib/apiUrl', () => ({ getMobileApiUrl: () => 'https://kezek.vercel.app' }));
+jest.mock('../../../lib/apiUrl', () => ({ getMobileApiUrl: () => 'https://kelchi.kg' }));
 const mockConfirm = jest.fn();
 jest.mock('../../../contexts/ConfirmContext', () => ({ useConfirm: () => ({ confirm: mockConfirm }) }));
 
@@ -215,7 +215,7 @@ describe('the tablets and the people', () => {
     it('the owner sees the code checked before the tablet is connected to a named branch; the command names its business', async () => {
         commands = { preview: { created_at: '2026-12-25T05:58:00Z' }, approve: { approved: true } };
         await open(true);
-        expect(text('reception-connect-form')).toContain('kezek.vercel.app/reception');
+        expect(text('reception-connect-form')).toContain('kelchi.kg/reception');
         type('reception-code', ' nn4p ye9a ');
         type('reception-name', 'У кассы');
         await press('reception-check');

@@ -23,7 +23,7 @@ export function buildIcs(opts: {
     const lines = [
         'BEGIN:VCALENDAR',
         'VERSION:2.0',
-        'PRODID:-//Kezek//Booking//RU',
+        'PRODID:-//Kelchi//Booking//RU',
         'CALSCALE:GREGORIAN',
         'METHOD:PUBLISH',
         'BEGIN:VEVENT',

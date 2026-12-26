@@ -1,5 +1,5 @@
 // Tiny local stand-in for the web app and PostgREST, used only by load.test.mjs to prove the load
-// runner, URL guard and summary formatter work without Docker. It is not a model of Kezek's speed.
+// runner, URL guard and summary formatter work without Docker. It is not a model of Kelchi's speed.
 //
 //   node scripts/load/stub-server.mjs [port]     # listens on 127.0.0.1 only
 import http from 'node:http';

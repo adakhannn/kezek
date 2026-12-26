@@ -17,7 +17,7 @@ export function getDashboardHomeViewModel(
 ) {
     const today = new Date(props.formattedDate);
 
-    const displayBizName = props.bizName || t('dashboard.header.defaultBizName', 'Ваш бизнес в Kezek');
+    const displayBizName = props.bizName || t('dashboard.header.defaultBizName', 'Ваш бизнес в Kelchi');
     const formattedDateLocalized = formatLocalizedDate(today, locale, {
         weekday: 'long',
         day: 'numeric',

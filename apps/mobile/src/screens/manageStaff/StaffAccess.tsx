@@ -15,7 +15,7 @@ import { ui } from './ui';
 const NOBODY: StaffAccessState = { has_account: false, own: false, invited: false, link: null };
 
 /**
- * How the master of this card gets into Kezek (the website's StaffAccess): a one-time link the owner sends themself through the share sheet.
+ * How the master of this card gets into Kelchi (the website's StaffAccess): a one-time link the owner sends themself through the share sheet.
  * The link is answered once, right after it is made, so the sheet opens at once and a button opens it again. Without an account the master
  * sees neither their bookings nor their schedule and cannot open the work screen of the reception.
  * A linked card says whose account it is: the link may have been opened by another person, and the owner takes the card back here.
@@ -51,7 +51,7 @@ export function StaffAccess({ bizId, bizName, tz, staff, access = NOBODY, active
 
     const send = async (url: string) => {
         try {
-            await Share.share({ message: t('manageStaff.staff.access.message', { name: staff.name, business: bizName ?? 'Kezek', link: url }) });
+            await Share.share({ message: t('manageStaff.staff.access.message', { name: staff.name, business: bizName ?? 'Kelchi', link: url }) });
         } catch (cause) {
             failed(cause);
         }

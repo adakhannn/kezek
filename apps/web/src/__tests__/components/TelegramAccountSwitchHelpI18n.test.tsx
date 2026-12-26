@@ -20,7 +20,7 @@ test.each([
     const dictionary: Record<string, string> = { ...auth, ...cabinet };
     jest.mocked(useLanguage).mockReturnValue({ locale, t: (key: string, fallback?: string) => dictionary[key] ?? fallback ?? key } as ReturnType<typeof useLanguage>);
     expect(dictionary['cabinet.profile.connections.hint']).toBeTruthy();
-    if (locale !== 'ru') expect(dictionary['cabinet.profile.connections.hint']).not.toMatch(/Все подключённые|аккаунт Kezek/);
+    if (locale !== 'ru') expect(dictionary['cabinet.profile.connections.hint']).not.toMatch(/Все подключённые|аккаунт Kelchi/);
     const onRefresh = jest.fn();
     render(<TelegramAccountSwitchHelp context="link" onRefresh={onRefresh} />);
     fireEvent.click(screen.getByRole('button', { name: label, exact: true }));

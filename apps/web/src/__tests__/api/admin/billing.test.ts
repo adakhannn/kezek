@@ -118,8 +118,8 @@ describe('/admin/api/billing', () => {
     it('settings and plans are validated before the command', async () => {
         expect((await putSettings(post({ tax_profile: { mode: 'vat_included' } }, 'PUT'))).status).toBe(400);
         expect((await putSettings(post({ unknown: 1 }, 'PUT'))).status).toBe(400);
-        await putSettings(post({ offer_version: 'v2', seller: { name: 'ИП Kezek', inn: '01234567890123' } }, 'PUT'));
-        expect(admin.rpc).toHaveBeenCalledWith('update_billing_settings', { p_patch: { offer_version: 'v2', seller: { name: 'ИП Kezek', inn: '01234567890123' } }, p_actor: 'admin-1' });
+        await putSettings(post({ offer_version: 'v2', seller: { name: 'ИП Kelchi', inn: '01234567890123' } }, 'PUT'));
+        expect(admin.rpc).toHaveBeenCalledWith('update_billing_settings', { p_patch: { offer_version: 'v2', seller: { name: 'ИП Kelchi', inn: '01234567890123' } }, p_actor: 'admin-1' });
         expect((await putPlans(post({ code: 'studio', patch: {} }, 'PUT'))).status).toBe(400);
         expect((await putPlans(post({ code: 'studio', patch: { features: ['teleport'] } }, 'PUT'))).status).toBe(400);
     });

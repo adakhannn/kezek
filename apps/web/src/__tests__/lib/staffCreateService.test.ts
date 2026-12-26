@@ -183,7 +183,7 @@ describe('staffCreateService (API-06: no linking, silent invitation)', () => {
         expect(admin.rpc).not.toHaveBeenCalled();
     });
 
-    // «Добавить мастера по имени» (salon onboarding): a card without a Kezek account.
+    // «Добавить мастера по имени» (salon onboarding): a card without a Kelchi account.
     describe('a master without an account', () => {
         const byName = { full_name: '  Айгуль  ', phone: '+996 555 12-34-56', branch_id: 'branch-id', is_active: true };
 

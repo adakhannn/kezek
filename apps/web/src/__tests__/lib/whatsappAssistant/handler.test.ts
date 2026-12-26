@@ -91,7 +91,7 @@ function deps(store = fakeStore(), overrides: Partial<HandlerDeps> = {}) {
         store: store as unknown as WhatsAppAssistantStore,
         admin: { from: jest.fn(() => query()) },
         anon: { from: jest.fn(() => query()), rpc: anonRpc } as unknown as HandlerDeps['anon'],
-        origin: 'https://kezek.vercel.app',
+        origin: 'https://kelchi.kg',
         readSalonPage: jest.fn(async () => page() as never),
         readHours: jest.fn(async () => ({})),
         findOwner: jest.fn(async () => null),
@@ -272,7 +272,7 @@ describe('the model turn', () => {
         }
         const monthStore = fakeStore();
         monthStore.reserve.mockResolvedValue({ kind: 'refused', reason: 'quota' } as never);
-        expect(bodies(await handleInbound(deps(monthStore).deps, lease()))[0]).toContain('https://kezek.vercel.app/b/test-1');
+        expect(bodies(await handleInbound(deps(monthStore).deps, lease()))[0]).toContain('https://kelchi.kg/b/test-1');
 
         const busy = fakeStore();
         busy.reserve.mockResolvedValue({ kind: 'refused', reason: 'client_busy' } as never);
@@ -325,7 +325,7 @@ describe('the model turn', () => {
         ]);
     });
 
-    test('a number owned by a Kezek account: the draft is the account\'s, no guest contact', async () => {
+    test('a number owned by a Kelchi account: the draft is the account\'s, no guest contact', async () => {
         const store = fakeStore();
         const { deps: d } = deps(store, {
             findOwner: jest.fn(async () => ACCOUNT),
@@ -389,7 +389,7 @@ describe('the buttons', () => {
         expect(d.bookSignedIn).toHaveBeenCalledWith(expect.any(Request), { actorId: ACCOUNT, identity: { requestId: DRAFT } }, expect.objectContaining({ biz_id: BIZ }));
         // No funnel session header: booking_success is not counted twice.
         expect((jest.mocked(d.bookSignedIn).mock.calls[0][0] as Request).headers.get('x-funnel-session')).toBeNull();
-        expect(bodies(result)[0]).toContain(`https://kezek.vercel.app/booking/${BOOKING}`);
+        expect(bodies(result)[0]).toContain(`https://kelchi.kg/booking/${BOOKING}`);
 
         const moved = fakeStore();
         moved.claimDraft.mockResolvedValue(claimed({ clientId: ACCOUNT, contact: null }));

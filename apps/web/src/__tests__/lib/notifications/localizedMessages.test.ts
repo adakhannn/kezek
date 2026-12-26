@@ -15,7 +15,7 @@ const details: BookingDetails = {
     biz: { name: 'Salon', email_notify_to: null, slug: 'salon', address: null, phones: ['+996555000000'] },
     branch: { name: 'Center', address: null },
     clientName: 'Aida', clientPhone: '+996700000001', clientEmail: null,
-    origin: 'https://kezek.vercel.app',
+    origin: 'https://kelchi.kg',
     timezone: 'Asia/Bishkek',
 };
 
@@ -35,25 +35,25 @@ describe('Kyrgyz', () => {
         const text = buildEmailText(details, 'cancel', 'ky');
         expect(text.startsWith('Жазылуу жокко чыгарылды: Salon\n\nЖазылуунун маалыматтары:\n')).toBe(true);
         expect(text).toContain('Кардар жөнүндө маалымат:\nАты: Aida, Телефон: +996700000001');
-        expect(text).toContain('Шилтеме: https://kezek.vercel.app/booking/');
+        expect(text).toContain('Шилтеме: https://kelchi.kg/booking/');
     });
 
     test('Telegram', () => {
         expect(buildTelegramText(details, 'hold', 'ky')).toBe(
             'Жазылуу ырастоону күтүүдө: <b>Salon</b>\n\n<b>Кызмат:</b> Чач кыркуу\n<b>Кызматкер:</b> Aibek\n'
             + '<b>Убакыт:</b> 20.11.2026 12:00 (Asia/Bishkek)\n<b>Абалы:</b> Ырасталган\n\n'
-            + '<a href="https://kezek.vercel.app/booking/11111111-2222-3333-4444-555555555555">Жазылууну ачуу</a>');
+            + '<a href="https://kelchi.kg/booking/11111111-2222-3333-4444-555555555555">Жазылууну ачуу</a>');
     });
 
     test('WhatsApp', () => {
         expect(buildWhatsAppText({ ...details, booking: { ...details.booking, status: 'hold' } }, 'hold', 'ky')).toBe(
             'Жазылуу ырастоону күтүүдө: Salon\n\nКызмат: Чач кыркуу\nКызматкер: Aibek\nУбакыт: 20.11.2026 12:00\n'
-            + 'Абалы: Күтүүдө\n\nhttps://kezek.vercel.app/booking/11111111-2222-3333-4444-555555555555');
+            + 'Абалы: Күтүүдө\n\nhttps://kelchi.kg/booking/11111111-2222-3333-4444-555555555555');
     });
 
     test('the e-mail subject, greeting and calendar file', () => {
-        const payload = buildBookingEmailPayload({ email: 'a@unit.test', name: 'Aida', role: 'client', withIcs: true, locale: 'ky' }, details, 'confirm', { from: 'Kezek <x@unit.test>' });
-        expect(payload.subject).toBe('Kezek: Жазылуу ырасталды');
+        const payload = buildBookingEmailPayload({ email: 'a@unit.test', name: 'Aida', role: 'client', withIcs: true, locale: 'ky' }, details, 'confirm', { from: 'Kelchi <x@unit.test>' });
+        expect(payload.subject).toBe('Kelchi: Жазылуу ырасталды');
         expect(payload.html).toContain('Саламатсызбы, Aida! <i>(Кардар)</i>');
         const ics = Buffer.from((payload.attachments as Array<{ content: string }>)[0].content, 'base64').toString('utf8');
         expect(ics).toContain('Чач кыркуу — Salon');
@@ -67,7 +67,7 @@ describe('English', () => {
         expect(html).toContain('<b>Service:</b> Haircut (60 min) — 500 - 700 som');
         expect(html).toContain('<b>Time:</b> 20 Nov 2026, 12:00 - 13:00 (Asia/Bishkek)');
         expect(html).toContain('<b>Created:</b> 18 Nov 2026, 12:00');
-        expect(html).toContain('This email was sent automatically by Kezek');
+        expect(html).toContain('This email was sent automatically by Kelchi');
         expect(html).not.toMatch(/[А-Яа-яЁё]/);
     });
 
@@ -89,7 +89,7 @@ describe('English', () => {
     test('WhatsApp falls back to the Russian service name when there is no English one', () => {
         const text = buildWhatsAppText({ ...details, service: { ...details.service!, name_en: null } }, 'confirm', 'en');
         expect(text).toBe('Booking confirmed: Salon\n\nService: Стрижка\nMaster: Aibek\nTime: 20 Nov 2026, 12:00\n'
-            + 'Status: Confirmed\n\nhttps://kezek.vercel.app/booking/11111111-2222-3333-4444-555555555555');
+            + 'Status: Confirmed\n\nhttps://kelchi.kg/booking/11111111-2222-3333-4444-555555555555');
     });
 });
 
@@ -102,7 +102,7 @@ describe('unknown language', () => {
         expect(buildTelegramText(details, 'confirm')).toBe(buildTelegramText(details, 'confirm', 'ru'));
         expect(buildTelegramText(details, 'confirm')).toContain('Запись подтверждена: <b>Salon</b>');
         const payload = buildBookingEmailPayload({ email: 'a@unit.test', name: null, role: 'administrator' }, details, 'cancel', { from: 'f' });
-        expect(payload.subject).toBe('Kezek: Запись отменена');
+        expect(payload.subject).toBe('Kelchi: Запись отменена');
         expect(payload.html).toContain('Здравствуйте! <i>(Администратор)</i>');
     });
 });

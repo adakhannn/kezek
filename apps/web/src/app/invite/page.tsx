@@ -11,7 +11,7 @@ export const runtime = 'nodejs';
 /** Not indexed (robots.ts disallows /invite too). Messengers show this title under the link; the token stays with the person who opened it. */
 export async function generateMetadata(): Promise<Metadata> {
     const t = await getT();
-    return { title: `${t('cabinet.staffLink.title')} — Kezek`, robots: { index: false, follow: false }, referrer: 'no-referrer' };
+    return { title: `${t('cabinet.staffLink.title')} — Kelchi`, robots: { index: false, follow: false }, referrer: 'no-referrer' };
 }
 
 /** The one-time link by which a master takes the card the business made for them (docs/api/STAFF_AND_FINANCE.md). The token is after «#». */

@@ -3,7 +3,7 @@
  * Обеспечивает валидацию и безопасный доступ к env переменным
  */
 
-import { DEFAULT_SITE_ORIGIN } from './siteOrigin';
+import { getPublicSiteOrigin } from './siteOrigin';
 
 type EnvVarConfig = {
     required?: boolean;
@@ -148,24 +148,28 @@ export function getResendApiKey(): string {
     });
 }
 
+/** Отправитель писем: домен mail.kelchi.kg подтверждён в Resend 27 декабря 2026. */
+export const EMAIL_SENDER = 'Kelchi <noreply@mail.kelchi.kg>';
+
+/** Адрес на потерянном домене kezek.kg: с него ничего не доходит, домен принадлежит третьему лицу. */
+const LOST_DOMAIN_SENDER = /@(?:[a-z0-9-]+\.)*kezek\.kg(?![a-z0-9.-])/i;
+
 /**
  * Получает EMAIL_FROM. Значения по умолчанию нет: домен отправителя должен
  * принадлежать проекту и быть подтверждён в Resend. Пустая строка означает,
- * что email-уведомления не отправляются.
+ * что email-уведомления не отправляются. Настройка, оставшаяся с потерянного
+ * домена, заменяется нынешним отправителем.
  */
 export function getEmailFrom(): string {
-    return getEnvVar('EMAIL_FROM', { required: false });
+    const configured = getEnvVar('EMAIL_FROM', { required: false });
+    return LOST_DOMAIN_SENDER.test(configured) ? EMAIL_SENDER : configured;
 }
 
 /**
- * Получает NEXT_PUBLIC_SITE_ORIGIN
+ * Публичный адрес сайта для ссылок в уведомлениях (siteOrigin.ts)
  */
 export function getSiteOrigin(): string {
-    return getEnvVar('NEXT_PUBLIC_SITE_ORIGIN', {
-        required: false,
-        defaultValue: DEFAULT_SITE_ORIGIN,
-        validator: isValidUrl
-    });
+    return getPublicSiteOrigin();
 }
 
 /**

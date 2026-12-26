@@ -71,7 +71,7 @@ export default function EditBranchPageClient({
                     {t('branches.edit.subtitle', 'Управление данными филиала')}
                 </p>
                 <p className="mt-1 text-sm text-[var(--text-muted)]">
-                    {t('branches.edit.bizContext', 'Бизнес')}: {bizName || t('branches.edit.bizDefaultName', 'Ваш бизнес в Kezek')}
+                    {t('branches.edit.bizContext', 'Бизнес')}: {bizName || t('branches.edit.bizDefaultName', 'Ваш бизнес в Kelchi')}
                 </p>
             </div>
 

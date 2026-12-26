@@ -3,7 +3,7 @@ import { createHmac } from 'node:crypto';
 import { clientAssistantEnabled } from '@/lib/assistant/clientAssistantConfig';
 
 /**
- * «Запись через Telegram» (docs/assistant/TELEGRAM_ASSISTANT.md): the booking assistant of the messengers in the Kezek bot,
+ * «Запись через Telegram» (docs/assistant/TELEGRAM_ASSISTANT.md): the booking assistant of the messengers in the Kelchi bot,
  * the one that signs people in and sends booking notifications.
  *
  * Three gates, all needed:

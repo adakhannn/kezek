@@ -75,12 +75,12 @@ export function TelegramAccountSwitchHelp({
                                   {t('auth.telegramSwitch.title', 'Telegram помнит другой аккаунт')}
                               </p>
                               <ol className="mt-3 list-decimal space-y-1.5 pl-4 text-sm leading-relaxed text-[var(--text-secondary)]">
-                                  <li>{t('auth.telegramSwitch.step1', 'Проще всего: откройте Kezek в окне инкогнито (Ctrl+Shift+N), войдите и нажмите кнопку Telegram там — Telegram спросит номер.')}</li>
-                                  <li>{t('auth.telegramSwitch.step2', 'Или выйдите из сайтов в Telegram: Настройки → Конфиденциальность → Боты и сайты (или «Активные сайты») → отключите Kezek.')}</li>
+                                  <li>{t('auth.telegramSwitch.step1', 'Проще всего: откройте Kelchi в окне инкогнито (Ctrl+Shift+N), войдите и нажмите кнопку Telegram там — Telegram спросит номер.')}</li>
+                                  <li>{t('auth.telegramSwitch.step2', 'Или выйдите из сайтов в Telegram: Настройки → Конфиденциальность → Боты и сайты (или «Активные сайты») → отключите Kelchi.')}</li>
                                   <li>{t('auth.telegramSwitch.step3', 'Потом вернитесь сюда и нажмите «Обновить кнопку» — Telegram спросит номер.')}</li>
                               </ol>
                               <p className="mt-3 text-xs leading-relaxed text-[var(--text-secondary)]">
-                                  {t('auth.telegramSwitch.appHint', 'Один Telegram можно привязать только к одному аккаунту Kezek.')}
+                                  {t('auth.telegramSwitch.appHint', 'Один Telegram можно привязать только к одному аккаунту Kelchi.')}
                               </p>
                               <div className="mt-4 flex flex-col gap-2 sm:flex-row">
                                   <button

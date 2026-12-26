@@ -204,7 +204,7 @@ export const staffRu = {
     'staff.dashboard.notOwnerTitle': 'Вы не являетесь владельцем бизнеса',
     'staff.dashboard.notOwnerMessage': 'Здесь будут отображаться ваши бизнесы после регистрации',
     'staff.dashboard.webErrorTitle': 'Не удалось открыть веб-кабинет',
-    'staff.dashboard.webErrorMessage': 'Откройте веб-версию Kezek в браузере и перейдите в раздел бизнеса.',
+    'staff.dashboard.webErrorMessage': 'Откройте веб-версию Kelchi в браузере и перейдите в раздел бизнеса.',
     'staff.dashboard.title': 'Бизнес',
     'staff.dashboard.openWeb': 'Открыть веб-кабинет',
     'staff.dashboard.emptyTitle': 'Нет бизнесов',

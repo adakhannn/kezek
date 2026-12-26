@@ -110,7 +110,7 @@ describe('SalonLogo', () => {
     });
 
     test('keeps the monogram under the image and fades the image in on load', () => {
-        render(<SalonLogo name="Kezek" logoUrl="https://example.test/logo.png" />);
+        render(<SalonLogo name="Kelchi" logoUrl="https://example.test/logo.png" />);
         const image = screen.getByTestId('salon-logo-image');
         expect(image.className).toContain('opacity-0');
         fireEvent.load(image);
@@ -119,7 +119,7 @@ describe('SalonLogo', () => {
     });
 
     test('falls back to the monogram when the image fails', () => {
-        render(<SalonLogo name="Kezek" logoUrl="https://example.test/broken.png" />);
+        render(<SalonLogo name="Kelchi" logoUrl="https://example.test/broken.png" />);
         fireEvent.error(screen.getByTestId('salon-logo-image'));
         expect(screen.queryByTestId('salon-logo-image')).toBeNull();
     });
@@ -141,11 +141,11 @@ describe('RibbonProgress', () => {
         expect(bar.getAttribute('aria-valuemax')).toBe('5');
     });
 
-    test('fits the whole brand ribbon into the filled part, so an early step is not amber («now») only', () => {
+    test('the filled part is the brand violet', () => {
         render(<RibbonProgress current={1} total={3} label="Шаг 1 из 3" />);
         const fill = screen.getByTestId('ribbon-progress-fill');
         expect(parseFloat(fill.style.width)).toBeCloseTo(33.33, 1);
-        expect(fill.children).toHaveLength(0);
+        expect(fill.className).toContain('bg-[var(--brand)]');
     });
 
     test('clamps out-of-range values', () => {
@@ -251,7 +251,7 @@ describe('salon monogram (§3.8)', () => {
         expect(salonMonogramLetter('Барбершоп «Тамерлан»')).toBe('Т');
         expect(salonMonogramLetter('Салон красоты «Айгерим»')).toBe('А');
         expect(salonMonogramLetter('студия "Ника"')).toBe('Н');
-        expect(salonMonogramLetter('Kezek Beauty')).toBe('K');
+        expect(salonMonogramLetter('Kelchi Beauty')).toBe('K');
         expect(salonMonogramLetter('Салон')).toBe('С');
         expect(salonMonogramLetter('')).toBe('K');
     });

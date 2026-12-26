@@ -38,7 +38,7 @@ export type ClientAssistantSettings = {
     required_plan?: { code: string; name_ru: string; name_ky: string | null; name_en: string | null } | null;
     /**
      * «Запись через WhatsApp» (docs/assistant/WHATSAPP_ASSISTANT.md), as on the website: connected = WhatsApp is set up in
-     * Kezek (otherwise «WhatsApp ещё не подключён»), in_plan = the tariff has the client chat, url = the salon's wa.me link.
+     * Kelchi (otherwise «WhatsApp ещё не подключён»), in_plan = the tariff has the client chat, url = the salon's wa.me link.
      */
     whatsapp?: { connected: boolean; enabled: boolean; in_plan: boolean; available: boolean; url: string | null } | null;
     /** «Позвать сотрудника» (docs/assistant/ASSISTANT.md §v7); null = unread. */

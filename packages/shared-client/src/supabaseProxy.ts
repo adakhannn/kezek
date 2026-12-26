@@ -1,6 +1,6 @@
 /**
  * Optional routing of the browser and app Supabase traffic through our own origin
- * (`https://kezek.vercel.app/sb/...`), for networks where `*.supabase.co` is blocked (R25-31, option B1).
+ * (`https://kelchi.kg/sb/...`), for networks where `*.supabase.co` is blocked (R25-31, option B1).
  *
  * The Supabase client keeps its real project URL, so the session storage key and the auth cookie names
  * (`sb-<ref>-auth-token`) stay the same and nobody is signed out when the proxy is switched on or off.
@@ -19,7 +19,7 @@ export const SUPABASE_PROXY_DISABLED = 'disabled';
 export type SupabaseProxyConfig = {
     /** Origin of the real project, e.g. `https://<ref>.supabase.co`. */
     supabaseOrigin: string;
-    /** Proxy base without a trailing slash, e.g. `https://kezek.vercel.app/sb`. */
+    /** Proxy base without a trailing slash, e.g. `https://kelchi.kg/sb`. */
     proxyBase: string;
 };
 

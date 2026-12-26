@@ -11,7 +11,7 @@ export const serverBillingKy = {
     'server.billing.onlyOwner': 'Тарифти жана төлөмдү бизнестин ээси гана башкарат.',
     'server.billing.noAccess': 'Бул бизнестин тарифине кирүү укугу жок.',
     'server.billing.notLaunched': 'Тарифтер азырынча иштей элек.',
-    'server.billing.sellerMissing': 'Эсептер азырынча берилбейт: Kezek реквизиттери толтурула элек.',
+    'server.billing.sellerMissing': 'Эсептер азырынча берилбейт: Kelchi реквизиттери толтурула элек.',
     'server.billing.offerMissing': 'Бизнестер үчүн оферта азырынча жарыяланган жок.',
     'server.billing.offerOutdated': 'Оферта жаңыланды. Жаңы версиясы менен таанышып, кабыл алыңыз.',
     'server.billing.offerNotAccepted': 'Эсеп алуу үчүн оферта менен тариф эрежелерин кабыл алыңыз.',

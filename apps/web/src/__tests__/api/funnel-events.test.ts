@@ -160,7 +160,7 @@ describe('/api/funnel-events flood guards (security package 1)', () => {
     });
 
     test('a long user agent and referrer are stored shortened, the referrer without its query', async () => {
-        await post(event({ user_agent: 'u'.repeat(500), referrer: 'https://kezek.vercel.app/b/salon?phone=+996555&x=1' }));
-        expect(insert).toHaveBeenCalledWith(expect.objectContaining({ user_agent: 'u'.repeat(256), referrer: 'https://kezek.vercel.app/b/salon' }));
+        await post(event({ user_agent: 'u'.repeat(500), referrer: 'https://kelchi.kg/b/salon?phone=+996555&x=1' }));
+        expect(insert).toHaveBeenCalledWith(expect.objectContaining({ user_agent: 'u'.repeat(256), referrer: 'https://kelchi.kg/b/salon' }));
     });
 });

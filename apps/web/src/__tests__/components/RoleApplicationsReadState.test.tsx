@@ -92,7 +92,7 @@ it('uses neutral name and user id fallbacks when optional contact fields are abs
     const item = application('approved');
     payload.items = [{ ...item, applicant_name: '' }];
     render(<RoleApplicationsClient />);
-    await screen.findByText('Пользователь Kezek');
+    await screen.findByText('Пользователь Kelchi');
     expect(screen.getByText(item.applicant_user_id)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Настроить и принять' })).toBeNull();
 });

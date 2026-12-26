@@ -49,7 +49,7 @@ describe('/business/apply application states', () => {
     it('opens on the form when the server found no application', () => {
         renderFlow({ initialApplication: null });
 
-        expect(screen.getByRole('heading', { name: 'Подключить бизнес к Kezek' })).toBeTruthy();
+        expect(screen.getByRole('heading', { name: 'Подключить бизнес к Kelchi' })).toBeTruthy();
         expect(screen.getByRole('button', { name: 'Отправить заявку' })).toBeTruthy();
         expect(screen.getByRole('link', { name: 'Запросите доступ владельца' }).getAttribute('href')).toBe('/business/owner-apply');
         expect(fetchMock).not.toHaveBeenCalled();

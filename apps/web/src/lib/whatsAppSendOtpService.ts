@@ -146,7 +146,7 @@ export async function sendProfileWhatsAppOtp(params: {
     };
   }
 
-  const message = `Ваш код подтверждения WhatsApp для Kezek: ${otpCode}\n\nКод действителен в течение 10 минут.`;
+  const message = `Ваш код подтверждения WhatsApp для Kelchi: ${otpCode}\n\nКод действителен в течение 10 минут.`;
 
   try {
     await params.sendMessage({

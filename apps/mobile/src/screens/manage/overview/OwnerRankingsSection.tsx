@@ -11,7 +11,7 @@ import type { RootStackParamList } from '../../../navigation/types';
 import { rankingKeys, rankingsApi } from '../../rankings/rankingsApi';
 
 /**
- * «Ваши мастера в рейтинге Kezek» (docs/RATINGS_V2.md §3), the website's OwnerRankingsCard on the
+ * «Ваши мастера в рейтинге Kelchi» (docs/RATINGS_V2.md §3), the website's OwnerRankingsCard on the
  * cabinet home: how many masters agreed and their top-10 places of the last 12 months.
  * GET /api/dashboard/rankings (owner and managers). Shown only when the answer says rankingsOpen
  * (audit P2); while loading, after a failure or on an older server the section stays hidden, as the website.

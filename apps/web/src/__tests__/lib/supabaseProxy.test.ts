@@ -23,7 +23,7 @@ import {
 
 const UPSTREAM = 'https://project-ref.supabase.co';
 const ON = { SUPABASE_PROXY_ENABLED: 'true', NEXT_PUBLIC_SUPABASE_URL: UPSTREAM };
-const SITE = 'https://kezek.vercel.app';
+const SITE = 'https://kelchi.kg';
 
 function upstreamFetch(response: Response = new Response('[]', { status: 200, headers: { 'content-type': 'application/json' } })) {
     return jest.fn<Promise<Response>, [RequestInfo | URL, RequestInit | undefined]>().mockResolvedValue(response);

@@ -13,7 +13,7 @@ test('an ErrorBoundary error is logged once as an Error with a masked URL', () =
         scope: 'BookingForm',
         error: { name: 'TypeError', message: 'x is undefined', stack: 'TypeError: x is undefined\n    at Form' },
         componentStack: 'in Form',
-        url: 'https://kezek.vercel.app/auth/callback?code=secret-code#access_token=secret-token',
+        url: 'https://kelchi.kg/auth/callback?code=secret-code#access_token=secret-token',
         timestamp: '2026-11-18T10:00:00.000Z',
     });
 

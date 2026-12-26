@@ -90,7 +90,7 @@ function easProjectId(): string | undefined {
 async function ensureAndroidChannel() {
     if (Platform.OS !== 'android') return;
     await Notifications.setNotificationChannelAsync(ANDROID_CHANNEL_ID, {
-        name: 'Kezek',
+        name: 'Kelchi',
         importance: Notifications.AndroidImportance.HIGH,
     });
 }

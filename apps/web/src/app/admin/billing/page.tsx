@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic';
 
 export async function generateMetadata(): Promise<Metadata> {
     const t = await getT();
-    return { title: t('adminBilling.meta.title', 'Тарифы — админка Kezek') };
+    return { title: t('adminBilling.meta.title', 'Тарифы — админка Kelchi') };
 }
 
 /** Super admin: subscriptions and payments to confirm (the admin layout checks the role; the API again). */

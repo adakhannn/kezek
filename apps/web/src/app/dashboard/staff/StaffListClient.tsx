@@ -16,7 +16,7 @@ export type StaffRow = {
     is_active: boolean | null;
     branch_id: string;
     avatar_url?: string | null;
-    /** False: a card without a Kezek account (added by name), which can be linked by invitation. */
+    /** False: a card without a Kelchi account (added by name), which can be linked by invitation. */
     has_account?: boolean;
     /** False: no client can book this master for want of it. Null: could not be read. */
     has_services?: boolean | null;

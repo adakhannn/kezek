@@ -12,7 +12,6 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { addDays } from 'date-fns';
 import { formatInTimeZone } from 'date-fns-tz';
 
-import RibbonProgress from '../../components/ui/RibbonProgress';
 import { BookingProvider, useBooking } from '../../contexts/BookingContext';
 import { createTranslate } from '../../i18n';
 import BookingScreen from '../../screens/BookingScreen';
@@ -257,13 +256,6 @@ describe('time step rules', () => {
             { branch: { id: 'br-3' }, serviceIds: ['c1', 'c2'] },
         ]);
         expect(branchesForSelection(branches, services, ['a1'], 'br-1').map((item) => item.serviceIds)).toEqual([['a1'], ['b1'], ['c1']]);
-    });
-
-    test('the progress ribbon spans the whole track: at 2 of 3 the gradient is 150 % of the fill', () => {
-        render(<RibbonProgress step={2} total={3} label="Шаг 2 из 3: Время" testID="progress" />);
-        const flat = (style: unknown) => Object.assign({}, ...[style].flat(Infinity).filter(Boolean));
-        expect(flat(screen.getByTestId('progress-fill').props.style).width).toBe(`${(2 / 3) * 100}%`);
-        expect(flat(screen.getByTestId('progress-ribbon').props.style).width).toBe('150%');
     });
 });
 

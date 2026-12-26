@@ -312,7 +312,7 @@ grant select, insert, update on public.reviews to authenticated;
         assert.equal(rawToken.length, 43);
         const deliveryKey = channel => channel + ':' + hash();
         sql(`insert into public.booking_notification_deliveries(event_id, delivery_key, channel, payload) values
-            ('${lateEvent}', '${deliveryKey('telegram')}', 'telegram', jsonb_build_object('chat_id', 1, 'text', '<a href="https://kezek.vercel.app/r/${rawToken}">Оценить</a>')),
+            ('${lateEvent}', '${deliveryKey('telegram')}', 'telegram', jsonb_build_object('chat_id', 1, 'text', '<a href="https://kelchi.kg/r/${rawToken}">Оценить</a>')),
             ('${lateEvent}', '${deliveryKey('push')}', 'push', jsonb_build_object('to', 'ExponentPushToken[abc]', 'data', jsonb_build_object('type', 'review_request', 'token', '${rawToken}'))),
             ('${lateEvent}', '${deliveryKey('email')}', 'email', jsonb_build_object('to', 'a@example.com', 'text', 'no link'));`);
         const tokenCopies = () => sql(`select count(*) from public.booking_notification_deliveries where event_id = '${lateEvent}' and payload::text like '%${rawToken}%';`);

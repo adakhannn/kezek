@@ -21,8 +21,10 @@ export function rootMetadata(locale: Locale): Metadata {
         openGraph: socialPreview(),
         manifest: '/manifest.webmanifest',
         icons: [
-            { rel: 'icon', url: '/icon-192.png' },
-            { rel: 'apple-touch-icon', url: '/icon-192.png' },
+            // The small drawing is the face alone: the strings of the sign are lost under 40 px.
+            { rel: 'icon', url: '/favicon-48.png', sizes: '48x48', type: 'image/png' },
+            { rel: 'icon', url: '/icon-192.png', sizes: '192x192', type: 'image/png' },
+            { rel: 'apple-touch-icon', url: '/apple-touch-icon.png', sizes: '180x180' },
         ],
         other: {
             'facebook-domain-verification': 'g5lm3sbfqpeijkt93lqgoxg65tqlz3',

@@ -87,7 +87,7 @@ describe('Telegram mobile auth integration', () => {
                 method: 'POST',
                 body: {
                     codeChallenge,
-                    appName: 'Kezek Mobile',
+                    appName: 'Kelchi Mobile',
                     device: 'Pixel 8',
                     platform: 'android',
                 },

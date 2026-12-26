@@ -52,7 +52,7 @@ async function AdminLayoutContent({ children }: { children: React.ReactNode }) {
                                             {t('admin.shell.denied.title', 'Нужны права супер-админа')}
                                         </h1>
                                         <p className="max-w-2xl text-base leading-7 text-slate-300">
-                                            {t('admin.shell.denied.description', 'Этот раздел доступен только супер-администраторам Kezek. Ваш аккаунт авторизован, но у него нет нужной роли для просмотра админки.')}
+                                            {t('admin.shell.denied.description', 'Этот раздел доступен только супер-администраторам Kelchi. Ваш аккаунт авторизован, но у него нет нужной роли для просмотра админки.')}
                                         </p>
                                     </div>
                                 </div>

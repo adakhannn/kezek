@@ -21,7 +21,7 @@ export function buildBookingEmailPayload(
     const title = extraParts(details, type, locale, audience).title ?? notificationTitle(type, locale);
     const payload: Record<string, unknown> = {
         from: config.from, to: [recipient.email],
-        subject: `Kezek: ${title}`,
+        subject: `Kelchi: ${title}`,
         html: buildHtmlPersonal(buildEmailHtml(details, type, locale, audience), recipient.name, recipient.role, locale),
         text: buildEmailText(details, type, locale, audience),
     };

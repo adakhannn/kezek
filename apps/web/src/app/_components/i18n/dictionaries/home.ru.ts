@@ -3,7 +3,7 @@ export const homeRu = {
     'home.search.placeholder': 'Название, услуга, адрес',
     'home.empty': 'В каталоге пока пусто',
     'home.empty.title': 'Ничего не нашли',
-    'home.seo.title': 'Kezek — онлайн-запись на услуги в Кыргызстане',
+    'home.seo.title': 'Kelchi — онлайн-запись на услуги в Кыргызстане',
     'home.seo.description': 'Найдите подходящий сервис, сравните варианты и запишитесь онлайн без звонков и переписок.',
     'home.pagination.prev': '← Назад',
     'home.pagination.next': 'Вперёд →',

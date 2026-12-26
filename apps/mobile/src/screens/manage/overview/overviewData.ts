@@ -39,7 +39,7 @@ export type LaunchChecklist = {
     bookable: boolean;
 };
 
-/** «Kezek в этом месяце» (audit P18): online bookings, clients who came for the first time and reviews since the 1st (`from`). */
+/** «Kelchi в этом месяце» (audit P18): online bookings, clients who came for the first time and reviews since the 1st (`from`). */
 export type KezekMonthStats = { from: string; onlineBookings: number; newClients: number; reviews: number };
 
 export type DashboardOverview = {

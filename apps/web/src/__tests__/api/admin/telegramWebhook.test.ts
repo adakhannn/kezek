@@ -7,7 +7,7 @@ jest.mock('@/lib/log', () => ({ ...jest.requireActual('@/lib/log'), logError: je
 const access = requireCurrentSuperAdmin as jest.Mock;
 const env = process.env;
 const originalFetch = global.fetch;
-const URL_NOW = 'https://kezek.vercel.app/api/webhooks/telegram';
+const URL_NOW = 'https://kelchi.kg/api/webhooks/telegram';
 let calls: Array<{ method: string; body: Record<string, unknown> }>;
 
 function telegram(infos: Array<Record<string, unknown>>) {
@@ -20,7 +20,7 @@ function telegram(infos: Array<Record<string, unknown>>) {
 }
 
 beforeEach(() => {
-    process.env = { ...env, TELEGRAM_BOT_TOKEN: '1:test', TELEGRAM_WEBHOOK_SECRET: 'hook_secret', NEXT_PUBLIC_SITE_ORIGIN: 'https://kezek.vercel.app' };
+    process.env = { ...env, TELEGRAM_BOT_TOKEN: '1:test', TELEGRAM_WEBHOOK_SECRET: 'hook_secret', NEXT_PUBLIC_SITE_ORIGIN: 'https://kelchi.kg' };
     access.mockResolvedValue({ ok: true, user: { id: 'admin' } });
 });
 afterEach(() => { process.env = env; global.fetch = originalFetch; });
@@ -28,7 +28,7 @@ afterEach(() => { process.env = env; global.fetch = originalFetch; });
 test('a webhook on another address is reported as not connected, without the secret', async () => {
     telegram([{ url: 'https://old.example/api/webhooks/telegram', pending_update_count: 2, last_error_message: 'Connection refused' }]);
     const text = await (await GET()).text();
-    expect(JSON.parse(text).data).toEqual({ connected: false, current_host: 'old.example', expected_host: 'kezek.vercel.app', pending: 2, last_error: 'Connection refused' });
+    expect(JSON.parse(text).data).toEqual({ connected: false, current_host: 'old.example', expected_host: 'kelchi.kg', pending: 2, last_error: 'Connection refused' });
     expect(text).not.toMatch(/hook_secret|1:test/);
 });
 

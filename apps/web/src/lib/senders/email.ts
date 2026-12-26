@@ -1,6 +1,8 @@
 // apps/web/src/lib/senders/email.ts
 import { Resend } from 'resend';
 
+import { getEmailFrom } from '@/lib/env';
+
 let resendClient: Resend | null = null;
 
 function getResend(): Resend {
@@ -18,7 +20,7 @@ export async function sendEmail(opts: {
     html: string;
     text: string;
 }) {
-    const from = process.env.EMAIL_FROM;
+    const from = getEmailFrom();
     if (!from) throw new Error('EMAIL_FROM is not configured');
     await getResend().emails.send({
         from,

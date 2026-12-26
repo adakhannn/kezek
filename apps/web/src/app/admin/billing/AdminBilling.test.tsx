@@ -84,12 +84,12 @@ describe('admin form helpers', () => {
             grace_days: 7, trial_days: 14, launch_trial_days: 90, renewal_notice_days: 7,
         };
         const form = {
-            seller: { name: 'ОсОО Kezek', inn: '0123', address: '', bank_name: '', bik: '', account: '', qr_payload: '', qr_image_url: '', phone: '', email: '' },
+            seller: { name: 'ОсОО Kelchi', inn: '0123', address: '', bank_name: '', bik: '', account: '', qr_payload: '', qr_image_url: '', phone: '', email: '' },
             taxMode: 'vat_included' as const, vat: '12', salesTax: '2', effectiveFrom: '2027-01-01', offerVersion: 'v1', offerUrl: '', rulesUrl: '',
             graceDays: '7', trialDays: '14', launchTrialDays: '90', noticeDays: '7',
         };
         expect(settingsPatch(form, current)).toEqual({
-            seller: { name: 'ОсОО Kezek', inn: '0123' },
+            seller: { name: 'ОсОО Kelchi', inn: '0123' },
             tax_profile: { mode: 'vat_included', effective_from: '2027-01-01', vat_percent: 12, sales_tax_percent: 2 },
             offer_url: null, tariff_rules_url: null, grace_days: 7, trial_days: 14, launch_trial_days: 90, renewal_notice_days: 7,
         });

@@ -22,7 +22,7 @@ export function Footer({ topOpen = false }: { topOpen?: boolean }) {
         <footer className="mt-auto border-t border-[var(--border-subtle)] bg-[var(--surface-page)]">
             <div className="mx-auto flex w-full max-w-7xl flex-col gap-3 px-4 py-6 sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:px-8">
                 <p className="text-sm text-[var(--text-secondary)] lg:shrink-0 lg:whitespace-nowrap" suppressHydrationWarning>
-                    © {year} Kezek. {t('footer.rights', 'Все права защищены.')}
+                    © {year} Kelchi. {t('footer.rights', 'Все права защищены.')}
                 </p>
                 {/* Client links first, then the business entries, then the legal pages. */}
                 <nav className="flex flex-wrap items-center gap-x-5 gap-y-0 lg:justify-end">

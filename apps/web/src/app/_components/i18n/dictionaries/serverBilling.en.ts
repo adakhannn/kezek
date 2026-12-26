@@ -11,7 +11,7 @@ export const serverBillingEn = {
     'server.billing.onlyOwner': 'Only the business owner manages the plan and payments.',
     'server.billing.noAccess': 'You have no access to the plan of this business.',
     'server.billing.notLaunched': 'Plans have not been launched yet.',
-    'server.billing.sellerMissing': 'Invoices are not issued yet: Kezek payment details are not filled in.',
+    'server.billing.sellerMissing': 'Invoices are not issued yet: Kelchi payment details are not filled in.',
     'server.billing.offerMissing': 'The business offer has not been published yet.',
     'server.billing.offerOutdated': 'The offer has been updated. Read the new version and accept it.',
     'server.billing.offerNotAccepted': 'Accept the offer and the plan rules to get an invoice.',

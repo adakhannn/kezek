@@ -195,7 +195,7 @@ export const staffEn: Record<keyof typeof staffRu, string> = {
     'staff.dashboard.notOwnerTitle': 'You are not a business owner',
     'staff.dashboard.notOwnerMessage': 'Your businesses will appear here after registration',
     'staff.dashboard.webErrorTitle': 'Could not open the web dashboard',
-    'staff.dashboard.webErrorMessage': 'Open the Kezek website in a browser and go to the business section.',
+    'staff.dashboard.webErrorMessage': 'Open the Kelchi website in a browser and go to the business section.',
     'staff.dashboard.title': 'Business',
     'staff.dashboard.openWeb': 'Open web dashboard',
     'staff.dashboard.emptyTitle': 'No businesses',

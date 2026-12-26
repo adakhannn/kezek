@@ -16,7 +16,7 @@ export const runtime = 'nodejs';
 
 export async function generateMetadata(): Promise<Metadata> {
     const t = await getT();
-    return { title: t('billing.meta.title', 'Тариф и оплата — Kezek') };
+    return { title: t('billing.meta.title', 'Тариф и оплата — Kelchi') };
 }
 
 /** «Тариф и оплата»: the same data as GET /api/dashboard/billing, read by the same service. */

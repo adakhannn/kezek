@@ -45,7 +45,7 @@ export const adminCatalogKy = {
     'admin.members.cancel': 'Жокко чыгаруу',
     'admin.newMember.granted': '"{role}" ролу колдонуучуга ийгиликтүү берилди',
     'admin.newMember.manualTitle': 'Кол менен кошуу',
-    'admin.newMember.manualMessage': 'Негизги коопсуз жол — колдонуучу өзү Kezek\'ке кирип, ролго арыз калтырат. Бул издөөнү кайсы аккаунтту кошуу керектигин так билгенде гана админдик override катары колдонуңуз.',
+    'admin.newMember.manualMessage': 'Негизги коопсуз жол — колдонуучу өзү Kelchi\'ге кирип, ролго арыз калтырат. Бул издөөнү кайсы аккаунтту кошуу керектигин так билгенде гана админдик override катары колдонуңуз.',
     'admin.newMember.searchLabel': 'Колдонуучуну издөө',
     'admin.newMember.searchPlaceholder': 'Email, телефон же атын киргизиңиз',
     'admin.newMember.searchHelper': 'Системадан колдонуучуну издөө үчүн жаза баштаңыз',

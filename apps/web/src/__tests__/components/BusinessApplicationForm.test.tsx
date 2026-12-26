@@ -128,7 +128,7 @@ describe('BusinessApplicationForm refusals', () => {
 
     it('leads to owner access when the business is already there', async () => {
         await submitWith('en', { json: async () => ({ ok: false, code: 'business_exists' }) });
-        expect(await screen.findByText('A business with this name is already on Kezek. If it is yours, request owner access.')).toBeTruthy();
+        expect(await screen.findByText('A business with this name is already on Kelchi. If it is yours, request owner access.')).toBeTruthy();
         expect(screen.getByRole('link', { name: 'Request owner access' }).getAttribute('href')).toBe('/business/owner-apply');
         expect(onSent).not.toHaveBeenCalled();
     });

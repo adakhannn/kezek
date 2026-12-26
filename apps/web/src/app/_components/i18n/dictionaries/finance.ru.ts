@@ -92,7 +92,7 @@ export const financeRu = {
     'finance.auditLog.field.percentSalon': 'Доля бизнеса, %',
     'finance.auditLog.field.hourlyRate': 'Ставка за час',
     'finance.auditLog.loadErrorTitle': 'Не удалось загрузить журнал изменений',
-    'finance.biz.defaultName': 'Ваш бизнес в Kezek',
+    'finance.biz.defaultName': 'Ваш бизнес в Kelchi',
     'finance.empty.description': 'Цифры появятся, когда мастера закроют первые смены.',
     'finance.empty.title': 'Пока нет данных',
     'finance.error.title': 'Не удалось загрузить финансы',

@@ -1,6 +1,6 @@
 // apps/web/src/app/network-check/page.tsx
 // Public diagnostic page (R25-31, step 0 of docs/SUPABASE_ACCESS_OPTIONS.md): not linked from the
-// navigation and not indexed. The owner opens it in a network where Kezek does not work.
+// navigation and not indexed. The owner opens it in a network where Kelchi does not work.
 import type { Metadata } from 'next';
 
 import NetworkCheckClient from './NetworkCheckClient';

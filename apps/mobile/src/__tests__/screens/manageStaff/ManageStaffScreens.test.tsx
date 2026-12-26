@@ -113,12 +113,12 @@ describe('ManageStaffListScreen (/dashboard/staff)', () => {
             pendingInvitationStaffIds: ['asked'],
         });
         renderWithClient(<ManageStaffListScreen />);
-        const marks = ['Нет услуг', 'Нет графика', 'Нет входа в Kezek', 'Приглашение отправлено'];
+        const marks = ['Нет услуг', 'Нет графика', 'Нет входа в Kelchi', 'Приглашение отправлено'];
         const marksOf = (id: string) => marks.filter((mark) => within(screen.getByTestId(`manage-staff-${id}`)).queryByText(mark));
 
         expect(await screen.findByText('Азамат Касымов')).toBeTruthy();
         expect(marksOf('ready')).toEqual([]);
-        expect(marksOf('new')).toEqual(['Нет услуг', 'Нет графика', 'Нет входа в Kezek']);
+        expect(marksOf('new')).toEqual(['Нет услуг', 'Нет графика', 'Нет входа в Kelchi']);
         expect(marksOf('asked')).toEqual(['Приглашение отправлено']);
         // Everybody works in one branch: its name in every line would say nothing.
         expect(screen.queryByText('Центр')).toBeNull();
@@ -264,7 +264,7 @@ describe('ManageStaffDetailScreen (/dashboard/staff/[id])', () => {
     test('an older server does not say whose account it is: nothing to press', async () => {
         serveCard({ access: { ...NO_ACCESS, has_account: true } });
         renderWithClient(<ManageStaffDetailScreen />);
-        expect(await screen.findByText('Мастер входит в Kezek со своего телефона и видит свои записи и график.')).toBeTruthy();
+        expect(await screen.findByText('Мастер входит в Kelchi со своего телефона и видит свои записи и график.')).toBeTruthy();
         expect(screen.queryByTestId('staff-access-detach')).toBeNull();
     });
 

@@ -34,7 +34,7 @@ export function bookingCalendarIcs(row: ReceiptRow, { locale, origin, stampISO }
         .join(', ');
     return buildIcs({
         id: row.id,
-        summary: [services, salon?.name?.trim()].filter(Boolean).join(' — ') || 'Kezek',
+        summary: [services, salon?.name?.trim()].filter(Boolean).join(' — ') || 'Kelchi',
         description: [
             row.staff_name?.trim() ? `${notificationText(locale, 'server.notifications.master')}: ${row.staff_name.trim()}` : null,
             phone ? `${notificationText(locale, 'server.notifications.clientPhone')}: ${phone}` : null,

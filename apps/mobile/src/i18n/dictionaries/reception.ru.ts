@@ -1,7 +1,7 @@
 /** The reception (docs/RECEPTION_DESK.md): the words of the site (clientQueue.ts and reception.ts there). */
 export const receptionRu = {
     // The phone of whoever stands at the tablet (queue.desk.* of clientQueue.ts on the site).
-    'queue.desk.signInText': 'Войдите в Kezek на этом телефоне. Это нужно один раз.',
+    'queue.desk.signInText': 'Войдите в Kelchi на этом телефоне. Это нужно один раз.',
     'queue.desk.noWait': 'Планшет вас не ждёт, им сразу может пользоваться следующий. Когда войдёте, вернитесь к нему и нажмите здесь «Продолжить на планшете».',
     'queue.desk.hello': 'Здравствуйте, {name}!',
     'queue.desk.helloAnyone': 'Здравствуйте!',
@@ -132,7 +132,7 @@ export const receptionRu = {
     'receptionDay.state.closed': 'Смена закрыта в {time}',
     'receptionDay.state.off': 'Сегодня не работает',
     'receptionDay.day': 'За день',
-    'receptionDay.dayHint': 'Толстая линия: время с клиентом. Тонкая: рабочее время, когда в Kezek никого не было. Если мастер тогда принимал, этого клиента в системе нет.',
+    'receptionDay.dayHint': 'Толстая линия: время с клиентом. Тонкая: рабочее время, когда в Kelchi никого не было. Если мастер тогда принимал, этого клиента в системе нет.',
     'receptionDay.nobodyToday': 'Сегодня в этом филиале никто не работает.',
     'receptionDay.nobodyDay': 'В этот день здесь никто не работал.',
     'receptionDay.total.served': 'Приняты',

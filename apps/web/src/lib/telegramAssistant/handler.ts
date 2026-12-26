@@ -17,7 +17,7 @@ import { BOOKING_BUTTON_PREFIX } from '@/lib/bookingReply/buttons';
  */
 
 export const TELEGRAM_CHANNEL_NOTE = [
-    'Channel: Telegram. The client writes to the Kezek Telegram bot, not on the page of the business, and does not need to sign in.',
+    'Channel: Telegram. The client writes to the Kelchi Telegram bot, not on the page of the business, and does not need to sign in.',
     'After propose_booking the client gets a separate message with the booking and two buttons, «Book» and «Cancel» (in the answer',
     'language); tell them to check it and press «Book». If a phone number is needed, the bot asks for it after that press: never ask',
     'for a phone number or a name yourself, and never say that a typed number will do.',

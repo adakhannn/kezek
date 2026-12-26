@@ -4,8 +4,8 @@ export const colors = {
     brand: {
         telegram: '#229ED9',
         whatsapp: '#25D366',
-        /** The logo gradient. ONLY the logo, the booking progress line, the success ring, the sign-in mark. */
-        ribbon: ['#fc9619', '#e32790', '#6d35d0'] as const,
+        /** The brand violet on graphite. ONLY the booking progress line and the success ring. */
+        violet: '#a888f2',
     },
     /** Messenger brand colours: Telegram (the Profile «Подключить Telegram» button, sign-in icon) and the WhatsApp icon. */
     auth: {

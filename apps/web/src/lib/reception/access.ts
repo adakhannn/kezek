@@ -18,7 +18,7 @@ import { nullableArg, type DbClient } from '@/lib/supabaseTypes';
 import { isUuid } from '@/lib/validation';
 
 /**
- * The doors of /api/reception (docs/RECEPTION_DESK.md). An account of Kezek means nothing here: the tablet is known by its cookie and the person by
+ * The doors of /api/reception (docs/RECEPTION_DESK.md). An account of Kelchi means nothing here: the tablet is known by its cookie and the person by
  * the number of the screen they have opened from their phone, which the page keeps in memory only. What they may do is decided in SQL: every command of the
  * team goes through desk_command, which takes the business, the branch and the author from its own tables and checks everything again before it commits;
  * a client's screen has functions of its own (desk_visit_*) and gets nothing of the team's rights.

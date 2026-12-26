@@ -11,7 +11,7 @@ import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { AddBranchFirst } from '@/app/dashboard/components/AddBranchFirst';
 import type { CardBranch } from '@/lib/newCardSetup';
 
-/** The same three ways as the app's ManageStaffNewScreen: yourself, by name, by Kezek account. */
+/** The same three ways as the app's ManageStaffNewScreen: yourself, by name, by Kelchi account. */
 export default function NewStaffPageClient({
     branches,
     bizName = null,
@@ -41,7 +41,7 @@ export default function NewStaffPageClient({
                 <NewByName branches={branches} onCreated={setCard} />
                 <details className="group rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)]">
                     <summary className="flex min-h-[52px] cursor-pointer list-none items-center justify-between gap-3 px-4 py-3">
-                        <h2 className="font-semibold text-[var(--text-primary)]">{t('staff.new.byAccount.title', 'Пригласить по аккаунту Kezek')}</h2>
+                        <h2 className="font-semibold text-[var(--text-primary)]">{t('staff.new.byAccount.title', 'Пригласить по аккаунту Kelchi')}</h2>
                         <span aria-hidden="true" className="text-[var(--text-muted)] transition-transform group-open:rotate-90">›</span>
                     </summary>
                     <div className="border-t border-[var(--border-subtle)] p-4">

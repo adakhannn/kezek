@@ -206,7 +206,7 @@ export const billingRu = {
     'billing.invoice.paidAt': 'Оплачен',
     'billing.invoice.payments': 'Сообщения об оплате',
     'billing.invoice.loadError': 'Не удалось загрузить счёт',
-    'billing.invoice.purposeText': 'Оплата по счёту {number} за подписку Kezek',
+    'billing.invoice.purposeText': 'Оплата по счёту {number} за подписку Kelchi',
 
     'billing.pay.title': 'Реквизиты для оплаты',
     'billing.pay.amountNote': 'Оплатите {amount} одним платежом: частичные оплаты не принимаются.',

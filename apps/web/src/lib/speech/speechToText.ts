@@ -13,7 +13,7 @@ export const SPEECH_LIMITS = {
     maxSeconds: 60,
     /** A minute of Opus is about 0.5 MB, of AAC about 1 MB. */
     maxBytes: 2 * 1024 * 1024,
-    /** Kezek pays (about $0.2 an hour of speech): recordings of one person and of everybody in 24 hours. */
+    /** Kelchi pays (about $0.2 an hour of speech): recordings of one person and of everybody in 24 hours. */
     perPersonPerDay: 30,
     perDay: 500,
     timeoutMs: 25_000,
@@ -51,7 +51,7 @@ async function ask(audio: Blob, language: string | null): Promise<Recognised> {
     };
 }
 
-/** The languages of Kezek, in the two- and three-letter codes the service may answer with. */
+/** The languages of Kelchi, in the two- and three-letter codes the service may answer with. */
 const OURS = ['ru', 'rus', 'ky', 'kir', 'en', 'eng'];
 
 /** '' = nothing was said; null = the service failed. */

@@ -42,7 +42,7 @@ const METHODS: PaymentMethod[] = ['bank_transfer', 'qr'];
 
 /**
  * «Я оплатил» (POST /api/dashboard/billing/invoices/[id]/report-payment): how and when the invoice
- * was paid, the bank's operation number and/or a photo of the receipt. Kezek confirms it by hand.
+ * was paid, the bank's operation number and/or a photo of the receipt. Kelchi confirms it by hand.
  * The app has no document picker, so the receipt is a photo (JPEG from the gallery).
  */
 export default function ManageBillingReportScreen() {

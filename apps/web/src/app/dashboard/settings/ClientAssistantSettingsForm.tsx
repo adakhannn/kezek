@@ -26,11 +26,11 @@ type Settings = {
     /** The cheapest public plan with the chat (from billing_plans), or null: then the line names no plan. */
     required_plan?: { code: string; name_ru: string; name_ky: string; name_en: string } | null;
     /**
-     * «Запись через WhatsApp» (docs/assistant/WHATSAPP_ASSISTANT.md): connected = WhatsApp is set up in Kezek (otherwise
+     * «Запись через WhatsApp» (docs/assistant/WHATSAPP_ASSISTANT.md): connected = WhatsApp is set up in Kelchi (otherwise
      * «WhatsApp ещё не подключён»); in_plan = the tariff has the client chat; url = the salon's wa.me link. null = unread.
      */
     whatsapp?: Messenger | null;
-    /** «Запись через Telegram» (docs/assistant/TELEGRAM_ASSISTANT.md): the same, with the link to the Kezek bot. */
+    /** «Запись через Telegram» (docs/assistant/TELEGRAM_ASSISTANT.md): the same, with the link to the Kelchi bot. */
     telegram?: Messenger | null;
     /** «Позвать сотрудника» (docs/assistant/ASSISTANT.md §v7); null = unread. */
     staff?: { enabled: boolean } | null;
@@ -185,7 +185,7 @@ export function ClientAssistantSettingsForm({ bizId }: { bizId: string }) {
     );
 }
 
-/** «Запись через WhatsApp / Telegram»: the toggle (owner), «… ещё не подключён» until Kezek connects it, the clients' link. */
+/** «Запись через WhatsApp / Telegram»: the toggle (owner), «… ещё не подключён» until Kelchi connects it, the clients' link. */
 function MessengerRow({ channel, messenger, saving, onChange }: {
     channel: Channel;
     messenger: Messenger;

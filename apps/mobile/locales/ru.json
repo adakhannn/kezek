@@ -1,8 +1,8 @@
 {
   "ios": {
-    "CFBundleDisplayName": "Kezek",
-    "NSLocationWhenInUseUsageDescription": "Kezek использует геолокацию, чтобы показать ближайшие филиалы, а владельцу бизнеса — отметить филиал на карте.",
-    "NSMicrophoneUsageDescription": "Kezek включает микрофон, когда вы нажимаете «Сказать голосом» в чате записи.",
-    "NSPhotoLibraryUsageDescription": "Kezek открывает галерею, чтобы вы выбрали фото профиля мастера."
+    "CFBundleDisplayName": "Kelchi",
+    "NSLocationWhenInUseUsageDescription": "Kelchi использует геолокацию, чтобы показать ближайшие филиалы, а владельцу бизнеса — отметить филиал на карте.",
+    "NSMicrophoneUsageDescription": "Kelchi включает микрофон, когда вы нажимаете «Сказать голосом» в чате записи.",
+    "NSPhotoLibraryUsageDescription": "Kelchi открывает галерею, чтобы вы выбрали фото профиля мастера."
   }
 }

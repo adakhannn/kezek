@@ -56,7 +56,7 @@ describe('plan choice rules', () => {
     test('year saving and instructions from a seller snapshot', () => {
         expect(yearGiftMonths(plan('studio', 990, 9900))).toBe(2);
         expect(yearGiftMonths(plan('start', 0, 0))).toBe(0);
-        expect(instructionsFromSeller({ name: ' Kezek ', bank_name: '', account: '123' })).toMatchObject({ name: 'Kezek', bank_name: null, account: '123', qr_payload: null });
+        expect(instructionsFromSeller({ name: ' Kelchi ', bank_name: '', account: '123' })).toMatchObject({ name: 'Kelchi', bank_name: null, account: '123', qr_payload: null });
     });
 });
 

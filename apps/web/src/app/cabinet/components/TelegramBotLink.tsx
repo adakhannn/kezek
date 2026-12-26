@@ -146,7 +146,7 @@ export function TelegramBotLink({ onSuccess }: { onSuccess: () => void }) {
                             ? t('cabinet.telegramLink.newLinkOtherAccount', 'Выбрать другой аккаунт — новая ссылка')
                             : t('cabinet.telegramLink.newLink', 'Создать новую ссылку')}
                     </button>}
-                    <p className="text-xs text-[var(--text-secondary)]">{t('cabinet.telegramLink.profileKept', 'Текущий профиль Kezek останется прежним. Другие профили не объединяются.')}</p>
+                    <p className="text-xs text-[var(--text-secondary)]">{t('cabinet.telegramLink.profileKept', 'Текущий профиль Kelchi останется прежним. Другие профили не объединяются.')}</p>
                 </div>
             </Dialog>
         </div>, document.body)}

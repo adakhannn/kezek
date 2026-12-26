@@ -2,11 +2,11 @@
 
 **Status:** active  
 **Created:** 2026-04-01  
-**Purpose:** define the compact visual and interaction foundation for all future UI work in Kezek.
+**Purpose:** define the compact visual and interaction foundation for all future UI work in Kelchi.
 
 ## Why This Exists
 
-Kezek already has many strong UI improvements, but they are still spread across public pages, dashboard flows, staff tools, admin tools, and mobile screens.
+Kelchi already has many strong UI improvements, but they are still spread across public pages, dashboard flows, staff tools, admin tools, and mobile screens.
 
 This document is the short source of truth for:
 
@@ -22,7 +22,7 @@ Use this before redesigning screens or creating new components.
 
 ## Product Character
 
-Kezek should feel:
+Kelchi should feel:
 
 - trustworthy
 - modern
@@ -30,7 +30,7 @@ Kezek should feel:
 - premium, but not decorative
 - fast and clear under daily workload
 
-Kezek should not feel:
+Kelchi should not feel:
 
 - playful or gamified
 - luxury-beauty branding first, usability second
@@ -40,7 +40,7 @@ Kezek should not feel:
 
 ## Core Design Principle
 
-Kezek is a service operations platform, not a marketing microsite.
+Kelchi is a service operations platform, not a marketing microsite.
 
 That means:
 
@@ -108,7 +108,7 @@ Desired feeling:
 
 ### Brand expression
 
-The visual signature of Kezek is:
+The visual signature of Kelchi is:
 
 - clean light surfaces on web public areas
 - dark, richer surfaces on mobile where already established
@@ -231,7 +231,7 @@ Avoid:
 
 ### Radius
 
-Kezek should feel rounded, but not pill-heavy.
+Kelchi should feel rounded, but not pill-heavy.
 
 Default guidance:
 

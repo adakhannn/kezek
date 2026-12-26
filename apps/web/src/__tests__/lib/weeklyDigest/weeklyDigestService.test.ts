@@ -18,7 +18,7 @@ jest.mock('@/lib/pushTokens', () => ({ listPushTokens: jest.fn(), removeInvalidP
 jest.mock('@/lib/notifications/outboxTransport', () => ({ sendOutboxDelivery: jest.fn() }));
 jest.mock('@/lib/senders/telegram', () => ({ sendTelegram: jest.fn() }));
 jest.mock('@/lib/env', () => ({
-    getEmailFrom: () => 'Kezek <noreply@example.test>', getResendApiKey: () => 're_test', getSiteOrigin: () => 'https://kezek.vercel.app',
+    getEmailFrom: () => 'Kelchi <noreply@example.test>', getResendApiKey: () => 're_test', getSiteOrigin: () => 'https://kelchi.kg',
 }));
 jest.mock('@/lib/assistant/assistantConfig', () => ({ cabinetAssistantEnabled: () => false, assistantModel: () => 'claude-opus-5-5' }));
 jest.mock('@/lib/log', () => ({ logError: jest.fn(), logWarn: jest.fn(), logDebug: jest.fn() }));
@@ -111,9 +111,9 @@ describe('weekly digest worker', () => {
         expect(body.to).toEqual(['owner@example.test']);
         expect(body.subject).toBe('Итоги недели 7–13.12.2026: Barber X');
         // RFC 8058: the header points at the API route (a mail client POSTs there); the body links to the page.
-        expect(body.headers['List-Unsubscribe']).toBe(`<https://kezek.vercel.app/api/weekly-digest/unsubscribe/${db.row.unsubscribe_token}>`);
+        expect(body.headers['List-Unsubscribe']).toBe(`<https://kelchi.kg/api/weekly-digest/unsubscribe/${db.row.unsubscribe_token}>`);
         expect(body.headers['List-Unsubscribe-Post']).toBe('List-Unsubscribe=One-Click');
-        expect(body.text).toContain(`https://kezek.vercel.app/weekly-digest/unsubscribe/${db.row.unsubscribe_token}`);
+        expect(body.text).toContain(`https://kelchi.kg/weekly-digest/unsubscribe/${db.row.unsubscribe_token}`);
         expect(body.html).not.toContain('/api/weekly-digest/unsubscribe/');
         // One key per digest and address, the same on every attempt.
         expect((init.headers as Record<string, string>)['Idempotency-Key']).toBe(letterIdempotencyKey('d1', 'owner@example.test'));

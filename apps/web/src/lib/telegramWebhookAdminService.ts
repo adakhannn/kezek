@@ -7,7 +7,7 @@ import { getPublicSiteOrigin } from '@/lib/siteOrigin';
 import { callTelegramApi } from '@/lib/telegramBotApiService';
 
 /**
- * Super admin: where Telegram delivers the messages of the Kezek bot, and a button that points it at this site. The server
+ * Super admin: where Telegram delivers the messages of the Kelchi bot, and a button that points it at this site. The server
  * makes the calls with its own token and secret; neither is ever returned. Needed after every change of the public address:
  * with the webhook on the old one the sign-in through the bot and «Запись через Telegram» stay silent.
  */

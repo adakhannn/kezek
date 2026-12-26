@@ -1,6 +1,6 @@
 /** The tablet of the reception and the page of the owner about it (docs/RECEPTION_DESK.md). */
 export const receptionRu = {
-    'reception.meta': 'Kezek — ресепшен',
+    'reception.meta': 'Kelchi — ресепшен',
     'reception.title': 'Ресепшен',
     'reception.loading': 'Загружаем…',
     'reception.retry': 'Повторить',
@@ -31,7 +31,7 @@ export const receptionRu = {
     'reception.connect.waiting': 'Ждём подтверждения. Код действует 10 минут.',
     'reception.connect.expired': 'Код больше не действует. Покажите новый.',
     'reception.door.step1': 'Наведите камеру телефона на QR.',
-    'reception.door.step2': 'Войдите в Kezek на своём телефоне. Уже вошли? Пропустите этот шаг.',
+    'reception.door.step2': 'Войдите в Kelchi на своём телефоне. Уже вошли? Пропустите этот шаг.',
     'reception.door.step3': 'Нажмите на телефоне «Продолжить на планшете» и выберите здесь мастера.',
     'reception.door.booked': 'Записаны заранее? Ничего делать не нужно.',
     'reception.door.noPhone': 'Нет телефона с камерой? Скажите мастеру, он добавит вас.',
@@ -162,7 +162,7 @@ export const receptionRu = {
     'receptionDay.state.closed': 'Смена закрыта в {time}',
     'receptionDay.state.off': 'Сегодня не работает',
     'receptionDay.day': 'За день',
-    'receptionDay.dayHint': 'Толстая линия: время с клиентом. Тонкая: рабочее время, когда в Kezek никого не было. Если мастер тогда принимал, этого клиента в системе нет.',
+    'receptionDay.dayHint': 'Толстая линия: время с клиентом. Тонкая: рабочее время, когда в Kelchi никого не было. Если мастер тогда принимал, этого клиента в системе нет.',
     'receptionDay.nobodyToday': 'Сегодня в этом филиале никто не работает.',
     'receptionDay.nobodyDay': 'В этот день здесь никто не работал.',
     'receptionDay.total.served': 'Приняты',

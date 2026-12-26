@@ -119,7 +119,7 @@ export function PaymentDecisionButtons({ paymentId, amountTyiyn, onDone }: { pay
                 open={mode !== null}
                 title={mode === 'confirm' ? t('adminBilling.payment.confirmTitle', 'Подтвердить оплату?') : t('adminBilling.payment.rejectTitle', 'Отклонить оплату?')}
                 description={mode === 'confirm'
-                    ? t('adminBilling.payment.confirmText', 'Проверьте поступление {amount} на счёт Kezek. Счёт станет оплаченным, тариф включится сразу.').replace('{amount}', formatTyiyn(amountTyiyn, locale, t))
+                    ? t('adminBilling.payment.confirmText', 'Проверьте поступление {amount} на счёт Kelchi. Счёт станет оплаченным, тариф включится сразу.').replace('{amount}', formatTyiyn(amountTyiyn, locale, t))
                     : t('adminBilling.payment.rejectText', 'Счёт останется открытым. Владелец получит сообщение с причиной.')}
                 confirmLabel={mode === 'confirm' ? t('adminBilling.payment.confirm', 'Подтвердить') : t('adminBilling.payment.reject', 'Отклонить')}
                 confirmVariant={mode === 'confirm' ? 'primary' : 'danger'}

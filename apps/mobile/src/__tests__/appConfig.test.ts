@@ -38,8 +38,8 @@ describe('app.config backend selection (MOB-06)', () => {
     });
 
     test('keeps the static app.json config and adds the backend to extra', () => {
-        const result = appConfig({ config: { name: 'Kezek', slug: 'kezek-mobile', extra: { eas: { projectId: 'x' } } } } as never);
-        expect(result.name).toBe('Kezek');
+        const result = appConfig({ config: { name: 'Kelchi', slug: 'kezek-mobile', extra: { eas: { projectId: 'x' } } } } as never);
+        expect(result.name).toBe('Kelchi');
         expect(result.extra).toMatchObject({ eas: { projectId: 'x' } });
         expect(result.extra).toHaveProperty('appEnv');
     });
@@ -65,7 +65,7 @@ describe('app.config Sentry uploads (MOB-07)', () => {
     });
 
     test('app.json plugins are kept', () => {
-        const result = appConfig({ config: { name: 'Kezek', slug: 'kezek-mobile', plugins: ['expo-secure-store'] } } as never);
+        const result = appConfig({ config: { name: 'Kelchi', slug: 'kezek-mobile', plugins: ['expo-secure-store'] } } as never);
         expect(result.plugins?.[0]).toBe('expo-secure-store');
     });
 });
@@ -84,7 +84,7 @@ describe('app.json native strings per language (C6)', () => {
             // build on translations without a default (EAS build 2b37feb2).
             expect(Object.keys(json)).toEqual(['ios']);
             const strings = json.ios ?? {};
-            expect(strings.CFBundleDisplayName).toBe('Kezek');
+            expect(strings.CFBundleDisplayName).toBe('Kelchi');
             expect(strings.NSLocationWhenInUseUsageDescription).toMatch(/\S/);
             // The master's photo upload opens the gallery (expo-image-picker).
             expect(strings.NSPhotoLibraryUsageDescription).toMatch(/\S/);

@@ -11,7 +11,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function generateMetadata(): Promise<Metadata> {
     const t = await getT();
-    return { title: t('adminBilling.meta.cardTitle', 'Тариф бизнеса — админка Kezek') };
+    return { title: t('adminBilling.meta.cardTitle', 'Тариф бизнеса — админка Kelchi') };
 }
 
 /** Super admin: the billing card of one business (GET /admin/api/billing/businesses/[bizId]). */

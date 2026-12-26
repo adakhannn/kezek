@@ -151,7 +151,7 @@ function contactsFrom(data: Partial<ContactFields> | null | undefined): Record<k
 
 type KnownNumber = { phone: string; label: string };
 
-/** One press instead of typing a number Kezek knows already. */
+/** One press instead of typing a number Kelchi knows already. */
 function NumberOffer({ known, onTake, testID }: { known: KnownNumber | null; onTake: (phone: string) => void; testID: string }) {
     return known ? <Button title={known.label} onPress={() => onTake(known.phone)} variant="outline" size="sm" testID={testID} /> : null;
 }
@@ -289,7 +289,7 @@ function SwitchSettingForm({ bizId, initial, field, patchKey, sectionTitle, titl
         try {
             await catalogApi.saveSettings(bizId, { [patchKey]: next });
             queryClient.setQueryData<BusinessSettings>(catalogKeys.settings(bizId), (current) => current && { ...current, [field]: next });
-            // The overview's «Ваши мастера в рейтинге Kezek» reads it again.
+            // The overview's «Ваши мастера в рейтинге Kelchi» reads it again.
             void queryClient.invalidateQueries({ queryKey: catalogKeys.all(bizId) });
             setMessage({ variant: 'success', text: t('ratings.settings.saved') });
         } catch (error) {

@@ -173,7 +173,7 @@ export function ReviewRequestClient({ token, initial }: { token: string; initial
                             <Button variant="ghost" size="sm" onClick={() => void stopRequests()} isLoading={optOut === 'busy'} data-testid="review-opt-out">
                                 {t('ratings.reviewRequest.optOut', 'Больше не присылать')}
                             </Button>
-                            <p className="type-caption mt-1 text-[var(--text-secondary)]">{t('ratings.reviewRequest.optOutHint', 'Kezek больше не будет просить вас об отзывах.')}</p>
+                            <p className="type-caption mt-1 text-[var(--text-secondary)]">{t('ratings.reviewRequest.optOutHint', 'Kelchi больше не будет просить вас об отзывах.')}</p>
                         </>
                     )}
                 </div>

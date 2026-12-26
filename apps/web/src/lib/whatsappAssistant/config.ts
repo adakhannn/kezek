@@ -4,7 +4,7 @@ import { clientAssistantEnabled } from '@/lib/assistant/clientAssistantConfig';
 import { getWhatsAppAccessToken, getWhatsAppPhoneNumberId } from '@/lib/env';
 
 /**
- * «Запись через WhatsApp» (AI assistant v4, docs/assistant/WHATSAPP_ASSISTANT.md): a client writes to the Kezek WhatsApp
+ * «Запись через WhatsApp» (AI assistant v4, docs/assistant/WHATSAPP_ASSISTANT.md): a client writes to the Kelchi WhatsApp
  * number and books a salon through the client booking chat engine. v1 uses the one platform number
  * (WHATSAPP_PHONE_NUMBER_ID); per-salon numbers through Embedded Signup are v2.
  *

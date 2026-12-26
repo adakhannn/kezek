@@ -16,8 +16,8 @@ export const dynamic = 'force-dynamic';
 
 export async function generateMetadata(): Promise<Metadata> {
     const t = await getT();
-    const title = t('pricing.meta.title', 'Тарифы Kezek для бизнеса и мастеров');
-    const description = t('pricing.meta.description', 'Сейчас Kezek бесплатен для всех бизнесов — период запуска.');
+    const title = t('pricing.meta.title', 'Тарифы Kelchi для бизнеса и мастеров');
+    const description = t('pricing.meta.description', 'Сейчас Kelchi бесплатен для всех бизнесов — период запуска.');
     const url = `${getPublicSiteOrigin()}${PRICING_PATH}`;
     return {
         title,
@@ -29,7 +29,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /**
  * Public plan catalog (billing_plans, is_public) with the terms and the way to start. Until the launch
- * (billing_settings.launched_at, after the legal entity) Kezek is free for everyone and the prices are shown as
+ * (billing_settings.launched_at, after the legal entity) Kelchi is free for everyone and the prices are shown as
  * «после периода запуска». Only what works now is named: no e-mail, WhatsApp, AI quotas or reception desk
  * (docs/AUDIT_2026-12-21.md U12, U13, P1, P23).
  */
@@ -39,7 +39,7 @@ export default async function PricingPage() {
     const launched = catalog?.launched ?? false;
     const faq: Array<[string, string]> = catalog ? [
         ...(launched ? [] : [
-            [t('pricing.faq.nowQ', 'Сколько стоит Kezek сейчас?'), t('pricing.faq.nowA', 'Ничего. Пока идёт период запуска, все разделы работают бесплатно для всех бизнесов.')] as [string, string],
+            [t('pricing.faq.nowQ', 'Сколько стоит Kelchi сейчас?'), t('pricing.faq.nowA', 'Ничего. Пока идёт период запуска, все разделы работают бесплатно для всех бизнесов.')] as [string, string],
             [t('pricing.faq.launchQ', 'Что будет после периода запуска?'), t('pricing.faq.launchA').replace('{days}', String(catalog.launchTrialDays))] as [string, string],
         ]),
         ...(launched ? [[t('pricing.faq.trialQ', 'Можно попробовать бесплатно?'), t('pricing.faq.trialA').replace('{days}', String(catalog.trialDays))] as [string, string]] : []),
@@ -61,7 +61,7 @@ export default async function PricingPage() {
 
                 {catalog && !launched ? (
                     <div role="status" className="mx-auto max-w-3xl rounded-[var(--radius-card)] border border-[color:color-mix(in_srgb,var(--status-success)_30%,transparent)] bg-[var(--status-success-soft)] p-4 text-center">
-                        <p className="font-semibold text-[var(--text-primary)]">{t('pricing.launch.title', 'Сейчас Kezek бесплатен для всех бизнесов — период запуска')}</p>
+                        <p className="font-semibold text-[var(--text-primary)]">{t('pricing.launch.title', 'Сейчас Kelchi бесплатен для всех бизнесов — период запуска')}</p>
                         <p className="type-caption mt-1 text-[var(--text-secondary)]">{t('pricing.launch.body').replace('{days}', String(catalog.launchTrialDays))}</p>
                     </div>
                 ) : null}
@@ -89,7 +89,7 @@ export default async function PricingPage() {
                 <section className="flex flex-col items-center gap-3 text-center">
                     <div className="flex flex-col gap-3 sm:flex-row">
                         <Link href="/business/apply" className={buttonStyles({ variant: 'primary', size: 'lg' })}>{t('pricing.cta.apply', 'Подключить бизнес')}</Link>
-                        <Link href={BILLING_PAGE_HREF} className={buttonStyles({ variant: 'secondary', size: 'lg' })}>{t('pricing.cta.dashboard', 'Уже с Kezek: тариф и оплата')}</Link>
+                        <Link href={BILLING_PAGE_HREF} className={buttonStyles({ variant: 'secondary', size: 'lg' })}>{t('pricing.cta.dashboard', 'Уже с Kelchi: тариф и оплата')}</Link>
                     </div>
                     <p className="type-caption text-[var(--text-secondary)]">
                         <Link href={BUSINESS_OFFER_PATH} className="underline hover:text-[var(--accent-text)]">{t('pricing.links.offer', 'Публичная оферта для бизнесов')}</Link>

@@ -78,7 +78,7 @@ describe('browser-bound Telegram login API', () => {
         }
         expect(mockGenerate).not.toHaveBeenCalled();
     });
-    test('a Telegram new to Kezek gets an account and is signed in', async () => {
+    test('a Telegram new to Kelchi gets an account and is signed in', async () => {
         (transitionWebLogin as jest.Mock).mockResolvedValueOnce({ error: 'not_linked' }).mockResolvedValueOnce({ user_id: 'user1', status: 'consumed' });
         (readWebLogin as jest.Mock).mockResolvedValue({ status: 'approved', account: { id: 123, name: 'Aibek' } });
         (createAccountForNewTelegram as jest.Mock).mockResolvedValue(true);

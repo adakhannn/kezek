@@ -51,8 +51,8 @@ describe('tokens', () => {
         expect(typeScale.caption).toMatchObject({ fontSize: 13, lineHeight: 18 });
     });
 
-    test('the ribbon is the logo gradient and the primary fill is ink', () => {
-        expect(colors.brand.ribbon).toEqual(['#fc9619', '#e32790', '#6d35d0']);
+    test('the brand is one violet and the primary fill is ink', () => {
+        expect(colors.brand.violet).toBe('#a888f2');
         expect(colors.accent.fill).toBe('#f1f3f6');
         expect(colors.accent.fillPressed).toBe('#d4d8df');
         expect(colors.accent.onFill).toBe('#0b0c0f');
@@ -170,6 +170,7 @@ describe('RibbonProgress', () => {
         expect(bar.props.accessibilityValue).toEqual({ min: 0, max: 5, now: 2 });
         const fill = StyleSheet.flatten(screen.getByTestId('progress-fill').props.style);
         expect(fill.width).toBe('40%');
+        expect(fill.backgroundColor).toBe(colors.brand.violet);
         expect(fill.transitionDuration).toBe(280);
     });
 
@@ -303,9 +304,9 @@ describe('OptionRow', () => {
 });
 
 describe('Logo', () => {
-    test('clients get the wordmark without the tagline', () => {
-        render(<Logo variant="wordmark" />);
+    test('is the sign with the word, named for a screen reader', () => {
+        render(<Logo />);
         expect(screen.getByTestId('logo-wordmark')).toBeTruthy();
-        expect(screen.getByLabelText('Kezek')).toBeTruthy();
+        expect(screen.getByLabelText('Kelchi')).toBeTruthy();
     });
 });

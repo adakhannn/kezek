@@ -166,8 +166,8 @@ describe('branch form (BranchForm.tsx)', () => {
     });
 
     test('booking link, geocoded address and rating advice', () => {
-        expect(branchBookingUrl('https://kezek.vercel.app/', 'low fade', 'b 1'))
-            .toBe('https://kezek.vercel.app/b/low%20fade/booking?branch=b%201');
+        expect(branchBookingUrl('https://kelchi.kg/', 'low fade', 'b 1'))
+            .toBe('https://kelchi.kg/b/low%20fade/booking?branch=b%201');
         expect(formatGeocodedAddress({ city: 'Бишкек', street: 'Чуй', streetNumber: '120' })).toBe('Бишкек, Чуй 120');
         expect(formatGeocodedAddress({ formattedAddress: ' Full ' })).toBe('Full');
         expect(formatGeocodedAddress(null)).toBe('');

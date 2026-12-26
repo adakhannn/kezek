@@ -88,7 +88,7 @@ describe('staff invitation delivery (API-06)', () => {
         expect(sendEmail).toHaveBeenCalledTimes(1);
         const [email] = (sendEmail as jest.Mock).mock.calls[0];
         expect(email.to).toBe('invitee@example.com');
-        expect(email.text).toBe('«Salon <One>» (филиал «Center») приглашает вас в команду. Откройте личный кабинет Kezek, чтобы принять или отклонить приглашение: https://test.trycloudflare.com/cabinet');
+        expect(email.text).toBe('«Salon <One>» (филиал «Center») приглашает вас в команду. Откройте личный кабинет Kelchi, чтобы принять или отклонить приглашение: https://test.trycloudflare.com/cabinet');
         expect(email.html).toContain('Salon &lt;One&gt;');
         expect(email.html).toContain('href="https://test.trycloudflare.com/cabinet"');
         expect(sendTelegram).toHaveBeenCalledWith({ chatId: 7, text: expect.stringContaining('Salon &lt;One&gt;') });
@@ -139,7 +139,7 @@ describe('business application rejection delivery', () => {
         expect(sendEmail).toHaveBeenCalledTimes(1);
         const [email] = (sendEmail as jest.Mock).mock.calls[0];
         expect(email.to).toBe('ada@example.com');
-        expect(email.subject).toBe('Kezek: заявка на подключение «Salon <Osh>» отклонена');
+        expect(email.subject).toBe('Kelchi: заявка на подключение «Salon <Osh>» отклонена');
         expect(email.text).toContain('Причина: Нет ссылки на салон');
         expect(email.text).toContain('https://test.trycloudflare.com/business/apply');
         expect(email.html).toContain('Salon &lt;Osh&gt;');
@@ -158,7 +158,7 @@ describe('business application rejection delivery', () => {
     test('the applicant gets it in their language', async () => {
         await notifyBusinessApplicationRejected(adminWith(rejected, 'en'), { applicationId: 'app-1' });
         const [email] = (sendEmail as jest.Mock).mock.calls[0];
-        expect(email.subject).toBe('Kezek: the application to add “Salon <Osh>” was declined');
+        expect(email.subject).toBe('Kelchi: the application to add “Salon <Osh>” was declined');
         expect(email.text).toContain('Reason: Нет ссылки на салон');
     });
 

@@ -87,7 +87,7 @@ export async function createSelfStaffCard(bizId: string): Promise<{ staff_id: st
     return unwrap(await request(bizId, '/api/staff/self', json({ set_up: true })), 'self_staff_failed');
 }
 
-/** «Добавить мастера по имени» (POST /api/staff/create): a card without a Kezek account. */
+/** «Добавить мастера по имени» (POST /api/staff/create): a card without a Kelchi account. */
 export async function createStaffByName(bizId: string, input: { fullName: string; phone: string | null } & NewCardRequest): Promise<{ id: string } & NewCardSetup> {
     return unwrap(await request(bizId, '/api/staff/create', json({ full_name: input.fullName, phone: input.phone, ...cardFields(input) })), 'staff_create_failed');
 }

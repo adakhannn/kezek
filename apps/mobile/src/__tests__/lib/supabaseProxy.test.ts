@@ -9,7 +9,7 @@ import {
 } from '../../lib/supabaseProxy';
 
 const SUPABASE = 'https://project-ref.supabase.co';
-const PROXY = 'https://kezek.vercel.app/sb';
+const PROXY = 'https://kelchi.kg/sb';
 const PROXY_ENV = 'EXPO_PUBLIC_SUPABASE_PROXY_URL';
 const URL_ENV = 'EXPO_PUBLIC_SUPABASE_URL';
 const saved = { proxy: process.env[PROXY_ENV], url: process.env[URL_ENV] };

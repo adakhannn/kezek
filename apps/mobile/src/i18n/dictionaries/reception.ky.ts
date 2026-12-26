@@ -3,7 +3,7 @@ import type { receptionRu } from './reception.ru';
 /** The reception (docs/RECEPTION_DESK.md): the words of the site (clientQueue.ts and reception.ts there). */
 export const receptionKy: Record<keyof typeof receptionRu, string> = {
     // The phone of whoever stands at the tablet (queue.desk.* of clientQueue.ts on the site).
-    'queue.desk.signInText': 'Ушул телефондон Kezek аккаунтуңузга кириңиз. Бул бир жолу гана керек.',
+    'queue.desk.signInText': 'Ушул телефондон Kelchi аккаунтуңузга кириңиз. Бул бир жолу гана керек.',
     'queue.desk.noWait': 'Планшет сизди күтпөйт, аны кийинки адам дароо колдоно алат. Киргенден кийин планшетке кайтып келип, бул жерден «Планшетте улантуу» баскычын басыңыз.',
     'queue.desk.hello': 'Саламатсызбы, {name}!',
     'queue.desk.helloAnyone': 'Саламатсызбы!',
@@ -134,7 +134,7 @@ export const receptionKy: Record<keyof typeof receptionRu, string> = {
     'receptionDay.state.closed': 'Смена {time} жабылды',
     'receptionDay.state.off': 'Бүгүн иштебейт',
     'receptionDay.day': 'Күндүн жыйынтыгы',
-    'receptionDay.dayHint': 'Жоон сызык: кардар менен өткөн убакыт. Ичке сызык: Kezekте эч ким болбогон жумуш убактысы. Эгер чебер ошондо кардар кабыл алса, ал кардар системада жок.',
+    'receptionDay.dayHint': 'Жоон сызык: кардар менен өткөн убакыт. Ичке сызык: Kelchi\'де эч ким болбогон жумуш убактысы. Эгер чебер ошондо кардар кабыл алса, ал кардар системада жок.',
     'receptionDay.nobodyToday': 'Бүгүн бул филиалда эч ким иштебейт.',
     'receptionDay.nobodyDay': 'Бул күнү бул жерде эч ким иштеген эмес.',
     'receptionDay.total.served': 'Кабыл алынды',

@@ -191,7 +191,7 @@ export default function NewFromUser({ branches, linkStaff, onCreated }: {
                 </ul>
             ) : hasSearched ? (
                 <p role="status" className="text-sm text-[var(--text-muted)]">
-                    {t('staff.new.table.empty.noResults', 'Никого не нашли. Проверьте телефон или e-mail: человек должен быть зарегистрирован в Kezek.')}
+                    {t('staff.new.table.empty.noResults', 'Никого не нашли. Проверьте телефон или e-mail: человек должен быть зарегистрирован в Kelchi.')}
                 </p>
             ) : null}
 

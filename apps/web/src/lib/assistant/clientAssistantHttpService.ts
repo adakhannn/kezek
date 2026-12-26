@@ -110,7 +110,7 @@ export function clientChatViewerKey(userId: string): string {
  * random key for a visitor without an account, null when signed in or when guests may not write (they sign in first). Never an error the page has to
  * handle: anything that goes wrong reads as enabled:false and no links, and the page shows exactly what it showed before. The deployment gate comes first: off, no session is read at all. whatsapp_url is the salon's «Записаться через
  * WhatsApp» link (docs/assistant/WHATSAPP_ASSISTANT.md), null unless WhatsApp is connected and the salon turned it on;
- * telegram_url is the same for the Kezek bot (docs/assistant/TELEGRAM_ASSISTANT.md).
+ * telegram_url is the same for the Kelchi bot (docs/assistant/TELEGRAM_ASSISTANT.md).
  */
 export async function runClientAssistantStatusHttp(req: Request, context: unknown): Promise<NextResponse> {
     const off = (viewer: string | null = null) => createSuccessResponse(undefined, { enabled: false, viewer, guest_token: null, whatsapp_url: null, telegram_url: null, staff_chat: null });

@@ -23,7 +23,7 @@ const TEXT = 'break-words text-[15px] text-[var(--text-primary)]';
 const NOTE = 'type-caption text-[var(--text-secondary)]';
 
 /**
- * How the master of this card gets into Kezek: a one-time link the owner sends themself (docs/api/STAFF_AND_FINANCE.md), shown once, right after it
+ * How the master of this card gets into Kelchi: a one-time link the owner sends themself (docs/api/STAFF_AND_FINANCE.md), shown once, right after it
  * is made. Without an account the master sees neither their bookings nor their schedule and cannot open the work screen of the reception.
  * A linked card says whose account it is: the link may have been opened by another person, and the owner takes the card back here.
  */
@@ -124,7 +124,7 @@ export function StaffAccess({ staff, bizName, access = NOBODY, active = true }: 
         );
     }
     if (made) {
-        const message = t('staff.access.message').replace('{name}', () => staff.name).replace('{business}', () => bizName ?? 'Kezek').replace('{link}', () => made.link);
+        const message = t('staff.access.message').replace('{name}', () => staff.name).replace('{business}', () => bizName ?? 'Kelchi').replace('{link}', () => made.link);
         return (
             <div className="space-y-3" data-testid="staff-access">
                 <p role="status" className={TEXT}>{t('staff.access.ready')}</p>

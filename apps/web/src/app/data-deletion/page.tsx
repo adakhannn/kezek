@@ -167,7 +167,7 @@ export default async function DataDeletionPage() {
                             </p>
                             <div className="mt-4 rounded-[var(--radius-control)] bg-[var(--surface-raised)] p-4">
                                 <p className="text-sm text-[var(--text-primary)]">
-                                    <strong>{t('legal.common.serviceLabel')}</strong> Kezek<br/>
+                                    <strong>{t('legal.common.serviceLabel')}</strong> Kelchi<br/>
                                     <strong>{t('legal.common.websiteLabel')}</strong> <a href={getPublicSiteOrigin()} className="text-[var(--accent-text)] hover:underline">{getPublicSiteHost()}</a><br/>
                                     <strong>{t('legal.common.supportLabel')}</strong> {t('legal.common.supportText')}<br/>
                                     <strong>{t('legal.dataDeletion.s7.relatedLabel')}</strong> <Link href="/privacy" className="text-[var(--accent-text)] hover:underline">{t('legal.dataDeletion.s7.privacyLink')}</Link>

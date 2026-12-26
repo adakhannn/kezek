@@ -2,7 +2,7 @@ import 'server-only';
 
 /**
  * DESK_PIN_SECRET (docs/RECEPTION_DESK.md; the name is older than the QR): the server's part of every code of the reception, the one in the QR and the one
- * that connects a tablet, and of the tablet's key. Only the owner of Kezek creates it. Without it, or with one that is too short to be a secret, the
+ * that connects a tablet, and of the tablet's key. Only the owner of Kelchi creates it. Without it, or with one that is too short to be a secret, the
  * reception is off everywhere: the routes answer 503 and the interface does not mention it. It is not derived from another key: the codes are short, and
  * whoever holds the database must not be able to try them all.
  */

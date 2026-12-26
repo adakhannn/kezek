@@ -1,6 +1,6 @@
 /**
  * The conversations of the two AI chats, kept only in memory for this app run — the app's equivalent of the website's
- * `sessionStorage` (docs/assistant/ASSISTANT.md: Kezek does not store conversations). Keys are the website's:
+ * `sessionStorage` (docs/assistant/ASSISTANT.md: Kelchi does not store conversations). Keys are the website's:
  *   «Помощник»          `kezek_assistant_chat:<userId>:<bizId>` (the website's key plus the person: one phone, two accounts);
  *   «Записаться в чате» `kezek.clientChat.<viewer>.<slug>`, viewer = the status GET's one-way hash of the user id.
  * Sign-out and a session change clear everything (accountLocalState.ts); the client chat also drops other viewers'

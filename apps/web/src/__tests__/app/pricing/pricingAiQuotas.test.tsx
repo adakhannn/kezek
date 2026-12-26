@@ -164,7 +164,7 @@ describe('/pricing', () => {
         jest.mocked(readPublicPlanCatalog).mockResolvedValue(catalog());
         render(await PricingPage());
         const status = screen.getByRole('status');
-        expect(status.textContent).toContain('Сейчас Kezek бесплатен для всех бизнесов — период запуска');
+        expect(status.textContent).toContain('Сейчас Kelchi бесплатен для всех бизнесов — период запуска');
         expect(status.textContent).toContain(ru['pricing.launch.body'].replace('{days}', '90'));
         expect(screen.getByTestId('plan-card-studio').textContent).toContain('в месяц, после периода запуска');
         expect(screen.getByTestId('plan-card-start').textContent).toContain('навсегда');

@@ -92,7 +92,7 @@ describe('telegramMobileAuthAttemptService', () => {
             botUsername: 'kezek_auth_bot',
             ttlMs: 60_000,
             source: {
-                appName: 'Kezek Android',
+                appName: 'Kelchi Android',
                 region: 'Bishkek',
                 device: 'Pixel 7',
             },
@@ -100,7 +100,7 @@ describe('telegramMobileAuthAttemptService', () => {
 
         const attempt = await getTelegramMobileAuthAttempt(started.nonce);
         expect(attempt?.source).toEqual({
-            appName: 'Kezek Android',
+            appName: 'Kelchi Android',
             region: 'Bishkek',
             device: 'Pixel 7',
         });

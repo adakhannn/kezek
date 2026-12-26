@@ -5,7 +5,7 @@ import { StaffAccess } from './StaffAccess';
 
 import { PAGES_CHANGED_EVENT } from '@/lib/pagesChanged';
 
-/* «Вход в Kezek» of a master's card: a one-time link the owner sends themself (docs/api/STAFF_AND_FINANCE.md). */
+/* «Вход в Kelchi» of a master's card: a one-time link the owner sends themself (docs/api/STAFF_AND_FINANCE.md). */
 
 jest.mock('next/navigation', () => ({ useRouter: () => ({ push: jest.fn(), prefetch: jest.fn() }) }));
 jest.mock('@/app/_components/i18n/LanguageProvider', () => {
@@ -42,7 +42,7 @@ test('a master without an account: the link is made once and goes to their Whats
     expect(fetchMock).toHaveBeenCalledWith('/api/staff/staff-1/invitation/link', { method: 'POST' });
     const href = new URL(whatsapp.getAttribute('href')!);
     expect(href.origin + href.pathname).toBe('https://wa.me/996555123456');
-    expect(href.searchParams.get('text')).toBe(`Здравствуйте, Айгуль! «Салон Гульмира» приглашает вас в Kezek: там ваши записи и график. Откройте ссылку и войдите: ${LINK}`);
+    expect(href.searchParams.get('text')).toBe(`Здравствуйте, Айгуль! «Салон Гульмира» приглашает вас в Kelchi: там ваши записи и график. Откройте ссылку и войдите: ${LINK}`);
     expect(screen.getByText(/действует до 2 янв/)).toBeTruthy();
     expect(changed).toHaveBeenCalledTimes(1);
 
@@ -78,7 +78,7 @@ test('a link made earlier waits: it can be replaced or taken back', async () => 
 
 test('an invited account can still be sent a link', () => {
     render(<StaffAccess staff={MASTER} bizName="Салон" access={{ ...NOBODY, invited: true }} />);
-    expect(screen.getByText('Приглашение отправлено. Мастер увидит его в Kezek и сможет принять.')).toBeTruthy();
+    expect(screen.getByText('Приглашение отправлено. Мастер увидит его в Kelchi и сможет принять.')).toBeTruthy();
     expect(button('Пригласить по ссылке')).toBeTruthy();
     expect(button('Отменить приглашение')).toBeTruthy();
 });
@@ -96,7 +96,7 @@ test('a refusal is told in the words of the server, a lost connection in ours', 
 test('a linked card says whose account it is; another person is taken off it, and the master can be invited again', async () => {
     fetchMock.mockResolvedValue(answer(200, { ok: true, data: { detached: true } }));
     const { rerender } = render(<StaffAccess staff={MASTER} bizName="Салон" access={LINKED} />);
-    expect(screen.getByText('Мастер входит в Kezek со своего телефона и видит свои записи и график.')).toBeTruthy();
+    expect(screen.getByText('Мастер входит в Kelchi со своего телефона и видит свои записи и график.')).toBeTruthy();
     expect(screen.getByText('Аккаунт: Айбек · ai•••@gmail.com')).toBeTruthy();
 
     fireEvent.click(button('Отключить аккаунт'));

@@ -8,7 +8,7 @@ import { hashReviewToken, REVIEW_TOKEN_PATTERN } from '@/lib/reviewRequests/revi
 jest.mock('@/lib/notifications/ParticipantDataService');
 jest.mock('@/lib/pushTokens', () => ({ listPushTokens: jest.fn() }));
 jest.mock('@/lib/env', () => ({
-    getEmailFrom: jest.fn(() => 'Kezek <synthetic@example.invalid>'), getSiteOrigin: () => 'https://example.invalid',
+    getEmailFrom: jest.fn(() => 'Kelchi <synthetic@example.invalid>'), getSiteOrigin: () => 'https://example.invalid',
     getWhatsAppReviewRequestTemplateName: jest.fn(() => ''), getWhatsAppBookingTemplateLanguage: jest.fn(),
     getWhatsAppBookingTemplateName: jest.fn(() => ''),
 }));
@@ -44,7 +44,7 @@ beforeEach(() => {
     jest.mocked(listPushTokens).mockResolvedValue([]);
     jest.mocked(getWhatsAppReviewRequestTemplateName).mockReturnValue('');
     jest.mocked(getWhatsAppBookingTemplateLanguage).mockImplementation(locale => (locale === 'default' ? 'ru' : ''));
-    jest.mocked(getEmailFrom).mockReturnValue('Kezek <synthetic@example.invalid>');
+    jest.mocked(getEmailFrom).mockReturnValue('Kelchi <synthetic@example.invalid>');
 });
 
 test('the texts follow the owner decision and the client language', () => {
@@ -89,7 +89,7 @@ test('Telegram that is not verified or switched off is skipped; without a WhatsA
     const plan = await planReviewRequest({} as never, booking, 'review_request', issue);
     expect(plan.map(value => value.channel)).toEqual(['email', 'email']);
     expect(issue).toHaveBeenCalledTimes(1);
-    expect(plan[0].payload).toMatchObject({ to: ['a@example.invalid'], subject: 'Kezek: Оцените визит — Barber <Osh>' });
+    expect(plan[0].payload).toMatchObject({ to: ['a@example.invalid'], subject: 'Kelchi: Оцените визит — Barber <Osh>' });
     expect(String(plan[0].payload.html)).toContain('Barber &lt;Osh&gt;');
     expect(String(plan[0].payload.text)).toMatch(/Оценить визит: https:\/\/example\.invalid\/r\/[A-Za-z0-9_-]{43}/);
     expect(JSON.stringify(plan)).not.toContain('typed@example.invalid');

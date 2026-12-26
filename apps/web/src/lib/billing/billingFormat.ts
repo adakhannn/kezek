@@ -9,7 +9,7 @@ import { formatDateInText } from '@/lib/kyDateFormat';
 export type BillingLocale = 'ru' | 'ky' | 'en';
 export type Translate = (key: string, fallback?: string) => string;
 
-/** Kezek bills in Kyrgyzstan: invoice and period dates are shown on the Bishkek calendar. */
+/** Kelchi bills in Kyrgyzstan: invoice and period dates are shown on the Bishkek calendar. */
 export const BILLING_TIME_ZONE = 'Asia/Bishkek';
 
 /** «2 490» or «123,45» (en: «2,490», «123.45»): two decimals only when there are tyiyn. */

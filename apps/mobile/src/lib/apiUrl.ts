@@ -1,7 +1,8 @@
 import Constants from 'expo-constants';
 
+// kelchi.kg since 27 December 2026; https://kezek.vercel.app answers the same API for the builds made before.
 // kezek.kg was lost to a third party in November 2026: never send tokens there.
-const PROD_API_URL = 'https://kezek.vercel.app';
+const PROD_API_URL = 'https://kelchi.kg';
 
 function normalizeApiUrl(value: string): string {
     return value.trim().replace(/\/+$/, '');

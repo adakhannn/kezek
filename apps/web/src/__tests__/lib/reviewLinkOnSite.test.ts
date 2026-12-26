@@ -2,7 +2,7 @@ import { createReviewLinkOnSite } from '@/lib/reviewRequests/reviewLinkOnSite';
 
 const mockAccess = jest.fn();
 jest.mock('@/lib/businessManagerAccess', () => ({ managerAccessToBusiness: (...args: unknown[]) => mockAccess(...args) }));
-jest.mock('@/lib/env', () => ({ getSiteOrigin: () => 'https://kezek.vercel.app' }));
+jest.mock('@/lib/env', () => ({ getSiteOrigin: () => 'https://kelchi.kg' }));
 
 const BOOKING = 'b1';
 function admin(booking: Record<string, unknown> | null, review: unknown = null, rpcError: unknown = null) {
@@ -28,7 +28,7 @@ describe('review link for a QR at the visit (audit P28)', () => {
         const result = await createReviewLinkOnSite(client, BOOKING, 'master');
         expect(result.ok).toBe(true);
         if (!result.ok) return;
-        expect(result.url).toMatch(/^https:\/\/kezek\.vercel\.app\/r\/[A-Za-z0-9_-]{43}$/);
+        expect(result.url).toMatch(/^https:\/\/kelchi\.kg\/r\/[A-Za-z0-9_-]{43}$/);
         const [, args] = rpc.mock.calls[0];
         expect(args.p_token_hash).toMatch(/^[0-9a-f]{64}$/);
         expect(result.url).not.toContain(args.p_token_hash);

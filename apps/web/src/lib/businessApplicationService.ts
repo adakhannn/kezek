@@ -405,7 +405,7 @@ export async function submitBusinessApplication(params: {
             ok: false as const,
             status: 409,
             code: 'business_exists',
-            message: 'Бизнес с таким названием уже есть в Kezek. Запросите доступ владельца вместо создания повторной карточки.',
+            message: 'Бизнес с таким названием уже есть в Kelchi. Запросите доступ владельца вместо создания повторной карточки.',
         };
     }
 

@@ -19,7 +19,7 @@ function details(overrides: Partial<BookingDetails> = {}): BookingDetails {
         clientName: phishing,
         clientPhone: '+996700000001',
         clientEmail: '<u>guest@unit.test</u>',
-        origin: 'https://kezek.vercel.app',
+        origin: 'https://kelchi.kg',
         timezone: 'Asia/Bishkek',
         ...overrides,
     };
@@ -44,7 +44,7 @@ describe('notification HTML escaping (API-07)', () => {
         expect(html).toContain('(+996555&quot;&gt;&lt;b&gt;)');
         expect(html).toContain('href="tel:+996555000000"');
         // The template's own markup is intact.
-        expect(html).toContain('<a href="https://kezek.vercel.app/booking/11111111-2222-3333-4444-555555555555"');
+        expect(html).toContain('<a href="https://kelchi.kg/booking/11111111-2222-3333-4444-555555555555"');
         expect(html).toContain('<b>Мастер:</b>');
     });
 
@@ -66,7 +66,7 @@ describe('notification HTML escaping (API-07)', () => {
         expect(text).toContain('Запись отменена: <b>A &amp; B &lt;b&gt;Salon&lt;/b&gt;</b>');
         expect(text).toContain('<b>Услуга:</b> Стрижка &lt;i&gt;VIP&lt;/i&gt;');
         expect(text).toContain('<b>Мастер:</b> &lt;img src=x onerror=alert(1)&gt;');
-        expect(text).toContain('<a href="https://kezek.vercel.app/booking/11111111-2222-3333-4444-555555555555">Открыть запись</a>');
+        expect(text).toContain('<a href="https://kelchi.kg/booking/11111111-2222-3333-4444-555555555555">Открыть запись</a>');
     });
 
     test('the personal greeting escapes the recipient name', () => {

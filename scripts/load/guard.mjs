@@ -3,12 +3,12 @@
 //
 // Allowed: http(s) on a loopback host name — localhost, 127.0.0.1 or ::1. Everything else is refused,
 // with an explicit message for the hosts that would mean production: *.vercel.app (web on Vercel),
-// *.supabase.co / *.supabase.in (hosted Supabase), the production project ref and kezek.kg.
+// *.supabase.co / *.supabase.in (hosted Supabase), the production project ref, kelchi.kg (the site) and kezek.kg (lost).
 
 export const PRODUCTION_PROJECT_REF = 'beulnmftzbmtbdlgurht';
 
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
-const FORBIDDEN_SUFFIXES = ['.vercel.app', '.supabase.co', '.supabase.in', '.supabase.com', 'kezek.kg'];
+const FORBIDDEN_SUFFIXES = ['.vercel.app', '.supabase.co', '.supabase.in', '.supabase.com', 'kelchi.kg', 'kezek.kg'];
 
 export class LoadTargetError extends Error {
     constructor(message) {

@@ -1,7 +1,7 @@
 type Names = { ky: string; en: string };
 
 /**
- * A category is a row of `categories` with a Russian name only. These are the other two languages of the ones Kezek started with; a
+ * A category is a row of `categories` with a Russian name only. These are the other two languages of the ones Kelchi started with; a
  * category added later keeps its Russian name until it gets a line here. Keys are `categories.slug`.
  */
 const NAMES: ReadonlyMap<string, Names> = new Map([

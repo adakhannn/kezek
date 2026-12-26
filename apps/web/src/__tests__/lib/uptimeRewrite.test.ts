@@ -19,5 +19,5 @@ test('only the uptime bot is sent from the health route to a page', async () => 
     expect(rule).toMatchObject({ destination: '/uptime', has: [{ type: 'header', key: 'user-agent' }] });
     expect(agent.test('SentryUptimeBot/1.0 (+https://docs.sentry.io/product/monitors-and-alerts/monitors/uptime-monitoring/)')).toBe(true);
     expect(agent.test('Mozilla/5.0 (Windows NT 10.0) Chrome/140.0')).toBe(false);
-    expect(afterFiles).toEqual([{ source: '/favicon.ico', destination: '/icon-192.png' }]);
+    expect(afterFiles).toEqual([{ source: '/favicon.ico', destination: '/favicon-48.png' }]);
 });

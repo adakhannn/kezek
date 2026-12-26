@@ -14,7 +14,7 @@ const ITEMS: { key: 'onlineBookings' | 'newClients' | 'reviews'; label: MobileI1
 ];
 
 /**
- * «Kezek в этом месяце» (audit P18), the website's KezekMonthCard: what the service brought since the 1st of
+ * «Kelchi в этом месяце» (audit P18), the website's KezekMonthCard: what the service brought since the 1st of
  * the month in the business time zone. The numbers come with GET /api/dashboard/overview; the server sends null
  * when it could not read them, and an older server sends nothing: no card then, never zeros.
  */

@@ -6,7 +6,7 @@ import { digest } from './fixtures';
 
 import { buildWeeklyDigestLetter, formatBookedTime, formatChange, formatDigestMoney, formatWeekRange } from '@/lib/weeklyDigest/weeklyDigestEmail';
 
-const params = { business: 'Barber <X>', origin: 'https://kezek.vercel.app', unsubscribeUrl: `https://kezek.vercel.app/weekly-digest/unsubscribe/${'a'.repeat(43)}` };
+const params = { business: 'Barber <X>', origin: 'https://kelchi.kg', unsubscribeUrl: `https://kelchi.kg/weekly-digest/unsubscribe/${'a'.repeat(43)}` };
 
 describe('weekly digest letter', () => {
     test('Russian: subject, numbers with arrows, names, next week, advice marked as AI, links', () => {
@@ -27,7 +27,7 @@ describe('weekly digest letter', () => {
         expect(letter.text).toContain('- Мира: записей 0, 0 мин (есть свободное время)');
         expect(letter.text).toContain('Совет: Мира свободна на неделе');
         expect(letter.text).toContain('Совет написал ИИ по цифрам выше.');
-        expect(letter.text).toContain('Открыть отчёты: https://kezek.vercel.app/dashboard/analytics');
+        expect(letter.text).toContain('Открыть отчёты: https://kelchi.kg/dashboard/analytics');
         expect(letter.text).toContain(`Отписаться от итогов недели: ${params.unsubscribeUrl}`);
         expect(letter.html).toContain('Barber &lt;X&gt;');
         expect(letter.html).not.toContain('Barber <X>');

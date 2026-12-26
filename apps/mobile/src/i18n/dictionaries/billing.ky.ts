@@ -204,7 +204,7 @@ export const billingKy: Record<keyof typeof billingRu, string> = {
     'billing.invoice.paidAt': 'Төлөнгөн',
     'billing.invoice.payments': 'Төлөм тууралуу билдирүүлөр',
     'billing.invoice.loadError': 'Эсепти жүктөө мүмкүн болгон жок',
-    'billing.invoice.purposeText': '{number} эсеби боюнча Kezek жазылуусу үчүн төлөм',
+    'billing.invoice.purposeText': '{number} эсеби боюнча Kelchi жазылуусу үчүн төлөм',
 
     'billing.pay.title': 'Төлөм реквизиттери',
     'billing.pay.amountNote': '{amount} бир төлөм менен төлөңүз: жарым-жартылай төлөмдөр кабыл алынбайт.',

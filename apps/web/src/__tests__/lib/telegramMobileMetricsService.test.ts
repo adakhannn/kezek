@@ -23,7 +23,7 @@ describe('telegramMobileMetricsService', () => {
             {
                 nonce: 'nonce-123',
                 metadata: {
-                    appName: 'Kezek Mobile',
+                    appName: 'Kelchi Mobile',
                 },
             },
             { admin, allowInTests: true },
@@ -40,7 +40,7 @@ describe('telegramMobileMetricsService', () => {
         expect(payload.event_type).toBe('telegram_mobile_login_started');
         expect(payload.source).toBe('mobile_auth_telegram');
         expect(typeof payload.session_id).toBe('string');
-        expect(payload.metadata).toHaveProperty('appName', 'Kezek Mobile');
+        expect(payload.metadata).toHaveProperty('appName', 'Kelchi Mobile');
         expect(payload.metadata).toHaveProperty('nonce_hash');
         expect(payload.metadata).not.toHaveProperty('nonce');
     });

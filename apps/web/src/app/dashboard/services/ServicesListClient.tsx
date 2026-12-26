@@ -51,7 +51,7 @@ export default function ServicesListClient({
         return sums.length > 0 ? t('booking.price.value').replace('{price}', sums.map(formatNumber).join('–')) : '—';
     };
 
-    const displayBizName = bizName || t('finance.biz.defaultName', 'Ваш бизнес в Kezek');
+    const displayBizName = bizName || t('finance.biz.defaultName', 'Ваш бизнес в Kelchi');
     const displayServiceName = (service: GroupedService) => getServiceName(service, locale);
 
     return (

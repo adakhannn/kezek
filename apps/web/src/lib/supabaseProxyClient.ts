@@ -7,7 +7,7 @@ import {
 
 /**
  * Browser side of the optional Supabase proxy (R25-31, B1). `NEXT_PUBLIC_SUPABASE_PROXY_URL` (e.g. `/sb`
- * or `https://kezek.vercel.app/sb`) is inlined at build time; unset means the proxy is off and nothing
+ * or `https://kelchi.kg/sb`) is inlined at build time; unset means the proxy is off and nothing
  * here changes a request or a URL.
  */
 export function browserSupabaseProxyConfig(

@@ -163,7 +163,7 @@ test('новый салон: заявка, филиал, услуга, маст�
     await test.step('ссылку открыл не тот человек: владелец видит это и отключает его аккаунт', async () => {
         await open(owner, '/dashboard/staff');
         const row = owner.getByTestId('staff-list').getByRole('link', { name: /Чолпон Е2Е/ });
-        await expect(row).toContainText('Нет входа в Kezek', FIRST);
+        await expect(row).toContainText('Нет входа в Kelchi', FIRST);
         await row.click();
         const token = await invite();
         await shot(owner, '5-invitation');

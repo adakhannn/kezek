@@ -1,4 +1,4 @@
-# Swagger и OpenAPI в Kezek
+# Swagger и OpenAPI в Kelchi
 
 Статус: reference, обновлено 2026-12-24 (сгенерированный клиент удалён). Владелец: engineering. Локально проверены offline generation и HTTP/UI unit tests с synthetic boundaries. Браузер, deployment и live providers этими проверками не охвачены.
 

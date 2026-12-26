@@ -51,12 +51,12 @@ describe('GET /api/cron/billing-daily', () => {
 describe('renderBillingNotice', () => {
     it('names the plan, the date in the business calendar and the amount in the owner language', () => {
         const payload = { number: 'KZ-2026-000007', total_tyiyn: 249000, plan_code: 'salon', period_end: '2026-12-31T19:00:00Z' };
-        const ru = renderBillingNotice('renewal_due', 'ru', { business: 'Салон Ай', tz: 'Asia/Bishkek', plans, payload, origin: 'https://kezek.vercel.app' });
-        expect(ru.subject).toBe('Kezek: счёт KZ-2026-000007 на продление тарифа');
+        const ru = renderBillingNotice('renewal_due', 'ru', { business: 'Салон Ай', tz: 'Asia/Bishkek', plans, payload, origin: 'https://kelchi.kg' });
+        expect(ru.subject).toBe('Kelchi: счёт KZ-2026-000007 на продление тарифа');
         expect(ru.text).toContain('«Салон Ай»: оплаченный период тарифа «Салон» заканчивается 01.01.2027.');
         expect(ru.text).toMatch(/2\s490 сом/);
-        expect(ru.text).toContain('https://kezek.vercel.app/dashboard/billing');
-        const en = renderBillingNotice('renewal_due', 'en', { business: 'Ai', tz: 'Asia/Bishkek', plans, payload, origin: 'https://kezek.vercel.app' });
+        expect(ru.text).toContain('https://kelchi.kg/dashboard/billing');
+        const en = renderBillingNotice('renewal_due', 'en', { business: 'Ai', tz: 'Asia/Bishkek', plans, payload, origin: 'https://kelchi.kg' });
         expect(en.text).toContain('the Salon plan ends on 01.01.2027');
     });
 

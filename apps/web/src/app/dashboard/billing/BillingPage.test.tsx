@@ -30,7 +30,7 @@ const ISSUED_INVOICE = {
     id: '11111111-1111-4111-8111-111111111111', number: 'KZ-2026-000001', plan_code: 'studio', billing_cycle: 'month', period_kind: 'new',
     period_start: null, period_end: null, price_tyiyn: 99000, discount_tyiyn: 0, total_tyiyn: 99000, tax_line: { mode: 'none' },
     promo_code: null, status: 'issued', issued_at: '2026-12-02T05:00:00Z', due_at: '2026-12-09T05:00:00Z', paid_at: null, void_reason: null,
-    seller: { name: 'ОсОО Kezek', inn: '01234567890123', bank_name: 'Банк', account: '1234567890', qr_payload: 'https://pay.example/qr/1' },
+    seller: { name: 'ОсОО Kelchi', inn: '01234567890123', bank_name: 'Банк', account: '1234567890', qr_payload: 'https://pay.example/qr/1' },
     buyer: { legal_name: 'ИП Асанова', inn: '12345678901234', address: 'Ош' }, offer_version: 'v1',
 };
 

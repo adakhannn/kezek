@@ -22,7 +22,7 @@ describe('URL guard', () => {
     });
     it('refuses production and any non-loopback host', () => {
         for (const url of [
-            'https://kezek.vercel.app', 'https://preview-123.vercel.app', 'https://kezek.kg', 'https://www.kezek.kg',
+            'https://kelchi.kg', 'https://www.kelchi.kg', 'https://kezek.vercel.app', 'https://preview-123.vercel.app', 'https://kezek.kg', 'https://www.kezek.kg',
             'https://beulnmftzbmtbdlgurht.supabase.co', 'https://abcdefgh.supabase.co', 'http://localhost/?x=beulnmftzbmtbdlgurht',
             'http://192.168.1.10:3000', 'http://10.0.0.1', 'http://localhost.evil.example', 'http://127.0.0.1.nip.io',
             'http://user:pw@localhost:3000', 'ftp://localhost', 'localhost:3000', '', 'not a url',
@@ -31,18 +31,18 @@ describe('URL guard', () => {
         }
     });
     it('does not let a path escape the local origin', () => {
-        assert.throws(() => localUrl('http://localhost:3100', '//kezek.vercel.app/'), LoadTargetError);
+        assert.throws(() => localUrl('http://localhost:3100', '//kelchi.kg/'), LoadTargetError);
         assert.equal(localUrl('http://localhost:3100', '/b/e2e-salon').href, 'http://localhost:3100/b/e2e-salon');
     });
     it('resolveConfig refuses a hosted web or Supabase URL', () => {
         const env = { NEXT_PUBLIC_SUPABASE_ANON_KEY: 'k', E2E_TEST_BUSINESS_ID: BIZ };
-        assert.throws(() => resolveConfig({ baseUrl: 'https://kezek.vercel.app', envFile: NO_ENV_FILE }, env), LoadTargetError);
+        assert.throws(() => resolveConfig({ baseUrl: 'https://kelchi.kg', envFile: NO_ENV_FILE }, env), LoadTargetError);
         assert.throws(() => resolveConfig({ baseUrl: 'http://localhost:3100', envFile: NO_ENV_FILE },
             { ...env, NEXT_PUBLIC_SUPABASE_URL: 'https://beulnmftzbmtbdlgurht.supabase.co' }), LoadTargetError);
         assert.throws(() => resolveConfig({ baseUrl: 'http://localhost:3100', envFile: NO_ENV_FILE, scenarios: ['slots'] }, env), LoadTargetError);
     });
     it('the CLI exits 2 before any request for a production target', () => {
-        const r = spawnSync(process.execPath, [RUN, '--base-url', 'https://kezek.vercel.app', '--scenarios', 'home', '--seed-env', NO_ENV_FILE], { encoding: 'utf8' });
+        const r = spawnSync(process.execPath, [RUN, '--base-url', 'https://kelchi.kg', '--scenarios', 'home', '--seed-env', NO_ENV_FILE], { encoding: 'utf8' });
         assert.equal(r.status, 2);
         assert.match(r.stderr, /Refusing to run/);
     });

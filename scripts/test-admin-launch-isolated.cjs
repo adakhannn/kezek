@@ -177,7 +177,7 @@ let created = false;
                 ('telegram_mobile_login_approved', 'mobile_auth_telegram', 'b', '{"telegram_id": 123, "linkage": "existing"}'),
                 ('home_view', 'web', 'c', '{"step": "x"}');
             insert into public.funnel_events(event_type, source, biz_id, session_id, referrer, booking_id, created_at) values
-                ('business_view', 'public', '${bizActive}', 's1', 'https://kezek.vercel.app/b/x?utm=1#top', null, ${atBishkek(0, '00:05')}),
+                ('business_view', 'public', '${bizActive}', 's1', 'https://kelchi.kg/b/x?utm=1#top', null, ${atBishkek(0, '00:05')}),
                 ('business_view', 'public', '${bizActive}', 's1', null, null, ${atBishkek(0, '00:06')}),
                 ('business_view', 'public', '${bizActive}', 's2', 'https://t.me/', null, ${atBishkek(-1, '12:00')}),
                 ('business_view', 'quickdesk', '${bizActive}', 's3', null, null, ${atBishkek(-1, '12:00')}),
@@ -248,7 +248,7 @@ let created = false;
         assert.equal(await sql("select client_id from public.analytics_events where event_type = 'mobile_whatsapp_login_success'"), client);
         assert.equal(await sql("select metadata->>'linkage' from public.analytics_events where event_type = 'telegram_mobile_login_approved'"), 'existing');
         assert.equal(await sql("select count(*) from public.funnel_events where referrer ~ '[?#]'"), '0');
-        assert.equal(await sql("select referrer from public.funnel_events where session_id = 's1' and referrer is not null"), 'https://kezek.vercel.app/b/x');
+        assert.equal(await sql("select referrer from public.funnel_events where session_id = 's1' and referrer is not null"), 'https://kelchi.kg/b/x');
         assert.equal(await sql("select count(*) from public.api_request_metrics where created_at < now() - interval '90 days' and status_code >= 400"), '0');
         assert.equal(await sql("select count(*) from public.api_request_metrics where created_at < now() - interval '30 days' and (ip_address is not null or user_agent is not null)"), '0');
         assert.equal(await sql("select count(*) from public.api_request_metrics where created_at > now() - interval '1 day' and ip_address is not null"), '2', 'recent addresses stay');

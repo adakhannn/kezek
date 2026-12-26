@@ -218,7 +218,7 @@ export function RoleApplicationsClient() {
                         <div className="flex flex-wrap items-start justify-between gap-3">
                             <div>
                                 <h2 className="text-lg font-semibold text-[var(--text-primary)]">
-                                    {application.applicant_name || t('dashboard.roleApplications.userFallback', 'Пользователь Kezek')}
+                                    {application.applicant_name || t('dashboard.roleApplications.userFallback', 'Пользователь Kelchi')}
                                 </h2>
                                 <p className="break-words text-sm text-[var(--text-muted)]">
                                     {[application.applicant_email, application.applicant_phone].filter(Boolean).join(' · ') || application.applicant_user_id}

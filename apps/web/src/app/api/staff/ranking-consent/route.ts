@@ -10,7 +10,7 @@ export async function GET(req: Request) {
     return withErrorHandler('StaffRankingConsent', async () => runStaffRankingStateHttp(req));
 }
 
-/** The master agrees to (or withdraws from) the Kezek masters ranking: { optIn: boolean }. */
+/** The master agrees to (or withdraws from) the Kelchi masters ranking: { optIn: boolean }. */
 export async function POST(req: Request) {
     return withRateLimit(req, RateLimitConfigs.normal, () =>
         withErrorHandler('StaffRankingConsent', async () => runStaffRankingConsentHttp(req)),

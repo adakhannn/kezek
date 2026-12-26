@@ -52,7 +52,7 @@ export const POST = withLocalizedMessages(async function POST(request: Request) 
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) {
         return Response.json(
-            { ok: false, message: 'Войдите в аккаунт Kezek перед отправкой заявки.', code: 'auth_required' },
+            { ok: false, message: 'Войдите в аккаунт Kelchi перед отправкой заявки.', code: 'auth_required' },
             { status: 401 },
         );
     }
@@ -73,10 +73,10 @@ export const POST = withLocalizedMessages(async function POST(request: Request) 
                 ? input.contact_name.trim()
                 : typeof user.user_metadata?.full_name === 'string' && user.user_metadata.full_name.trim()
                     ? user.user_metadata.full_name.trim()
-                    : user.email ?? user.phone ?? 'Пользователь Kezek';
+                    : user.email ?? user.phone ?? 'Пользователь Kelchi';
             await notifyBusinessApplicationSubmitted(admin, {
                 id: result.id,
-                businessName: typeof input.business_name === 'string' ? input.business_name.trim() : 'Kezek',
+                businessName: typeof input.business_name === 'string' ? input.business_name.trim() : 'Kelchi',
                 origin: new URL(request.url).origin,
                 applicant: {
                     id: user.id,

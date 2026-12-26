@@ -118,7 +118,7 @@ export const authRu = {
     'auth.whatsapp.signInFailed': 'Не удалось выполнить вход.',
     'auth.whatsapp.signInSuccess': 'Вход выполнен успешно.',
     'auth.whatsapp.unexpectedFormat': 'Не удалось выполнить вход. Попробуйте снова.',
-    'auth.signIn.title': 'Вход в Kezek',
+    'auth.signIn.title': 'Вход в Kelchi',
     'auth.signIn.lead': 'Без пароля — через аккаунт, который у вас уже есть.',
     'auth.signIn.legal': 'Продолжая, вы соглашаетесь с условиями и политикой конфиденциальности.',
     'auth.signIn.terms': 'Условия',

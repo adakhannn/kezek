@@ -87,7 +87,7 @@ async function readFeatures({ admin, bizId, userId }: Scope): Promise<FeatureSwi
     else logError('BusinessSections', 'The queue mode could not be read', { bizId });
     if (dayOff !== 'error') features.push({ key: 'days_off', on: dayOff?.enabled === true });
     if (chat?.ok) features.push({ key: 'client_chat', on: chat.data.enabled, ...(chat.data.exhausted_reason === 'not_in_plan' ? { block: 'not_in_plan' as const } : {}) });
-    // Not connected by Kezek yet and off: nothing to switch, so no line (the settings card explains it).
+    // Not connected by Kelchi yet and off: nothing to switch, so no line (the settings card explains it).
     for (const [key, result] of [['whatsapp_chat', whatsapp], ['telegram_chat', telegram]] as const) {
         if (!result.ok || (!result.data.connected && !result.data.enabled)) continue;
         const block = messengerBlock(result.data);

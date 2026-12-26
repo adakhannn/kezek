@@ -45,7 +45,7 @@ export const adminCatalogEn = {
     'admin.members.cancel': 'Cancel',
     'admin.newMember.granted': 'The "{role}" role was granted to the user',
     'admin.newMember.manualTitle': 'Manual addition',
-    'admin.newMember.manualMessage': 'The main safe path is for the user to sign in to Kezek and submit a role request. Use this search as an admin override only when you know exactly which account to add.',
+    'admin.newMember.manualMessage': 'The main safe path is for the user to sign in to Kelchi and submit a role request. Use this search as an admin override only when you know exactly which account to add.',
     'admin.newMember.searchLabel': 'Find a user',
     'admin.newMember.searchPlaceholder': 'Enter an email, phone or name',
     'admin.newMember.searchHelper': 'Start typing to search for a user in the system',

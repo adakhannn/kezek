@@ -3,7 +3,7 @@ export const homeKy = {
     'home.search.placeholder': 'Аталышы, кызмат, дарек',
     'home.empty': 'Каталог азырынча бош',
     'home.empty.title': 'Эч нерсе табылган жок',
-    'home.seo.title': 'Kezek — Кыргызстандагы кызматтарга онлайн жазылуу',
+    'home.seo.title': 'Kelchi — Кыргызстандагы кызматтарга онлайн жазылуу',
     'home.seo.description': 'Ыңгайлуу кызматты таап, варианттарды салыштырып, чалуусуз жана кат алышуусуз онлайн жазылыңыз.',
     'home.pagination.prev': '← Мурунку',
     'home.pagination.next': 'Кийинки →',

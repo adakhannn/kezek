@@ -130,15 +130,15 @@ describe('BusinessApplyScreen', () => {
 
     test('signed out: says why an account is needed and opens the sign-in', () => {
         renderSignedIn(<BusinessApplyScreen />, false);
-        expect(screen.getByText(/^Войдите в Kezek, чтобы заявка и бизнес были в вашем аккаунте/)).toBeTruthy();
+        expect(screen.getByText(/^Войдите в Kelchi, чтобы заявка и бизнес были в вашем аккаунте/)).toBeTruthy();
         fireEvent.press(screen.getByText('Войти и продолжить'));
         expect(mockNavigate).toHaveBeenCalledWith('Auth', { screen: 'SignIn' });
     });
 
-    test('«Что Kezek даёт бизнесу» opens the page of the website in the language of the app', () => {
+    test('«Что Kelchi даёт бизнесу» opens the page of the website in the language of the app', () => {
         const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
         renderSignedIn(<BusinessApplyScreen />, false);
-        fireEvent.press(screen.getByText('Что Kezek даёт бизнесу'));
+        fireEvent.press(screen.getByText('Что Kelchi даёт бизнесу'));
         expect(openURL).toHaveBeenCalledWith(expect.stringMatching(/\/business\?lang=ru$/));
         openURL.mockRestore();
     });

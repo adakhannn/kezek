@@ -45,7 +45,7 @@ export const adminCatalogRu = {
     'admin.members.cancel': 'Отмена',
     'admin.newMember.granted': 'Роль "{role}" успешно выдана пользователю',
     'admin.newMember.manualTitle': 'Ручное добавление',
-    'admin.newMember.manualMessage': 'Основной безопасный сценарий — пользователь сам входит в Kezek и оставляет заявку на роль. Этот поиск используйте как админский override, когда точно знаете, какой аккаунт нужно добавить.',
+    'admin.newMember.manualMessage': 'Основной безопасный сценарий — пользователь сам входит в Kelchi и оставляет заявку на роль. Этот поиск используйте как админский override, когда точно знаете, какой аккаунт нужно добавить.',
     'admin.newMember.searchLabel': 'Поиск пользователя',
     'admin.newMember.searchPlaceholder': 'Введите email, телефон или имя',
     'admin.newMember.searchHelper': 'Начните вводить для поиска пользователя в системе',

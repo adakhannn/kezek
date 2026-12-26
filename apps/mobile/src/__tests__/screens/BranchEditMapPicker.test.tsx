@@ -71,7 +71,7 @@ describe('BranchEditScreen: "Выбрать на карте"', () => {
         const webView = screen.getByTestId('branch-map-picker-webview');
         expect(webView.props.source.html).toContain('"apiKey":"test-key"');
         expect(webView.props.source.html).toContain('"marker":true');
-        expect(webView.props.source.baseUrl).toBe('https://kezek.vercel.app/');
+        expect(webView.props.source.baseUrl).toBe('https://kelchi.kg/');
         // The branch's own address and point are shown until the marker moves.
         expect(screen.getByTestId('map-picker-address').props.children).toBe('Старый адрес');
         expect(screen.getByText('Загружаем карту…')).toBeTruthy();

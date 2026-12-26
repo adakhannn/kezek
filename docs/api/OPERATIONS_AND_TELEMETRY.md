@@ -65,7 +65,7 @@ Session не нужна, но с API-09 действует limiter `telemetry` (
 
 <!-- api-contract: GET /api/health -->
 
-`GET /api/health`: [route](../../apps/web/src/app/api/health/route.ts). Публичный, без входа, базы и сессии; ответ 200 `{"ok":true}`, `Cache-Control: no-store`. Адрес для монитора доступности: Sentry Uptime «Kezek uptime (/api/health)» в проекте kezek-web проверяет его раз в 5 минут с 21.12.2026. Раньше монитор открывал главную каждую минуту, а это полная отрисовка страницы, около 0,15 с Vercel Active CPU за раз и 3,5 минуты в день из лимита Hobby.
+`GET /api/health`: [route](../../apps/web/src/app/api/health/route.ts). Публичный, без входа, базы и сессии; ответ 200 `{"ok":true}`, `Cache-Control: no-store`. Адрес для монитора доступности: Sentry Uptime «Kelchi uptime (/api/health)» в проекте kezek-web проверяет его раз в 5 минут с 21.12.2026. Раньше монитор открывал главную каждую минуту, а это полная отрисовка страницы, около 0,15 с Vercel Active CPU за раз и 3,5 минуты в день из лимита Hobby.
 
 С 22.12.2026 запросы с User-Agent `SentryUptimeBot/…` на этот адрес получают лёгкую страницу `/uptime` ([page](../../apps/web/src/app/uptime/page.tsx), правило `beforeFiles` в `next.config.ts`), остальные — прежний JSON. Причина: страницы работают в отдельной функции Vercel, между визитами она останавливалась, и первый посетитель ждал около 2,5 с. Проверка раз в 5 минут держит её запущенной и заодно замечает, если перестали открываться сами страницы. По той же причине эти запросы проходят через middleware (отдельное правило в `config.matcher`): его запуск добавлял к первой странице ещё около секунды.
 
@@ -128,7 +128,7 @@ Session не нужна, но с API-09 действует limiter `telemetry` (
 | Ошибки | 404 без тела, пока переменная не задана или хотя бы один отпечаток не в формате `AB:CD:…` из 32 байт |
 | Ограничения | Отпечаток относится к ключу подписи сборки (EAS: `eas credentials`), поэтому задаётся в окружении, а не в коде. Без файла Android открывает ссылки в браузере. iOS Universal Links требуют отдельно Team ID и entitlement `associatedDomains` |
 
-Android проверяет этот файл, чтобы ссылки `https://kezek.vercel.app/booking/<id>` и `/b/<slug>` открывались в приложении (MOB-05; `autoVerify` в [app.json](../../apps/mobile/app.json)). Источники: [route](../../apps/web/src/app/.well-known/assetlinks.json/route.ts), [утверждения](../../apps/web/src/lib/androidAssetLinks.ts).
+Android проверяет этот файл, чтобы ссылки `https://kelchi.kg/booking/<id>` и `/b/<slug>` открывались в приложении (MOB-05; `autoVerify` в [app.json](../../apps/mobile/app.json)). Источники: [route](../../apps/web/src/app/.well-known/assetlinks.json/route.ts), [утверждения](../../apps/web/src/lib/androidAssetLinks.ts).
 
 ## Проверка сети: DNS адреса Supabase
 

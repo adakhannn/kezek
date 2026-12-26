@@ -53,7 +53,7 @@ describe('telegramWebhookHttpService', () => {
             botUsername: 'kezek_auth_bot',
             ttlMs: 60_000,
             source: {
-                appName: 'Kezek Android',
+                appName: 'Kelchi Android',
                 region: 'Bishkek',
                 device: 'Pixel 7',
                 platform: 'Android',
@@ -86,7 +86,7 @@ describe('telegramWebhookHttpService', () => {
             chatId: 9001,
         });
         expect(String(mockSendTelegramBotMessage.mock.calls[0][0].text)).toContain(
-            'Приложение: Kezek Android',
+            'Приложение: Kelchi Android',
         );
         expect(mockSendTelegramBotMessage.mock.calls[0][0].replyMarkup).toEqual({
             inline_keyboard: [
@@ -241,7 +241,7 @@ describe('telegramWebhookHttpService', () => {
         expect(mockEditTelegramBotMessageText).toHaveBeenCalledWith({
             chatId: 9001,
             messageId: 78,
-            text: 'Вход подтверждён. Вернитесь в приложение Kezek, вход завершится сам.',
+            text: 'Вход подтверждён. Вернитесь в приложение Kelchi, вход завершится сам.',
         });
     });
     test('rejects a missing webhook secret without sending or approving anything', async () => {

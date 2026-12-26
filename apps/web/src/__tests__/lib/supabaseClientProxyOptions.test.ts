@@ -22,7 +22,7 @@ test('without a proxy URL the browser client is created exactly as before (URL a
 });
 
 test('with a proxy URL the client keeps the project URL (same cookie name) and gets a proxy fetch', () => {
-    process.env[PROXY_ENV] = 'https://kezek.vercel.app/sb';
+    process.env[PROXY_ENV] = 'https://kelchi.kg/sb';
     loadClient();
     const [url, key, options] = createBrowserClient.mock.calls[0] as unknown as [string, string, { global: { fetch: unknown } }];
     expect(url).toBe('https://test.supabase.co');

@@ -37,7 +37,7 @@ import type { ClosuresByBranch } from '@/lib/scheduling/branchClosuresPublic';
  * docs/assistant/TELEGRAM_ASSISTANT.md). What differs (texts, limits, buttons, who the sender is) is in ChatChannel; the
  * answers leave here as neutral replies and the channel turns them into provider payloads.
  *
- * Identity: the sender, proven by the messenger. When one Kezek account owns the sender by verified data (findOwner), the
+ * Identity: the sender, proven by the messenger. When one Kelchi account owns the sender by verified data (findOwner), the
  * booking is that account's (the salon page's signed-in command, a manage link in the confirmation). Otherwise it is a
  * phone-identified guest booking (the guest command, a per-draft guest secret as the idempotency identity). No account is
  * ever created here: a sign-in creates one only after the person signs in on purpose.

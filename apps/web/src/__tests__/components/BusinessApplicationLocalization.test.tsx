@@ -43,17 +43,17 @@ describe('Business application localization', () => {
         renderPage(false);
 
         expect(screen.getAllByRole('heading')).toHaveLength(1);
-        expect(screen.getByRole('heading', { name: 'Подключить бизнес к Kezek' })).toBeTruthy();
+        expect(screen.getByRole('heading', { name: 'Подключить бизнес к Kelchi' })).toBeTruthy();
         expect(screen.getByRole('link', { name: 'Войти и продолжить' }).getAttribute('href')).toBe('/auth/sign-in?redirect=/business/apply');
-        expect(screen.getByRole('link', { name: 'Что Kezek даёт бизнесу' }).getAttribute('href')).toBe('/business');
+        expect(screen.getByRole('link', { name: 'Что Kelchi даёт бизнесу' }).getAttribute('href')).toBe('/business');
 
         switchTo('Кыргызча');
-        expect(screen.getByRole('heading', { name: 'Бизнести Kezekке кошуу' })).toBeTruthy();
+        expect(screen.getByRole('heading', { name: 'Бизнести Kelchi\'ге кошуу' })).toBeTruthy();
         expect(screen.getByRole('link', { name: 'Кирүү жана улантуу' })).toBeTruthy();
         expect(document.documentElement.lang).toBe('ky');
 
         switchTo('English');
-        expect(screen.getByRole('heading', { name: 'Connect a business to Kezek' })).toBeTruthy();
+        expect(screen.getByRole('heading', { name: 'Connect a business to Kelchi' })).toBeTruthy();
         expect(screen.getByRole('link', { name: 'Sign in and continue' })).toBeTruthy();
         expect(document.documentElement.lang).toBe('en');
     });

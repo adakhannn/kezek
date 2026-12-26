@@ -88,7 +88,7 @@ test('the client hears on every channel of theirs, with the new time in the cale
     const plan = await planBookingNotifications(admin, booking, 'confirm');
     const own = plan.filter(({ payload }) => ['client@kezek.test', '5', '996555000111', 'ExponentPushToken[client]'].includes(String([payload.to ?? payload.chat_id].flat()[0])));
     expect(own.map(({ channel }) => channel)).toEqual(['email', 'telegram', 'whatsapp', 'push']);
-    expect(own[0].payload.subject).toBe('Kezek: Салон жазылууңузду жылдырды');
+    expect(own[0].payload.subject).toBe('Kelchi: Салон жазылууңузду жылдырды');
     const ics = Buffer.from((own[0].payload.attachments as { content: string }[])[0].content, 'base64').toString();
     expect(ics).toContain('DTSTART:20340102T060000Z');
     expect(ics).toContain('SEQUENCE:3');
@@ -132,7 +132,7 @@ test('without the app: Telegram, else e-mail, the card of a master without an ac
     expect((await sent()).map(({ to }) => to)).toEqual(['telegram:7', 'email:aigul@card.kezek.test', 'email:owner@sign-in.kezek.test', 'email:admin@kezek.test']);
     notice = moved({ old_master: null, manager_ids: ['manager'], staff_changed: false });
     profiles.new = profile({ notify_email: false });
-    expect((await sent()).map(({ to, title }) => [to, title])).toEqual([['email:desk@kezek.test', 'Kezek: Запись перенесена']]);
+    expect((await sent()).map(({ to, title }) => [to, title])).toEqual([['email:desk@kezek.test', 'Kelchi: Запись перенесена']]);
 });
 
 test('a new master with nothing but a phone gets the approved WhatsApp template', async () => {

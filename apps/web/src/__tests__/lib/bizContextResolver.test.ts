@@ -145,7 +145,7 @@ describe('resolveBizContextForManagers – выбор бизнеса', () => {
             .mockResolvedValueOnce({ data: null, error: null })
             // kezek business
             .mockResolvedValueOnce({
-                data: { id: 'biz-kezek', slug: 'kezek', name: 'Kezek' },
+                data: { id: 'biz-kezek', slug: 'kezek', name: 'Kelchi' },
                 error: null,
             });
 

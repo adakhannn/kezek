@@ -124,7 +124,7 @@ describe('MapScreen', () => {
         const webView = await screen.findByTestId('mobile-map-webview', {}, { timeout: 5000 });
         expect(webView.props.source.html).toContain('"apiKey":"test-key"');
         expect(webView.props.source.html).toContain('api-maps.yandex.ru/2.1');
-        expect(webView.props.source.baseUrl).toBe('https://kezek.vercel.app/');
+        expect(webView.props.source.baseUrl).toBe('https://kelchi.kg/');
         expect(webView.props.source.uri).toBeUndefined();
         expect(screen.getByText('Загружаем карту…')).toBeTruthy();
         expect(mockInject).not.toHaveBeenCalled();

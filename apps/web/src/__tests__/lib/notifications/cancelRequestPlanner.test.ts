@@ -67,7 +67,7 @@ test('one channel for each person: the app, else Telegram, else e-mail; never th
     expect(telegram).toContain('Клиент пока ничего не знает');
     expect(telegram).toContain('https://kezek.test/booking/booking-1');
     const mail = deliveries.find((item) => item.channel === 'email')!.payload as { subject: string; text: string; attachments?: unknown };
-    expect(mail.subject).toBe("Kezek: A master cannot take a client");
+    expect(mail.subject).toBe("Kelchi: A master cannot take a client");
     expect(mail.attachments).toBeUndefined();
 });
 
@@ -96,7 +96,7 @@ test('a refusal goes to the master only, not to the business', async () => {
     expect(delivery.recipient).toEqual({ userId: 'master', access: 'staff' });
     const mail = delivery.payload as { to: string[]; subject: string; text: string };
     expect(mail.to).toEqual(['master@kezek.test']);
-    expect(mail.subject).toBe('Kezek: Запись остаётся за вами');
+    expect(mail.subject).toBe('Kelchi: Запись остаётся за вами');
     expect(mail.text).toContain('решил оставить запись');
     expect(getUserById).not.toHaveBeenCalled();
 });

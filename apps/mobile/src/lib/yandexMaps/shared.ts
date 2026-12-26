@@ -4,7 +4,7 @@
  * page shell with the darkened tiles. Pure functions only, so they are unit-tested.
  */
 
-/** Osh centre (Kezek serves Osh first): the start of a map with nothing better to show. */
+/** Osh centre (Kelchi serves Osh first): the start of a map with nothing better to show. */
 export const DEFAULT_MAP_CENTER = { lat: 40.5283, lon: 72.7985 } as const;
 
 /** The terms of Yandex Maps: their licence asks a mobile app for this link next to its own documents. */
@@ -106,7 +106,7 @@ ${darkCss}
 
 /**
  * The exact origin of an http(s) address, or null. An address with a user name or password is
- * refused: `https://kezek.vercel.app@evil.com` names evil.com as its host.
+ * refused: `https://kelchi.kg@evil.com` names evil.com as its host.
  */
 export function exactHttpOrigin(url: string | undefined): string | null {
     if (!url) return null;
@@ -142,7 +142,7 @@ function webPageOf(url: string): string | null {
  * («В Карты», the terms, the logo) leaves the app, and a link the phone cannot open does nothing:
  * loaded here, it would put an error in place of the map. Returns whether the WebView may load the request.
  * The page's own address is matched by its exact origin (audit M16): a prefix match let
- * `kezek.vercel.app.evil.com` through.
+ * `kelchi.kg.evil.com` through.
  */
 export function mapPageMayLoad(
     request: { url: string; isTopFrame?: boolean },

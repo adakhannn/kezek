@@ -92,7 +92,7 @@ describe('GET /api/dashboard/overview (the /dashboard numbers for the mobile app
         });
         expect(body.data.launchChecklist.steps).toHaveLength(7);
         // Package 3: the link the owner shares, from the site origin (never kezek.kg).
-        expect(body.data.bookingLink).toBe('https://kezek.vercel.app/b/low-fade/booking');
+        expect(body.data.bookingLink).toBe('https://kelchi.kg/b/low-fade/booking');
         expect(bookingCalls).toContainEqual(['eq', 'biz_id', 'biz-1']);
         // As in the day calendar: a cancelled booking is not a booking of today.
         expect(bookingCalls).toContainEqual(['neq', 'status', 'cancelled']);

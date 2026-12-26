@@ -3,7 +3,7 @@ import type { receptionRu } from './reception.ru';
 /** The reception (docs/RECEPTION_DESK.md): the words of the site (clientQueue.ts and reception.ts there). */
 export const receptionEn: Record<keyof typeof receptionRu, string> = {
     // The phone of whoever stands at the tablet (queue.desk.* of clientQueue.ts on the site).
-    'queue.desk.signInText': 'Sign in to Kezek on this phone. You only need to do it once.',
+    'queue.desk.signInText': 'Sign in to Kelchi on this phone. You only need to do it once.',
     'queue.desk.noWait': 'The tablet does not wait for you, the next person can use it right away. Once you are signed in, come back to it and press “Continue on the tablet” here.',
     'queue.desk.hello': 'Hello, {name}!',
     'queue.desk.helloAnyone': 'Hello!',
@@ -134,7 +134,7 @@ export const receptionEn: Record<keyof typeof receptionRu, string> = {
     'receptionDay.state.closed': 'Shift closed at {time}',
     'receptionDay.state.off': 'Not working today',
     'receptionDay.day': 'The day',
-    'receptionDay.dayHint': 'Thick line: time with a client. Thin line: working time with nobody in Kezek. If the master was seeing somebody then, that client is not in the system.',
+    'receptionDay.dayHint': 'Thick line: time with a client. Thin line: working time with nobody in Kelchi. If the master was seeing somebody then, that client is not in the system.',
     'receptionDay.nobodyToday': 'Nobody works in this branch today.',
     'receptionDay.nobodyDay': 'Nobody worked here on this day.',
     'receptionDay.total.served': 'Received',

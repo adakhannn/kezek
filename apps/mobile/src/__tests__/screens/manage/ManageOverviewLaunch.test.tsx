@@ -54,7 +54,7 @@ const renderScreen = () => render(
 
 jest.setTimeout(20000);
 const route = { bizId: 'biz-1', bizName: 'Low Fade', tz: 'Asia/Bishkek' };
-const LINK = 'https://kezek.vercel.app/b/low-fade/booking';
+const LINK = 'https://kelchi.kg/b/low-fade/booking';
 /** Clients can book. */
 const REQUIRED = ALL_LAUNCH_STEPS.slice(0, 5);
 

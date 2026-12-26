@@ -1,4 +1,4 @@
-# Contributing To Kezek
+# Contributing To Kelchi
 
 Status: current engineering guidance, reviewed 2026-11-01. Maintained by repository maintainers; no individual owner is assigned.
 

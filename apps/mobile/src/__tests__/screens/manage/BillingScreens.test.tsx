@@ -64,7 +64,7 @@ function overview(patch: Record<string, unknown> = {}, entPatch: Record<string, 
             ...entPatch,
         },
         plans: PLANS,
-        offer: { version: 'v1', url: 'https://kezek.vercel.app/offer', tariff_rules_url: 'https://kezek.vercel.app/tariff-rules', accepted: false, accepted_at: null, accepted_by_me: false },
+        offer: { version: 'v1', url: 'https://kelchi.kg/offer', tariff_rules_url: 'https://kelchi.kg/tariff-rules', accepted: false, accepted_at: null, accepted_by_me: false },
         tax_profile: { mode: 'none', vat_percent: null, sales_tax_percent: null },
         terms: { grace_days: 7, trial_days: 14, renewal_notice_days: 7, refund_days: 14 },
         open_invoices: [],
@@ -342,7 +342,7 @@ describe('the invoice', () => {
         expect(textOf(screen.getByTestId('billing-invoice-status'))).toMatch('Ждёт оплаты');
         expect(screen.getByLabelText('Получатель: ОсОО Кезек')).toBeTruthy();
         expect(screen.getByTestId('billing-pay-qr')).toBeTruthy();
-        expect(textOf(screen.getByTestId('billing-pay-purpose'))).toMatch('Оплата по счёту KZ-2026-000001 за подписку Kezek');
+        expect(textOf(screen.getByTestId('billing-pay-purpose'))).toMatch('Оплата по счёту KZ-2026-000001 за подписку Kelchi');
         fireEvent.press(screen.getByTestId('billing-report-open'));
         expect(mockNavigate).toHaveBeenCalledWith('ManageBillingReport', { ...BASE, invoiceId: 'inv-1' });
     });

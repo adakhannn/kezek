@@ -92,7 +92,7 @@ export const financeKy = {
     'finance.auditLog.field.percentSalon': 'Бизнестин үлүшү, %',
     'finance.auditLog.field.hourlyRate': 'Сааттык ставка',
     'finance.auditLog.loadErrorTitle': 'Өзгөрүүлөр журналын жүктөө мүмкүн болгон жок',
-    'finance.biz.defaultName': 'Kezekтеги бизнесиңиз',
+    'finance.biz.defaultName': 'Kelchi\'деги бизнесиңиз',
     'finance.empty.description': 'Чеберлер алгачкы сменаларын жапканда сандар пайда болот.',
     'finance.empty.title': 'Азырынча маалымат жок',
     'finance.error.title': 'Каржыны жүктөө мүмкүн болгон жок',

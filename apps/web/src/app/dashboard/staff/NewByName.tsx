@@ -17,7 +17,7 @@ import type { CardBranch, NewCardSetup } from '@/lib/newCardSetup';
 import { pagesChanged } from '@/lib/pagesChanged';
 
 /**
- * A master by name: a card without a Kezek account (POST /api/staff/create), with the services and the hours clients can book at
+ * A master by name: a card without a Kelchi account (POST /api/staff/create), with the services and the hours clients can book at
  * once. An account that confirmed this phone gets the usual invitation; any other one is invited later from the card.
  */
 export default function NewByName({ branches, onCreated }: { branches: CardBranch[]; onCreated: (card: NewCard) => void }) {

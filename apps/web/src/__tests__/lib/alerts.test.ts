@@ -13,7 +13,7 @@ describe('sendAlertEmail', () => {
     beforeEach(() => {
         jest.resetModules();
         send.mockReset();
-        process.env = { ...originalEnv, RESEND_API_KEY: 'synthetic-key', EMAIL_FROM: 'Kezek <alerts@example.test>' };
+        process.env = { ...originalEnv, RESEND_API_KEY: 'synthetic-key', EMAIL_FROM: 'Kelchi <alerts@example.test>' };
         delete process.env.ALERT_EMAIL_TO;
         delete process.env.NEXT_PUBLIC_SITE_ORIGIN;
     });
@@ -74,9 +74,9 @@ describe('sendAlertEmail', () => {
 
         await expect(sendAlertEmail([alert])).resolves.toEqual({ success: true });
         expect(send).toHaveBeenCalledWith(expect.objectContaining({
-            from: 'Kezek <alerts@example.test>',
+            from: 'Kelchi <alerts@example.test>',
             to: 'ops@example.test',
-            html: expect.stringContaining('https://kezek.vercel.app/admin/health-check'),
+            html: expect.stringContaining('https://kelchi.kg/admin/health-check'),
         }));
         expect(JSON.stringify(send.mock.calls)).not.toContain('kezek.kg');
     });

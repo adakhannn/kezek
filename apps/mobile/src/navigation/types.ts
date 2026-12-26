@@ -110,7 +110,7 @@ export type RootStackParamList = {
     MyQueue: { entryId?: string } | undefined;
     /** The QR of the tablet in the salon (docs/RECEPTION_DESK.md, the website's /q/<code>); opens signed out too. */
     DeskPhone: { code: string };
-    /** Connect a new business to Kezek (web /business/apply). */
+    /** Connect a new business to Kelchi (web /business/apply). */
     BusinessApply: undefined;
     /** Owner or staff application to an existing business (web /business/role-apply). */
     RoleApply: undefined;

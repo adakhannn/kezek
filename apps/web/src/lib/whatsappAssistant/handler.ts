@@ -11,12 +11,12 @@ import type { ReportsLocale } from '@/lib/reports/reportsTypes';
 /**
  * WhatsApp's side of the booking chat (docs/assistant/WHATSAPP_ASSISTANT.md): the conversation is src/lib/bookingChat, this
  * file turns its answers into Cloud API messages within Meta's limits and says who the sender is. A sender without a
- * Kezek account books as a guest by the WhatsApp number, which Meta has proven.
+ * Kelchi account books as a guest by the WhatsApp number, which Meta has proven.
  */
 
 /** Per-message note after the cache breakpoint (English, like the tool hints; the answer language is set above it). */
 export const WHATSAPP_CHANNEL_NOTE = [
-    'Channel: WhatsApp. The client writes to the Kezek WhatsApp number, not on the page of the business, and does not need to sign in:',
+    'Channel: WhatsApp. The client writes to the Kelchi WhatsApp number, not on the page of the business, and does not need to sign in:',
     'the booking goes to their WhatsApp number. After propose_booking the client gets a separate message with the booking',
     'and two buttons, «Book» and «Cancel» (in the answer language); tell them to check it and press «Book».',
     'Keep answers short (under 600 characters), plain text, no tables; **bold** only for times.',

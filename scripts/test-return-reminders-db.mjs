@@ -600,8 +600,8 @@ update public.businesses set return_reminders_enabled_at = '2027-01-01 00:00+06'
         const raw = 'A'.repeat(43);
         await sql(`insert into public.booking_notification_deliveries(event_id, delivery_key, channel, payload) values
             ('${event}', 'push:1', 'push', '{"body": "x", "data": {"token": "${raw}", "type": "return_reminder"}}'),
-            ('${event}', 'telegram:1', 'telegram', '{"text": "<a href=\\"https://kezek.vercel.app/rr/${raw}\\">Записаться</a> /rr/${raw}?stop=1"}'),
-            ('${event}', 'whatsapp:1', 'whatsapp', '{"parameters": ["4 недели", "https://kezek.vercel.app/rr/${raw}"]}')`);
+            ('${event}', 'telegram:1', 'telegram', '{"text": "<a href=\\"https://kelchi.kg/rr/${raw}\\">Записаться</a> /rr/${raw}?stop=1"}'),
+            ('${event}', 'whatsapp:1', 'whatsapp', '{"parameters": ["4 недели", "https://kelchi.kg/rr/${raw}"]}')`);
         await sql(`update public.booking_notification_outbox set status = 'processing' where id = '${event}'`);
         assert.equal(await value(`select count(*) from public.booking_notification_deliveries where payload::text like '%${raw}%'`), '3', 'kept while sending');
         await sql(`update public.booking_notification_outbox set status = 'sent', completed_at = now() where id = '${event}'`);

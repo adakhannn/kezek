@@ -48,7 +48,7 @@ if ($settings.YANDEX_OAUTH_CLIENT_ID -or $settings.YANDEX_OAUTH_CLIENT_SECRET) {
 $webPath = Join-Path $PSScriptRoot '..\apps\web'
 $nextCommand = Join-Path $webPath 'node_modules\.bin\next.cmd'
 if (-not (Test-Path -LiteralPath $nextCommand)) {
-    throw 'Не найдены локальные зависимости Kezek. Сначала установите зависимости проекта.'
+    throw 'Не найдены локальные зависимости Kelchi. Сначала установите зависимости проекта.'
 }
 
 Set-Location -LiteralPath $webPath

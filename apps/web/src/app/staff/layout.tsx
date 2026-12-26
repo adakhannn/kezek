@@ -22,7 +22,7 @@ export const runtime = 'nodejs';
 
 export async function generateMetadata(): Promise<Metadata> {
     const t = await getT();
-    return { title: t('staff.meta.title', 'Kezek — кабинет сотрудника') };
+    return { title: t('staff.meta.title', 'Kelchi — кабинет сотрудника') };
 }
 
 type LayoutState =

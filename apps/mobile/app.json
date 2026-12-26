@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Kezek",
+    "name": "Kelchi",
     "slug": "kezek-mobile",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -62,7 +62,8 @@
       "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#030712"
+        "monochromeImage": "./assets/adaptive-icon-mono.png",
+        "backgroundColor": "#6d35d0"
       },
       "package": "kg.kezek.app",
       "intentFilters": [
@@ -70,6 +71,31 @@
           "action": "VIEW",
           "autoVerify": true,
           "data": [
+            {
+              "scheme": "https",
+              "host": "kelchi.kg",
+              "pathPrefix": "/b/"
+            },
+            {
+              "scheme": "https",
+              "host": "kelchi.kg",
+              "pathPrefix": "/booking/"
+            },
+            {
+              "scheme": "https",
+              "host": "kelchi.kg",
+              "pathPrefix": "/r/"
+            },
+            {
+              "scheme": "https",
+              "host": "kelchi.kg",
+              "pathPrefix": "/rr/"
+            },
+            {
+              "scheme": "https",
+              "host": "kelchi.kg",
+              "pathPrefix": "/q/"
+            },
             {
               "scheme": "https",
               "host": "kezek.vercel.app",
@@ -144,7 +170,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Kezek использует геолокацию, чтобы показать ближайшие филиалы, а владельцу бизнеса — отметить филиал на карте.",
+          "locationWhenInUsePermission": "Kelchi использует геолокацию, чтобы показать ближайшие филиалы, а владельцу бизнеса — отметить филиал на карте.",
           "locationAlwaysAndWhenInUsePermission": false,
           "locationAlwaysPermission": false
         }
@@ -167,15 +193,15 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Kezek открывает галерею, чтобы вы выбрали фото профиля мастера.",
+          "photosPermission": "Kelchi открывает галерею, чтобы вы выбрали фото профиля мастера.",
           "cameraPermission": false,
-          "microphonePermission": "Kezek включает микрофон, когда вы нажимаете «Сказать голосом» в чате записи."
+          "microphonePermission": "Kelchi включает микрофон, когда вы нажимаете «Сказать голосом» в чате записи."
         }
       ],
       [
         "expo-audio",
         {
-          "microphonePermission": "Kezek включает микрофон, когда вы нажимаете «Сказать голосом» в чате записи."
+          "microphonePermission": "Kelchi включает микрофон, когда вы нажимаете «Сказать голосом» в чате записи."
         }
       ],
       [

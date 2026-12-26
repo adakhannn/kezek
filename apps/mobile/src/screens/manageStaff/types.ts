@@ -17,7 +17,7 @@ export type StaffRow = {
     /** Sent by newer servers; shown only to tell apart masters with the same name. */
     email?: string | null;
     phone?: string | null;
-    /** False: a card without a Kezek account (added by name); an older server does not send it. */
+    /** False: a card without a Kelchi account (added by name); an older server does not send it. */
     has_account?: boolean;
     /** Does a service on sale, has working hours: without either no client can be booked. Null: could not be read; an older server sends neither. */
     has_services?: boolean | null;
@@ -53,7 +53,7 @@ export type StaffCard = {
     avatar_url?: string | null;
 };
 
-/** How the master of a card gets into Kezek; `link` is a one-time link nobody has used yet. */
+/** How the master of a card gets into Kelchi; `link` is a one-time link nobody has used yet. */
 export type StaffAccessState = {
     has_account: boolean;
     own: boolean;
@@ -94,7 +94,7 @@ export type StaffDetailPayload = {
     workIndexOpen?: boolean;
     /** False: no working hours, clients cannot book. Null: could not be read; missing on an older server. */
     hasSchedule?: boolean | null;
-    /** Missing on an older server: the card says nothing about the way into Kezek. */
+    /** Missing on an older server: the card says nothing about the way into Kelchi. */
     access?: StaffAccessState;
     /** «Принимает живую очередь»; null or missing: the queue is off in the business, or the server is older. */
     walkIn?: { accepts: boolean } | null;

@@ -48,7 +48,7 @@ describe('SignInPageView (client design §4.8)', () => {
 
     test('one title and lead, methods in order, no benefits panel', () => {
         renderView();
-        expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Вход в Kezek');
+        expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Вход в Kelchi');
         expect(screen.getByText('Без пароля — через аккаунт, который у вас уже есть.')).toBeTruthy();
         const methods = Array.from(screen.getByTestId('sign-in').querySelectorAll('button, a'))
             .map((el) => el.textContent?.trim())

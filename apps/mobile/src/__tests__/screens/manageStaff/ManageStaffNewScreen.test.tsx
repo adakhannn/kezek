@@ -76,7 +76,7 @@ function serve(answers: Record<string, unknown> = {}) {
                 data: {
                     staffApplications: null, bizName: 'Low Fade', bizCity: null, formattedDate: '2026-11-26T06:00:00Z', timezone: 'Asia/Bishkek',
                     bookingsToday: 0, staffActive: 1, servicesActive: 1, branchesCount: 1,
-                    launchChecklist: checklist, bookingLink: 'https://kezek.vercel.app/b/low-fade/booking',
+                    launchChecklist: checklist, bookingLink: 'https://kelchi.kg/b/low-fade/booking',
                     needOnboarding: !checklist.ready, canAddSelfAsStaff: canAddSelf,
                     ratingScore: null, ratingConfigScope: null, ratingWeights: null,
                 },
@@ -211,13 +211,13 @@ describe('ManageStaffNewScreen (/dashboard/staff/new)', () => {
     });
 
     test('the master is invited by a link at once: the share sheet opens, and the button opens it again', async () => {
-        serve({ '/api/staff/st-new/invitation/link': { ok: true, data: { link: 'https://kezek.vercel.app/invite#code', expires_at: '2026-12-01T06:00:00Z' } } });
+        serve({ '/api/staff/st-new/invitation/link': { ok: true, data: { link: 'https://kelchi.kg/invite#code', expires_at: '2026-12-01T06:00:00Z' } } });
         renderWithClient(<ManageStaffNewScreen />);
         await addAigul();
-        expect(screen.getByText(/У мастера пока нет входа в Kezek/)).toBeTruthy();
+        expect(screen.getByText(/У мастера пока нет входа в Kelchi/)).toBeTruthy();
         fireEvent.press(screen.getByTestId('staff-access-make'));
 
-        const message = 'Здравствуйте, Айгуль! «Low Fade» приглашает вас в Kezek: там ваши записи и график. Откройте ссылку и войдите: https://kezek.vercel.app/invite#code';
+        const message = 'Здравствуйте, Айгуль! «Low Fade» приглашает вас в Kelchi: там ваши записи и график. Откройте ссылку и войдите: https://kelchi.kg/invite#code';
         await waitFor(() => expect(share).toHaveBeenCalledWith({ message }));
         expect(await screen.findByText('Ссылка готова. Отправьте её мастеру.')).toBeTruthy();
         expect(screen.getByText(/Ссылка для одного человека, действует до 1 дек/)).toBeTruthy();
@@ -361,7 +361,7 @@ describe('ManageStaffNewScreen (/dashboard/staff/new)', () => {
         fireEvent.press(screen.getByTestId('manage-staff-new-create'));
 
         // The card has had its services for long: the result says only that the invitation is sent.
-        expect(await screen.findByText('Карточка уже в команде. Свои записи мастер увидит, когда примет приглашение в Kezek.')).toBeTruthy();
+        expect(await screen.findByText('Карточка уже в команде. Свои записи мастер увидит, когда примет приглашение в Kelchi.')).toBeTruthy();
         expect(posted.at(-1)).toEqual({ endpoint: '/api/staff/create-from-user', body: { user_id: 'acc', staff_id: 'st-name' } });
         expect(screen.queryByTestId('manage-staff-new-more')).toBeNull();
         fireEvent.press(screen.getByTestId('manage-staff-new-open'));

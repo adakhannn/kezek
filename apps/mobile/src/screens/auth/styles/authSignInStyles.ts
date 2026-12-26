@@ -5,7 +5,7 @@ import { layout, radii, space, typeScale } from '../../../constants/theme';
 
 /*
  * Sign-in (client design §4.8, direction C §5.11): the canvas, no gradient and no card on a phone;
- * the wordmark, «Вход в Kezek», one ink2 lead line, full-width 52-high outline methods, the danger
+ * the wordmark, «Вход в Kelchi», one ink2 lead line, full-width 52-high outline methods, the danger
  * banner (radius 12), the legal caption in ink3 with ink links.
  */
 export const authSignInStyles = StyleSheet.create({

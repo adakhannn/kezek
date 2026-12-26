@@ -1,4 +1,4 @@
-# HTTP API Kezek
+# HTTP API Kelchi
 
 Статус: действующий справочник, сверка исходников завершена 1 ноября 2026. Метод: route → HTTP/service → schema/типы и связанные SQL, без запуска приложения. Runtime NOT_RUN.
 

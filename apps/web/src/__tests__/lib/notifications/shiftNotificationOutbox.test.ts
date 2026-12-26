@@ -6,7 +6,7 @@ import {
 } from '@/lib/notifications/shiftNotificationOutbox';
 
 jest.mock('next/server', () => ({ after: jest.fn(() => { throw new Error('outside a request'); }) }));
-jest.mock('@/lib/env', () => ({ getResendApiKey: () => 'synthetic-key', getEmailFrom: jest.fn(() => 'Kezek <synthetic@example.invalid>') }));
+jest.mock('@/lib/env', () => ({ getResendApiKey: () => 'synthetic-key', getEmailFrom: jest.fn(() => 'Kelchi <synthetic@example.invalid>') }));
 jest.mock('@/lib/log', () => ({ logDebug: jest.fn(), logError: jest.fn() }));
 jest.mock('@/lib/supabaseService', () => ({ getServiceClient: jest.fn() }));
 const { getEmailFrom } = jest.requireMock('@/lib/env');
@@ -46,7 +46,7 @@ function admin(options: { shift?: unknown; staffUser?: string | null; emails?: R
     };
 }
 
-beforeEach(() => { jest.clearAllMocks(); global.fetch = jest.fn(async () => { throw new Error('no network in tests'); }) as never; getEmailFrom.mockReturnValue('Kezek <synthetic@example.invalid>'); });
+beforeEach(() => { jest.clearAllMocks(); global.fetch = jest.fn(async () => { throw new Error('no network in tests'); }) as never; getEmailFrom.mockReturnValue('Kelchi <synthetic@example.invalid>'); });
 
 test('each recipient gets the letter in their own language, with the shift totals', async () => {
     const send = jest.fn(async () => ({ ok: true, status: 200 }));

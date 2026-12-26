@@ -96,7 +96,7 @@ function setup(contact: Contact | null = bound, overrides: Partial<ChatDeps> = {
             from: jest.fn(from),
             rpc: jest.fn(async () => ({ data: { slots: [{ staff_id: STAFF, branch_id: BRANCH, start_at: '2026-12-16T04:00:00Z', end_at: '2026-12-16T05:00:00Z' }], next_cursor: null }, error: null })),
         } as unknown as ChatDeps['anon'],
-        origin: 'https://kezek.vercel.app',
+        origin: 'https://kelchi.kg',
         readSalonPage: jest.fn(async () => page as never),
         readHours: jest.fn(async () => ({})),
         findOwner: jest.fn(async () => null),
@@ -357,7 +357,7 @@ describe('booking', () => {
         own.store.claimDraft.mockResolvedValue(claimed({ clientId: ACCOUNT, contact: null }));
         const { replies: [reply], outcome } = await own.run(press(`kb1:c:${DRAFT}`));
         expect(outcome).toBe('booked');
-        expect(String(reply.text)).toContain(`https://kezek.vercel.app/booking/${BOOKING}`);
+        expect(String(reply.text)).toContain(`https://kelchi.kg/booking/${BOOKING}`);
         expect(own.deps.bookSignedIn).toHaveBeenCalledWith(expect.anything(), { actorId: ACCOUNT, identity: { requestId: DRAFT } }, expect.anything());
         for (const owner of [null, OTHER]) {
             const changed = setup(bound, { findOwner: jest.fn(async () => owner) });

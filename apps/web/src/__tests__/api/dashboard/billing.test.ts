@@ -70,7 +70,7 @@ describe('GET /api/dashboard/billing', () => {
     it('gives a manager the plan, invoices and payment instructions without owner rights', async () => {
         as('manager');
         const rows: Record<string, unknown> = {
-            billing_settings: { launched_at: '2026-12-10T00:00:00Z', seller: { name: 'ИП Kezek', inn: '1', account: '2', secret: 'x' }, tax_profile: { mode: 'none' },
+            billing_settings: { launched_at: '2026-12-10T00:00:00Z', seller: { name: 'ИП Kelchi', inn: '1', account: '2', secret: 'x' }, tax_profile: { mode: 'none' },
                 offer_version: 'v1', offer_url: '/legal/business-offer', tariff_rules_url: null, grace_days: 7, trial_days: 14, renewal_notice_days: 7 },
             billing_plans: [{ code: 'studio' }],
             billing_invoices: [{ id: INVOICE_ID, status: 'issued', number: 'KZ-2026-000001' }, { id: 'paid', status: 'paid' }],
@@ -90,7 +90,7 @@ describe('GET /api/dashboard/billing', () => {
             offer: { version: 'v1', accepted: true, accepted_by_me: false },
             open_invoices: [{ id: INVOICE_ID, has_pending_payment: true }],
             payments: [{ id: 'p1', has_receipt: true }],
-            payment_instructions: { name: 'ИП Kezek', inn: '1', account: '2' },
+            payment_instructions: { name: 'ИП Kelchi', inn: '1', account: '2' },
         });
         expect(body.data.payments[0].receipt_path).toBeUndefined();
         expect(body.data.payment_instructions.secret).toBeUndefined();
@@ -391,12 +391,12 @@ describe('GET /api/dashboard/billing/invoices/[id]', () => {
     it('returns the invoice of the current business only', async () => {
         as('manager');
         admin.from.mockImplementation((name: string) => table(name === 'billing_invoices'
-            ? { data: { id: INVOICE_ID, plan_code: 'salon', status: 'issued', seller: { name: 'ИП Kezek' }, issued_by: 'admin' }, error: null }
+            ? { data: { id: INVOICE_ID, plan_code: 'salon', status: 'issued', seller: { name: 'ИП Kelchi' }, issued_by: 'admin' }, error: null }
             : name === 'billing_plans' ? { data: { code: 'salon', name_ru: 'Салон' }, error: null } : { data: [], error: null }));
         const response = await getInvoice(new Request('http://localhost'), params);
         const body = await response.json();
         expect(response.status).toBe(200);
-        expect(body.data).toMatchObject({ invoice: { id: INVOICE_ID }, plan: { name_ru: 'Салон' }, payment_instructions: { name: 'ИП Kezek' } });
+        expect(body.data).toMatchObject({ invoice: { id: INVOICE_ID }, plan: { name_ru: 'Салон' }, payment_instructions: { name: 'ИП Kelchi' } });
         expect(body.data.invoice.issued_by).toBeUndefined();
 
         admin.from.mockImplementation(() => table({ data: null, error: null }));

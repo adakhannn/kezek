@@ -93,7 +93,7 @@ export const ISOLATION_CASES: IsolationCase[] = [
     { method: 'POST', route: 'dashboard/clients/[clientId]/visit-packages', path: 'dashboard/clients/{own:client}/visit-packages', body: { plan_id: '{plan}' } },
     { method: 'POST', route: 'dashboard/visit-packages/[id]/cancel', path: 'dashboard/visit-packages/{package}/cancel', body: { reason: 'Проверка изоляции', request_id: UUID } },
     { method: 'POST', route: 'dashboard/visit-packages/uses/[id]/revert', path: 'dashboard/visit-packages/uses/{packageUse}/revert', body: { reason: 'Проверка изоляции' } },
-    // Kezek's own invoices to the salon
+    // Kelchi's own invoices to the salon
     { method: 'GET', route: 'dashboard/billing/invoices/[id]', path: 'dashboard/billing/invoices/{invoice}' },
     { method: 'POST', route: 'dashboard/billing/invoices/[id]/report-payment', path: 'dashboard/billing/invoices/{invoice}/report-payment', body: { method: 'qr', paid_on: '{yesterday}' } },
     // Supplies, walk-in queue

@@ -18,7 +18,7 @@ export async function runTelegramProfileLinkHttp(req: Request): Promise<Response
     }
     const supabase = await createSupabaseServerClient();
     const { data: { user }, error } = await supabase.auth.getUser();
-    if (error || !user) return createErrorResponse('auth', 'Войдите в Kezek заново', undefined, 401);
+    if (error || !user) return createErrorResponse('auth', 'Войдите в Kelchi заново', undefined, 401);
     const body = await req.json().catch(() => null);
     if (!body || !['create', 'status', 'cancel', 'finish'].includes(body.action)) {
         return createErrorResponse('validation', 'Некорректный запрос', undefined, 400);

@@ -13,7 +13,7 @@ function admin(report: unknown, reviews: { count: number | null; error?: unknown
     return { rpc, filters, client: { rpc, from: () => q } as never };
 }
 
-describe('«Kezek в этом месяце» (audit P18)', () => {
+describe('«Kelchi в этом месяце» (audit P18)', () => {
     const now = new Date('2026-12-20T20:30:00Z'); // 21 December 02:30 in Bishkek
 
     test('the month runs from the 1st in the business time zone; numbers come from the reports and reviews', async () => {

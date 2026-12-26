@@ -38,7 +38,7 @@ export const ratingsEn = {
 
     'ratings.nav.top': 'Top masters',
     'ratings.top.title': 'Top masters',
-    'ratings.top.subtitle': 'Ranked by Kezek client reviews for the month and the year. Only masters who agreed to take part are listed.',
+    'ratings.top.subtitle': 'Ranked by Kelchi client reviews for the month and the year. Only masters who agreed to take part are listed.',
     'ratings.top.city': 'City',
     'ratings.top.specialty': 'Specialty',
     'ratings.top.period': 'Period',
@@ -50,7 +50,7 @@ export const ratingsEn = {
     'ratings.top.howItWorks': 'How it works: the average review score of the period, adjusted for the number of reviews. One review per client and master counts per month; reviews by the master\'s colleagues do not count. Results are set on the 1st and do not change.',
 
     'ratings.staff.title': 'Top masters ranking',
-    'ratings.staff.consent': 'Take part in the Kezek top masters ranking: your name, photo and workplace will be public',
+    'ratings.staff.consent': 'Take part in the Kelchi top masters ranking: your name, photo and workplace will be public',
     'ratings.staff.saved': 'Saved',
     'ratings.staff.saveError': 'Could not save. Please try again.',
     'ratings.staff.businessOptOut': 'The owner turned the ranking off for the business, so you will not be listed.',
@@ -59,13 +59,13 @@ export const ratingsEn = {
     'ratings.staff.placeLine': 'No. {place} · {specialty} · {city} · {period}',
     'ratings.staff.openTop': 'Open the ranking',
 
-    'ratings.owner.title': 'Your masters in the Kezek ranking',
+    'ratings.owner.title': 'Your masters in the Kelchi ranking',
     'ratings.owner.empty': 'Nobody in the top 10 yet. A master takes part only after agreeing in their own workspace.',
     'ratings.owner.optedOut': 'The business is kept out of the ranking in the settings.',
     'ratings.owner.consenting': 'Agreed to take part: {count} of {total}',
     'ratings.owner.line': '{name}: No. {place} · {specialty} · {city} · {period}',
 
-    'ratings.settings.title': 'Kezek masters ranking',
+    'ratings.settings.title': 'Kelchi masters ranking',
     'ratings.settings.optOut': 'Keep the business out of the top masters ranking',
     'ratings.settings.optOutHint': 'Your masters will not be ranked even if they agreed.',
     'ratings.settings.saved': 'Saved',
@@ -123,7 +123,7 @@ export const ratingsEn = {
     'ratings.reviewRequest.invalidTitle': 'This link no longer works',
     'ratings.reviewRequest.invalidHint': 'It may have expired, or the review has already been left.',
     'ratings.reviewRequest.optOut': 'Don\'t send again',
-    'ratings.reviewRequest.optOutHint': 'Kezek will not ask you for reviews again.',
+    'ratings.reviewRequest.optOutHint': 'Kelchi will not ask you for reviews again.',
     'ratings.reviewRequest.optedOut': 'Done: you will not get review requests any more.',
     'ratings.reviewRequest.error': 'Could not send. Please try again.',
     'ratings.reviewRequest.toHome': 'Go to the home page',

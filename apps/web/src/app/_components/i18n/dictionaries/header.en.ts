@@ -15,7 +15,7 @@ export const headerEn = {
     'header.roleBusiness.captionRoles': 'Switch workspace',
     'header.menu': 'Menu',
     'header.auth.serviceUnavailable': 'Service temporarily unavailable',
-    'header.logo.home': 'Kezek — home',
+    'header.logo.home': 'Kelchi — home',
     'header.signOutConfirm.title': 'Sign out of your account?',
     'header.signOutConfirm.message': 'Your bookings and data are kept. Sign in again to see them.',
 } as const;

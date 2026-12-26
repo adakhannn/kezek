@@ -57,7 +57,7 @@ describe('/dashboard/staff/new', () => {
         expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Добавить мастера');
         expect(screen.getByRole('button', { name: 'Я сам работаю мастером' })).toBeTruthy();
         expect(byName()).toBeTruthy();
-        expect(screen.getByText('Мастер уже есть в Kezek? Пригласите его')).toBeTruthy();
+        expect(screen.getByText('Мастер уже есть в Kelchi? Пригласите его')).toBeTruthy();
         expect((container.querySelector('details.group') as HTMLDetailsElement).open).toBe(false);
         // Name search finds only this business's clients, so the hint does not promise it.
         expect(screen.getByText('Точный телефон или e-mail')).toBeTruthy();

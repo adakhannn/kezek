@@ -6,28 +6,27 @@ import { FONT_FAMILY } from '../constants/theme';
 import { logDebug } from '../lib/log';
 
 /*
- * The Kezek logo. `wordmark` (people mark + «Kezek», no «CRM СИСТЕМА» tagline) is what clients see;
- * `mark` is the people icon alone (sign-in, splash); `full` is the original artwork with the tagline,
- * kept for business-facing places. Heights follow the asset proportions (wordmark 187x48, mark 82x56).
+ * The Kelchi logo for the dark theme, the only one of the app: `wordmark` is the sign with the word, `mark` is the
+ * sign alone. Both pictures come from scripts/render-brand-images.mjs (rules: docs/brand/README.md); heights follow
+ * their proportions (157x48 and 52x56).
  */
 const ASSETS = {
-    full: { source: require('../../assets/logo.png'), ratio: 1001 / 271 },
-    wordmark: { source: require('../../assets/logo-wordmark.png'), ratio: 187 / 48 },
-    mark: { source: require('../../assets/logo-mark.png'), ratio: 82 / 56 },
+    wordmark: { source: require('../../assets/logo-wordmark.png'), ratio: 157 / 48 },
+    mark: { source: require('../../assets/logo-mark.png'), ratio: 52 / 56 },
 } as const;
 
 export type LogoVariant = keyof typeof ASSETS;
 
-export default function Logo({ variant = 'full', height, style, accessibilityLabel = 'Kezek' }: {
+export default function Logo({ variant = 'wordmark', height, style, accessibilityLabel = 'Kelchi' }: {
     variant?: LogoVariant;
-    /** Image height in dp; defaults: full 48, wordmark 24, mark 56. */
+    /** Image height in dp; defaults: wordmark 28, mark 56. */
     height?: number;
     style?: StyleProp<ViewStyle>;
     accessibilityLabel?: string;
 }) {
     const [imageError, setImageError] = useState(false);
     const asset = ASSETS[variant];
-    const h = height ?? (variant === 'wordmark' ? 24 : variant === 'mark' ? 56 : 48);
+    const h = height ?? (variant === 'wordmark' ? 28 : 56);
     const w = Math.round(h * asset.ratio);
 
     return (
@@ -40,7 +39,7 @@ export default function Logo({ variant = 'full', height, style, accessibilityLab
             {!imageError ? (
                 <Image
                     source={asset.source}
-                    style={{ height: h, width: variant === 'full' ? Math.min(w, 200) : w }}
+                    style={{ height: h, width: w }}
                     resizeMode="contain"
                     onError={(error) => {
                         logDebug('Logo', 'Image load error', error);
@@ -49,8 +48,8 @@ export default function Logo({ variant = 'full', height, style, accessibilityLab
                     testID={`logo-${variant}`}
                 />
             ) : (
-                // A text fallback if the image cannot load: plain, no gradient.
-                <Text style={[styles.text, { fontSize: Math.max(18, Math.round(h * 0.7)) }]}>Kezek</Text>
+                // A text fallback if the image cannot load: plain.
+                <Text style={[styles.text, { fontSize: Math.max(18, Math.round(h * 0.7)) }]}>Kelchi</Text>
             )}
         </View>
     );

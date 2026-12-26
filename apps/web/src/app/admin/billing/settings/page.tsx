@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic';
 
 export async function generateMetadata(): Promise<Metadata> {
     const t = await getT();
-    return { title: t('adminBilling.meta.settingsTitle', 'Настройки тарифов — админка Kezek') };
+    return { title: t('adminBilling.meta.settingsTitle', 'Настройки тарифов — админка Kelchi') };
 }
 
 /** Super admin: billing settings, plan catalog, promo codes, launch and export. */

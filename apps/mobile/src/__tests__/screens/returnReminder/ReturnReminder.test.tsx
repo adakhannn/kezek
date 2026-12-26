@@ -209,7 +209,7 @@ describe('the push and the link', () => {
         await expect(initialNotificationUrl()).resolves.toBe(`kezek://rr/${TOKEN}`);
     });
 
-    test('kezek://rr/<token> and https://kezek.vercel.app/rr/<token>?stop=1 reach the screen', () => {
+    test('kezek://rr/<token> and https://kelchi.kg/rr/<token>?stop=1 reach the screen', () => {
         const screens = linking.config!.screens as Record<string, { path?: string; parse?: Record<string, (value: string) => string> }>;
         expect(screens.ReturnReminder.path).toBe('rr/:token');
         expect(screens.ReturnReminder.parse?.stop?.('1')).toBe('1');

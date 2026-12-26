@@ -40,7 +40,7 @@ export const ratingsRu = {
 
     'ratings.nav.top': 'Лучшие мастера',
     'ratings.top.title': 'Лучшие мастера',
-    'ratings.top.subtitle': 'Рейтинг по отзывам клиентов Kezek за месяц и за год. В нём только мастера, которые согласились участвовать.',
+    'ratings.top.subtitle': 'Рейтинг по отзывам клиентов Kelchi за месяц и за год. В нём только мастера, которые согласились участвовать.',
     'ratings.top.city': 'Город',
     'ratings.top.specialty': 'Специальность',
     'ratings.top.period': 'Период',
@@ -52,7 +52,7 @@ export const ratingsRu = {
     'ratings.top.howItWorks': 'Как считается: средняя оценка отзывов за период с поправкой на их число. От одного клиента засчитывается один отзыв мастеру за месяц, отзывы коллег мастера не учитываются. Итоги подводятся 1-го числа и больше не меняются.',
 
     'ratings.staff.title': 'Рейтинг лучших мастеров',
-    'ratings.staff.consent': 'Участвовать в рейтинге лучших мастеров Kezek: имя, фото и место работы будут видны всем',
+    'ratings.staff.consent': 'Участвовать в рейтинге лучших мастеров Kelchi: имя, фото и место работы будут видны всем',
     'ratings.staff.saved': 'Сохранено',
     'ratings.staff.saveError': 'Не удалось сохранить. Попробуйте ещё раз.',
     'ratings.staff.businessOptOut': 'Владелец отключил участие бизнеса в рейтинге, поэтому вас в нём не будет.',
@@ -61,13 +61,13 @@ export const ratingsRu = {
     'ratings.staff.placeLine': '{place} место · {specialty} · {city} · {period}',
     'ratings.staff.openTop': 'Открыть рейтинг',
 
-    'ratings.owner.title': 'Ваши мастера в рейтинге Kezek',
+    'ratings.owner.title': 'Ваши мастера в рейтинге Kelchi',
     'ratings.owner.empty': 'Пока никого в топ-10. Мастер участвует, только если сам согласился в своём кабинете.',
     'ratings.owner.optedOut': 'Участие бизнеса в рейтинге отключено в настройках.',
     'ratings.owner.consenting': 'Согласились участвовать: {count} из {total}',
     'ratings.owner.line': '{name}: {place} место · {specialty} · {city} · {period}',
 
-    'ratings.settings.title': 'Рейтинг мастеров Kezek',
+    'ratings.settings.title': 'Рейтинг мастеров Kelchi',
     'ratings.settings.optOut': 'Не участвовать в рейтинге лучших мастеров',
     'ratings.settings.optOutHint': 'Ваши мастера не попадут в рейтинг, даже если сами согласились.',
     'ratings.settings.saved': 'Сохранено',
@@ -125,7 +125,7 @@ export const ratingsRu = {
     'ratings.reviewRequest.invalidTitle': 'Ссылка больше не действует',
     'ratings.reviewRequest.invalidHint': 'Возможно, она устарела или отзыв уже оставлен.',
     'ratings.reviewRequest.optOut': 'Больше не присылать',
-    'ratings.reviewRequest.optOutHint': 'Kezek больше не будет просить вас об отзывах.',
+    'ratings.reviewRequest.optOutHint': 'Kelchi больше не будет просить вас об отзывах.',
     'ratings.reviewRequest.optedOut': 'Готово: просьбы об отзывах больше не придут.',
     'ratings.reviewRequest.error': 'Не удалось отправить. Попробуйте ещё раз.',
     'ratings.reviewRequest.toHome': 'На главную',

@@ -51,7 +51,7 @@ type ShiftLetterRow = {
 
 const MISSING_FUNCTION_CODES = new Set(['PGRST202', '42883', '42P01']);
 
-/** Resend over fetch, the provider of every Kezek e-mail. */
+/** Resend over fetch, the provider of every Kelchi e-mail. */
 export const resendEmail: SendEmail = async ({ to, subject, html, text }) => {
     const from = getEmailFrom();
     if (!from) return { ok: false, status: 0 };

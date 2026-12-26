@@ -62,7 +62,7 @@ describe('WhatsApp OTP limits (shared limiter, in-process outside production)', 
         expect(await reserveWhatsAppOtpSend({ phone: phone(5000) })).toMatchObject({ reason: 'global_daily_cap' });
     });
 
-    test('300 sends per day across Kezek, then sending stops and Sentry gets an error', async () => {
+    test('300 sends per day across Kelchi, then sending stops and Sentry gets an error', async () => {
         for (let i = 0; i < WHATSAPP_OTP_LIMITS.globalDaily.maxRequests; i += 1) {
             expect(await reserveWhatsAppOtpSend({ phone: phone(10_000 + i) })).toBeNull();
         }

@@ -22,11 +22,11 @@ describe('buildIcs', () => {
     });
 
     it('encodes newlines as escapes instead of literal backslash-n text', () => {
-        const ics = unfold(buildIcs({ ...base, description: 'Запись подтверждена', url: 'https://kezek.vercel.app/booking/booking-1' }));
+        const ics = unfold(buildIcs({ ...base, description: 'Запись подтверждена', url: 'https://kelchi.kg/booking/booking-1' }));
 
-        expect(ics).toContain('DESCRIPTION:Запись подтверждена\\n\\nhttps://kezek.vercel.app/booking/booking-1\r\n');
+        expect(ics).toContain('DESCRIPTION:Запись подтверждена\\n\\nhttps://kelchi.kg/booking/booking-1\r\n');
         expect(ics).not.toContain('\\\\n');
-        expect(ics).toContain('\r\nURL:https://kezek.vercel.app/booking/booking-1\r\n');
+        expect(ics).toContain('\r\nURL:https://kelchi.kg/booking/booking-1\r\n');
     });
 
     it('escapes TEXT delimiters', () => {

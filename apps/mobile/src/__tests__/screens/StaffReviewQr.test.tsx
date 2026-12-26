@@ -17,7 +17,7 @@ jest.mock('../../contexts/ToastContext', () => ({ useToast: () => ({ showToast: 
 jest.setTimeout(30000);
 
 const api = apiRequest as jest.MockedFunction<typeof apiRequest>;
-const LINK = 'https://kezek.vercel.app/r/abc123';
+const LINK = 'https://kelchi.kg/r/abc123';
 const visit = (id: string, status: string) => ({
     id, status, start_at: '2026-01-01T03:00:00Z', end_at: '2026-01-01T04:00:00Z', client_name: 'Айпери', client_phone: null, service: { name_ru: 'Стрижка' },
 });

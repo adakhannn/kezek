@@ -1,5 +1,5 @@
 jest.mock('@/lib/supabaseHelpers', () => ({ createSupabaseServerClient: jest.fn(), createSupabaseAdminClient: jest.fn() }));
-jest.mock('@/lib/env', () => ({ getSiteOrigin: () => 'https://kezek.vercel.app' }));
+jest.mock('@/lib/env', () => ({ getSiteOrigin: () => 'https://kelchi.kg' }));
 import { POST } from '@/app/admin/api/users/[id]/send-magic-link/route';
 import { createSupabaseAdminClient, createSupabaseServerClient } from '@/lib/supabaseHelpers';
 
@@ -29,7 +29,7 @@ test('resolves the async route param and redirects to the configured origin', as
     expect(admin.auth.admin.generateLink).toHaveBeenCalledWith({
         type: 'magiclink',
         email: 'user@example.invalid',
-        options: { redirectTo: 'https://kezek.vercel.app/auth/callback?next=/admin' },
+        options: { redirectTo: 'https://kelchi.kg/auth/callback?next=/admin' },
     });
 });
 

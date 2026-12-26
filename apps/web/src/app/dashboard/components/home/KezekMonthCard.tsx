@@ -3,7 +3,7 @@
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import type { KezekMonthStats } from '@/lib/kezekMonthStats';
 
-/** «Kezek в этом месяце» (audit P18): three numbers of what the service brought since the 1st of the month. */
+/** «Kelchi в этом месяце» (audit P18): three numbers of what the service brought since the 1st of the month. */
 export function KezekMonthCard({ stats }: { stats: KezekMonthStats | null | undefined }) {
     const { t } = useLanguage();
     if (!stats) return null;
@@ -15,7 +15,7 @@ export function KezekMonthCard({ stats }: { stats: KezekMonthStats | null | unde
     return (
         <section aria-labelledby="kezek-month-title" data-testid="kezek-month" className="rounded-2xl border border-[var(--border-subtle,#e5e7eb)] bg-[var(--surface-raised,#fff)] px-4 py-4 sm:px-6">
             <h2 id="kezek-month-title" className="type-label uppercase tracking-[0.08em] [color:var(--text-secondary)]">
-                {t('dashboard.kezekMonth.title', 'Kezek в этом месяце')}
+                {t('dashboard.kezekMonth.title', 'Kelchi в этом месяце')}
             </h2>
             <dl className="mt-3 grid grid-cols-3 gap-3">
                 {items.map((item) => (

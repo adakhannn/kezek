@@ -10,7 +10,7 @@ import { buttonStyles } from '@/components/ui/buttonStyles';
 
 /**
  * «Сохраните запись» (docs/BUGS.md B-040): a person who booked without an account has nothing but the link to this page.
- * Telegram comes first: the Kezek bot opens with a one-time link and from then on the confirmation, the reminders and a
+ * Telegram comes first: the Kelchi bot opens with a one-time link and from then on the confirmation, the reminders and a
  * cancellation come to that chat (audit P10a; guests get no other message). The link itself and a calendar entry follow.
  * Under «Вы записаны» right after the booking, below the details later.
  */

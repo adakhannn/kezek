@@ -1,12 +1,12 @@
 // The messages «Запись через WhatsApp» sends to a client (docs/assistant/WHATSAPP_ASSISTANT.md): the exact Russian text,
 // ky and en translate it. Picked by the language of the client's message (src/lib/whatsappAssistant/messages.ts). Only
-// free-form replies inside the 24-hour customer-service window: no templates, nothing Kezek starts itself.
+// free-form replies inside the 24-hour customer-service window: no templates, nothing Kelchi starts itself.
 // Button titles are at most 20 characters (WhatsApp). Never tell the client to type an inbox command («отмена», «да»):
 // outside a live conversation it changes a real booking.
 export const serverWhatsAppAssistantRu = {
     'server.whatsAppAssistant.prefill': 'Запись в «{salon}» #k-{code}',
-    'server.whatsAppAssistant.welcome': 'Здравствуйте! Это запись в «{salon}» через Kezek. Напишите, какая услуга нужна и когда удобно, и я подберу свободное время.\n\nЧтобы сменить заведение, напишите «другое заведение». Чтобы я больше не писал: «стоп».',
-    'server.whatsAppAssistant.otherSalon': 'Чтобы записаться в другое заведение, откройте его страницу в Kezek и нажмите «Записаться через WhatsApp».',
+    'server.whatsAppAssistant.welcome': 'Здравствуйте! Это запись в «{salon}» через Kelchi. Напишите, какая услуга нужна и когда удобно, и я подберу свободное время.\n\nЧтобы сменить заведение, напишите «другое заведение». Чтобы я больше не писал: «стоп».',
+    'server.whatsAppAssistant.otherSalon': 'Чтобы записаться в другое заведение, откройте его страницу в Kelchi и нажмите «Записаться через WhatsApp».',
     'server.whatsAppAssistant.choose.button': 'Выбрать заведение',
     'server.whatsAppAssistant.choose.past': 'Вы здесь записывались',
     'server.whatsAppAssistant.choose.others': 'Другие заведения',
@@ -17,11 +17,11 @@ export const serverWhatsAppAssistantRu = {
     'server.whatsAppAssistant.choose.none': 'Других заведений с записью через WhatsApp пока нет.',
     'server.whatsAppAssistant.choose.stay': 'Остаёмся в «{salon}». Напишите, какая услуга нужна и когда удобно.',
     'server.whatsAppAssistant.choose.left': 'Хорошо, ничего не меняю.',
-    'server.whatsAppAssistant.choose.limited': 'Вы слишком часто запрашиваете список. Попробуйте через час или откройте нужную страницу в Kezek.',
+    'server.whatsAppAssistant.choose.limited': 'Вы слишком часто запрашиваете список. Попробуйте через час или откройте нужную страницу в Kelchi.',
     'server.whatsAppAssistant.choose.unavailable': 'Это заведение сейчас не принимает запись через WhatsApp. Напишите «другое заведение», чтобы выбрать другое.',
-    'server.whatsAppAssistant.codeUnknown': 'Это заведение сейчас не принимает запись через WhatsApp. Запишитесь на его странице в Kezek.',
+    'server.whatsAppAssistant.codeUnknown': 'Это заведение сейчас не принимает запись через WhatsApp. Запишитесь на его странице в Kelchi.',
     'server.whatsAppAssistant.stopped': 'Хорошо, больше не буду писать. Чтобы снова записываться через WhatsApp, напишите «старт».',
-    'server.whatsAppAssistant.started': 'Снова на связи. Чтобы записаться, откройте страницу заведения в Kezek и нажмите «Записаться через WhatsApp».',
+    'server.whatsAppAssistant.started': 'Снова на связи. Чтобы записаться, откройте страницу заведения в Kelchi и нажмите «Записаться через WhatsApp».',
     'server.whatsAppAssistant.unavailable': 'Запись через чат здесь сейчас недоступна. Запишитесь на странице: {link}',
     'server.whatsAppAssistant.busy': 'Я ещё отвечаю на ваше прошлое сообщение. Подождите немного.',
     'server.whatsAppAssistant.salonBusy': 'Чат записи сейчас занят. Напишите через минуту.',

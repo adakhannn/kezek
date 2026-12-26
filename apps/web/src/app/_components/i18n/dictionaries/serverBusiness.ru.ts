@@ -3,7 +3,7 @@
 // src/lib/serverMessages.ts imports these, to answer in the language of the request.
 export const serverBusinessRu = {
     // Business registration applications (/api/business-applications)
-    'server.business.applicationSignInRequired': 'Войдите в аккаунт Kezek перед отправкой заявки.',
+    'server.business.applicationSignInRequired': 'Войдите в аккаунт Kelchi перед отправкой заявки.',
     'server.business.applicationSubmitFailed': 'Не удалось отправить заявку',
     'server.business.applicationRequiredFields': 'Укажите имя, название бизнеса и телефон.',
     'server.business.applicationInvalidEmail': 'Укажите корректный email.',
@@ -15,7 +15,7 @@ export const serverBusinessRu = {
     'server.business.applicationTooLarge': 'Заявка слишком большая. Сократите текст и отправьте снова.',
 
     // Application policy (applicationPolicy.ts)
-    'server.business.policyBusinessExists': 'Бизнес с таким названием уже есть в Kezek. Запросите доступ владельца вместо создания повторной карточки.',
+    'server.business.policyBusinessExists': 'Бизнес с таким названием уже есть в Kelchi. Запросите доступ владельца вместо создания повторной карточки.',
     'server.business.policyBlocked': 'Отправка заявок временно заблокирована модератором. Если это ошибка, обратитесь в поддержку.',
     'server.business.policyPendingDuplicate': 'Такая заявка уже ожидает рассмотрения.',
     'server.business.policyActiveLimit': 'У вас уже есть максимальное количество активных заявок. Дождитесь решения или отмените ненужную заявку.',

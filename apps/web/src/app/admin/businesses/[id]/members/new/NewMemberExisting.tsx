@@ -106,7 +106,7 @@ export default function NewMemberExisting({ baseURL, bizId }: { baseURL: string;
             <AlertBanner
                 variant="warning"
                 title={t('admin.newMember.manualTitle', 'Ручное добавление')}
-                message={t('admin.newMember.manualMessage', 'Основной безопасный сценарий — пользователь сам входит в Kezek и оставляет заявку на роль. Этот поиск используйте как админский override, когда точно знаете, какой аккаунт нужно добавить.')}
+                message={t('admin.newMember.manualMessage', 'Основной безопасный сценарий — пользователь сам входит в Kelchi и оставляет заявку на роль. Этот поиск используйте как админский override, когда точно знаете, какой аккаунт нужно добавить.')}
             />
             <div className="bg-white dark:bg-gray-800 rounded-2xl p-6 shadow-lg border border-gray-200 dark:border-gray-700">
                 <div className="space-y-4">

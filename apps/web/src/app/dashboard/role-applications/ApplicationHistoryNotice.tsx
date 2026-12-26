@@ -21,7 +21,7 @@ export function ApplicationHistoryNotice({ count, flags }: { count: number; flag
                 {countText ? ` · ${countText}` : ''}
             </summary>
             <div className="mt-3 space-y-2">
-                {repeated && <p>{t('dashboard.applicationHistory.scope', 'Учтены предыдущие заявки на роль сотрудника во все бизнесы Kezek на момент этой подачи. Повторная подача сама по себе не означает нарушение.')}</p>}
+                {repeated && <p>{t('dashboard.applicationHistory.scope', 'Учтены предыдущие заявки на роль сотрудника во все бизнесы Kelchi на момент этой подачи. Повторная подача сама по себе не означает нарушение.')}</p>}
                 {rejected && <p>{t('dashboard.applicationHistory.rejected', 'Среди предыдущих заявок есть отклонённые. Это не определяет решение по текущей заявке.')}</p>}
                 {other && <p>{t('dashboard.applicationHistory.other', 'Есть дополнительные системные отметки. Они сами по себе не являются причиной для отклонения.')}</p>}
             </div>

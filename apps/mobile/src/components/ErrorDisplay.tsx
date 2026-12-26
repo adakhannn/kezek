@@ -36,7 +36,7 @@ export default function ErrorDisplay({ error, onRetry }: ErrorDisplayProps) {
                     <Text style={styles.envCode}>
                         EXPO_PUBLIC_SUPABASE_URL=...{'\n'}
                         EXPO_PUBLIC_SUPABASE_ANON_KEY=...{'\n'}
-                        EXPO_PUBLIC_API_URL=https://kezek.vercel.app
+                        EXPO_PUBLIC_API_URL=https://kelchi.kg
                     </Text>
                     <Text style={styles.envText}>
                         {t('cabinet.errorDisplay.envStep3')}

@@ -52,7 +52,7 @@ export async function transitionProfileLink(params: {
 
 export const profileLinkErrorMessage = (code: string) => ({
     expired: 'Ссылка истекла. Создайте новую.',
-    already_linked: 'Этот Telegram уже подключён к другому профилю Kezek. Выберите другой Telegram-аккаунт.',
+    already_linked: 'Этот Telegram уже подключён к другому профилю Kelchi. Выберите другой Telegram-аккаунт.',
     already_connected: 'К профилю уже подключён другой Telegram. Сначала отвяжите его.',
     different_account: 'Эта ссылка уже открыта другим Telegram-аккаунтом. Создайте новую ссылку.',
     not_found: 'Запрос не найден. Создайте новую ссылку.',

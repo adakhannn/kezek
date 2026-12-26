@@ -1,12 +1,12 @@
 // Public plan catalog /pricing and the link from the business application page (docs/billing/TARIFFS.md §9).
-// Launch period (docs/AUDIT_2026-12-21.md U12, U13, P1, P23): Kezek is free for everyone until the legal entity exists;
+// Launch period (docs/AUDIT_2026-12-21.md U12, U13, P1, P23): Kelchi is free for everyone until the legal entity exists;
 // the page names only what works now (no e-mail, WhatsApp, AI quotas or reception desk).
 export const pricingRu = {
-    'pricing.meta.title': 'Тарифы Kezek для бизнеса и мастеров',
-    'pricing.meta.description': 'Сейчас Kezek бесплатен для всех бизнесов — период запуска. Онлайн-запись, календарь и напоминания клиентам. Цены тарифов в сомах начнут действовать после периода запуска.',
+    'pricing.meta.title': 'Тарифы Kelchi для бизнеса и мастеров',
+    'pricing.meta.description': 'Сейчас Kelchi бесплатен для всех бизнесов — период запуска. Онлайн-запись, календарь и напоминания клиентам. Цены тарифов в сомах начнут действовать после периода запуска.',
     'pricing.title': 'Тарифы для бизнеса и мастеров',
     'pricing.subtitle': 'Онлайн-запись и календарь есть на любом тарифе, в том числе бесплатном. Платные тарифы добавляют мастеров, филиалы, финансы, акции и аналитику.',
-    'pricing.launch.title': 'Сейчас Kezek бесплатен для всех бизнесов — период запуска',
+    'pricing.launch.title': 'Сейчас Kelchi бесплатен для всех бизнесов — период запуска',
     'pricing.launch.body': 'Цены ниже начнут действовать после периода запуска. Мы предупредим заранее, а каждый подключённый бизнес получит {days} дней тарифа «Команда» бесплатно.',
     'pricing.unavailable': 'Не удалось загрузить тарифы. Обновите страницу чуть позже.',
     'pricing.card.afterLaunch': '{period}, после периода запуска',
@@ -26,7 +26,7 @@ export const pricingRu = {
     'pricing.compare.analytics': 'Сводка за день и месяц',
     'pricing.soon': 'Скоро: сообщения клиентам в WhatsApp и письма на почту.',
     'pricing.faq.title': 'Вопросы и ответы',
-    'pricing.faq.nowQ': 'Сколько стоит Kezek сейчас?',
+    'pricing.faq.nowQ': 'Сколько стоит Kelchi сейчас?',
     'pricing.faq.nowA': 'Ничего. Пока идёт период запуска, все разделы работают бесплатно для всех бизнесов.',
     'pricing.faq.launchQ': 'Что будет после периода запуска?',
     'pricing.faq.launchA': 'Мы предупредим заранее. Каждый подключённый бизнес получит {days} дней тарифа «Команда» бесплатно, затем можно выбрать тариф или остаться на бесплатном «Старт».',
@@ -41,8 +41,8 @@ export const pricingRu = {
     'pricing.faq.sectionsQ': 'Можно убрать разделы, которые не нужны?',
     'pricing.faq.sectionsA': 'Да, их можно скрыть в кабинете. Цена тарифа от этого не меняется.',
     'pricing.cta.apply': 'Подключить бизнес',
-    'pricing.cta.dashboard': 'Уже с Kezek: тариф и оплата',
+    'pricing.cta.dashboard': 'Уже с Kelchi: тариф и оплата',
     'pricing.links.offer': 'Публичная оферта для бизнесов',
     'pricing.links.rules': 'Правила тарифов и оплаты',
-    'pricing.applyLink': 'Тарифы и цены: сейчас Kezek бесплатен для всех бизнесов',
+    'pricing.applyLink': 'Тарифы и цены: сейчас Kelchi бесплатен для всех бизнесов',
 } as const;

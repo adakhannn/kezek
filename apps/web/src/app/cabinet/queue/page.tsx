@@ -8,7 +8,7 @@ import { createSupabaseServerClient } from '@/lib/supabaseHelpers';
 
 export async function generateMetadata(): Promise<Metadata> {
     const t = await getT();
-    return { title: `${t('queue.client.ticket.title')} — Kezek` };
+    return { title: `${t('queue.client.ticket.title')} — Kelchi` };
 }
 
 export const dynamic = 'force-dynamic';

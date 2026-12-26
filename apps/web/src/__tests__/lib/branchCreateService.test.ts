@@ -120,7 +120,7 @@ describe('branchCreateService', () => {
     expect(result).toEqual({
       ok: false,
       error: 'conflict',
-      message: 'Достигнут лимит филиалов: 2 из 2. Чтобы открыть больше, напишите команде Kezek.',
+      message: 'Достигнут лимит филиалов: 2 из 2. Чтобы открыть больше, напишите команде Kelchi.',
       status: 409,
     });
   });

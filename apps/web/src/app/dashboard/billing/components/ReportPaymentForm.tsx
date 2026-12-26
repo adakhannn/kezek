@@ -72,7 +72,7 @@ export function ReportPaymentForm({
             <div>
                 <h3 className="type-label text-[var(--text-primary)]">{t('billing.report.title', 'Я оплатил')}</h3>
                 <p className="type-caption mt-1 text-[var(--text-muted)]">
-                    {t('billing.report.hint', 'Сообщите об оплате: укажите номер операции из банка или приложите чек. Kezek проверит поступление и включит тариф.')}
+                    {t('billing.report.hint', 'Сообщите об оплате: укажите номер операции из банка или приложите чек. Kelchi проверит поступление и включит тариф.')}
                 </p>
             </div>
             {submitError ? <AlertBanner variant="danger" message={submitError} /> : null}

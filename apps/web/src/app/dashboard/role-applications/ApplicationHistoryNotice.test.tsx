@@ -9,7 +9,7 @@ jest.mock('@/app/_components/i18n/LanguageProvider', () => ({
 test('combines repeated-submission flags into a neutral expandable explanation', () => {
     const { container } = render(<ApplicationHistoryNotice count={3} flags={['repeat_applicant', 'high_submission_volume']} />);
     expect(screen.getByText('Повторная заявка · Предыдущих заявок: 3')).toBeTruthy();
-    expect(screen.getByText(/во все бизнесы Kezek/)).toBeTruthy();
+    expect(screen.getByText(/во все бизнесы Kelchi/)).toBeTruthy();
     expect(container.querySelector('details')?.hasAttribute('open')).toBe(false);
     expect(container.textContent).not.toContain('repeat_applicant');
     expect(container.textContent).not.toContain('high_submission_volume');

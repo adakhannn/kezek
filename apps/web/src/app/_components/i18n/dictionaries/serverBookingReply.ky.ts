@@ -23,7 +23,7 @@ export const serverBookingReplyKy: Record<keyof typeof serverBookingReplyRu, str
     'server.bookingReply.started': 'Жазылуунун убактысы келип калды. Эми аны тейлөө жайы гана өзгөртө алат.',
     'server.bookingReply.notPossible': 'Бул жазылууну бул жерден өзгөртүүгө болбойт. Тейлөө жайына кайрылыңыз.',
     'server.bookingReply.phone': 'Телефон: {phone}',
-    'server.bookingReply.notFound': 'Бул жазылуу сиздин аккаунтуңуздан табылган жок. Kezek\'те «Менин жазылууларым» бөлүмүн ачыңыз.',
+    'server.bookingReply.notFound': 'Бул жазылуу сиздин аккаунтуңуздан табылган жок. Kelchi\'де «Менин жазылууларым» бөлүмүн ачыңыз.',
     'server.bookingReply.day': 'Кайсы күнгө жылдырабыз?',
     'server.bookingReply.noDays': 'Бул күндөрү чебердин бош убактысы жок. Башка күндөрдү караңыз.',
     'server.bookingReply.noMoreDays': 'Чебердин башка бош убактысы жок. Жазылуу мурдагыдай калат.',

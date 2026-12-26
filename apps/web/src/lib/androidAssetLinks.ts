@@ -1,4 +1,4 @@
-// Android App Links (MOB-05). Android opens https://kezek.vercel.app links in the Kezek app, instead
+// Android App Links (MOB-05). Android opens https://kelchi.kg links in the Kelchi app, instead
 // of the browser, only when /.well-known/assetlinks.json names the app's package and the SHA-256
 // fingerprint of the certificate it is signed with. The fingerprint belongs to the signing key
 // (EAS: `eas credentials`), so it is configuration: ANDROID_APP_LINK_SHA256_FINGERPRINTS, a

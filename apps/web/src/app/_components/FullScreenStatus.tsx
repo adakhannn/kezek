@@ -1,6 +1,6 @@
 'use client';
 
-import Image from 'next/image';
+import { BrandSign } from './BrandMark';
 
 import Link from '@/components/ui/IntentLink';
 import { buttonStyles } from '@/components/ui/buttonStyles';
@@ -34,7 +34,7 @@ export function FullScreenStatus({
             aria-live="polite"
             aria-busy={loading}
         >
-            <Image src="/logo-mark.png" alt="" width={82} height={56} priority className="h-14 w-auto" />
+            <BrandSign />
             {loading && (
                 <span
                     aria-hidden="true"
