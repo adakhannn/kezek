@@ -13,6 +13,7 @@ import { refreshBookingsToDecide } from '../../components/bookingsToDecide';
 import SegmentedTabs from '../../components/SegmentedTabs';
 import { StatusPill } from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
+import ButtonRow from '../../components/ui/ButtonRow';
 import ErrorState from '../../components/ui/ErrorState';
 import FeedbackBanner from '../../components/ui/FeedbackBanner';
 import FormField from '../../components/ui/FormField';
@@ -795,17 +796,16 @@ function TimeOffEditor({ bizId, staffId, timezone, onChanged }: { bizId: string;
                 <FormField label={t('manageStaff.scheduleForm.absenceReason')} value={reason} maxLength={240} editable={!busy}
                     onChangeText={(value) => { setReason(value); setReview(false); }} containerStyle={styles.reason} />
                 {review ? <FeedbackBanner variant="info" message={`${t('manageStaff.scheduleForm.absenceReview')} ${dmy(from)} — ${dmy(to)}. ${t('manageStaff.scheduleForm.conflictHint')}${to > from ? ` ${t('manageStaff.scheduleForm.absenceStartedHint')}` : ''}`} compact /> : null}
-                <View style={styles.formActions}>
-                    {review ? <Button title={t('manageStaff.scheduleForm.absenceBack')} onPress={() => setReview(false)} disabled={busy} variant="ghost" style={styles.secondary} /> : null}
+                <ButtonRow mainLast="wide">
+                    {review ? <Button title={t('manageStaff.scheduleForm.absenceBack')} onPress={() => setReview(false)} disabled={busy} variant="ghost" /> : null}
                     <Button
                         title={t(review ? 'manageStaff.scheduleForm.absenceConfirm' : 'manageStaff.scheduleForm.absenceReviewButton')}
                         onPress={() => void create()}
                         disabled={busy || !today}
                         loading={busy}
                         variant="secondary"
-                        style={styles.primary}
                     />
-                </View>
+                </ButtonRow>
             </View>
             {error ? (
                 <FeedbackBanner variant="danger" message={conflicts.total && review ? t('manageStaff.scheduleForm.closeLaterTitle') : error} compact
@@ -901,9 +901,6 @@ const styles = StyleSheet.create({
     add: { alignSelf: 'flex-start', paddingHorizontal: space.sm },
     addText: { color: colors.tone.accent.fg },
     reason: { marginBottom: 0 },
-    formActions: { flexDirection: 'row', gap: space.md },
-    secondary: { flex: 1 },
-    primary: { flex: 2 },
     planned: { gap: space.xs, paddingVertical: space.md },
     lengthRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
     lengthLabel: { flex: 1 },

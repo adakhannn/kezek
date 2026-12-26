@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import Button from '../../components/ui/Button';
+import ButtonRow from '../../components/ui/ButtonRow';
 import Card from '../../components/ui/Card';
 import Section from '../../components/ui/Section';
 import { colors } from '../../constants/colors';
@@ -104,29 +105,23 @@ export function StaffInvitationsBlock({ userId }: { userId: string }) {
                     {invitation.branch_name ? (
                         <Text style={styles.hint}>{t('cabinet.invitations.branch', { branch: invitation.branch_name })}</Text>
                     ) : null}
-                    <View style={styles.actions}>
-                        <View style={styles.action}>
-                            <Button
-                                title={t('cabinet.invitations.accept')}
-                                onPress={() => decide.mutate({ id: invitation.id, action: 'accept' })}
-                                loading={busyId === invitation.id && decide.variables?.action === 'accept'}
-                                disabled={decide.isPending}
-                                size="sm"
-                                fullWidth
-                            />
-                        </View>
-                        <View style={styles.action}>
-                            <Button
-                                title={t('cabinet.invitations.decline')}
-                                onPress={() => void handleDecline(invitation.id)}
-                                loading={busyId === invitation.id && decide.variables?.action === 'decline'}
-                                disabled={decide.isPending}
-                                variant="outline"
-                                size="sm"
-                                fullWidth
-                            />
-                        </View>
-                    </View>
+                    <ButtonRow style={styles.actions}>
+                        <Button
+                            title={t('cabinet.invitations.accept')}
+                            onPress={() => decide.mutate({ id: invitation.id, action: 'accept' })}
+                            loading={busyId === invitation.id && decide.variables?.action === 'accept'}
+                            disabled={decide.isPending}
+                            size="sm"
+                        />
+                        <Button
+                            title={t('cabinet.invitations.decline')}
+                            onPress={() => void handleDecline(invitation.id)}
+                            loading={busyId === invitation.id && decide.variables?.action === 'decline'}
+                            disabled={decide.isPending}
+                            variant="outline"
+                            size="sm"
+                        />
+                    </ButtonRow>
                 </Card>
             ))}
         </Section>
@@ -139,6 +134,5 @@ const styles = StyleSheet.create({
     error: { ...typeScale.callout, color: colors.tone.danger.fg },
     item: { gap: space.xs, borderRadius: radii.card },
     itemTitle: { ...typeScale.bodyStrong, color: colors.text.primary },
-    actions: { flexDirection: 'row', gap: space.sm, marginTop: space.sm },
-    action: { flex: 1 },
+    actions: { gap: space.sm, marginTop: space.sm },
 });

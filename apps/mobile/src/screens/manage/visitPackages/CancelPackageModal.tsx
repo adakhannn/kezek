@@ -4,6 +4,7 @@ import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { useQueryClient } from '@tanstack/react-query';
 
 import Button from '../../../components/ui/Button';
+import ButtonRow from '../../../components/ui/ButtonRow';
 import FeedbackBanner from '../../../components/ui/FeedbackBanner';
 import FormField from '../../../components/ui/FormField';
 import { colors } from '../../../constants/colors';
@@ -120,23 +121,18 @@ export default function CancelPackageModal({ bizId, pkg, clientName, onClose }: 
                             testID="cancel-package-reason"
                         />
                     </ScrollView>
-                    <View style={styles.buttons}>
-                        <View style={styles.cancel}>
-                            <Button title={t('ops.packages.cancel.keep')} onPress={close} variant="outline" size="lg" disabled={saving} fullWidth />
-                        </View>
-                        <View style={styles.confirm}>
-                            <Button
-                                title={t('ops.packages.cancel.confirm')}
-                                onPress={() => void submit()}
-                                size="lg"
-                                variant="danger"
-                                loading={saving}
-                                disabled={saving}
-                                fullWidth
-                                testID="cancel-package-confirm"
-                            />
-                        </View>
-                    </View>
+                    <ButtonRow mainLast>
+                        <Button title={t('ops.packages.cancel.keep')} onPress={close} variant="outline" size="lg" disabled={saving} />
+                        <Button
+                            title={t('ops.packages.cancel.confirm')}
+                            onPress={() => void submit()}
+                            size="lg"
+                            variant="danger"
+                            loading={saving}
+                            disabled={saving}
+                            testID="cancel-package-confirm"
+                        />
+                    </ButtonRow>
                 </View>
             </View>
         </Modal>
@@ -164,7 +160,4 @@ const styles = StyleSheet.create({
         backgroundColor: colors.tone.warning.bg,
     },
     refundText: { ...typeScale.bodyStrong, color: colors.text.primary },
-    buttons: { flexDirection: 'row', gap: space.md },
-    cancel: { flex: 1 },
-    confirm: { flex: 1 },
 });

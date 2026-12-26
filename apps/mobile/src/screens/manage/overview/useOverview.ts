@@ -7,7 +7,7 @@ import { fetchOverview } from './overviewData';
 
 type Options = {
     enabled: boolean;
-    /** Read again on every return to the screen until somebody can be booked or until every step is done. */
+    /** Read again on every return to the screen until somebody can be booked or until every step is done, and until the first client in both cases. */
     rereadUntil: 'bookable' | 'done';
     /**
      * A section of the business makes it the current one first. «Бизнес» only looks: when the website has another business open, that choice
@@ -45,6 +45,6 @@ export function useOverview(bizId: string | null, { enabled, rereadUntil, choose
     });
     const { data, refetch } = query;
     const stepsLeft = Boolean(data && (rereadUntil === 'bookable' ? !data.launchChecklist.bookable : data.launchChecklist.steps.some((step) => !step.done)));
-    useRereadOnReturn(stepsLeft, refetch);
+    useRereadOnReturn(stepsLeft || data?.hadClients === false, refetch);
     return query;
 }

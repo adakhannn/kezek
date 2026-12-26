@@ -15,6 +15,8 @@ module.exports = {
         'node_modules/(?!((jest-)?react-native|@react-native(-community)?)|expo(nent)?|@expo(nent)?/.*|@expo-google-fonts/.*|react-navigation|@react-navigation/.*|@unimodules/.*|unimodules|sentry-expo|native-base|react-native-svg|@supabase|@tanstack|.pnpm/[^/]+/node_modules/((jest-)?react-native|@react-native(-community)?|expo(nent)?|@expo(nent)?|@react-navigation/.*))',
     ],
     setupFilesAfterEnv: ['<rootDir>/jest.setup.js'],
+    // Longer than one wait of 5 s (jest.setup.js): a wait that fails says what it did not find, the end of the test says nothing.
+    testTimeout: 20000,
     testMatch: [
         '**/__tests__/**/*.test.[jt]s?(x)',
         '**/?(*.)+(spec|test).[jt]s?(x)',

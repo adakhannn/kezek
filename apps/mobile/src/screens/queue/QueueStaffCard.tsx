@@ -8,6 +8,7 @@ import {
 import ClientContactActions from '../../components/ClientContactActions';
 import { StatusPill } from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
+import ButtonRow from '../../components/ui/ButtonRow';
 import Card from '../../components/ui/Card';
 import FeedbackBanner from '../../components/ui/FeedbackBanner';
 import { colors } from '../../constants/colors';
@@ -195,16 +196,12 @@ function BookingNow({ booking, asked, attendance, pending, busy, text, onAttend 
     const { t } = useLanguage();
     const open = booking.status === 'confirmed';
     const buttons = open && attendance !== 'none' ? (
-        <View style={styles.actions}>
-            <View style={styles.action}>
-                <Button title={t('queue.byTime.came')} onPress={() => onAttend(booking, true)} size="sm" variant="outline" loading={pending === `${booking.id}:came`} disabled={busy} fullWidth testID={`queue-came-${booking.id}`} />
-            </View>
+        <ButtonRow style={styles.actions}>
+            <Button title={t('queue.byTime.came')} onPress={() => onAttend(booking, true)} size="sm" variant="outline" loading={pending === `${booking.id}:came`} disabled={busy} testID={`queue-came-${booking.id}`} />
             {attendance === 'both' ? (
-                <View style={styles.action}>
-                    <Button title={t('queue.byTime.absent')} onPress={() => onAttend(booking, false)} size="sm" variant="outline" loading={pending === `${booking.id}:absent`} disabled={busy} fullWidth testID={`queue-absent-${booking.id}`} />
-                </View>
+                <Button title={t('queue.byTime.absent')} onPress={() => onAttend(booking, false)} size="sm" variant="outline" loading={pending === `${booking.id}:absent`} disabled={busy} testID={`queue-absent-${booking.id}`} />
             ) : null}
-        </View>
+        </ButtonRow>
     ) : null;
     return asked && (open || booking.status === 'paid') ? (
         <FeedbackBanner
@@ -318,36 +315,30 @@ function QueueEntryRow({
                     message={t('queue.noShow.message', { minutes: String(called) })}
                     compact
                     action={(
-                        <View style={styles.actions}>
-                            <View style={styles.action}>
-                                <Button title={t(hasNext ? 'queue.noShow.next' : 'queue.action.skip')} onPress={onSkipAndNext} size="sm" variant="danger" disabled={busy} fullWidth testID={`queue-noshow-next-${entry.id}`} />
-                            </View>
-                            <View style={styles.action}>
-                                <Button title={t('queue.noShow.wait')} onPress={onWaitMore} size="sm" variant="outline" disabled={busy} fullWidth testID={`queue-wait-more-${entry.id}`} />
-                            </View>
-                        </View>
+                        <ButtonRow style={styles.actions}>
+                            <Button title={t(hasNext ? 'queue.noShow.next' : 'queue.action.skip')} onPress={onSkipAndNext} size="sm" variant="danger" disabled={busy} testID={`queue-noshow-next-${entry.id}`} />
+                            <Button title={t('queue.noShow.wait')} onPress={onWaitMore} size="sm" variant="outline" disabled={busy} testID={`queue-wait-more-${entry.id}`} />
+                        </ButtonRow>
                     )}
                 />
             ) : null}
 
-            <View style={styles.actions}>
+            <ButtonRow columns={3} style={styles.actions}>
                 {actions.map((action) => (
-                    <View key={action} style={styles.action}>
-                        <Button
-                            title={t(ACTION_KEYS[action])}
-                            onPress={() => onAction(entry, action)}
-                            size="sm"
-                            // Whoever was called is on the way: the next step is «Начать», and the card has no big button then.
-                            variant={action === 'remove' || action === 'skip' ? 'ghost' : action === 'start' && entry.status === 'called' ? 'primary' : 'outline'}
-                            loading={pending === entry.id}
-                            disabled={busy}
-                            fullWidth
-                            accessibilityLabel={t('queue.action.a11y', { action: t(ACTION_KEYS[action]), name })}
-                            testID={`queue-${action}-${entry.id}`}
-                        />
-                    </View>
+                    <Button
+                        key={action}
+                        title={t(ACTION_KEYS[action])}
+                        onPress={() => onAction(entry, action)}
+                        size="sm"
+                        // Whoever was called is on the way: the next step is «Начать», and the card has no big button then.
+                        variant={action === 'remove' || action === 'skip' ? 'ghost' : action === 'start' && entry.status === 'called' ? 'primary' : 'outline'}
+                        loading={pending === entry.id}
+                        disabled={busy}
+                        accessibilityLabel={t('queue.action.a11y', { action: t(ACTION_KEYS[action]), name })}
+                        testID={`queue-${action}-${entry.id}`}
+                    />
                 ))}
-            </View>
+            </ButtonRow>
         </View>
     );
 }
@@ -378,6 +369,5 @@ const styles = StyleSheet.create({
     timeText: { ...typeScale.bodyStrong, ...tabular, color: colors.text.primary },
     entryBody: { flex: 1, minWidth: 0, gap: space.xxs },
     entryName: { ...typeScale.bodyStrong, color: colors.text.primary },
-    actions: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-    action: { flexGrow: 1, flexBasis: '30%' },
+    actions: { gap: space.sm },
 });

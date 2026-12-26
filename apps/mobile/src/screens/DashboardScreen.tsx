@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { Alert } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -11,6 +12,7 @@ import { SkeletonCard, SkeletonList } from '../components/ui/Skeleton';
 import { useConfirm } from '../contexts/ConfirmContext';
 import { useToast } from '../contexts/ToastContext';
 import { useNow } from '../hooks/useNow';
+import { useScreenFocused } from '../hooks/useScreenFocused';
 import { useLanguage, type MobileI18nKey } from '../i18n';
 import { getErrorMessage } from '../lib/errors';
 import { openWebAsCurrentUser } from '../lib/webLinks';
@@ -21,7 +23,7 @@ import { ensureCurrentBusiness } from './manage/currentBusiness';
 import { MANAGE_MENU, type ManageRoute, type ManageRouteParams } from './manage/manageMenu';
 import { useMessagesEntry } from './manage/messages/useMessagesEntry';
 import { openLaunchTarget } from './manage/overview/launchNav';
-import type { LaunchStepTarget } from './manage/overview/overviewData';
+import { launchTold, type LaunchStepTarget } from './manage/overview/overviewData';
 import { useOverview } from './manage/overview/useOverview';
 import { useReceptionEntry } from './manage/reception/useReception';
 import { useBusinessSections } from './manage/sections/useBusinessSections';
@@ -52,7 +54,13 @@ export default function DashboardScreen() {
     // Whether anybody can be booked yet. Asked only while today is empty: a business with visits today is set up.
     const quietDay = !data.bookingsLoading && !data.bookingsError && data.bookings.length === 0;
     const overview = useOverview(data.business && data.isOwner ? data.business.id : null, { enabled: quietDay, rereadUntil: 'bookable', choose: false });
-    const setup = data.bookings.length === 0 && overview.data && !overview.data.launchChecklist.bookable ? overview.data.launchChecklist : null;
+    const quiet = data.bookings.length === 0 ? overview.data : undefined;
+    const setup = quiet && !quiet.launchChecklist.bookable ? quiet.launchChecklist : null;
+    // Clients can book and nobody has come yet: the link to send takes the place of the steps until somebody does, as on «Сводка».
+    const firstLink = quiet?.launchChecklist.bookable && quiet.hadClients === false ? quiet.bookingLink ?? null : null;
+    const focused = useScreenFocused();
+    const seenLinkOf = firstLink && focused ? data.business?.id : undefined;
+    useEffect(() => { if (seenLinkOf) launchTold(seenLinkOf); }, [seenLinkOf]);
     // Entries the server decides: «Закупки» while the feature is off, «Помощник» unless its quota says enabled, «Ресепшен»
     // unless the business has it, and the sections the owner switched off (docs/BUSINESS_SECTIONS.md).
     const hiddenMenuKeys = [
@@ -193,9 +201,10 @@ export default function DashboardScreen() {
                 }}
                 onCreateBooking={() => void openManage('ManageNewBooking')}
                 setup={setup}
+                firstLink={firstLink}
                 onOpenSetupStep={(target) => void openSetupStep(target)}
                 refreshing={data.refreshing}
-                onRefresh={async () => { await Promise.all([data.onRefresh(), sections.refetch(), ...(setup || overview.isError ? [overview.refetch()] : [])]); }}
+                onRefresh={async () => { await Promise.all([data.onRefresh(), sections.refetch(), ...(setup || firstLink || overview.isError ? [overview.refetch()] : [])]); }}
                 onOpenWeb={() => void openWebDashboard()}
                 onOpenManage={(item) => void openManage(item.route)}
                 hiddenMenuKeys={hiddenMenuKeys}

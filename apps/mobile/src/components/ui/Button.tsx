@@ -179,6 +179,9 @@ export default function Button({
 const styles = StyleSheet.create({
     button: {
         borderRadius: radii.card,
+        // The ring of `outline` and `secondary`, unseen here: next to each other all the buttons are equally high.
+        borderWidth: 1,
+        borderColor: 'transparent',
         alignItems: 'center',
         justifyContent: 'center',
         paddingHorizontal: colors.layout.space6,
@@ -210,12 +213,10 @@ const styles = StyleSheet.create({
     },
     secondary: {
         backgroundColor: colors.surface.elevated,
-        borderWidth: 1,
         borderColor: colors.border.subtle,
     },
     outline: {
         backgroundColor: colors.surface.card,
-        borderWidth: 1,
         borderColor: colors.border.light,
     },
     ghost: {
@@ -226,7 +227,6 @@ const styles = StyleSheet.create({
     },
     authTelegram: {
         backgroundColor: colors.auth.telegramButtonBackground,
-        borderWidth: 1,
         borderColor: colors.auth.telegramButtonBorder,
     },
     disabled: {

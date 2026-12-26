@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import Button from '../../components/ui/Button';
+import ButtonRow from '../../components/ui/ButtonRow';
 import ChipGroup from '../../components/ui/ChipGroup';
 import { DateField } from '../../components/ui/DateTimeFields';
 import ErrorState from '../../components/ui/ErrorState';
@@ -238,21 +239,16 @@ function PayoutFormCard({ staffId, timeZone, owed, onCancel, onSaved }: {
                 testID="payout-date"
             />
             <Text style={styles.note}>{t('finance.payouts.appendOnly')}</Text>
-            <View style={styles.actions}>
-                <View style={styles.secondary}>
-                    <Button title={t('finance.payouts.cancel')} onPress={onCancel} variant="ghost" disabled={saving} fullWidth />
-                </View>
-                <View style={styles.primary}>
-                    <Button
-                        title={saving ? t('finance.payouts.saving') : t('finance.payouts.save')}
-                        onPress={() => void submit()}
-                        loading={saving}
-                        disabled={saving}
-                        fullWidth
-                        testID="payout-save"
-                    />
-                </View>
-            </View>
+            <ButtonRow mainLast="wide">
+                <Button title={t('finance.payouts.cancel')} onPress={onCancel} variant="ghost" disabled={saving} />
+                <Button
+                    title={saving ? t('finance.payouts.saving') : t('finance.payouts.save')}
+                    onPress={() => void submit()}
+                    loading={saving}
+                    disabled={saving}
+                    testID="payout-save"
+                />
+            </ButtonRow>
         </View>
     );
 }
@@ -266,7 +262,4 @@ const styles = StyleSheet.create({
     label: { ...typeScale.caption, color: colors.text.secondary },
     flush: { marginBottom: 0 },
     note: { ...typeScale.caption, color: colors.text.tertiary },
-    actions: { flexDirection: 'row', gap: space.md },
-    secondary: { flex: 1 },
-    primary: { flex: 2 },
 });

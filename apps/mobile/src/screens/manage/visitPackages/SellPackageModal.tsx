@@ -4,6 +4,7 @@ import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import Button from '../../../components/ui/Button';
+import ButtonRow from '../../../components/ui/ButtonRow';
 import ChipGroup from '../../../components/ui/ChipGroup';
 import EmptyState from '../../../components/ui/EmptyState';
 import ErrorState from '../../../components/ui/ErrorState';
@@ -224,22 +225,17 @@ export default function SellPackageModal({
                             </View>
                         ) : null}
                     </ScrollView>
-                    <View style={styles.buttons}>
-                        <View style={styles.cancel}>
-                            <Button title={t('ops.packages.sell.cancel')} onPress={close} variant="outline" size="lg" disabled={selling} fullWidth />
-                        </View>
-                        <View style={styles.confirm}>
-                            <Button
-                                title={confirmTitle}
-                                onPress={() => void submit()}
-                                size="lg"
-                                loading={selling}
-                                disabled={plans.isLoading || selling || active.length === 0}
-                                fullWidth
-                                testID="sell-confirm"
-                            />
-                        </View>
-                    </View>
+                    <ButtonRow mainLast="wide">
+                        <Button title={t('ops.packages.sell.cancel')} onPress={close} variant="outline" size="lg" disabled={selling} />
+                        <Button
+                            title={confirmTitle}
+                            onPress={() => void submit()}
+                            size="lg"
+                            loading={selling}
+                            disabled={plans.isLoading || selling || active.length === 0}
+                            testID="sell-confirm"
+                        />
+                    </ButtonRow>
                 </View>
             </View>
         </Modal>
@@ -262,7 +258,4 @@ const styles = StyleSheet.create({
     head: { gap: space.xs },
     title: { ...typeScale.headline, color: colors.text.primary },
     choices: { gap: space.xs },
-    buttons: { flexDirection: 'row', gap: space.md },
-    cancel: { flex: 1 },
-    confirm: { flex: 1 },
 });

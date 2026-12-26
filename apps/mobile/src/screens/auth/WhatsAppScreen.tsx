@@ -15,6 +15,7 @@ import { isPhoneIncomplete } from '@shared-client/phoneInput';
 
 import KeyboardArea from '../../components/ui/KeyboardArea';
 import Button from '../../components/ui/Button';
+import ButtonRow from '../../components/ui/ButtonRow';
 import Input from '../../components/ui/Input';
 import PhoneField from '../../components/ui/PhoneField';
 import { colors } from '../../constants/colors';
@@ -437,8 +438,7 @@ export default function WhatsAppScreen() {
                         </Text>
                     </View>
 
-                    <View style={styles.otpActions}>
-                        <View style={styles.otpActionCell}>
+                    <ButtonRow style={styles.otpActions}>
                         <Button
                             title={t('auth.whatsapp.changePhone')}
                             onPress={() => {
@@ -453,10 +453,7 @@ export default function WhatsAppScreen() {
                             size="sm"
                             disabled={sending || verifying}
                             accessibilityHint={t('auth.whatsapp.changePhoneHint')}
-                            fullWidth
                         />
-                        </View>
-                        <View style={styles.otpActionCell}>
                         <Button
                             title={countdown > 0 ? t('auth.whatsapp.resendIn', { seconds: countdown }) : t('auth.code.resend')}
                             onPress={handleResendOtp}
@@ -464,10 +461,8 @@ export default function WhatsAppScreen() {
                             variant="ghost"
                             size="sm"
                             accessibilityHint={t('auth.whatsapp.resendHint')}
-                            fullWidth
                         />
-                        </View>
-                    </View>
+                    </ButtonRow>
 
                     <Button
                         title={verifying ? t('auth.whatsapp.verifying') : t('auth.whatsapp.submit')}
@@ -549,13 +544,7 @@ const styles = StyleSheet.create({
         textAlign: 'center',
     },
     otpActions: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        gap: colors.layout.space3,
         marginBottom: colors.layout.space6,
-    },
-    otpActionCell: {
-        flex: 1,
     },
     errorText: {
         ...typeScale.callout,

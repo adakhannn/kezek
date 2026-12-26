@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { PixelRatio, StyleSheet, View } from 'react-native';
 // The encoder only (pure JS): no native module, no SVG, so it works in the installed build.
 import QRCodeCore from 'qrcode/lib/core/qrcode';
 
@@ -28,7 +28,9 @@ const QR_LIGHT = '#ffffff';
 /** A QR code drawn with plain Views, for a link the user shows or photographs. */
 export default function QrCode({ value, size = 200, label, testID }: { value: string; size?: number; label: string; testID?: string }) {
     const matrix = useMemo(() => qrRows(value), [value]);
-    const cell = Math.floor(size / (matrix.size + QUIET_ZONE * 2));
+    // A module is a whole number of the screen's own pixels: with a fraction each row is rounded by itself and white hairlines cross the code.
+    const density = PixelRatio.get();
+    const cell = Math.floor((size * density) / (matrix.size + QUIET_ZONE * 2)) / density;
     const side = cell * (matrix.size + QUIET_ZONE * 2);
 
     return (

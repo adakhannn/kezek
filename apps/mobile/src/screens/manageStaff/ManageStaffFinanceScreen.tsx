@@ -12,6 +12,7 @@ import { PaymentMethodField, TipField } from '../../components/ShiftLineFields';
 import Avatar from '../../components/ui/Avatar';
 import { StatusPill } from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
+import ButtonRow from '../../components/ui/ButtonRow';
 import Card from '../../components/ui/Card';
 import ChipGroup from '../../components/ui/ChipGroup';
 import { DateNavigator } from '../../components/ui/DateTimeFields';
@@ -433,10 +434,10 @@ export default function ManageStaffFinanceScreen() {
                     ) : null}
 
                     {isOpen ? (
-                        <View style={styles.shiftActions}>
-                            <Button title={t('manageStaff.staff.finance.shift.refresh')} onPress={() => void refresh()} disabled={locked} variant="outline" style={styles.secondary} />
-                            <Button title={t('manageStaff.staff.finance.shift.close')} onPress={() => void closeShift()} loading={busy === 'close'} disabled={locked} style={styles.primary} />
-                        </View>
+                        <ButtonRow mainLast="wide">
+                            <Button title={t('manageStaff.staff.finance.shift.refresh')} onPress={() => void refresh()} disabled={locked} variant="outline" />
+                            <Button title={t('manageStaff.staff.finance.shift.close')} onPress={() => void closeShift()} loading={busy === 'close'} disabled={locked} />
+                        </ButtonRow>
                     ) : null}
                     {isClosed && shift ? (
                         <Button title={t('manageStaff.staff.finance.shift.reopen')} onPress={() => void openShift()} loading={busy === 'open'} disabled={locked} variant="outline" fullWidth />
@@ -551,16 +552,15 @@ export default function ManageStaffFinanceScreen() {
                                 onChangeText={(value) => setEditor({ ...editor, draft: { ...editor.draft, tipAmount: value } })}
                                 editable={!locked}
                             />
-                            <View style={styles.shiftActions}>
-                                <Button title={t('manageStaff.staff.finance.clients.cancel')} onPress={() => setEditor(null)} disabled={!!busy} variant="ghost" style={styles.secondary} />
+                            <ButtonRow mainLast="wide">
+                                <Button title={t('manageStaff.staff.finance.clients.cancel')} onPress={() => setEditor(null)} disabled={!!busy} variant="ghost" />
                                 <Button
                                     title={t(busy === 'save' ? 'manageStaff.staff.finance.clients.saving' : 'manageStaff.staff.finance.clients.save')}
                                     onPress={() => void saveEditor()}
                                     loading={busy === 'save'}
                                     disabled={locked}
-                                    style={styles.primary}
                                 />
-                            </View>
+                            </ButtonRow>
                         </View>
                     ) : null}
 
@@ -614,9 +614,6 @@ const styles = StyleSheet.create({
     flex: { flex: 1, gap: space.xxs },
     shiftCard: { gap: space.md },
     details: { gap: space.xxs },
-    shiftActions: { flexDirection: 'row', gap: space.md },
-    secondary: { flex: 1 },
-    primary: { flex: 2 },
     field: { marginBottom: 0 },
     items: { gap: space.sm },
     item: { backgroundColor: colors.surface.card, borderRadius: radii.lg, paddingHorizontal: space.lg, paddingBottom: space.xs },

@@ -8,6 +8,7 @@ import { countsForMove } from '@shared-client/slots';
 import { resolveBusinessTimeZone } from '@shared-client/timezone';
 
 import Button from '../../components/ui/Button';
+import ButtonRow from '../../components/ui/ButtonRow';
 import DayStrip from '../../components/ui/DayStrip';
 import ErrorState from '../../components/ui/ErrorState';
 import Sheet from '../../components/ui/Sheet';
@@ -184,29 +185,23 @@ export function RescheduleSheet({ visible, serviceIds, target, timeZone, isSubmi
                 </View>
             </ScrollView>
 
-            <View style={styles.actions}>
-                <View style={styles.action}>
-                    <Button
-                        title={t('cabinet.details.rescheduleKeep')}
-                        variant="outline"
-                        size="lg"
-                        onPress={close}
-                        disabled={isSubmitting}
-                        fullWidth
-                    />
-                </View>
-                <View style={styles.action}>
-                    <Button
-                        title={t('cabinet.details.rescheduleConfirm')}
-                        size="lg"
-                        onPress={() => { if (selected) onConfirm(selected); }}
-                        disabled={!selected || isSubmitting}
-                        loading={isSubmitting}
-                        fullWidth
-                        testID="reschedule-confirm"
-                    />
-                </View>
-            </View>
+            <ButtonRow mainLast>
+                <Button
+                    title={t('cabinet.details.rescheduleKeep')}
+                    variant="outline"
+                    size="lg"
+                    onPress={close}
+                    disabled={isSubmitting}
+                />
+                <Button
+                    title={t('cabinet.details.rescheduleConfirm')}
+                    size="lg"
+                    onPress={() => { if (selected) onConfirm(selected); }}
+                    disabled={!selected || isSubmitting}
+                    loading={isSubmitting}
+                    testID="reschedule-confirm"
+                />
+            </ButtonRow>
         </Sheet>
     );
 }
@@ -225,6 +220,4 @@ const styles = StyleSheet.create({
     skeletonGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
     empty: { alignItems: 'flex-start', gap: space.sm, paddingVertical: space.sm },
     emptyText: { ...typeScale.body, color: colors.text.secondary },
-    actions: { flexDirection: 'row', gap: space.md },
-    action: { flex: 1 },
 });

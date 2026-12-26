@@ -4,11 +4,12 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 import { QueryClientProvider } from '@tanstack/react-query';
 import { ApiError } from '@shared-client/api';
 
-import { launchChecklistFixture } from '../launchChecklistFixture';
+import { ALL_LAUNCH_STEPS, launchChecklistFixture } from '../launchChecklistFixture';
 import DashboardScreen from '../../screens/DashboardScreen';
 import { availableManagerActions, feedPreview } from '../../screens/dashboard/managerBookings';
 import { apiRequest } from '../../lib/api';
 import { resetCurrentBusiness } from '../../screens/manage/currentBusiness';
+import { isLaunching } from '../../screens/manage/overview/overviewData';
 import { createTestQueryClient } from '../testQueryClient';
 
 jest.mock('../../lib/api', () => ({ apiRequest: jest.fn() }));
@@ -160,6 +161,37 @@ describe('DashboardScreen (O1)', () => {
         await waitFor(() => expect(api).toHaveBeenCalledWith('/api/dashboard/overview', { headers: { 'X-Kezek-Biz-Id': 'biz-1' } }));
         expect(screen.getByTestId('dashboard-new-booking')).toBeTruthy();
         expect(screen.queryByTestId('dashboard-setup')).toBeNull();
+        expect(screen.queryByTestId('overview-booking-link')).toBeNull();
+    });
+
+    test('clients can book and nobody has come yet: the link to send opens the day until somebody books', async () => {
+        resetCurrentBusiness();
+        const link = 'https://kezek.vercel.app/b/low-fade/booking';
+        const overview = (done: Parameters<typeof launchChecklistFixture>[0], hadClients: boolean) => {
+            const launchChecklist = launchChecklistFixture(done);
+            return { bookingsToday: 0, launchChecklist, needOnboarding: !launchChecklist.ready, bookingLink: link, hadClients };
+        };
+        let state = overview([], false);
+        mockApi({ businesses: [BIZ], overview: () => state });
+        renderScreen();
+        expect(await screen.findByTestId('dashboard-setup')).toBeTruthy();
+        expect(screen.queryByTestId('overview-booking-link')).toBeNull();
+        expect(isLaunching('biz-1')).toBe(true);
+
+        state = overview(ALL_LAUNCH_STEPS.slice(0, 5), false);
+        act(() => mockFocus.effect?.());
+        expect((await screen.findByTestId('overview-booking-link-url')).props.children).toBe(link);
+        expect(screen.getByText('Готово! Клиенты могут записаться')).toBeTruthy();
+        expect(screen.getByTestId('overview-booking-link-open')).toBeTruthy();
+        expect(screen.getByTestId('dashboard-new-booking')).toBeTruthy();
+        // It has been told here: the next save does not tell it once more.
+        expect(isLaunching('biz-1')).toBe(false);
+
+        // The first booking is for tomorrow, today stays empty: coming back shows the usual day.
+        state = overview(ALL_LAUNCH_STEPS.slice(0, 5), true);
+        act(() => mockFocus.effect?.());
+        await waitFor(() => expect(screen.queryByTestId('overview-booking-link')).toBeNull());
+        expect(screen.getByTestId('dashboard-new-booking')).toBeTruthy();
     });
 
     test('another business is open on the website: its steps are not shown under this name, and that choice stays', async () => {

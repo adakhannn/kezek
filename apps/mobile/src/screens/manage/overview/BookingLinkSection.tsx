@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Linking, Share, StyleSheet, Text, View } from 'react-native';
 
 import Button from '../../../components/ui/Button';
+import ButtonRow from '../../../components/ui/ButtonRow';
 import Card from '../../../components/ui/Card';
 import QrCode from '../../../components/ui/QrCode';
 import Section from '../../../components/ui/Section';
@@ -43,51 +44,39 @@ export function BookingLinkSection({ url, bizName, ready, bookable, first = fals
         >
             <Card variant="plain" padding="md" style={styles.card}>
                 <Text selectable style={styles.url} testID="overview-booking-link-url">{url}</Text>
-                <View style={styles.actions}>
-                    <View style={styles.action}>
-                        <Button
-                            title={t('ops.home.bookingLink.copy')}
-                            accessibilityHint={t('ops.home.bookingLink.copyHint')}
-                            onPress={() => { Share.share({ message: url, url }).catch(failed); }}
-                            size="sm"
-                            fullWidth
-                            testID="overview-booking-link-copy"
-                        />
-                    </View>
-                    <View style={styles.action}>
-                        <Button
-                            title={t('ops.home.bookingLink.share')}
-                            onPress={() => void share(url, bizName)}
-                            variant="outline"
-                            size="sm"
-                            fullWidth
-                            testID="overview-booking-link-share"
-                        />
-                    </View>
-                    <View style={styles.action}>
-                        <Button
-                            title={t(qrOpen ? 'ops.home.bookingLink.qrHide' : 'ops.home.bookingLink.qr')}
-                            onPress={() => setQrOpen((value) => !value)}
-                            variant="outline"
-                            size="sm"
-                            fullWidth
-                            testID="overview-booking-link-qr-toggle"
-                        />
-                    </View>
+                <ButtonRow columns={2} style={styles.actions}>
+                    <Button
+                        title={t('ops.home.bookingLink.copy')}
+                        accessibilityHint={t('ops.home.bookingLink.copyHint')}
+                        onPress={() => { Share.share({ message: url, url }).catch(failed); }}
+                        size="sm"
+                        testID="overview-booking-link-copy"
+                    />
+                    <Button
+                        title={t('ops.home.bookingLink.share')}
+                        onPress={() => void share(url, bizName)}
+                        variant="outline"
+                        size="sm"
+                        testID="overview-booking-link-share"
+                    />
+                    <Button
+                        title={t(qrOpen ? 'ops.home.bookingLink.qrHide' : 'ops.home.bookingLink.qr')}
+                        onPress={() => setQrOpen((value) => !value)}
+                        variant="outline"
+                        size="sm"
+                        testID="overview-booking-link-qr-toggle"
+                    />
                     {/* What the clients will see: the first thing an owner wants to check. */}
                     {first ? (
-                        <View style={styles.action}>
-                            <Button
-                                title={t('ops.home.bookingLink.open')}
-                                onPress={() => { Linking.openURL(url).catch(failed); }}
-                                variant="outline"
-                                size="sm"
-                                fullWidth
-                                testID="overview-booking-link-open"
-                            />
-                        </View>
+                        <Button
+                            title={t('ops.home.bookingLink.open')}
+                            onPress={() => { Linking.openURL(url).catch(failed); }}
+                            variant="outline"
+                            size="sm"
+                            testID="overview-booking-link-open"
+                        />
                     ) : null}
-                </View>
+                </ButtonRow>
                 {qrOpen ? (
                     <View style={styles.qr}>
                         <QrCode value={url} size={220} label={t('ops.home.bookingLink.qrAlt')} testID="overview-booking-link-qr" />
@@ -109,8 +98,7 @@ const styles = StyleSheet.create({
         paddingHorizontal: space.sm,
         paddingVertical: space.xs,
     },
-    actions: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
-    action: { flexGrow: 1, flexBasis: 96 },
+    actions: { gap: space.sm },
     qr: { alignItems: 'center', gap: space.sm, paddingTop: space.xs },
     hint: { ...typeScale.caption, color: colors.text.secondary, textAlign: 'center' },
 });

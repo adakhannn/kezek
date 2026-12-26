@@ -7,6 +7,7 @@ import { useRoute, type RouteProp } from '@react-navigation/native';
 import Avatar from '../../../components/ui/Avatar';
 import Badge, { StatusPill } from '../../../components/ui/Badge';
 import Button from '../../../components/ui/Button';
+import ButtonRow from '../../../components/ui/ButtonRow';
 import ChipGroup from '../../../components/ui/ChipGroup';
 import EmptyState from '../../../components/ui/EmptyState';
 import FeedbackBanner from '../../../components/ui/FeedbackBanner';
@@ -185,14 +186,13 @@ export default function ManageRoleApplicationsScreen() {
                         <HistoryNotice application={application} />
 
                         {pending && !editing && !rejecting ? (
-                            <View style={styles.actions}>
+                            <ButtonRow columns={3} style={styles.actions}>
                                 <Button
                                     title={t('ops.applications.approveSetup')}
                                     onPress={() => startApproval(application.id)}
                                     size="sm"
                                     variant="secondary"
                                     disabled={!branches.length || busy}
-                                    style={styles.grow}
                                 />
                                 <Button
                                     title={t('ops.applications.reject')}
@@ -202,7 +202,7 @@ export default function ManageRoleApplicationsScreen() {
                                     textStyle={styles.dangerText}
                                     disabled={busy}
                                 />
-                            </View>
+                            </ButtonRow>
                         ) : null}
 
                         {pending && rejecting ? (
@@ -256,17 +256,16 @@ export default function ManageRoleApplicationsScreen() {
                                     onChange={setIsActive}
                                     disabled={busy}
                                 />
-                                <View style={styles.actions}>
+                                <ButtonRow columns={3} style={styles.actions}>
                                     <Button
                                         title={t('ops.applications.approve')}
                                         onPress={() => void decide(application, 'approve')}
                                         size="sm"
                                         disabled={busy || !branchId}
                                         loading={actionId === `${application.id}:approve`}
-                                        style={styles.grow}
                                     />
                                     <Button title={t('ops.common.cancel')} onPress={() => setEditingId(null)} size="sm" variant="ghost" disabled={busy} />
-                                </View>
+                                </ButtonRow>
                             </View>
                         ) : null}
 
@@ -311,8 +310,6 @@ const styles = StyleSheet.create({
     },
     history: { gap: space.xs },
     actions: {
-        flexDirection: 'row',
-        alignItems: 'center',
         gap: space.sm,
         paddingTop: space.md,
         borderTopWidth: StyleSheet.hairlineWidth,

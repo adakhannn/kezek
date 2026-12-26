@@ -1,11 +1,11 @@
 import React from 'react';
-import { Share } from 'react-native';
+import { PixelRatio, Share, StyleSheet } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { QueryClientProvider } from '@tanstack/react-query';
 
 import { launchChecklistFixture, ALL_LAUNCH_STEPS } from '../../launchChecklistFixture';
 import { createTestQueryClient } from '../../testQueryClient';
-import { qrRows } from '../../../components/ui/QrCode';
+import QrCode, { qrRows } from '../../../components/ui/QrCode';
 import { createTranslate } from '../../../i18n';
 import { apiRequest } from '../../../lib/api';
 import { resetCurrentBusiness } from '../../../screens/manage/currentBusiness';
@@ -136,6 +136,19 @@ describe('owner home: «Kezek в этом месяце» (audit P18, the website
 
         expect(await screen.findByTestId('overview-metric-bookingsToday', {}, { timeout: 5000 })).toBeTruthy();
         expect(screen.queryByTestId('overview-kezek-month')).toBeNull();
+    });
+});
+
+describe('QrCode', () => {
+    test.each([1, 2, 2.625, 3.5])('on a screen of density %s every module is a whole number of pixels', (density) => {
+        const get = jest.spyOn(PixelRatio, 'get').mockReturnValue(density);
+        render(<QrCode value={LINK} size={220} label="QR" testID="qr" />);
+        const { width, padding } = StyleSheet.flatten(screen.getByTestId('qr').props.style) as { width: number; padding: number };
+        const cell = (padding * density) / 2;
+        expect(cell).toBeCloseTo(Math.round(cell), 6);
+        expect(cell).toBeGreaterThanOrEqual(1);
+        expect(width).toBeLessThanOrEqual(220);
+        get.mockRestore();
     });
 });
 

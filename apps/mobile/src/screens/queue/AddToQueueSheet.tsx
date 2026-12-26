@@ -6,6 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 
 import SegmentedTabs from '../../components/SegmentedTabs';
 import Button from '../../components/ui/Button';
+import ButtonRow from '../../components/ui/ButtonRow';
 import ChipGroup from '../../components/ui/ChipGroup';
 import FeedbackBanner from '../../components/ui/FeedbackBanner';
 import FormField from '../../components/ui/FormField';
@@ -294,22 +295,17 @@ export default function AddToQueueSheet({
                     </ScrollView>
                     {/* Next to the button that was pressed: at the top of a long form the answer would be scrolled away. */}
                     {error ? <FeedbackBanner variant="danger" message={error} compact /> : null}
-                    <View style={styles.buttons}>
-                        <View style={styles.cancel}>
-                            <Button title={t('queue.cancel')} onPress={onClose} variant="outline" size="lg" disabled={saving} fullWidth />
-                        </View>
-                        <View style={styles.confirm}>
-                            <Button
-                                title={saving ? t('queue.addSheet.submitting') : t('queue.addSheet.submit')}
-                                onPress={() => void submit()}
-                                size="lg"
-                                loading={saving}
-                                disabled={saving}
-                                fullWidth
-                                testID="queue-add-submit"
-                            />
-                        </View>
-                    </View>
+                    <ButtonRow mainLast="wide">
+                        <Button title={t('queue.cancel')} onPress={onClose} variant="outline" size="lg" disabled={saving} />
+                        <Button
+                            title={saving ? t('queue.addSheet.submitting') : t('queue.addSheet.submit')}
+                            onPress={() => void submit()}
+                            size="lg"
+                            loading={saving}
+                            disabled={saving}
+                            testID="queue-add-submit"
+                        />
+                    </ButtonRow>
                 </View>
             </View>
         </Modal>
@@ -335,7 +331,4 @@ const styles = StyleSheet.create({
     muted: { ...typeScale.caption, color: colors.text.secondary },
     danger: { color: colors.tone.danger.fg },
     flush: { marginBottom: 0 },
-    buttons: { flexDirection: 'row', gap: space.md },
-    cancel: { flex: 1 },
-    confirm: { flex: 1 },
 });

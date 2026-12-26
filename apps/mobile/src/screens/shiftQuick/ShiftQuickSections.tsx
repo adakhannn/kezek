@@ -12,6 +12,7 @@ import { Ionicons } from '@expo/vector-icons';
 import KeyboardArea from '../../components/ui/KeyboardArea';
 import Badge, { StatusPill } from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
+import ButtonRow from '../../components/ui/ButtonRow';
 import Card from '../../components/ui/Card';
 import ChipGroup, { type ChipItem } from '../../components/ui/ChipGroup';
 import EmptyState from '../../components/ui/EmptyState';
@@ -468,21 +469,15 @@ export function ShiftQuickSections({
                                 onFocus={revealActiveField}
                                 onSubmitEditing={() => { if (canSubmit) addClientActions.submit(); }}
                             />
-                            <View style={styles.formActions}>
-                                <Button
-                                    title={t('staff.cancel')}
-                                    onPress={addClientActions.resetForm}
-                                    variant="outline"
-                                    style={styles.formCancel}
-                                />
+                            <ButtonRow mainLast="wide">
+                                <Button title={t('staff.cancel')} onPress={addClientActions.resetForm} variant="outline" />
                                 <Button
                                     title={t(isEditingClient ? 'staff.shiftQuick.saveChanges' : 'staff.shiftQuick.save')}
                                     onPress={addClientActions.submit}
                                     disabled={!canSubmit}
                                     loading={isAddingClient}
-                                    style={styles.formSave}
                                 />
-                            </View>
+                            </ButtonRow>
                         </Card>
                     </Section>
                 )
@@ -768,9 +763,6 @@ const styles = StyleSheet.create({
     pickTitle: { ...typeScale.overline, color: colors.text.tertiary },
     pickHint: { ...typeScale.caption, color: colors.text.secondary },
     lockedHint: { marginBottom: space.md },
-    formActions: { flexDirection: 'row', gap: space.md },
-    formCancel: { flex: 1 },
-    formSave: { flex: 2 },
     client: { paddingVertical: space.md, gap: space.xs },
     clientTop: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md },
     clientIcon: {
@@ -790,7 +782,7 @@ const styles = StyleSheet.create({
     clientAmounts: { alignItems: 'flex-end', gap: space.xxs },
     clientAmount: { ...typeScale.bodyStrong, color: colors.text.primary },
     clientNotes: { paddingLeft: 36 + space.md, gap: space.xxs },
-    clientActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: space.sm },
+    clientActions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: space.sm },
     dangerText: { color: colors.tone.danger.fg },
     review: { gap: space.md },
     reviewDraft: { gap: space.xs },

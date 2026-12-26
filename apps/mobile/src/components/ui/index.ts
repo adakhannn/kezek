@@ -8,6 +8,7 @@ export { formatFreeRanges, freeRanges, type FreeRange } from './availabilityStri
 export { default as Avatar, initialsOf } from './Avatar';
 export { default as Badge, StatusPill } from './Badge';
 export { default as Button } from './Button';
+export { default as ButtonRow } from './ButtonRow';
 export { default as Card } from './Card';
 export { default as ChipGroup, type ChipItem } from './ChipGroup';
 export { default as ChoiceChips, type ChoiceChipItem } from './ChoiceChips';

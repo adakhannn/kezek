@@ -5,6 +5,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { StatusPill } from '../../../components/ui/Badge';
 import Button from '../../../components/ui/Button';
+import ButtonRow from '../../../components/ui/ButtonRow';
 import Card from '../../../components/ui/Card';
 import EmptyState from '../../../components/ui/EmptyState';
 import FeedbackBanner from '../../../components/ui/FeedbackBanner';
@@ -260,21 +261,16 @@ export default function ClientNotesSection({ bizId, clientKey, notes, timeZone, 
                         />
                     ) : null}
                     {offline ? <Text style={styles.meta}>{t('clientCard.notes.offline')}</Text> : null}
-                    <View style={styles.formActions}>
-                        <View style={styles.formCancel}>
-                            <Button title={t('clientCard.notes.cancel')} onPress={closeEditor} variant="outline" fullWidth disabled={save.isPending} />
-                        </View>
-                        <View style={styles.formSave}>
-                            <Button
-                                title={t('clientCard.notes.save')}
-                                onPress={() => save.mutate(editor)}
-                                disabled={!textState.canSave || offline || failure === 'conflict' || refreshingConflict}
-                                loading={save.isPending}
-                                fullWidth
-                                testID="client-note-save"
-                            />
-                        </View>
-                    </View>
+                    <ButtonRow mainLast="wide">
+                        <Button title={t('clientCard.notes.cancel')} onPress={closeEditor} variant="outline" disabled={save.isPending} />
+                        <Button
+                            title={t('clientCard.notes.save')}
+                            onPress={() => save.mutate(editor)}
+                            disabled={!textState.canSave || offline || failure === 'conflict' || refreshingConflict}
+                            loading={save.isPending}
+                            testID="client-note-save"
+                        />
+                    </ButtonRow>
                 </Card>
             ) : (
                 <Button
@@ -303,7 +299,4 @@ const styles = StyleSheet.create({
     input: { marginBottom: 0 },
     counter: { ...typeScale.caption, color: colors.text.tertiary, textAlign: 'right', fontVariant: ['tabular-nums'] },
     counterOver: { color: colors.tone.danger.fg },
-    formActions: { flexDirection: 'row', gap: space.md },
-    formCancel: { flex: 1 },
-    formSave: { flex: 2 },
 });

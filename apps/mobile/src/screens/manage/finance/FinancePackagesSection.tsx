@@ -6,6 +6,7 @@ import { formatInTimeZone } from 'date-fns-tz';
 import { resolveBusinessTimeZone } from '@shared-client/timezone';
 
 import Button from '../../../components/ui/Button';
+import ButtonRow from '../../../components/ui/ButtonRow';
 import EmptyState from '../../../components/ui/EmptyState';
 import ErrorState from '../../../components/ui/ErrorState';
 import FeedbackBanner from '../../../components/ui/FeedbackBanner';
@@ -312,23 +313,18 @@ function RevertUseModal({ bizId, use, onClose, onReverted }: { bizId: string; us
                             testID="revert-use-reason"
                         />
                     </ScrollView>
-                    <View style={styles.buttons}>
-                        <View style={styles.cancel}>
-                            <Button title={t('finance.packages.revertKeep')} onPress={onClose} variant="outline" size="lg" disabled={saving} fullWidth />
-                        </View>
-                        <View style={styles.confirm}>
-                            <Button
-                                title={t('finance.packages.revert')}
-                                onPress={() => void submit()}
-                                size="lg"
-                                variant="danger"
-                                loading={saving}
-                                disabled={saving}
-                                fullWidth
-                                testID="revert-use-confirm"
-                            />
-                        </View>
-                    </View>
+                    <ButtonRow mainLast>
+                        <Button title={t('finance.packages.revertKeep')} onPress={onClose} variant="outline" size="lg" disabled={saving} />
+                        <Button
+                            title={t('finance.packages.revert')}
+                            onPress={() => void submit()}
+                            size="lg"
+                            variant="danger"
+                            loading={saving}
+                            disabled={saving}
+                            testID="revert-use-confirm"
+                        />
+                    </ButtonRow>
                 </View>
             </View>
         </Modal>
@@ -359,7 +355,4 @@ const styles = StyleSheet.create({
     handle: { alignSelf: 'center', width: 40, height: 4, borderRadius: radii.pill, backgroundColor: colors.fill.track },
     content: { gap: space.md },
     title: { ...typeScale.headline, color: colors.text.primary },
-    buttons: { flexDirection: 'row', gap: space.md },
-    cancel: { flex: 1 },
-    confirm: { flex: 1 },
 });

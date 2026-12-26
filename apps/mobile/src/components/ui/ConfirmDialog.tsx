@@ -3,6 +3,7 @@ import { Modal, StyleSheet, Text, View } from 'react-native';
 import { colors } from '../../constants/colors';
 import { useLanguage } from '../../i18n';
 import Button from './Button';
+import ButtonRow from './ButtonRow';
 import MotionPressable from './MotionPressable';
 import { FONT_FAMILY } from '../../constants/theme';
 
@@ -39,29 +40,16 @@ export default function ConfirmDialog({
                 >
                     <View />
                 </MotionPressable>
-                <View style={styles.dialog} accessibilityRole="alert" accessible>
-                    <Text style={styles.title}>{title}</Text>
-                    <Text style={styles.message}>{message}</Text>
-                    {/* flex sits on a wrapper: Button passes its style to MotionPressable's inner view, so
-                        flex there does not split the row (unequal widths, a shrunk label). */}
-                    <View style={styles.actions}>
-                        <View style={styles.actionButton}>
-                            <Button
-                                title={cancelLabel ?? t('cabinet.ui.cancel')}
-                                onPress={onCancel}
-                                variant="outline"
-                                fullWidth
-                            />
-                        </View>
-                        <View style={styles.actionButton}>
-                            <Button
-                                title={confirmLabel ?? t('cabinet.ui.confirm')}
-                                onPress={onConfirm}
-                                variant={variant === 'danger' ? 'danger' : 'primary'}
-                                fullWidth
-                            />
-                        </View>
+                <View style={styles.dialog}>
+                    {/* One element for the question only: around the buttons it hid them from VoiceOver. */}
+                    <View accessible accessibilityRole="alert">
+                        <Text style={styles.title}>{title}</Text>
+                        <Text style={styles.message}>{message}</Text>
                     </View>
+                    <ButtonRow mainLast style={styles.actions}>
+                        <Button title={cancelLabel ?? t('cabinet.ui.cancel')} onPress={onCancel} variant="outline" />
+                        <Button title={confirmLabel ?? t('cabinet.ui.confirm')} onPress={onConfirm} variant={variant === 'danger' ? 'danger' : 'primary'} />
+                    </ButtonRow>
                 </View>
             </View>
         </Modal>
@@ -100,11 +88,6 @@ const styles = StyleSheet.create({
         color: colors.text.secondary,
     },
     actions: {
-        flexDirection: 'row',
-        gap: colors.layout.space3,
         marginTop: colors.layout.space5,
-    },
-    actionButton: {
-        flex: 1,
     },
 });

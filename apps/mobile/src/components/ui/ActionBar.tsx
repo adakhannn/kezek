@@ -5,6 +5,7 @@ import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { colors } from '../../constants/colors';
 import { layout, space } from '../../constants/theme';
 import Button from './Button';
+import ButtonRow from './ButtonRow';
 
 type Action = {
     title: string;
@@ -30,7 +31,7 @@ export default function ActionBar({ primary, secondary, children, testID }: {
     return (
         <View style={[styles.bar, { paddingBottom: space.md + (insets?.bottom ?? 0) }]} testID={testID}>
             {children}
-            <View style={styles.buttons}>
+            <ButtonRow mainLast="wide">
                 {secondary ? (
                     <Button
                         title={secondary.title}
@@ -41,22 +42,18 @@ export default function ActionBar({ primary, secondary, children, testID }: {
                         disabled={secondary.disabled}
                         accessibilityHint={secondary.accessibilityHint}
                         testID={secondary.testID}
-                        style={styles.secondary}
                     />
                 ) : null}
-                <View style={styles.primary}>
-                    <Button
-                        title={primary.title}
-                        onPress={primary.onPress}
-                        size="lg"
-                        loading={primary.loading}
-                        disabled={primary.disabled}
-                        accessibilityHint={primary.accessibilityHint}
-                        testID={primary.testID}
-                        fullWidth
-                    />
-                </View>
-            </View>
+                <Button
+                    title={primary.title}
+                    onPress={primary.onPress}
+                    size="lg"
+                    loading={primary.loading}
+                    disabled={primary.disabled}
+                    accessibilityHint={primary.accessibilityHint}
+                    testID={primary.testID}
+                />
+            </ButtonRow>
         </View>
     );
 }
@@ -70,7 +67,4 @@ const styles = StyleSheet.create({
         borderTopWidth: StyleSheet.hairlineWidth,
         borderTopColor: colors.border.subtle,
     },
-    buttons: { flexDirection: 'row', gap: space.md },
-    secondary: { flex: 1 },
-    primary: { flex: 2 },
 });

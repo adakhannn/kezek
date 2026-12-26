@@ -6,6 +6,7 @@ import type { ClientBookingReviewDto } from '@shared-client/types';
 
 import KeyboardArea from '../../components/ui/KeyboardArea';
 import Button from '../../components/ui/Button';
+import ButtonRow from '../../components/ui/ButtonRow';
 import MotionPressable from '../../components/ui/MotionPressable';
 import { MIN_TOUCH_TARGET } from '../../constants/accessibility';
 import { colors } from '../../constants/colors';
@@ -118,21 +119,16 @@ export function ReviewSheet({ visible, bookingId, existingReview, onClose }: Pro
 
                     {error ? <Text style={styles.error} accessibilityRole="alert">{error}</Text> : null}
 
-                    <View style={styles.actions}>
-                        <View style={styles.action}>
-                            <Button title={t('cabinet.ui.cancel')} variant="outline" size="lg" onPress={onClose} disabled={busy} fullWidth />
-                        </View>
-                        <View style={styles.action}>
-                            <Button
-                                title={t(editing ? 'cabinet.review.update' : 'cabinet.review.submit')}
-                                onPress={() => mutation.mutate()}
-                                loading={busy}
-                                disabled={busy}
-                                size="lg"
-                                fullWidth
-                            />
-                        </View>
-                    </View>
+                    <ButtonRow mainLast="wide" style={styles.actions}>
+                        <Button title={t('cabinet.ui.cancel')} variant="outline" size="lg" onPress={onClose} disabled={busy} />
+                        <Button
+                            title={t(editing ? 'cabinet.review.update' : 'cabinet.review.submit')}
+                            onPress={() => mutation.mutate()}
+                            loading={busy}
+                            disabled={busy}
+                            size="lg"
+                        />
+                    </ButtonRow>
                 </View>
             </KeyboardArea>
         </Modal>
@@ -176,6 +172,5 @@ const styles = StyleSheet.create({
     },
     caption: { ...typeScale.caption, color: colors.text.tertiary },
     error: { ...typeScale.callout, fontWeight: '400', color: colors.tone.danger.fg },
-    actions: { flexDirection: 'row', gap: space.md, marginTop: space.md },
-    action: { flex: 1 },
+    actions: { marginTop: space.md },
 });

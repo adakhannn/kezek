@@ -9,6 +9,7 @@ import { resolveBusinessTimeZone } from '@shared-client/timezone';
 import PreliminaryStatsBlock from '../../components/PreliminaryStatsBlock';
 import { StatusPill } from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
+import ButtonRow from '../../components/ui/ButtonRow';
 import EmptyState from '../../components/ui/EmptyState';
 import ErrorState from '../../components/ui/ErrorState';
 import FormField from '../../components/ui/FormField';
@@ -365,10 +366,10 @@ function ShiftCard({ bizId, shift, readOnly, onHoursUpdated }: { bizId: string; 
                                         error={error ?? undefined}
                                         containerStyle={styles.field}
                                     />
-                                    <View style={styles.formActions}>
-                                        <Button title={t('manageStaff.common.cancel')} onPress={() => { setEditing(false); setRequiresReview(false); setError(null); }} disabled={saving} variant="ghost" size="sm" style={styles.secondary} />
-                                        <Button title={t(saving ? 'manageStaff.finance.loading' : 'manageStaff.common.save')} onPress={() => void save()} disabled={saving || requiresReview} variant="secondary" size="sm" style={styles.primary} />
-                                    </View>
+                                    <ButtonRow mainLast="wide">
+                                        <Button title={t('manageStaff.common.cancel')} onPress={() => { setEditing(false); setRequiresReview(false); setError(null); }} disabled={saving} variant="ghost" size="sm" />
+                                        <Button title={t(saving ? 'manageStaff.finance.loading' : 'manageStaff.common.save')} onPress={() => void save()} disabled={saving || requiresReview} variant="secondary" size="sm" />
+                                    </ButtonRow>
                                 </>
                             ) : null}
                             {requiresReview ? (
@@ -429,9 +430,6 @@ const styles = StyleSheet.create({
     warning: { ...typeScale.caption, color: colors.tone.warning.fg },
     expanded: { gap: space.sm },
     field: { marginBottom: 0 },
-    formActions: { flexDirection: 'row', gap: space.md },
-    secondary: { flex: 1 },
-    primary: { flex: 2 },
     item: { paddingVertical: space.sm, gap: space.xxs },
     /** A long name is cut with «…»; the amount or the date beside it stays on the screen. */
     name: { flexShrink: 1 },

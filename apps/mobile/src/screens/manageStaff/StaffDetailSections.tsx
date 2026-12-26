@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { NO_SCHEDULE_CONFLICTS } from '@shared-client/scheduleConflicts';
 
 import Button from '../../components/ui/Button';
+import ButtonRow from '../../components/ui/ButtonRow';
 import Card from '../../components/ui/Card';
 import ErrorState from '../../components/ui/ErrorState';
 import FeedbackBanner from '../../components/ui/FeedbackBanner';
@@ -320,10 +321,10 @@ export function StaffTransferPanel({ bizId, staffId, currentBranchId, branches }
             {error ? <FeedbackBanner variant="danger" message={error} compact /> : null}
             {left ? <FeedbackBanner variant="warning" message={t('manageStaff.transferLeftBookings')} compact /> : null}
             <ScheduleConflictList bizId={bizId} conflicts={conflicts} />
-            <View style={styles.actions}>
-                <Button title={t('manageStaff.staff.transfer.cancel')} onPress={() => setOpen(false)} variant="ghost" disabled={loading} style={styles.secondary} />
-                <Button title={t('manageStaff.staff.transfer.submit')} onPress={() => void submit()} loading={loading} disabled={!target || left} style={styles.primary} />
-            </View>
+            <ButtonRow mainLast="wide">
+                <Button title={t('manageStaff.staff.transfer.cancel')} onPress={() => setOpen(false)} variant="ghost" disabled={loading} />
+                <Button title={t('manageStaff.staff.transfer.submit')} onPress={() => void submit()} loading={loading} disabled={!target || left} />
+            </ButtonRow>
         </Card>
     );
 }
@@ -383,8 +384,5 @@ export function StaffDismissal({ bizId, staffId, staffName, onDone }: {
 const styles = StyleSheet.create({
     form: { gap: space.lg },
     switchCard: { paddingVertical: space.xs },
-    actions: { flexDirection: 'row', gap: space.md },
-    secondary: { flex: 1 },
-    primary: { flex: 2 },
     dangerText: { color: colors.tone.danger.fg },
 });

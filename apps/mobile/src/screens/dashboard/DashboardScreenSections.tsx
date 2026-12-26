@@ -7,6 +7,7 @@ import ClientContactActions from '../../components/ClientContactActions';
 import SegmentedTabs from '../../components/SegmentedTabs';
 import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
+import ButtonRow from '../../components/ui/ButtonRow';
 import Card from '../../components/ui/Card';
 import ChipGroup from '../../components/ui/ChipGroup';
 import EmptyState from '../../components/ui/EmptyState';
@@ -18,7 +19,6 @@ import BookingsToDecideSection from '../../components/BookingsToDecideSection';
 import { SignOutRow } from '../../components/SignOutRow';
 import Section from '../../components/ui/Section';
 import { SkeletonList } from '../../components/ui/Skeleton';
-import { MIN_TOUCH_TARGET } from '../../constants/accessibility';
 import { colors } from '../../constants/colors';
 import { radii, space, typeScale } from '../../constants/theme';
 import { useLanguage, type MobileI18nKey } from '../../i18n';
@@ -26,6 +26,7 @@ import { localizedClientName } from '../../utils/clientName';
 import { formatDate, formatTime } from '../../utils/format';
 import { getServiceName } from '../../utils/i18n';
 import { manageMenuFor, type ManageMenuItem } from '../manage/manageMenu';
+import { BookingLinkSection } from '../manage/overview/BookingLinkSection';
 import type { LaunchChecklist, LaunchStepTarget } from '../manage/overview/overviewData';
 import { SetupNextStep } from '../manage/overview/SetupNextStep';
 import { availableManagerActions, FEED_PREVIEW, feedPreview } from './managerBookings';
@@ -69,6 +70,8 @@ type Props = {
     /** The launch checklist while clients cannot book yet: its next step stands in place of «Новая запись». */
     setup?: LaunchChecklist | null;
     onOpenSetupStep: (target: LaunchStepTarget) => void;
+    /** The link for clients while they can book and nobody has come yet: it opens the day, «Новая запись» steps back. */
+    firstLink?: string | null;
     refreshing: boolean;
     onRefresh: () => Promise<void>;
     onOpenWeb: () => void;
@@ -143,13 +146,17 @@ export function DashboardScreenSections(props: Props) {
             {props.setup ? (
                 <SetupNextStep checklist={props.setup} onOpenStep={props.onOpenSetupStep} onOpenAll={() => { if (allSteps) props.onOpenManage(allSteps); }} />
             ) : (
-                <Button
-                    title={t('ops.bookings.new')}
-                    onPress={props.onCreateBooking}
-                    leadingIcon={<Ionicons name="add" size={20} color={colors.accent.onFill} />}
-                    fullWidth
-                    testID="dashboard-new-booking"
-                />
+                <>
+                    {props.firstLink ? <BookingLinkSection url={props.firstLink} bizName={business.name} ready bookable first /> : null}
+                    <Button
+                        title={t('ops.bookings.new')}
+                        onPress={props.onCreateBooking}
+                        variant={props.firstLink ? 'outline' : 'primary'}
+                        leadingIcon={<Ionicons name="add" size={20} color={props.firstLink ? colors.text.primary : colors.accent.onFill} />}
+                        fullWidth
+                        testID="dashboard-new-booking"
+                    />
+                </>
             )}
 
             <BookingsToDecideSection bizId={business.id} timezone={props.timezone ?? business.tz ?? null} />
@@ -207,7 +214,7 @@ export function DashboardScreenSections(props: Props) {
                                     </MotionPressable>
                                     <ClientContactActions phone={booking.client_phone} />
                                     {actions.length > 0 ? (
-                                        <View style={styles.bookingActions}>
+                                        <ButtonRow columns={actions.length > 3 ? 2 : undefined} style={styles.bookingActions}>
                                             {actions.map((action) => (
                                                 <Button
                                                     key={action}
@@ -217,10 +224,9 @@ export function DashboardScreenSections(props: Props) {
                                                     size="sm"
                                                     disabled={!!props.pendingBookingId}
                                                     loading={pending}
-                                                    style={styles.bookingAction}
                                                 />
                                             ))}
-                                        </View>
+                                        </ButtonRow>
                                     ) : null}
                                 </Card>
                             );
@@ -362,7 +368,6 @@ const styles = StyleSheet.create({
     bookingTime: { ...typeScale.bodyStrong, color: colors.text.primary, flexShrink: 1, fontVariant: ['tabular-nums'] },
     bookingService: { ...typeScale.body, color: colors.text.primary },
     bookingMeta: { ...typeScale.caption, color: colors.text.secondary },
-    bookingActions: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-    bookingAction: { flexGrow: 1, minHeight: MIN_TOUCH_TARGET },
+    bookingActions: { gap: space.sm },
 });
 

@@ -6,6 +6,11 @@
 
 require('@testing-library/jest-native/extend-expect');
 
+// How long findBy… and waitFor look before a test fails: a limit for what never comes, not a measure of speed. In the default second the
+// slow single process of CI did not always get through a screen that reads several pages. The module alone, so that a test without screens
+// does not load the whole library.
+require('@testing-library/react-native/build/config').configure({ asyncUtilTimeout: 5000 });
+
 // A failed `expect(screen.queryByTestId(...)).toBeNull()` prints the element it received. A test
 // instance carries its React fiber (`_fiber`: parents, children, props, hooks state), and pretty-format
 // walked that whole graph — 100+ ms per failed poll on a small tree, far more on a screen. Inside
