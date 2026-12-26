@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { NO_SCHEDULE_CONFLICTS } from '@shared-client/scheduleConflicts';
-import { dayToRepeat, repeatDay } from '@shared-client/weekHours';
+import { asSimpleHours, dayToRepeat, DEFAULT_SIMPLE_HOURS, repeatDay, simpleHoursProblem, simpleWeek, type SimpleHours } from '@shared-client/weekHours';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import ActionBar from '../../../components/ui/ActionBar';
@@ -29,15 +29,18 @@ import {
     padTime,
     padWeek,
     scheduleWeek,
+    usualBreak,
+    usualHours,
     withIntervals,
 } from './branchSchedule';
 import { catalogApi, catalogKeys, type BranchScheduleRow, type TimeRange } from './catalogApi';
 import { catalogErrorText } from './catalogErrors';
 import { QueryState } from './catalogUi';
+import { SimpleHoursFields } from './SimpleHoursFields';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ManageBranchSchedule'>;
 
-/** The website's BranchScheduleEditor (/dashboard/branches/[id]): opening hours and breaks per weekday. */
+/** The opening hours of a branch: the website's BranchScheduleEditor (/dashboard/branches/[id]). */
 export default function BranchScheduleScreen({ route, navigation }: Props) {
     const { bizId, bizName, branchId } = route.params;
     const guide = useLaunchGuide(navigation, { bizId, bizName, tz: route.params.tz ?? null });
@@ -52,10 +55,18 @@ export default function BranchScheduleScreen({ route, navigation }: Props) {
     );
 }
 
+/**
+ * While the open days of a branch are alike they are one time and the days it is for; days of their own and breaks are one press away.
+ * A branch without hours gets the usual ones to start with and is told that they are not saved yet.
+ */
 function ScheduleEditor({ bizId, branchId, initial, onSaved }: { bizId: string; branchId: string; initial: BranchScheduleRow[]; onSaved: () => void }) {
     const { t } = useLanguage();
     const queryClient = useQueryClient();
     const [days, setDays] = useState(initial);
+    const [isSet, setIsSet] = useState(() => initial.some((day) => day.intervals.length > 0));
+    /** null: every day has hours of its own. */
+    const [simple, setSimple] = useState<SimpleHours | null>(() => (isSet ? asSimpleHours(initial) : DEFAULT_SIMPLE_HOURS));
+    const [problem, setProblem] = useState<'time' | 'days' | null>(null);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState('');
     const [conflicts, setConflicts] = useState(NO_SCHEDULE_CONFLICTS);
@@ -64,30 +75,40 @@ function ScheduleEditor({ bizId, branchId, initial, onSaved }: { bizId: string; 
     const [repeated, setRepeated] = useState<number | null>(null);
 
     const week = padWeek(days);
+    const alike = asSimpleHours(week);
     const repeatable = dayToRepeat(week);
-    const change = (index: number, day: BranchScheduleRow) => edit((current) => current.map((item, i) => (i === index ? day : item)));
-    const edit = (next: (current: BranchScheduleRow[]) => BranchScheduleRow[]) => {
-        setDays(next);
+    const touched = () => {
         setError('');
+        setProblem(null);
         setConflicts(NO_SCHEDULE_CONFLICTS);
         setSuccess(false);
         setRepeated(null);
     };
+    const edit = (next: (current: BranchScheduleRow[]) => BranchScheduleRow[]) => {
+        setDays(next);
+        touched();
+    };
+    const change = (index: number, day: BranchScheduleRow) => edit((current) => current.map((item, i) => (i === index ? day : item)));
 
     const save = async () => {
         setError('');
         setConflicts(NO_SCHEDULE_CONFLICTS);
         setSuccess(false);
-        setDays(week);
-        if (!isValidWeek(week)) {
+        const wrong = simple && simpleHoursProblem(simple);
+        setProblem(wrong);
+        if (wrong) return;
+        const chosen = simple ? simpleWeek(simple) : week;
+        setDays(chosen);
+        if (!isValidWeek(chosen)) {
             setError(t('catalog.scheduling.invalid'));
             return;
         }
         setSaving(true);
         try {
-            await catalogApi.saveSchedule(bizId, branchId, week);
+            await catalogApi.saveSchedule(bizId, branchId, chosen);
             await queryClient.invalidateQueries({ queryKey: catalogKeys.branch(bizId, branchId) });
             setSuccess(true);
+            setIsSet(chosen.some((day) => day.intervals.length > 0));
             onSaved();
         } catch (cause) {
             setConflicts(scheduleConflictsOf(cause));
@@ -113,12 +134,21 @@ function ScheduleEditor({ bizId, branchId, initial, onSaved }: { bizId: string; 
                 />
             )}
         >
-            {/* The header says "Расписание работы филиала": one line on what saving does. */}
             <ScreenIntro>{t('catalog.scheduling.branchHint')}</ScreenIntro>
+            {!isSet ? <FeedbackBanner variant="warning" message={t('catalog.branches.schedule.notSet')} compact /> : null}
             {error ? <FeedbackBanner variant="danger" message={error} compact /> : null}
             <ScheduleConflictList bizId={bizId} conflicts={conflicts} withStaff />
             {success ? <FeedbackBanner variant="success" message={t('catalog.branches.schedule.success')} compact /> : null}
-            {days.map((day, index) => {
+            {simple ? (
+                <View>
+                    <SimpleHoursFields value={simple} onChange={(value) => { setSimple(value); touched(); }} problem={problem} disabled={saving} testID="schedule-simple" />
+                    <LinkButton title={t('catalog.scheduling.simple.perDay')} onPress={() => { edit(() => simpleWeek(simple)); setSimple(null); }} disabled={saving} />
+                </View>
+            ) : null}
+            {!simple && alike ? (
+                <LinkButton title={t('catalog.scheduling.simple.same')} onPress={() => { setSimple(alike); touched(); }} disabled={saving} />
+            ) : null}
+            {simple ? null : days.map((day, index) => {
                 const label = t(`catalog.app.weekday.${day.day_of_week}` as MobileI18nKey);
                 const closed = day.intervals.length === 0;
                 return (
@@ -130,6 +160,8 @@ function ScheduleEditor({ bizId, branchId, initial, onSaved }: { bizId: string; 
                         <RangesEditor
                             label={t('catalog.scheduling.work')}
                             ranges={day.intervals}
+                            add={t(closed ? 'catalog.scheduling.setHours' : 'catalog.scheduling.addInterval')}
+                            suggest={closed ? usualHours(week) : null}
                             disabled={saving}
                             onChange={(intervals) => change(index, withIntervals(day, intervals))}
                             testID={`schedule-${day.day_of_week}-work`}
@@ -138,6 +170,8 @@ function ScheduleEditor({ bizId, branchId, initial, onSaved }: { bizId: string; 
                             <RangesEditor
                                 label={t('catalog.scheduling.breaks')}
                                 ranges={day.breaks}
+                                add={t('catalog.scheduling.addBreak')}
+                                suggest={usualBreak(day)}
                                 disabled={saving}
                                 onChange={(breaks) => change(index, { ...day, breaks })}
                                 testID={`schedule-${day.day_of_week}-breaks`}
@@ -168,10 +202,17 @@ function ScheduleEditor({ bizId, branchId, initial, onSaved }: { bizId: string; 
     );
 }
 
+function LinkButton({ title, onPress, disabled }: { title: string; onPress: () => void; disabled: boolean }) {
+    return <Button title={title} onPress={onPress} variant="ghost" size="sm" disabled={disabled} textStyle={styles.addText} style={styles.link} />;
+}
+
 /** The website's TimeRangesEditor: start – end pairs, remove, add up to 8. */
-function RangesEditor({ label, ranges, onChange, disabled, testID }: {
+function RangesEditor({ label, ranges, add, suggest, onChange, disabled, testID }: {
     label: string;
     ranges: TimeRange[];
+    /** The words of the button that adds a range, and the hours it starts with; empty times when nothing can be suggested. */
+    add: string;
+    suggest: TimeRange | null;
     onChange: (ranges: TimeRange[]) => void;
     disabled: boolean;
     testID: string;
@@ -222,8 +263,8 @@ function RangesEditor({ label, ranges, onChange, disabled, testID }: {
             })}
             {ranges.length < MAX_RANGES ? (
                 <Button
-                    title={t('catalog.scheduling.add')}
-                    onPress={() => onChange([...ranges, { start: '', end: '' }])}
+                    title={add}
+                    onPress={() => onChange([...ranges, suggest ? { ...suggest } : { start: '', end: '' }])}
                     variant="ghost"
                     size="sm"
                     disabled={disabled}
@@ -258,6 +299,7 @@ const styles = StyleSheet.create({
     disabled: { opacity: colors.interactive.disabledOpacity },
     error: { ...typeScale.caption, color: colors.tone.danger.fg, marginTop: space.xs },
     add: { alignSelf: 'flex-start', paddingHorizontal: space.sm },
+    link: { alignSelf: 'flex-start', paddingHorizontal: 0, marginTop: space.sm },
     addText: { color: colors.tone.accent.fg },
     repeat: { alignSelf: 'flex-start' },
 });

@@ -1,11 +1,12 @@
-/** The short forms of a new branch and a new service: what a client needs is asked, the rest is folded, and they are open to clients at once. */
+/** The short forms of a new branch, its hours and a new service: what a client needs is asked, the rest is folded, and they are open to clients at once. */
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { QueryClientProvider } from '@tanstack/react-query';
 
 import { apiRequest } from '../../../lib/api';
 import { supabase } from '../../../lib/supabase';
 import BranchEditScreen from '../../../screens/manage/catalog/BranchEditScreen';
+import BranchScheduleScreen from '../../../screens/manage/catalog/BranchScheduleScreen';
 import ServiceEditScreen from '../../../screens/manage/catalog/ServiceEditScreen';
 import { createTestQueryClient } from '../../testQueryClient';
 
@@ -122,6 +123,64 @@ describe('a new branch', () => {
         expect(navigation.replace).toHaveBeenCalledWith('ManageBranchSchedule', { ...params, branchId: 'b1', branchName: 'Центр' });
         expect(navigation.goBack).not.toHaveBeenCalled();
         expect(mockGuide).not.toHaveBeenCalled();
+    });
+});
+
+describe('the hours of a branch', () => {
+    const SAVE = '/branches/b1/schedule';
+    const PER_DAY = 'Разные часы по дням и перерывы';
+    const one = (start: string, end: string) => [{ start, end }];
+    const dayOf = (day: number) => sent(SAVE).schedule.find((row: { day_of_week: number }) => row.day_of_week === day);
+    const ticked = (day: number) => screen.getByTestId(`schedule-simple-day-${day}`).props.accessibilityState.checked;
+    const save = async () => {
+        fireEvent.press(screen.getByTestId('branch-schedule-save'));
+        expect(await screen.findByText('Часы работы сохранены.')).toBeTruthy();
+    };
+    async function openHours(schedule: object[]) {
+        api.mockImplementation(async (endpoint: string) => (endpoint === SAVE ? { ok: true } : { ok: true, data: { schedule } }));
+        open(<BranchScheduleScreen {...{ ...props, route: { ...props.route, params: { ...params, branchId: 'b1' } } }} />);
+        await screen.findByTestId('branch-schedule-save');
+    }
+
+    test('a branch without hours starts with the usual ones and says that they are not saved yet', async () => {
+        await openHours([]);
+        expect(screen.getByText(/^Часы ещё не сохранены/)).toBeTruthy();
+        fireEvent.press(screen.getByTestId('schedule-simple-day-0'));
+        await save();
+        expect(sent(SAVE).schedule).toHaveLength(7);
+        expect(dayOf(1)).toEqual({ day_of_week: 1, intervals: one('09:00', '20:00'), breaks: [] });
+        expect(dayOf(0).intervals).toEqual([]);
+        expect(screen.queryByText(/^Часы ещё не сохранены/)).toBeNull();
+        expect(mockGuide).toHaveBeenCalled();
+    });
+
+    test('alike days are one time; days of their own and breaks are one press away and start filled', async () => {
+        await openHours([1, 2, 3].map((day) => ({ day_of_week: day, intervals: one('10:00', '19:00'), breaks: [] })));
+        expect([1, 2, 3, 4, 5, 6, 0].filter(ticked)).toEqual([1, 2, 3]);
+        expect(screen.queryByTestId('schedule-1-work')).toBeNull();
+        expect(screen.queryByText(/^Часы ещё не сохранены/)).toBeNull();
+
+        // There and back: nothing was changed, so the days are still one time.
+        fireEvent.press(screen.getByText(PER_DAY));
+        fireEvent.press(screen.getByText('Одни часы на все дни'));
+        expect([1, 2, 3, 4, 5, 6, 0].filter(ticked)).toEqual([1, 2, 3]);
+
+        fireEvent.press(screen.getByText(PER_DAY));
+        fireEvent.press(within(screen.getByTestId('schedule-4-work')).getByText('Указать часы'));
+        fireEvent.press(within(screen.getByTestId('schedule-1-breaks')).getByText('Добавить перерыв'));
+        expect(screen.queryByText('Одни часы на все дни')).toBeNull();
+        await save();
+        expect(dayOf(1)).toEqual({ day_of_week: 1, intervals: one('10:00', '19:00'), breaks: one('13:00', '14:00') });
+        expect(dayOf(4)).toEqual({ day_of_week: 4, intervals: one('10:00', '19:00'), breaks: [] });
+        expect(dayOf(5).intervals).toEqual([]);
+    });
+
+    test('a week without a working day is not sent', async () => {
+        await openHours([{ day_of_week: 1, intervals: one('10:00', '19:00'), breaks: [] }]);
+        fireEvent.press(screen.getByTestId('schedule-simple-day-1'));
+        fireEvent.press(screen.getByTestId('branch-schedule-save'));
+        expect(await screen.findByText('Отметьте хотя бы один рабочий день.')).toBeTruthy();
+        expect(asked(SAVE)).toBe(0);
     });
 });
 

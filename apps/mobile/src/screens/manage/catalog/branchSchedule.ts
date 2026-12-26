@@ -1,3 +1,5 @@
+import { DEFAULT_SIMPLE_HOURS } from '@shared-client/weekHours';
+
 import type { BranchScheduleRow, TimeRange } from './catalogApi';
 
 /** Monday first, Sunday (day_of_week 0) last, as the website's BranchScheduleEditor. */
@@ -5,6 +7,7 @@ export const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0] as const;
 export const MAX_RANGES = 8;
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+const LUNCH: TimeRange = { start: '13:00', end: '14:00' };
 
 /** Seven rows, one per weekday, from the saved hours (a missing day is closed). */
 export function scheduleWeek(saved: BranchScheduleRow[]): BranchScheduleRow[] {
@@ -66,6 +69,17 @@ export function isValidScheduleDay(day: Pick<BranchScheduleRow, 'intervals' | 'b
 
 export function isValidWeek(days: BranchScheduleRow[]): boolean {
     return days.every(isValidScheduleDay);
+}
+
+/** What a closed day starts with: the hours of the first open one, else the usual ones. */
+export function usualHours(days: BranchScheduleRow[]): TimeRange {
+    const { start, end } = days.find((day) => day.intervals.length > 0 && isValidScheduleDay(day))?.intervals[0] ?? DEFAULT_SIMPLE_HOURS;
+    return { start, end };
+}
+
+/** What the first break of a day starts with: lunch, when the day is open around it. */
+export function usualBreak(day: BranchScheduleRow): TimeRange | null {
+    return day.breaks.length === 0 && day.intervals.some((range) => range.start <= LUNCH.start && range.end >= LUNCH.end) ? LUNCH : null;
 }
 
 /** A day without working intervals has no breaks either. */
