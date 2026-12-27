@@ -1,7 +1,7 @@
 import React from 'react';
 import { Alert, Linking } from 'react-native';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { QueryClientProvider } from '@tanstack/react-query';
+import { defaultScheduler, notifyManager, QueryClientProvider } from '@tanstack/react-query';
 import { ApiError } from '@shared-client/api';
 
 import { ALL_LAUNCH_STEPS, launchChecklistFixture } from '../launchChecklistFixture';
@@ -225,6 +225,19 @@ describe('DashboardScreen (O1)', () => {
             expect(screen.getByTestId('manager-booking-b-3')).toBeTruthy();
             expect(screen.queryByTestId('manager-booking-p-5')).toBeNull();
             expect(offsets()).toEqual(['0', '30', '60']);
+        });
+
+        test('a page that comes before the screen has drawn the wait for it does not stop the reading halfway', async () => {
+            // The news of a query reaches the screen late, so «reading» and «read» come as one, as they do when the phone is busy.
+            notifyManager.setScheduler((tell) => setTimeout(tell, 20));
+            try {
+                servePages({ 0: [past('p-1'), past('p-2'), past('p-3')], 30: [past('p-4')], 60: [past('p-5')], 90: [booking('b-1')] });
+                renderScreen();
+                expect(await screen.findByTestId('manager-booking-b-1')).toBeTruthy();
+                expect(offsets()).toEqual(['0', '30', '60', '90']);
+            } finally {
+                notifyManager.setScheduler(defaultScheduler);
+            }
         });
 
         test('a page that could not be read is not asked for again and again', async () => {

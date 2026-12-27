@@ -73,9 +73,12 @@ export function useDashboardScreenData() {
     const { hasNextPage, isFetching, isFetchNextPageError, fetchNextPage } = bookingsQuery;
     const ahead = bookings.filter((booking) => new Date(booking.end_at).getTime() > Date.now()).length;
     const needsNextPage = scope === 'today' && ahead < FEED_PREVIEW && !!hasNextPage && !isFetching && !isFetchNextPageError;
+    // A page may come before the screen has drawn the wait for it: needsNextPage is true before and after then, and only the number of
+    // pages says that there is another one to ask for. Without it the reading stopped halfway, on visits long over.
+    const pagesRead = bookingsQuery.data?.pages.length ?? 0;
     useEffect(() => {
         if (needsNextPage) void fetchNextPage();
-    }, [needsNextPage, fetchNextPage]);
+    }, [needsNextPage, pagesRead, fetchNextPage]);
 
     const actionMutation = useMutation({
         mutationFn: ({ bookingId, action, reason }: { bookingId: string; action: ManagerBookingAction; reason?: CancelReason }) =>
