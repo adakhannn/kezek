@@ -1,10 +1,10 @@
 import { effectiveServiceAudience, toBusinessAudience, type BusinessAudience } from '@shared-client/audience';
 import { businessLocalDate, isClientVisiblePromotion, isPromotionValidOnDay } from '@shared-client/promotions';
 import type { RankingBadge } from '@shared-client/rankings';
-import { unstable_cache } from 'next/cache';
 import { cache } from 'react';
 
 import { sanitizeDirectoryLinks } from '@/lib/directoryLinks';
+import { keepAnswer } from '@/lib/keepAnswer';
 import { isBusinessBookable } from '@/lib/publicCatalog';
 import { readStaffRankingBadges } from '@/lib/rankings/rankingBadges';
 import { createSupabaseAnonClient } from '@/lib/supabaseHelpers';
@@ -221,18 +221,18 @@ export async function readPublicBusinessPage(supabase: AnonClient, slug: string)
 
 /**
  * Audit A1: the page data is public and read without cookies, so one answer serves every visitor of this
- * slug for PUBLIC_BUSINESS_TTL_S seconds (owner edits show up within a minute). Slots are not part of it:
- * they are fetched live by the booking flow. A failed read throws and is not cached.
+ * slug for PUBLIC_BUSINESS_TTL_S seconds and not longer (lib/keepAnswer): an edit of the owner shows up within
+ * a minute, for the first visitor after a quiet night too. Slots are not part of it: they are fetched live by the
+ * booking flow. A failed read throws and is not kept.
  */
 export const PUBLIC_BUSINESS_TTL_S = 60;
-const readPublicBusinessPageCached = unstable_cache(
+const readPublicBusinessPageKept = keepAnswer(
     (slug: string) => readPublicBusinessPage(createSupabaseAnonClient(), slug),
-    ['public-business-page-v2'],
-    { revalidate: PUBLIC_BUSINESS_TTL_S, tags: ['public-business-page'] },
+    { name: 'public-business-page-v3', seconds: PUBLIC_BUSINESS_TTL_S, tag: 'public-business-page' },
 );
 
 /**
  * One load per request: generateMetadata and the page both call this, and React's request cache
  * makes the second call reuse the first instead of reading the cache again.
  */
-export const loadPublicBusinessPage = cache((slug: string) => readPublicBusinessPageCached(slug));
+export const loadPublicBusinessPage = cache((slug: string) => readPublicBusinessPageKept(slug));

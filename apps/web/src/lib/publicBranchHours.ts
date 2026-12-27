@@ -1,8 +1,8 @@
 import { hoursWithoutBreaks, localDayAndMinutes, type HoursInterval } from '@shared-client/availability';
 import type { ClosurePeriod } from '@shared-client/branchClosures';
 import { resolveBusinessTimeZone } from '@shared-client/timezone';
-import { unstable_cache } from 'next/cache';
 
+import { keepAnswer } from '@/lib/keepAnswer';
 import { logWarn } from '@/lib/log';
 import { loadPublicBusinessPage } from '@/lib/publicBusinessPageData';
 import { readClosuresAhead } from '@/lib/scheduling/branchClosuresPublic';
@@ -30,10 +30,9 @@ function parseIntervals(value: unknown): HoursInterval[] {
  * the page then says nothing about opening hours instead of failing.
  */
 /** Audit A1: the same hours for every visitor, kept for a minute like the page data (publicBusinessPageData). */
-export const loadBranchWeekHours = unstable_cache(
+export const loadBranchWeekHours = keepAnswer(
     (bizId: string, branchIds: string[]) => readBranchWeekHours(bizId, branchIds),
-    ['public-branch-week-hours-v1'],
-    { revalidate: 60, tags: ['public-business-page'] },
+    { name: 'public-branch-week-hours-v2', seconds: 60, tag: 'public-business-page' },
 );
 
 export type PublicSalonHours = {

@@ -1,8 +1,8 @@
 import type { ClientAudience } from '@shared-client/audience';
 import type { SpecialtySlug } from '@shared-client/rankings';
-import { unstable_cache } from 'next/cache';
 
 import { HOME_TILE_SLUGS, type HomeSalon } from '@/app/_components/home/homeModel';
+import { keepAnswer } from '@/lib/keepAnswer';
 import { logWarn } from '@/lib/log';
 import { loadCatalogPage } from '@/lib/publicCatalog';
 import { loadSpecialtyCounts } from '@/lib/publicSpecialties';
@@ -11,8 +11,8 @@ import { createSupabaseAnonClient } from '@/lib/supabaseHelpers';
 /**
  * The home catalog (audit A1): public data only, read with the anonymous client (no cookies), so one answer
  * serves every visitor with the same side, search, category, specialty and page, and is kept for
- * HOME_CATALOG_TTL_S seconds. Who is looking (the side from the cookie or profile, the language) is read by the
- * page before the call and passed in. A failed read throws and is not cached.
+ * HOME_CATALOG_TTL_S seconds and not shown after that (lib/keepAnswer). Who is looking (the side from the cookie
+ * or profile, the language) is read by the page before the call and passed in. A failed read throws and is not kept.
  */
 export const HOME_CATALOG_TTL_S = 120;
 /**
@@ -79,8 +79,8 @@ export async function readHomeTiles(audience: ClientAudience | null): Promise<Sp
     return HOME_TILE_SLUGS.filter((slug) => available.has(slug));
 }
 
-export const loadHomeCatalog = unstable_cache(readHomeCatalog, ['home-catalog-v1'], { revalidate: HOME_CATALOG_TTL_S, tags: ['home-catalog'] });
-const cachedTiles = unstable_cache(readHomeTiles, ['home-tiles-v1'], { revalidate: HOME_CATALOG_TTL_S, tags: ['home-catalog'] });
+export const loadHomeCatalog = keepAnswer(readHomeCatalog, { name: 'home-catalog-v2', seconds: HOME_CATALOG_TTL_S, tag: 'home-catalog' });
+const cachedTiles = keepAnswer(readHomeTiles, { name: 'home-tiles-v2', seconds: HOME_CATALOG_TTL_S, tag: 'home-catalog' });
 
 /** The tiles are a filter, not content (direction §3.1): a failed read hides them only. */
 export async function loadHomeTiles(audience: ClientAudience | null): Promise<SpecialtySlug[]> {

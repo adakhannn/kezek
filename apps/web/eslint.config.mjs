@@ -30,6 +30,8 @@ const kezekPlugin = {
   },
 };
 
+const keepAnswerOnly = { name: "next/cache", importNames: ["unstable_cache"], message: "Используйте keepAnswer из @/lib/keepAnswer: unstable_cache отдаёт устаревший ответ первому посетителю после тихого времени, сколько бы ни прошло." };
+
 const eslintConfig = [
   ...nextVitals,
   ...nextTypescript,
@@ -93,6 +95,14 @@ const eslintConfig = [
     },
   },
   {
+    // An expired answer is not shown to anybody (lib/keepAnswer.ts); the block below repeats the rule for the pages.
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: ["src/lib/keepAnswer.ts", "src/__tests__/**"],
+    rules: {
+      "no-restricted-imports": ["error", { paths: [keepAnswerOnly] }],
+    },
+  },
+  {
     // App code (pages, layouts, route handlers) uses the shared factories instead
     // of constructing Supabase clients. The Google callback writes auth cookies
     // itself and is the one documented exception.
@@ -104,6 +114,7 @@ const eslintConfig = [
           { name: "@supabase/ssr", message: "Используйте createSupabaseServerClient() из @/lib/supabaseHelpers." },
           { name: "@supabase/supabase-js", importNames: ["createClient"], message: "Используйте фабрики из @/lib/supabaseHelpers (createSupabaseAdminClient / createSupabaseAnonClient)." },
           { name: "next/link", importNames: ["default"], message: "Используйте @/components/ui/IntentLink: он подгружает страницу по наведению, а не для каждой видимой ссылки." },
+          keepAnswerOnly,
         ],
       }],
     },
