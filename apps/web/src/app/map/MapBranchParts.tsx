@@ -9,11 +9,12 @@ import { branchBookingHref } from './branchBookingHref';
 import type { MapBranchAvailability } from './mapAvailability';
 
 import { FavoriteHeart } from '@/app/_components/favorites/FavoriteHeart';
-import { NearestTimeBlock, nearestStartLabels } from '@/app/_components/home/SalonRow';
+import { NearestTimeBlock, nearestStartLabels } from '@/app/_components/home/nearestTime';
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import Link from '@/components/ui/IntentLink';
 import { SalonCover } from '@/components/ui/SalonCover';
 import { SalonThumb } from '@/components/ui/SalonThumb';
+import { Skeleton } from '@/components/ui/Skeleton';
 import { buttonStyles } from '@/components/ui/buttonStyles';
 import { escapeHtml } from '@/lib/htmlEscape';
 import { shortAddress } from '@/lib/shortAddress';
@@ -172,8 +173,21 @@ export function MapBranchRow({
     );
 }
 
-/** The list's loading shape: the row without the strip. */
-export { SalonRowSkeleton as MapBranchRowSkeleton } from '@/app/_components/home/SalonRow';
+/** The list's loading shape: 48 square, two lines, the right block 48 × 32. */
+export function MapBranchRowSkeleton() {
+    return (
+        <div className="rounded-[var(--radius-card)] bg-[var(--surface-card)] p-3" data-testid="map-branch-skeleton" aria-hidden="true">
+            <div className="grid grid-cols-[48px_minmax(0,1fr)_auto] items-center gap-3">
+                <Skeleton className="h-12 w-12 rounded-[var(--radius-chip)]" />
+                <div className="space-y-2">
+                    <Skeleton className="h-4 w-3/5 rounded-[4px]" />
+                    <Skeleton className="h-3 w-4/5 rounded-[4px]" />
+                </div>
+                <Skeleton className="h-8 w-12 rounded-[6px]" />
+            </div>
+        </div>
+    );
+}
 
 /**
  * The chosen branch over the map (§5.8, M6 #3): the 2.4 : 1 cover when there is one, 48 thumb + name +

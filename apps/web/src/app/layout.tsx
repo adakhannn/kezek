@@ -6,6 +6,7 @@ import './fonts/fallbacks.css';
 import { AppShellHeader } from './_components/AppShellHeader';
 import { AuthStatusUpdater } from './_components/AuthStatusWrapper';
 import { Footer } from './_components/Footer';
+import { PhoneBarServer } from './_components/PhoneBarServer';
 import { ReminderBanners } from './_components/ReminderBanners';
 import { LanguageProvider } from './_components/i18n/LanguageProvider';
 import { clientEn } from './_components/i18n/dictionaries/en.client';
@@ -80,6 +81,7 @@ export default async function RootLayout({
                                 </main>
 
                                 <Footer topOpen={openRankingCities.length > 0} />
+                                <PhoneBarServer />
                             </div>
                         </LanguageProvider>
                     </ReactQueryProvider>

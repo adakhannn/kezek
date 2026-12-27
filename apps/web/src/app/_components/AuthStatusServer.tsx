@@ -7,18 +7,36 @@ import { getT } from './i18n/server';
 
 import Link from '@/components/ui/IntentLink';
 import { buttonStyles } from '@/components/ui/buttonStyles';
-import type { ShellAccount } from '@/lib/shellAccount';
+import { hasWorkspace, type ShellAccount } from '@/lib/shellAccount';
 import { getShellViewer } from '@/lib/shellViewer';
 
 export const dynamic = 'force-dynamic';
 
 const HEADER_LINK =
-    'kz-select inline-flex min-h-11 items-center whitespace-nowrap rounded-[var(--radius-control)] px-3 text-sm font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-raised)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]';
+    'kz-on-facade kz-select inline-flex min-h-11 items-center whitespace-nowrap rounded-[var(--radius-control)] px-3 text-sm font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-raised)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]';
 
-/**
- * The right side of the header on ≥ 1024 px (client design §4.7): «Войти» when signed out,
- * otherwise «Мои записи» and the account menu with the other cabinets and «Выйти».
- */
+/** «Мои записи» and, for who has no workspace, «Для бизнеса» on ≥ 1024 px. Below they are in the burger and in the bar of a phone. */
+export async function HeaderLinks() {
+    noStore();
+
+    const viewer = await getShellViewer();
+    if (viewer.status === 'unavailable') return null;
+    const t = await getT();
+    return (
+        <nav aria-label={t('header.sections')} className="hidden items-center gap-1 lg:flex">
+            <Link href="/cabinet/bookings" className={HEADER_LINK}>
+                {t('header.myBookings', 'Мои записи')}
+            </Link>
+            {viewer.status === 'signed-in' && hasWorkspace(viewer.roles) ? null : (
+                <Link href={BUSINESS_PAGE_HREF} className={HEADER_LINK}>
+                    {t('cabinet.forBusiness.title', 'Для бизнеса')}
+                </Link>
+            )}
+        </nav>
+    );
+}
+
+/** The right side of the header on ≥ 1024 px (client design §4.7): «Войти», or the account menu with the cabinets and «Выйти». */
 export async function AuthStatusServer() {
     noStore();
 
@@ -37,11 +55,8 @@ export async function AuthStatusServer() {
     if (viewer.status === 'anonymous') {
         // Outline: the page's own primary («Записаться») stays the one filled button on the screen.
         return (
-            <div className="hidden items-center gap-1 lg:flex">
-                <Link href={BUSINESS_PAGE_HREF} className={HEADER_LINK}>
-                    {t('cabinet.forBusiness.connect', 'Подключить бизнес')}
-                </Link>
-                <SignInButton className={buttonStyles({ variant: 'outline', size: 'md' })} />
+            <div className="hidden items-center lg:flex">
+                <SignInButton className={buttonStyles({ variant: 'outline', size: 'md', className: 'kz-on-facade' })} />
             </div>
         );
     }
@@ -49,15 +64,7 @@ export async function AuthStatusServer() {
     const account: ShellAccount = { userId: viewer.userId, label: viewer.accountLabel, roles: viewer.roles };
 
     return (
-        <div className="hidden items-center gap-1 lg:flex">
-            {viewer.roles.hasCabinet ? (
-                <Link
-                    href="/cabinet"
-                    className={HEADER_LINK}
-                >
-                    {t('header.myBookings', 'Мои записи')}
-                </Link>
-            ) : null}
+        <div className="hidden items-center lg:flex">
             <RoleAndBusinessSwitcher key={account.userId} account={account} />
         </div>
     );

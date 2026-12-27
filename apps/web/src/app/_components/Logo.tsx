@@ -15,7 +15,7 @@ export function Logo() {
     return (
         <Link
             href="/"
-            className="kz-sign-link inline-flex min-h-11 shrink-0 items-center rounded-[var(--radius-control)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] text-[var(--text-primary)]"
+            className="kz-on-facade kz-sign-link inline-flex min-h-11 shrink-0 items-center rounded-[var(--radius-control)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] text-[var(--text-primary)]"
             aria-label={t('header.logo.home', 'Kelchi — на главную')}
         >
             <BrandLogo className="h-[30px] sm:h-8" testId="header-wordmark" />

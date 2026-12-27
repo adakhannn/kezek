@@ -42,17 +42,18 @@ describe('legal pages state the facts of the code', () => {
         expect(formatLegalUpdatedAt(locale)).toBe(expected);
     });
 
-    // The privacy policy and data deletion name the client's wish for a booking since 25 December 2026; the terms did not change.
+    // Data deletion names the client's wish for a booking since 25 December 2026, the privacy policy also the cookie of a guest's visit
+    // since 28 December; the terms did not change.
     const dates = {
-        privacy: ['25 декабря 2026', 'December 25, 2026', '2026-ж., 25-декабрь'],
+        privacy: ['28 декабря 2026', 'December 28, 2026', '2026-ж., 28-декабрь'],
         terms: ['28 ноября 2026', 'November 28, 2026', '2026-ж., 28-ноябрь'],
         'data-deletion': ['25 декабря 2026', 'December 25, 2026', '2026-ж., 25-декабрь'],
     } as const;
 
     it('the privacy date is formatted in the owner style', () => {
-        expect(formatLegalUpdatedAt('ru', PRIVACY_UPDATED_AT)).toBe('25 декабря 2026');
-        expect(formatLegalUpdatedAt('ky', PRIVACY_UPDATED_AT)).toBe('2026-ж., 25-декабрь');
-        expect(formatLegalUpdatedAt('en', PRIVACY_UPDATED_AT)).toBe('December 25, 2026');
+        expect(formatLegalUpdatedAt('ru', PRIVACY_UPDATED_AT)).toBe('28 декабря 2026');
+        expect(formatLegalUpdatedAt('ky', PRIVACY_UPDATED_AT)).toBe('2026-ж., 28-декабрь');
+        expect(formatLegalUpdatedAt('en', PRIVACY_UPDATED_AT)).toBe('December 28, 2026');
     });
 
     it.each(pages)('%s shows the fixed update date, not the day it is opened', async (name, Page) => {

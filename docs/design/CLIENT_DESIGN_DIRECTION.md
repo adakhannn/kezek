@@ -1,6 +1,6 @@
 # Client design direction (app and website)
 
-**Status:** current design direction — **direction C «Ритм»**, written 2026-12-08 by the product designer agent after the owner chose C from three prototypes (A, B, C). It **supersedes** the direction of 2026-12-07 (indigo accent, Филиал → Услуга → Мастер → Время → Проверка); that text is in git history at commit `5da70470`.
+**Status:** current design direction — **direction C «Ритм»**, written 2026-12-08 by the product designer agent after the owner chose C from three prototypes (A, B, C). It **supersedes** the direction of 2026-12-07 (indigo accent, Филиал → Услуга → Мастер → Время → Проверка); that text is in git history at commit `5da70470`. **The home page is «Живые таблички» since 27 December 2026** (§5.1): the owner chose it from three drawings of the designer; the home of 8 December is in git history at `6e652b2f`.
 **Audience:** the web engineer and the mobile engineer who build C in parallel, and any agent changing what a client sees.
 **Prerequisites:** [UI System Foundation](../UI_SYSTEM_FOUNDATION.md), [Mobile UI guide](../mobile/UI_GUIDE.md), [CONTRIBUTING.md](../../CONTRIBUTING.md).
 **Short form for agents:** `.claude/skills/kezek-client-design/SKILL.md`. Quality bar: `.claude/skills/kezek-award-design/SKILL.md` (rubric).
@@ -13,12 +13,12 @@ Scope: every screen a **client** sees in the app (`apps/mobile`) and on the webs
 
 ## 1. What C is
 
-**Service first, time as the headline, actions in the thumb zone.** The client in Osh does not want to browse salons; they want «стрижку сегодня после работы». C starts with *what* («Что сделаем?»), shows *when* for every salon (the nearest free time and a day-rhythm strip), and keeps the one action within reach of the thumb (docked search on home, the summary bar on the salon page and in the flow).
+**Service first, time as the headline, actions in the thumb zone.** The client in Osh does not want to browse salons; they want «стрижку сегодня после работы». C shows *when* for every salon before anything else (the nearest free time on every plate, the day-rhythm strip on its page), lets the client say *what* in one field, and keeps the one action within reach of the thumb (the summary bar on the salon page and in the flow).
 
 Principles:
 
 1. **Show the nearest free time wherever it is known.** On a salon row, on the salon page, on the map card. Free time is the most valuable content in the product.
-2. **The three logo colours carry meaning, and only that meaning.** The logo's dots (amber, magenta, violet) become the three things that matter on a time axis: **now** (amber/orange tick), **offer** (magenta, promotions), **free** (violet, free time). Nothing else is coloured, with one exception the owner chose on 17 December 2026: a quiet tint of the audience switch and the home question row ([AUDIENCE_SPLIT](../AUDIENCE_SPLIT.md#оттенок-стороны-w-001)). Buttons and selection are **ink** (near-black on light, near-white on dark). The gradient itself stays on the logo, the booking progress line and the success ring only.
+2. **The three logo colours carry meaning, and only that meaning.** The logo's dots (amber, magenta, violet) become the three things that matter on a time axis: **now** (amber/orange tick), **offer** (magenta, promotions), **free** (violet, free time). Nothing else is coloured, with two exceptions the owner chose: a quiet tint of the audience switch on the map and the salon page (17 December 2026, [AUDIENCE_SPLIT](../AUDIENCE_SPLIT.md#оттенок-стороны-w-001)), and the home page (27 December 2026, §5.1), whose front and signs wear the colours of the mark. On the home page violet is the wall and amber is a sign; everywhere else violet still means «free» only. Buttons and selection are **ink** (near-black on light, near-white on dark). The gradient itself stays on the logo, the booking progress line and the success ring only.
 3. **One selection language: ink.** A chosen tile, segment, day, slot or chip fills with ink; a chosen service row gets an ink outline and an ink ✓. Violet never means "selected", it means "free".
 4. **Dense and exact.** 12-radius cards on a quiet canvas, 8 between rows, tabular digits, real prices and durations. No decoration, no counters that restate the obvious, no stat tiles.
 5. **App and website are one product.** Same order, same copy, same shapes; the website adds a two-column desktop layout, nothing else.
@@ -33,12 +33,14 @@ Principles:
 | Promotions tone | orange `#c2410c` / `#fdba74` | magenta `#b8135f` / `#ff7db8` (orange now means «now») |
 | Dark surfaces | blue-black `#030712 / #0b1220 / #111827` | neutral graphite `#0b0c0f / #15171c / #1d2026` |
 | Card radius | 16 | 12 (chips, slots, thumbs 8) |
-| Home | hero line, search, audience, chips, salon cards with «Записаться» | «Что сделаем?», service tiles, Сегодня / Завтра / Другой день, rows with nearest time + strip, search docked at the bottom |
-| Salon cards | 16:9 cover on top, outline «Записаться» | compact row: 48 thumb (cover crop / logo / monogram), whole row is the link, no button |
+| Home | hero line, search, audience, chips, salon cards with «Записаться» | «Живые таблички» (27.12.2026): a violet front with one search field, the amber day sign, places as plates with their nearest time |
+| Salon cards | 16:9 cover on top, outline «Записаться» | home: a plate with the time as a dark button (§3.3); map: a compact row; the whole of it is the link |
 | Booking order | Филиал → Услуга → Мастер → Время → Проверка | **services on the salon page** → Время (master and branch as chips) → Проверка → «Вы записаны» |
 | «Любой мастер» grid (app) | one button per master per time | one button per time, as on the website |
 
 ### 1.2 Rubric scores of the C prototypes (award rubric)
+
+Scores of 8 December 2026. The «Home» column is about the home page before «Живые таблички».
 
 | Criterion | Home | Salon | Time | Evidence |
 | --- | --- | --- | --- | --- |
@@ -87,9 +89,14 @@ Web variable names keep the existing names where the role is the same (so existi
 | promo soft | `#fbe7f0` | `#3a1627` | `--promo-bg` | `tone.promo.bg` (border `rgba(255,125,184,0.4)`) | Promo card icon square |
 | focus ring | ink, 2 px, offset 2 px | ink, 2 px, offset 2 px | `--focus-ring` | — | Web `:focus-visible` |
 | status tones | existing `--status-*` | existing `colors.tone.*` | unchanged | unchanged | Status pills only |
-| audience: women (W-001) | `#f0e6cf`, edge `#85743f` | `#2b2a18`, edge `#948c5a` | `--audience-women`, `--audience-women-edge` | `audience.women.tint`, `.edge` | The home question row and the audience switch only, when that side is chosen |
+| audience: women (W-001) | `#f0e6cf`, edge `#85743f` | `#2b2a18`, edge `#948c5a` | `--audience-women`, `--audience-women-edge` | `audience.women.tint`, `.edge` | The audience switch of the map and the salon page only, when that side is chosen |
 | audience: men (W-001) | `#d5e5dc`, edge `#4f7a66` | `#15291f`, edge `#638f79` | `--audience-men`, `--audience-men-edge` | `audience.men.tint`, `.edge` | The same |
 | brand violet (27.12.2026, instead of the three-colour ribbon) | `#6d35d0` | `#a888f2` | `--brand` | `brand.violet` | Booking progress line, success ring — nothing else. The mark itself: [brand](../brand/README.md) |
+| **home: front** | `#6d35d0` | `#3f1a8f` | `--facade` | `home.front` | The front of the home page with its header, nowhere else |
+| home: text on the front | `#ffffff`, second `#ece3ff` | the same | `--facade-text`, `--facade-text-2` | `home.onFront`, `home.onFront2` | Heading, buttons; the line under it |
+| home: search field | `#ffffff`, text `#0e1014`, second `#676d7a` | `#15171c`, `#f1f3f6`, `#a6acb8` | `--field`, `--field-text`, `--field-text-2` | `home.field`, `text.primary`, `text.secondary` | The field on the front |
+| home: ropes | `#6d35d0` | `#7a5bc4` | `--rope` | `home.rope` | The two lines every column of plates hangs on; decoration |
+| **home: amber sign** | `#ffb547`, text `#2c1166`, deep `#3f1a8f` | the same | `--sign`, `--sign-text`, `--sign-deep` | `home.sign`, `home.onSign`, `home.signDeep` | The day sign, the client's own visit, the invitation for a business |
 
 Retired on client screens: indigo `#4f46e5` / `#4338ca`, `#a5b4fc`, `colors.gradient.*`, `tone.accent`, the orange promo tone. Staff and owner screens follow whatever gate DC1 decides (plan).
 
@@ -128,6 +135,11 @@ App: add every dark pair to `apps/mobile/src/__tests__/themeContrast.test.ts`. W
 | audience edge vs its tint, women / men | 3.7 / 3.7 | 4.3 / 4.2 | 3.0 (non-text) |
 | audience edge vs surface, women / men | 4.6 / 4.9 | 5.3 / 4.9 | 3.0 (non-text) |
 | audience edge vs canvas, women / men | 4.2 / 4.5 | 5.7 / 5.3 | 3.0 (non-text) |
+| home: white / second text on the front | 6.8 / 5.5 | 12.0 / 9.7 | 4.5 |
+| home: white on a button of the front (white 14–19 % over it) | ≥ 4.6 | ≥ 7.2 | 4.5 |
+| home: second text of the search field | 5.2 | 7.9 | 4.5 |
+| home: text on the amber sign | 8.7 | 8.7 | 4.5 |
+| home: chosen day (white on deep violet) / its edge vs the sign | 12.0 / 6.8 | 12.0 / 6.8 | 4.5 / 3.0 |
 | hairline strong vs surface (outline controls) | 1.5 | 1.55 | decorative; the control's label carries the meaning |
 | monogram fg on bg | ≥ 6.4 | ≥ 4.5 (existing tests) | 4.5 |
 
@@ -139,7 +151,7 @@ Geist on both platforms (web: the bundled variable `Geist.ttf`; app: the static 
 
 | Token | Size / line | Weight | Tracking | Use |
 | --- | --- | --- | --- | --- |
-| `display` | 28 / 34 | 600 | −0.035em (−1.0 pt) | «Что сделаем?», «Вы записаны», the date on booking details |
+| `display` | 28 / 34 | 600 | −0.035em (−1.0 pt) | «Вы записаны» after booking, the date on booking details |
 | `title` | 24 / 28 | 600 | −0.03em (−0.7 pt) | Salon name on its page |
 | `time` | 20 / 24 | 600, tabular | −0.02em (−0.4 pt) | The chosen time in the summary bar, the visit time on details |
 | `headline` | 17 / 22 | 600 | −0.01em | Section titles, the nearest time on a row, day heading |
@@ -152,13 +164,15 @@ Geist on both platforms (web: the bundled variable `Geist.ttf`; app: the static 
 | `label` | 12 / 16 | 500 | 0 | Weekday on day chips, slot-group labels on desktop |
 | `micro` | 11 / 14 | 400, tabular | 0 | Strip axis |
 
+The home page has three sizes of its own: the heading 34–42 by the width of the phone (64 on desktop, 24 / 44 when the client's own visit stands above it), the time of that visit 25–30, and a time on a plate 18 / 22 semibold tabular.
+
 Rules: at most three sizes on one card; never uppercase for Russian/Kyrgyz; names wrap to two lines, addresses truncate to one with the full text in the accessibility label; labels the client must read (status, price, day state, button text) never truncate — they wrap. App: these go into `typeScale` in `theme.ts` (replacing `display` 30/36/700 and `title` 22/28/700; adding `time`, `bodyMedium`, `button`, `label`, `micro`; `overline` and `metric` stay for staff/owner screens).
 
 ### 2.4 Spacing, density, radii, elevation
 
 - 4-pt scale. Gutter 16 (phone), 24 (tablet), content max 1180 px on desktop.
 - **Density (C is compact):** between rows/cards 8; inside a card/row 12 (service rows 10 vertical, 12 horizontal); between sections 24; header row of a section to its content 8; first-screen top bar 56.
-- **Radii:** cards, rows, panels, tiles, buttons, inputs, segmented track **12**; chips, slots, day chips' count bar ends, 48 thumbs, toggle squares (**10** for the 40 px +/✓), small controls **8**; 72 thumb on the salon page 12; sheet top corners 16; people round. Web: `--radius-card` and `--radius-control` 0.75rem, new `--radius-chip` 0.5rem, `--radius-sheet` 1rem. App: new `radii.card = 12`, `radii.chip = 8`, `radii.sheet = 16` used by client components (`radii.lg` stays 16 for staff/owner until DC1 says otherwise).
+- **Radii:** cards, rows, panels, tiles, buttons, inputs, segmented track **12**; chips, slots, day chips' count bar ends, 48 thumbs, toggle squares (**10** for the 40 px +/✓), small controls **8**; 72 thumb on the salon page 12; sheet top corners 16; people round. The home page is rounder: plates and signs **18**, the search field and the map button 14, the own visit 22. Web: `--radius-card` and `--radius-control` 0.75rem, new `--radius-chip` 0.5rem, `--radius-sheet` 1rem. App: new `radii.card = 12`, `radii.chip = 8`, `radii.sheet = 16` used by client components (`radii.lg` stays 16 for staff/owner until DC1 says otherwise).
 - **Elevation:** none on cards. Depth = surface on canvas. Outline controls use a 1 px inset hairline-strong ring (web `box-shadow: inset 0 0 0 1px`; app `borderWidth: 1`). The dock and bars: surface fill + 1 px hairline top border, no shadow. Sheets: surface, 16 top radius, scrim behind.
 - **Targets:** ≥ 44 × 44 for everything tappable (tiles 84 high, segments 44, day chips 56 × 72, slots 44, +/✓ 44 hit area around a 40 visual, chips 36 visual + `hitSlop`/padding to 44).
 
@@ -175,11 +189,13 @@ Rules: at most three sizes on one card; never uppercase for Russian/Kyrgyz; name
 
 Each component: anatomy, sizes, states, accessibility, motion. Names are the component names to create (app `apps/mobile/src/components/ui/`, web `apps/web/src/components/ui/`) unless an existing one is named.
 
-### 3.1 `ServiceTiles` — «Что сделаем?»
+### 3.1 Kinds of service and «Кому» — the filters of home
 
-- **Data:** specialties (`public.specialties`: hair, barber, nails, brows_lashes, cosmetology, massage, makeup; `other` never gets a tile) that have at least one bookable salon for the client's audience (package S, `GET /api/public/specialties`). Order by `sort`.
-- **Layout:** grid of 4 equal columns, gap 8; wraps to a second row when there are 5–7 tiles. Tile: surface, radius 12, min-height 84, padding 12/6/10, icon 22 centred over the label (`caption` weight 500, centred, up to 2 lines).
-- **Labels** (client words, not master titles; new keys `discovery.specialty.<slug>` app / `home.specialty.<slug>` web):
+One row of buttons under the search (`HomeFront`), 44 high, radius 12, white 14 % on the front, white text; a chosen one is white with deep violet text. On a phone the row scrolls sideways, on desktop it wraps.
+
+- **Kinds:** the categories of the catalogue that have a bookable place for the client's side, the most common first, at most 12, named by `categoryName` in the client's language. One kind is no choice: with a single one the buttons are not shown. Pressing the chosen one takes it off. A kind chosen by a link is shown even when nobody has it.
+- **«Кому: всем»** is the last button and opens a sheet «Женщинам / Мужчинам / Всем» ([AUDIENCE_SPLIT](../AUDIENCE_SPLIT.md)). Nobody is asked first: everybody is shown until a side is chosen.
+- **A specialty** from an old link (`?s=nails`) is one more pressed button with a «×»; pressing takes it off. The specialties keep their names for the tabs of a salon page (`home.specialty.<slug>` web / `discovery.specialty.<slug>` app):
 
 | slug | ru | ky | en |
 | --- | --- | --- | --- |
@@ -191,59 +207,61 @@ Each component: anatomy, sizes, states, accessibility, motion. Names are the com
 | massage | Массаж | Массаж | Massage |
 | makeup | Макияж | Макияж | Makeup |
 
-- **States:** default (surface, ink icon and label); pressed (scale 0.95); selected (ink fill, on-ink icon and label); disabled — not used (empty specialties are not shown). Zero or one tile selected; tapping the selected tile clears it (all salons).
-- **Loading:** 4 tile skeletons. **Error** of the specialties read: tiles hidden, the rest of home works (tiles are a filter, not content).
-- **A11y:** each tile is a toggle button (`aria-pressed` / `accessibilityRole="button"` + `accessibilityState.selected`), label = the tile text; the group is labelled «Что сделаем?».
-- **Motion:** press 0.95 (§6); selection colour 160 ms; app selection haptic.
+- **Loading:** two waiting buttons; «Кому» works at once. **Error:** no kinds, the rest of home works.
+- **A11y:** the group is labelled «Вид услуги»; kinds are toggle buttons (`aria-pressed`), «Кому» opens a dialog with radios.
 
 ### 3.2 `DaySwitch` — Сегодня / Завтра / Другой день
 
-- **Anatomy:** segmented control, full width on phones (desktop: full width of the left column), outer height 44, surface fill with a 1 px inset hairline, radius 12, padding 3; three equal segments radius 9. Selected segment: canvas fill + 1 px hairline-strong ring, ink text (`callout` 500); others ink2.
-- **Copy:** «Сегодня / Завтра / Другой день» · ky «Бүгүн / Эртең / Башка күн» · en «Today / Tomorrow / Another day». After a date is picked via «Другой день», the third segment shows that date: «Пт, 11 дек.» / «Жм, 11-дек.» / «Fri, 11 Dec» (existing short-date helper).
+- **Anatomy:** the amber sign the plates hang under, half over the edge of the front (28 up), radius 18, padding 6; three buttons 44 high, radius 13, 15 / 600; the chosen one is deep violet with white text. Phones: full width; two or three columns of plates: as wide as the first column.
+- **Copy:** «Сегодня / Завтра / Другой день» · ky «Бүгүн / Эртең / Башка күн» · en «Today / Tomorrow / Another day». After a date is picked via «Другой день», the third button shows that date: «Пт, 11 дек.» / «Жм, 11-дек.» / «Fri, 11 Dec», without the year over the New Year too.
 - **«Другой день»** opens a sheet «Выберите день» / «Күндү тандаңыз» / «Choose a day» with the next 14 days as day chips (§3.6 without counts), today and tomorrow included; tap selects and closes.
 - **Days** are Asia/Bishkek dates; «Сегодня» = today in Asia/Bishkek, not the device zone.
-- **A11y:** `radiogroup` labelled «День» with three radios; the third radio's label includes the chosen date.
-- **Motion:** selection colour 160 ms, no sliding pill (tab switches do not animate); app selection haptic.
+- **The page's own day.** Until somebody presses a day, the page stands on today; when today is over everywhere and tomorrow is not, on tomorrow, and says so. A day pressed by hand is written into the address, «Сегодня» too; the logo and «Главная» forget it.
+- **A11y:** a group labelled «День» with three toggle buttons; the third says its date. The days of the sheet are radios.
+- **Motion:** selection colour 160 ms, no sliding (tab switches do not animate); app selection haptic.
 
-### 3.3 `SalonRow` and `AvailabilityStrip`
+### 3.3 `SalonPlate`, the map row and `AvailabilityStrip`
 
-**SalonRow** (home lists, search results, «Рядом со мной»):
+**SalonPlate** (home):
 
 ```text
 ┌──────────────────────────────────────────────┐
-│ [48]  Айгерим Бьюти                    14:00 │  name bodyStrong (2 lines max) · time headline tabular
-│       ★ 4,8 · ул. Ленина, 205 · Акция сегодня│  meta caption ink2 · «сегодня» label now-text
-│                                              │
-│ ▮▮_▮▮_▮▮▮▮__▮▮▮_▮__▮▮__▮▮▮▮                    │  strip (only when there is free time that day)
-│ 9      12       15       18       21         │  axis micro ink3
+│ [44]  Маникюр и педикюр · ★ 4.8 · Акция  ┌──────────┐
+│       Айгерим Бьюти                      │ с 14:00  │
+│       улица Ленина, 205                  │Записаться│
+│       Живая очередь                      └──────────┘
 └──────────────────────────────────────────────┘
 ```
 
-- Container: surface, radius 12, padding 12, whole row is one link (no inner button). Grid `48px 1fr auto`, gap 12, items centred.
-- Thumb 48 (§2.5). Name `bodyStrong`, 2 lines. Meta line (`caption`, ink2, wraps): rating «★ 4,8» (star and number in ink) or «Новый салон» (ink2) · short address of the branch the time belongs to (one line, ellipsis) · «Акция» in promo when the salon has an active promotion. With several branches the address is the branch with the nearest time; no «2 филиала» on the row.
-- **Nearest block** (right, min-width 64, right-aligned): time `headline` tabular ink; under it `label`: «сегодня» (now-text) / «завтра» / «пт, 11 дек.» (ink3). Nothing within 14 days: the block is replaced by caption ink3 «Нет мест на 2 недели» / «2 жумага орун жок» / «Fully booked for 2 weeks» (wraps, max 2 lines, 96 px).
-- **Strip:** the small `AvailabilityStrip` of that branch for the selected day, 12 below the header grid. Shown only in the «Свободно …» section.
-- **States:** pressed (scale 0.98, 100 ms); loading skeleton (same grid: 48 square, two lines, right block 48 × 32, a 10 px strip line); availability still loading or failed → the row renders without the nearest block and strip (no spinner per row, no error per row).
-- **A11y:** one link; label = «{name}, {rating or Новый салон}, {address}, {Акция?}, ближайшее время {сегодня 14:00}, {strip text alternative}». The strip and the nearest block are hidden from screen readers (their content is in the label). Web: visually hidden `<span>` inside the link.
+- Container: surface, radius 18, padding 14, min-height 88; the whole plate is one link, there is no button inside. Grid `44px 1fr auto`, gap 12. At 320 px: picture 36, padding 12.
+- **Picture 44** (radius 12): the place's logo, else the outline icon of its kind on free-soft (`categoryIcon`, shared by site and app: scissors, eye, hand, …; an unknown kind is a shop).
+- **First line** (`caption`, ink2): the kind · «★ 4.8» in ink (only with reviews; a new place says nothing) · «Акция» in promo when the shown branch has one. **Name** 17 / 22 semibold, 2 lines. **Address** (`caption`, 2 lines): street and house of the branch the time belongs to (`shortAddress`). **«Живая очередь»** (now-text) while somebody takes people from it, and only on the present day.
+- **Time** (right, min 98 × 56, radius 12): free on the day of the list → ink button «с 14:00» over «Записаться»; free on another day → outlined «09:00» over «завтра» / «пт, 11 дек.»; not known → outlined «Записаться»; nothing in 14 days → plain ink3 «Нет мест на 2 недели».
+- **States:** pressed (scale 0.98); the times still on their way → the plate with a waiting time; a time that failed → «Записаться» (no spinner, no error per plate).
+- **A11y:** one link; the label is one sentence: name, kind, rating, «Акция», address, «Живая очередь», «ближайшее время сегодня 14:00». The parts are hidden from screen readers.
 
-**AvailabilityStrip** (row, salon panel, time step):
+**The map row** (map's list, «Рядом»): surface, radius 12, padding 12; 48 thumb (§2.5), name `bodyStrong`, meta line «★ 4,8 · address · Акция», on the right the nearest block: time `headline` tabular, under it `label` «сегодня» (now-text) / «завтра» / «пт, 11 дек.» (ink3). One link with the same kind of label.
+
+**AvailabilityStrip** (salon panel, time step):
 
 - **Window:** the branch's working hours that day (package S `window`, whole hours), default 09:00–21:00; cell = 30 min; 8 cells at least, 48 for a branch open round the clock.
-- **Small** (rows): bar height 10, gap 2, cell radius 2. **Big** (salon panel, time step): height 28, gap 3, radius 4.
+- **Big** (salon panel, time step): height 28, gap 3, radius 4. **Small** (kept in the component, no screen of the site uses it now): height 10, gap 2, cell radius 2.
 - **Cells:** free = full height, `--free`. Busy (and past) = a centred line 4 px (small) / 6 px (big) high in `--busy`. The height difference is the non-colour cue: free reads as tall bars, busy as a baseline.
 - **Now tick:** today only, when now is inside the window: 2 px wide, extends 3 px above and below the bar, radius 1, `--now`, positioned at (now − window start) / window length.
 - **Axis** (`micro`, ink3, tabular): the window start and every full third hour after it, and the window end («9 12 15 18 21»); a third hour that would touch the end label is left out. Hidden on rows narrower than 280 px.
-- **Text alternative** (shared helper `formatFreeRanges`, package S): consecutive free cells merge into ranges; «Свободно 14:00–16:00, 17:00–19:00» / «Бош: 14:00–16:00, 17:00–19:00» / «Free 14:00–16:00, 17:00–19:00»; more than 3 ranges → the first 3 + «и ещё 2» / «жана дагы 2» / «and 2 more»; none → «Свободного времени нет» / «Бош убакыт жок» / «No free time». The range end is the end of the last free cell (it describes when appointments can *start*). On the salon page this text is **visible** under the big strip; elsewhere it is the accessibility label.
+- **Text alternative** (shared helper `formatFreeRanges`, package S): consecutive free cells merge into ranges; «Свободно 14:00–16:00, 17:00–19:00» / «Бош: 14:00–16:00, 17:00–19:00» / «Free 14:00–16:00, 17:00–19:00»; more than 3 ranges → the first 3 + «и ещё 2» / «жана дагы 2» / «and 2 more»; none → «Свободного времени нет» / «Бош убакыт жок» / «No free time». The range end is the end of the last free cell (it describes when appointments can *start*). On the salon page this text is **visible** under the strip.
 - **Motion:** fill on first appearance (§6), colour cross-fade on refresh, no replay.
 
-### 3.4 `SearchDock` (phones: app Home, website below 900 px)
+### 3.4 The search of home
 
-- Fixed at the bottom: app above the floating tab bar (bottom = `layout.tabBarClearance` − 8, the list gets matching bottom padding); web `position: sticky; bottom: 0` with `env(safe-area-inset-bottom)`. Canvas fill, 1 px hairline top, padding 10/16.
-- Content: a field-shaped button (flex 1, height 48, surface, inset hairline, radius 12, search icon 20 + placeholder «Салон, услуга или адрес» / «Салон, кызмат же дарек» / «Salon, service or address» in ink3) and a 48 × 48 icon button «Салоны на карте» / «Картадагы салондор» / «Salons on the map» (map icon).
-- Tap on the field opens the **search sheet** (full height): the input at the top with autofocus, «Отмена» / «Жокко чыгаруу» / «Cancel» text button on the right; under it the last 5 searches (stored on the device) and the service tiles; typing runs the existing catalogue search (debounce 250 ms) and lists `SalonRow`s without strips; Enter / «Найти» applies the query to the home list and closes the sheet. Home then shows «По запросу «стрижка»» / «“стрижка” боюнча» / «Results for “стрижка”» with a clear «×» (44) instead of the section titles.
-- Desktop (≥ 900 px): no dock; the same field sits inline in the left column under the day switch.
-- **A11y:** the field-button is labelled «Поиск: салон, услуга или адрес»; the sheet is a modal dialog with focus trapped; «Отмена» returns focus to the dock.
-- **Motion:** the sheet slides up (§6); the dock never hides or animates on scroll.
+One field for everything: a service, a name, a street, or a whole phrase.
+
+- **Anatomy:** on the front under the heading, 52 high (58 on desktop), radius 14, icon, placeholder «Услуга или название» / «Кызмат же аталыш» / «Service or name»; on the right the microphone (only while voice is on), or «×» once something is typed. Beside it a 52 × 52 button «Заведения на карте»; on desktop it says «На карте».
+- **The list under it answers while somebody types**, 350 ms after the last letter; one letter is not asked, Enter answers at once. The words live in the address (`?q=`, up to 200), Back returns to the previous list, not to the previous letter. There is no search screen and no list of past searches.
+- **Nobody fits the words:** «По запросу «…» никого нет» + what is chosen («Сейчас выбрано: Барбершоп, женщинам.») + «Искать среди всех» (the same words without the filters) and «Показать все».
+- **A phrase** (two words and more) that finds nobody becomes «Подобрать место по этой фразе?»: the booking chat ([ASSISTANT §v6](../assistant/ASSISTANT.md)) offers up to 5 places, and the chosen place's chat goes on from the same words. While the chat is off, the ordinary message stands there.
+- **Before the page works** (a slow phone): the field is a plain form, Enter opens `/?q=…` with the other filters.
+- **A11y:** `role="search"`, the field is labelled «Поиск услуги или заведения»; the number of plates is not announced, the «nobody» message is a status.
 
 ### 3.5 `ServicePicker` rows and `SummaryBar` (salon page)
 
@@ -329,7 +347,7 @@ Each component: anatomy, sizes, states, accessibility, motion. Names are the com
 ### 4.1 Order
 
 ```text
-Home ──tile/day──► Salon page ──✓ services──► Время ──slot──► Проверка ──Записаться──► Вы записаны ──► Запись
+Home ──time/day───► Salon page ──✓ services──► Время ──slot──► Проверка ──Записаться──► Вы записаны ──► Запись
                    (branch, master filter)    (master chip, branch chip, day, slot)
 ```
 
@@ -343,7 +361,7 @@ Home ──tile/day──► Salon page ──✓ services──► Время �
 
 | Route | C behaviour |
 | --- | --- |
-| `/` | Home. Query: `?s=<specialty>` (tile), `?d=today\|tomorrow\|YYYY-MM-DD` (day), `?q=` (search), existing audience param. Rows link to `/b/<slug>?branch=<id>&s=<specialty>&d=<day>`. |
+| `/` | Home. Query: `?cat=<category>` (kind of service), `?q=` (search), `?d=today\|tomorrow\|YYYY-MM-DD` (a day chosen by hand; without it the page chooses, §3.2), `?page=N` (pages 1…N together), `?s=<specialty>` (old links). The side is not in the address. Plates link to `/b/<slug>?branch=<id>[&s=<specialty>]&d=<day>`. |
 | `/b/[slug]` | Salon page with the service picker. Reads `branch`, `s` (scrolls to and opens that specialty group first), `d` (panel day), `staff` (master filter chip), `service` (repeatable: preticked, e.g. back from «Время»). «Выбрать время» → `/b/[slug]/booking?branch=…&service=…&service=…[&staff=…][&day=…]`. |
 | `/b/[slug]/booking` | The flow. **With ≥ 1 `service`:** opens at «Время» (existing `step` handling; `step=4` and old `step=5` both land on «Время»). **Without `service`** (old links, promotions «Записаться», bookmarks): `router.replace` to `/b/[slug]` with the same `branch`/`staff` and `#services`. `rebook=1` (existing) opens «Время» with services, master, branch and the nearest free day. The branch and master steps and the «Услуга» step are removed from the flow. |
 | `/b/[slug]/promotions` | Primary action «Выбрать услуги» → `/b/[slug]#services`. |
@@ -353,7 +371,7 @@ Home ──tile/day──► Salon page ──✓ services──► Время �
 
 | Route | C behaviour |
 | --- | --- |
-| `Home` | Home with tiles, day switch, rows, dock. In-memory state: specialty, day, query. |
+| `Home` | Home «Живые таблички» (§5.1). In-memory state: kind, day, words. |
 | `Business` | Params gain `branch?`, `specialty?`, `day?`, `staff?`, `service?: string[]`. The salon page with the service picker and the summary bar. «Выбрать время» navigates to `Booking` with `{ slug, branch, service, staff?, day? }`. |
 | `Booking` | The flow entry (existing params `branch`, `staff`, `service`, `rebook`, + `day`). **With services:** replaces itself with `BookingStep5Time` («Время»). **Without services:** `replace` with `Business` (same slug, branch, staff). |
 | `BookingStep1Branch`, `BookingStep2Service`, `BookingStep3Staff` | No longer reachable from client entry points; their selection logic moves into the master/branch sheets of «Время». Removed in the M clean-up package after a grep for other users. |
@@ -365,8 +383,8 @@ Home ──tile/day──► Salon page ──✓ services──► Время �
 
 | Entry | Lands on | Preselected |
 | --- | --- | --- |
-| Home row (with or without a tile) | Salon page | branch of the row's nearest time, specialty group first, day |
-| Home → search result | Salon page | branch of the result |
+| Home plate | Salon page | branch of the plate's nearest time and its day; the specialty group first when an old link chose one |
+| Home → a place found for a phrase | Salon page with its chat open | the client's words as the first message |
 | Salon page master card | Salon page itself: master filter chip «Мастер: Гульнара Ташиева ×» over the services | master (then «Время» with that master) |
 | «Лучшие мастера» «Записаться» | Salon page | branch + master filter |
 | Map card «Записаться» | Salon page | branch |
@@ -385,29 +403,33 @@ Copy is ru / ky / en; existing strings are kept unless a new text is given. New 
 
 ### 5.1 Home
 
+**«Живые таблички».** The logo is a signboard on a nail, so the home page is a wall of signboards: a violet front, two ropes, and every place hangs there with the time it can take you. A stranger must understand three things without scrolling: what this is («Выберите время и приходите»), that it is for their town, and that real times are free right now.
+
 **Phone (top to bottom):**
 
-1. Top bar 56: wordmark (left); right: the language (a globe and the current language by its own name, e.g. «Кыргызча»; it opens the list «Кыргызча / Русский / English»; site and app, signed in and out, since 2026-12-15) and «Войти» ghost button when signed out (signed in: no account entry — it is in the tab bar / header menu). On the site the language is in the header on every page and at every width, never inside the burger; in the app it is also on the sign-in screen and is the first row of Profile. No flags, no KG / RU / EN codes.
-2. Signed-in extras, only when present, as one compact row each above the question: the live queue ticket and the next visit «Ваша запись: ср, 9 дек. • 14:00 · Айгерим Бьюти ›» (existing data and components, restyled as a surface row).
-3. `display` «Что сделаем?» / «Эмне кылабыз?» / «What would you like?», 12 top. On its right, the audience control as a small ghost dropdown «Женщинам ▾» / «Аялдарга ▾» / «For women ▾» (36 visual, 44 hit) opening a sheet with «Женщинам / Мужчинам / Всем» (existing audience values and the first-visit question stay). With a side chosen the row sits on the audience tint (radius 12; 8 wider on each side, 6 above and below, painted behind and out of the layout) and the dropdown becomes a surface pill with the audience edge; not chosen or «Всем» stays a ghost on the canvas.
-4. `ServiceTiles` (§3.1), 14 top.
-5. `DaySwitch` (§3.2), 12 top.
-6. Section «Свободно сегодня» / «Бүгүн бош убакыт бар» / «Free today» (tomorrow: «Свободно завтра» / «Эртең бош убакыт бар» / «Free tomorrow»; another day: «Свободно {date}» / «{date} бош убакыт бар» / «Free on {date}») — salons with a free start on that day, sorted by the nearest start, rows with strips. No count next to the title.
-7. Section «Позже» / «Кийинчерээк» / «Later» — the other salons, sorted by their nearest start (salons with nothing in 14 days last), rows without strips.
-8. After the lists, one group of rows: «Рядом со мной», «Лучшие мастера», «Вы недавно смотрели» (when there are any) — existing entries restyled; then the business line «Вы владелец салона? **Подключить Kelchi**» (existing copy, ink2 with an ink 600 link).
-9. Footer (web only), then the `SearchDock` (§3.4).
+1. Header 64 on the violet front: the logo; on the right the language (a globe and the current language by its own name, e.g. «Кыргызча»; it opens the list «Кыргызча / Русский / English»; site and app, signed in and out, since 2026-12-15) and «Войти» when signed out, else the menu of the account. On the site the language is in the header on every page and at every width, never inside the burger; in the app it is also on the sign-in screen and is the first row of Profile. No flags, no KG / RU / EN codes. On `/` the header scrolls away with the front.
+2. **The client's own visit**, when there is one, as an amber sign on a string: «Вы записаны», «Сегодня в 16:30», the place and the master, the short address, «Открыть запись» and «Маршрут». A place in a live queue comes first («Перед вами 2 человека», «Подойти примерно в 14:20», «Моё место», kept fresh). Until the salon confirms, or while it decides about a closed day, the sign says that state instead of «Вы записаны». Somebody without an account sees a visit booked in this browser and can take it off («Убрать с главной»).
+3. Heading «Выберите время и приходите» / «Убакыт тандап, келе бериңиз» / «Pick a time and come along» and one line: «Запись к мастерам и в заведения Оша. Без звонков, регистрация не нужна.» Under an own visit: only «Записаться ещё раз», smaller.
+4. The search with the map (§3.4), the filters (§3.1).
+5. The amber day sign over the edge of the front (§3.2).
+6. The plates on two ropes (§3.3), 14 apart: the client's favourites first, then by the nearest free start, then places whose time is not known, then those with nothing in 14 days. Up to 12 are simply all shown; of more, the first 7 and «Показать ещё · 7 из 45», 7 at a time.
+7. The last plate, «Вашего мастера ещё нет? Позовите его»: sends the link of the page for businesses.
+8. The amber invitation «Повесьте сюда свою табличку»: «Подключить бизнес» → `/business/apply`, «Подробнее» → `/business`. «В период запуска бесплатно.» only while the tariffs have not started. Not for those who have a workspace.
+9. «Как записаться», three steps. «Можно и без записи» beside it, only while some place lets clients join its live queue themselves.
+10. Footer in three columns (web only). At the bottom of a phone **the bar** «Главная / Мои записи / Для бизнеса» (web; the app has its own tabs). Who works in Kelchi gets «Бизнес» or «Работа» as the third place. The bar stands on the home page, `/business` and `/cabinet/**` only, where no other button is at that place; below 1024 px.
 
-**Desktop (≥ 900 px):** two columns, gap 40. Left 360 px, sticky top 16: question + audience, tiles (4 per row), day switch, the inline search field. Right: the sections, rows in 2 columns (≥ 1100 px) or 1.
+**Desktop:** from 700 px two columns of plates, from 1180 px three, every column on its own two ropes; the day sign is as wide as the first column. From 1024 px the front has two columns: words and search on the left, on the right the signboard of the mark, or the client's own visit in its place; «Мои записи» and «Для бизнеса» are in the header instead of the bar.
 
-**Sorting and data:** the catalogue (existing `GET /api/mobile/businesses` / web home query, now with `specialty`) gives the salons; package S `GET /api/public/availability` gives nearest time, strip and promo flag for the loaded page (≤ 20). Sections are computed on the client from those. A salon whose availability failed goes to «Позже» without a time.
+**What stays off the page:** the strip of free hours and the heart (both are on the salon page), «Новое» on a place without reviews, tiles of services, sections «Свободно сегодня» / «Позже», «Рядом», «Лучшие мастера», «Вы недавно смотрели». The map button leads to «Рядом».
+
+**Data:** the server sends the front at once and the rest as it becomes known: kinds, list, free times, facts ([homeCatalog](../../apps/web/src/lib/homeCatalog.ts), kept for one or two minutes for everybody), the own visit and the favourites of this person ([homeViewer](../../apps/web/src/lib/homeViewer.ts), at most 2 s). So the plates hang before their times do. Another day is asked by the browser (`GET /api/public/availability`), other words or filters by the server. Every catalogue page of 20 is ordered by itself, so «Показать ещё» moves nothing above.
 
 **States:**
 
-- Loading: tiles skeleton, switch, 4 row skeletons.
-- Empty for a tile: «Пока нет салонов с этой услугой» / «Азырынча бул кызматы бар салон жок» / «No salons offer this yet» + «Показать все салоны» / «Бардык салондорду көрсөтүү» / «Show all salons» (clears the tile). (Tiles only show specialties with salons, so this appears with the audience filter or search.)
-- Everything booked on the chosen day (first section empty): the section title stays with one line «На этот день всё занято» / «Бул күнгө бош орун калган жок» / «Everything is booked that day» and the text action «Смотреть завтра» / «Эртеңкисин көрүү» / «See tomorrow» (on «Сегодня») — the «Позже» list follows.
-- Search with no result: «Ничего не нашли» + «Попробуйте другое слово или уберите фильтр.» + «Сбросить» (existing keys).
-- Error of the catalogue: `ErrorState` in place of the lists; tiles, switch and dock stay.
+- Loading: the front works at once, up to 6 waiting plates in the final shape; another list → the present one stays and is dimmed.
+- The day is over: the page stands on tomorrow by itself with «Сегодня свободного времени уже нет. Показываем завтра.»; the day was chosen by hand → «… Ниже ближайшее.» / «На этот день свободного времени нет. Ниже ближайшее.», and the plates show their next day.
+- Nobody: §3.4 for words; «Пока никого нет» + what is chosen + «Показать все»; for a side alone «Для мужчин здесь пока ничего нет».
+- The list failed: «Не удалось загрузить список» + «Повторить» in place of the plates; the day sign, the call and the invitation stay. The times failed: plates in the order of the catalogue with «Записаться».
 - Offline (app): existing `OfflineBanner` under the top bar.
 
 ### 5.2 Salon page
@@ -459,7 +481,7 @@ As built in A3/W4b with C tokens: next-visit card (surface; date block day `disp
 
 ### 5.8 Map
 
-Existing map screens with C tokens. The branch card: 2.4 : 1 cover (if any), `SalonThumb` 48 + name + rating, short address, and the **nearest block** of §3.3 for that branch (package S, today). Actions: outline «Записаться» → salon page with the branch; ghost «Маршрут». List view rows = `SalonRow` without strips. Map pins stay ink with a violet dot when the branch has free time today (pin a11y label includes «есть свободное время сегодня»).
+Existing map screens with C tokens. The branch card: 2.4 : 1 cover (if any), `SalonThumb` 48 + name + rating, short address, and the **nearest block** of §3.3 for that branch (package S, today). Actions: outline «Записаться» → salon page with the branch; ghost «Маршрут». List view rows: the map row of §3.3. Map pins stay ink with a violet dot when the branch has free time today (pin a11y label includes «есть свободное время сегодня»).
 
 ### 5.9 «Лучшие мастера»
 
@@ -480,7 +502,7 @@ Web `not-found.tsx`: centred 400 px column on canvas, 48 raised circle with a co
 ### 5.13 Loading, empty and error — the shared rules
 
 - Every list: skeleton in the final shape → content (cross-fade 180 ms) → `EmptyState` (what it means + one next action) or `ErrorState` (retry). A failure is never shown as empty; «Загрузка…» text is never a loading state.
-- Availability is an enhancement: when package S fails or is slow, rows and panels render without times and strips; nothing blocks booking.
+- Availability is an enhancement: when package S fails or is slow, plates, rows and panels render without times and strips; nothing blocks booking.
 - Offline (app): `OfflineBanner` under the header; cached content stays visible.
 
 ---
@@ -492,15 +514,16 @@ Web: CSS transitions/keyframes on the `--motion-*` variables (so `prefers-reduce
 | What | Spec | Reduced motion |
 | --- | --- | --- |
 | **Press — rows, cards, buttons** | scale 0.98 (buttons 0.97); press-in 100 ms `cubic-bezier(0.23,1,0.32,1)`; release spring back (app `withSpring({ duration: 220, dampingRatio: 0.7 })`, web 220 ms `cubic-bezier(0.34,1.4,0.64,1)`) | no scale; opacity 0.85 while pressed |
-| **Press — small targets** (tiles, slots, day chips, +/✓) | scale 0.95, same timings | opacity only |
-| **Select** (tile, segment, day, slot, chip, row ring) | colour/border/background 160 ms ease-out; app `Haptics.selectionAsync()` | colour 160 ms kept; haptic kept |
+| **Press — small targets** (slots, day chips, +/✓) | scale 0.95, same timings | opacity only |
+| **Select** (segment, day, slot, chip, row ring) | colour/border/background 160 ms ease-out; app `Haptics.selectionAsync()` | colour 160 ms kept; haptic kept |
 | **+ → ✓** | icon cross-fade 120 ms, ✓ scale 0.8 → 1 spring `{ duration: 240, dampingRatio: 0.6 }` | cross-fade only |
-| **Strip fill** (first appearance) | each free/busy cell `scaleX 0 → 1` from the left, 320 ms `cubic-bezier(0.2,0.8,0.2,1)`, stagger 10 ms per cell (total ≤ 600 ms); the now tick fades in 160 ms after the last cell. Only on the first render of rows in the first viewport (≤ 6 rows), on the salon panel and on a newly selected day in «Время». Data refresh: cell colours cross-fade 160 ms, no replay. | cells appear filled; whole strip fades in 120 ms; tick shown at once |
+| **Strip fill** (first appearance) | each free/busy cell `scaleX 0 → 1` from the left, 320 ms `cubic-bezier(0.2,0.8,0.2,1)`, stagger 10 ms per cell (total ≤ 600 ms); the now tick fades in 160 ms after the last cell. Only on the first render of the salon panel and on a newly selected day in «Время». Data refresh: cell colours cross-fade 160 ms, no replay. | cells appear filled; whole strip fades in 120 ms; tick shown at once |
 | **Day count bars** | width 0 → value, 240 ms ease-out when counts arrive | appear at value |
-| **Sheet slide-up** (summary bar, master/branch/day/search sheets) | app spring `{ duration: 300, dampingRatio: 0.8 }` from `translateY: 100%`; web 240 ms `cubic-bezier(0.23,1,0.32,1)` from `translateY(100%)`; scrim fades 200 ms | opacity 0 → 1 in 120 ms, no translate |
+| **Sheet slide-up** (summary bar, master/branch/day/«Кому» sheets) | app spring `{ duration: 300, dampingRatio: 0.8 }` from `translateY: 100%`; web 240 ms `cubic-bezier(0.23,1,0.32,1)` from `translateY(100%)`; scrim fades 200 ms | opacity 0 → 1 in 120 ms, no translate |
 | **Sheet / bar leave** | translate back 180 ms ease-out (never ease-in) | opacity 120 ms |
 | **List enter** (first load) | opacity + translateY 8 → 0, 220 ms `cubic-bezier(0.23,1,0.32,1)`, stagger 30 ms, ≤ 6 items | opacity only, no stagger |
 | **Swap** (skeleton → content, summary text, empty ↔ list) | cross-fade 180 ms | same (opacity) |
+| **Home plates** | waiting parts breathe (opacity 1 → 0.5, 1.4 s); another list or day dims the present plates to 0.6; the signboard of the front sways once for 1.8 s | all still |
 | **Progress line** | ribbon fill width 280 ms `cubic-bezier(0.77,0,0.175,1)` | final width at once |
 | **Success** | ring draw 420 ms, check spring `{ duration: 400, dampingRatio: 0.7 }`, title at 200 ms; app `notificationAsync(Success)` | no draw; fade in; haptic kept |
 | **Header title** (salon page, app) | fades in 160 ms when the identity scrolls out | instant |
@@ -513,10 +536,10 @@ Never animate: tab switches, segmented sliding, scrolling itself (programmatic �
 
 - Contrast: the pairs in §2.2, in tests on both platforms.
 - No colour-only meaning: free vs busy differs in height; selected differs in fill *and* in `selected`/`checked` state; «сегодня» is a word, not only orange; day off is struck through *and* labelled.
-- Targets ≥ 44 (§2.4), including chips, «×», «Изменить», the audience dropdown and the clear-search «×».
-- Every row/card is one accessible element with a composed label (§3.3); strips and nearest blocks are hidden from screen readers, their text is in the label; the salon page shows the strip's text visibly.
-- Roles: tiles = toggle buttons; day switch, day ribbon, slots = radio groups; service rows = checkboxes; summary bar = region with a polite live line; sheets = modal dialogs with focus trap; progress line = `progressbar` «Шаг 2 из 3: Время».
+- Targets ≥ 44 (§2.4), including chips, «×», «Изменить», «Кому» and the clear-search «×».
+- Every plate/row/card is one accessible element with a composed label (§3.3); its parts are hidden from screen readers; the salon page shows the strip's text visibly.
+- Roles: kinds of service and the day sign of home = toggle buttons; day ribbon, days of a sheet, slots = radio groups; service rows = checkboxes; summary bar = region with a polite live line; sheets = modal dialogs with focus trap; progress line = `progressbar` «Шаг 2 из 3: Время».
 - Dynamic type: 130 % app font scale and 200 % browser zoom — rows grow, the nearest block keeps 64 px, the summary bar's left text shrinks before the button, slot labels never truncate.
 - Kyrgyz: check every screen in ky; the long ones are «Эртең менен», «Каалаган чебер», «Тандалган менен айкалышпайт», «Кызматтарды тандаңыз — так убакытты көрсөтөбүз».
 - Reduced motion per §6; haptics never the only feedback.
-- Web focus: `:focus-visible` ink ring 2 px offset 2 px on every control; focus order = visual order; the dock is after the lists in DOM order on phones.
+- Web focus: `:focus-visible` ink ring 2 px offset 2 px on every control, white on the front of home and deep violet on its signs; focus order = visual order; after «Показать ещё» the focus goes to the first added plate; the phone bar is last in DOM order.

@@ -10,6 +10,7 @@ import BookingsPageClient from './BookingsPageClient';
 
 import { getT } from '@/app/_components/i18n/server';
 import { LoadFailedNotice } from '@/components/LoadFailedNotice';
+import { loadGuestVisit } from '@/lib/homeViewer';
 import { logError } from '@/lib/log';
 import { pickRebookCandidates, resolveRebookPresets, toRebookVisits, type RebookCandidate, type RebookVisitRow } from '@/lib/rebookCandidates';
 import { createSupabaseAnonClient, createSupabaseServerClient } from '@/lib/supabaseHelpers';
@@ -29,7 +30,7 @@ export default async function BookingsPage() {
     const { data: auth } = await supabase.auth.getUser();
     const userId = auth.user?.id;
     if (!userId) {
-        return <BookingsPageClient />;
+        return <BookingsPageClient visit={await loadGuestVisit()} now={new Date().toISOString()} />;
     }
 
     // Текущее время в нужной TZ как ISO (с оффсетом)

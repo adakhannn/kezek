@@ -1,8 +1,8 @@
 /** @jest-environment jsdom */
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
-import { BRANCH_A, BRANCH_B, BRANCH_C, fail, favoriteItem, ok, routedFetch } from '@/__tests__/helpers/favoritesFixtures';
-import { FAVORITES_HOME_LIMIT, FavoritesHomeBlock, FavoritesList, favoriteBookingHref } from '@/app/_components/favorites/FavoritesList';
+import { BRANCH_A, BRANCH_B, fail, favoriteItem, ok, routedFetch } from '@/__tests__/helpers/favoritesFixtures';
+import { FavoritesList, favoriteBookingHref } from '@/app/_components/favorites/FavoritesList';
 import { FavoritesOwnerHomeStat, favoritesOwnerText } from '@/app/_components/favorites/FavoritesOwnerStats';
 import { FavoritesRoot } from '@/app/_components/favorites/FavoritesRoot';
 import { resetFavoritesStore } from '@/app/_components/favorites/favoritesStore';
@@ -89,35 +89,6 @@ describe('cabinet list', () => {
     test('booking target follows favoriteBookingTarget', () => {
         expect(favoriteBookingHref(items[0])).toBe(`/b/barber-x/booking?branch=${BRANCH_A}`);
         expect(favoriteBookingHref(items[1])).toBeNull();
-    });
-});
-
-describe('home block', () => {
-    test('first 6, «Все» → the cabinet list', async () => {
-        const many = Array.from({ length: 8 }, (_, index) => favoriteItem({
-            branchId: `${index}${BRANCH_C.slice(1)}`,
-            business: { slug: `s${index}`, name: `Салон ${index}`, logoUrl: null, coverUrl: null, reviewAvg: null, reviewCount: 0 },
-        }));
-        routedFetch({ 'GET /api/me/favorites/ids': ok({ branchIds: many.map((item) => item.branchId) }), 'GET /api/me/favorites': ok({ items: many, limit: 100 }) });
-        render(<FavoritesHomeBlock signedIn />);
-        expect(await screen.findAllByTestId('favorite-tile')).toHaveLength(FAVORITES_HOME_LIMIT);
-        expect(screen.getByText('Все').getAttribute('href')).toBe('/cabinet/favorites');
-        expect(screen.getByText('Избранное')).toBeTruthy();
-    });
-
-    test('nothing when signed out (no request), empty or off', async () => {
-        const { calls } = routedFetch({ 'GET /api/me/favorites/ids': fail(401, 'unauthorized') });
-        const { container, unmount } = render(<FavoritesHomeBlock signedIn={false} />);
-        await waitFor(() => expect(calls.some((call) => call.url === '/api/me/favorites/ids')).toBe(true));
-        expect(calls.some((call) => call.url === '/api/me/favorites')).toBe(false);
-        expect(container.innerHTML).toBe('');
-        unmount();
-
-        resetFavoritesStore();
-        routedFetch({ 'GET /api/me/favorites/ids': fail(503, 'service_unavailable'), 'GET /api/me/favorites': fail(503, 'service_unavailable') });
-        const off = render(<FavoritesHomeBlock signedIn />);
-        await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(2));
-        expect(off.container.innerHTML).toBe('');
     });
 });
 

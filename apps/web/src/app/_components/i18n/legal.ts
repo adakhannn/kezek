@@ -27,8 +27,9 @@ export async function getLegalT(): Promise<{ locale: Locale; t: (key: LegalKey) 
  */
 export const LEGAL_UPDATED_AT = new Date('2026-11-28T12:00:00+06:00');
 
-/** The privacy policy: the list of processors (15 December 2026), what the position is used for (24 December), the wish for a booking (25 December). */
-export const PRIVACY_UPDATED_AT = new Date('2026-12-25T12:00:00+06:00');
+/** The privacy policy: the list of processors (15 December 2026), what the position is used for (24 December), the wish for a booking (25 December),
+ *  the cookie of a visit booked without an account (28 December). */
+export const PRIVACY_UPDATED_AT = new Date('2026-12-28T12:00:00+06:00');
 
 /** Data deletion: the wishes for the bookings are erased with the phone and the e-mail (25 December 2026). */
 export const DATA_DELETION_UPDATED_AT = new Date('2026-12-25T12:00:00+06:00');

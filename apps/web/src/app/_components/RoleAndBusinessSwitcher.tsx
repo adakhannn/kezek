@@ -11,7 +11,7 @@ import { useLanguage } from './i18n/LanguageProvider';
 
 import Link from '@/components/ui/IntentLink';
 import { onAuthChange } from '@/lib/browserSession';
-import type { ShellAccount, ShellRoles } from '@/lib/shellAccount';
+import { hasWorkspace, type ShellAccount, type ShellRoles } from '@/lib/shellAccount';
 
 type RoleAndBusinessSwitcherProps = {
     /** The signed-in account as the server rendered it; null when signed out. */
@@ -29,11 +29,6 @@ type Translate = ReturnType<typeof useLanguage>['t'];
 
 export function matchesCabinet(pathname: string, href: CabinetLink['href']) {
     return pathname === href || pathname.startsWith(`${href}/`);
-}
-
-/** Owners, staff and admins: the entries to start one are not offered in their menus (the profile keeps them). */
-export function hasWorkspace(roles: ShellRoles): boolean {
-    return Boolean(roles.hasDashboard || roles.hasAdministrator || roles.hasStaff || roles.hasAdmin);
 }
 
 /** The cabinets an account can open, in the header's order. */
@@ -135,7 +130,7 @@ export function RoleAndBusinessSwitcher({ account, onNavigate }: RoleAndBusiness
                 ref={triggerRef}
                 type="button"
                 onClick={() => setIsOpen((previous) => !previous)}
-                className="kz-select inline-flex min-h-11 max-w-[14rem] items-center gap-2 rounded-[var(--radius-control)] px-3 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--surface-raised)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+                className="kz-on-facade kz-select inline-flex min-h-11 max-w-[14rem] items-center gap-2 rounded-[var(--radius-control)] px-3 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--surface-raised)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
                 aria-expanded={isOpen}
                 aria-haspopup="menu"
             >

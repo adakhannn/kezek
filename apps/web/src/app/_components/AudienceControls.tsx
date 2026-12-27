@@ -3,7 +3,6 @@
 import { CLIENT_AUDIENCES, otherAudience, type ClientAudience } from '@shared-client/audience';
 import { audienceTintSide } from '@shared-client/audienceTint';
 import { clsx } from 'clsx';
-import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 
 import { useLanguage } from './i18n/LanguageProvider';
@@ -15,9 +14,10 @@ import { readAudienceCookie, writeAudienceCookie } from '@/lib/audienceCookie';
 import { logWarn } from '@/lib/log';
 
 /**
- * «Для кого» on the website (docs/AUDIENCE_SPLIT.md): the switch «Женщинам / Мужчинам», the first-visit
- * card and the empty states. The choice goes into the kezek_audience cookie and, for a signed-in client,
- * into the profile (POST /api/profile/audience); server pages read it on the next render.
+ * «Для кого» on the website (docs/AUDIENCE_SPLIT.md): the choice, the switch «Женщинам / Мужчинам» of the map and
+ * of a business page, and the empty states (the home page has its own button, home/AudienceMenu). The choice goes
+ * into the kezek_audience cookie and, for a signed-in client, into the profile (POST /api/profile/audience); server
+ * pages read it on the next render.
  */
 
 type ChoiceOptions = {
@@ -78,13 +78,6 @@ export function useAudienceChoice({ initial, signedIn, onChanged }: ChoiceOption
     return { audience, choose, saving, failed };
 }
 
-/** For server-rendered pages: saves the choice and re-renders the page with it. */
-export function useRefreshingAudienceChoice(initial: ClientAudience | null, signedIn: boolean) {
-    const router = useRouter();
-    const onChanged = useCallback(() => router.refresh(), [router]);
-    return useAudienceChoice({ initial, signedIn, onChanged });
-}
-
 export function AudienceSwitch({
     value,
     onChange,
@@ -131,39 +124,6 @@ export function AudienceSwitch({
     );
 }
 
-function SaveFailedNote({ failed }: { failed: boolean }) {
-    const { t } = useLanguage();
-    if (!failed) return null;
-    return <p role="alert" className="type-caption text-[var(--status-danger)]">{t('audience.saveError')}</p>;
-}
-
-/**
- * Above the catalog: the first-visit card «Кому подбираем салоны?» until the client picks a side, then
- * the switch. The catalog shows everything until then.
- */
-export function AudienceCatalogBar({ initial, signedIn }: { initial: ClientAudience | null; signedIn: boolean }) {
-    const { t } = useLanguage();
-    const { audience, choose, saving, failed } = useRefreshingAudienceChoice(initial, signedIn);
-
-    if (!audience) {
-        // The first visit: a question and the same compact switch with nothing selected yet.
-        return (
-            <div data-testid="audience-prompt" className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                <p className="text-sm font-medium text-[var(--text-primary)]">{t('audience.prompt.title')}</p>
-                <AudienceSwitch value={null} onChange={(value) => void choose(value)} disabled={saving} />
-                <SaveFailedNote failed={failed} />
-            </div>
-        );
-    }
-
-    return (
-        <div className="space-y-1">
-            <AudienceSwitch value={audience} onChange={(value) => void choose(value)} disabled={saving} />
-            <SaveFailedNote failed={failed} />
-        </div>
-    );
-}
-
 /** «Для мужчин здесь пока ничего нет» with the ways out: the other side, or everything («Показать все», null). */
 export function AudienceEmptyState({
     audience,
@@ -190,12 +150,6 @@ export function AudienceEmptyState({
             />
         </div>
     );
-}
-
-/** The catalog's empty result for a chosen side, on a server-rendered page. */
-export function AudienceCatalogEmpty({ audience, signedIn }: { audience: ClientAudience; signedIn: boolean }) {
-    const { choose } = useRefreshingAudienceChoice(audience, signedIn);
-    return <AudienceEmptyState audience={audience} onSwitch={(value) => void choose(value)} />;
 }
 
 /**

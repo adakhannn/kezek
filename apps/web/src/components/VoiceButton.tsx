@@ -26,11 +26,13 @@ function voiceEnabled(): Promise<boolean> {
  * stops, and the words go into the text field for the visitor to read, correct and send. Renders nothing where voice is
  * off or the browser cannot record.
  */
-export function VoiceButton({ onText, onNote, disabled = false }: {
+export function VoiceButton({ onText, onNote, disabled = false, plain = false }: {
     onText: (text: string) => void;
     /** A hint or a problem to show by the field; '' clears it. */
     onNote: (note: string) => void;
     disabled?: boolean;
+    /** Without the look of a button: the search field of the home page gives it its own. */
+    plain?: boolean;
 }) {
     const { t } = useLanguage();
     const [state, setState] = useState<'off' | 'ready' | 'starting' | 'recording' | 'busy'>('off');
@@ -112,20 +114,17 @@ export function VoiceButton({ onText, onNote, disabled = false }: {
     if (state === 'off') return null;
     const recording = state === 'recording';
     const label = t(recording ? 'clientChat.voice.stop' : 'clientChat.voice.start');
-    return (
-        <Button
-            type="button"
-            variant={recording ? 'primary' : 'outline'}
-            onClick={() => (recording ? recorder.current?.stop() : void start())}
-            disabled={state === 'busy' || state === 'starting' || (disabled && !recording)}
-            aria-label={label}
-            title={label}
-            aria-pressed={recording}
-            data-testid="voice-button"
-        >
-            {recording ? <Square aria-hidden="true" className="h-5 w-5" strokeWidth={1.7} /> : <Mic aria-hidden="true" className="h-5 w-5" strokeWidth={1.7} />}
-        </Button>
-    );
+    const control = {
+        type: 'button',
+        onClick: () => (recording ? recorder.current?.stop() : void start()),
+        disabled: state === 'busy' || state === 'starting' || (disabled && !recording),
+        'aria-label': label,
+        title: label,
+        'aria-pressed': recording,
+        'data-testid': 'voice-button',
+    } as const;
+    const picture = recording ? <Square aria-hidden="true" className="h-5 w-5" strokeWidth={1.7} /> : <Mic aria-hidden="true" className="h-5 w-5" strokeWidth={1.7} />;
+    return plain ? <button {...control}>{picture}</button> : <Button {...control} variant={recording ? 'primary' : 'outline'}>{picture}</Button>;
 }
 
 /** The words after what is already typed, within the field's limit. */

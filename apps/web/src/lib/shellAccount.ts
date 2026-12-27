@@ -15,3 +15,8 @@ export type ShellAccount = {
     label: string | null;
     roles: ShellRoles;
 };
+
+/** Owners, staff and admins: they are not invited to start a business (their menus and the home page; the profile keeps the entries). */
+export function hasWorkspace(roles: ShellRoles): boolean {
+    return Boolean(roles.hasDashboard || roles.hasAdministrator || roles.hasStaff || roles.hasAdmin);
+}

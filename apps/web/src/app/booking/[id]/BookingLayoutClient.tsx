@@ -6,7 +6,7 @@ import { readablePhone } from '@shared-client/phoneInput';
 import type { BookingCancellationDto, BookingHistoryDto, BookingMoveDto } from '@shared-client/types';
 import { formatVisitWhen } from '@shared-client/visitFormat';
 import { useRouter } from 'next/navigation';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import { BookingClientCardBlock, type BookingClientCardInfo } from './BookingClientCardBlock';
 import { BookingHistoryBlock } from './BookingHistoryBlock';
@@ -26,7 +26,9 @@ import Link from '@/components/ui/IntentLink';
 import { PersonAvatar } from '@/components/ui/PersonAvatar';
 import { StatusChip } from '@/components/ui/StatusChip';
 import { phoneHref, whatsAppHref } from '@/lib/businessContacts';
+import { directionsUrl, mapUrl } from '@/lib/directions';
 import { formatMoneyAmount } from '@/lib/finance/financeFormat';
+import { rememberGuestVisit } from '@/lib/guestVisits';
 import { getServiceName } from '@/lib/i18nHelpers';
 import { logError } from '@/lib/log';
 import { rebookBookingPath } from '@/lib/rebookPreset';
@@ -104,23 +106,6 @@ type BookingLayoutProps = {
 };
 
 type Place = { name: string | null; address: string | null; lat?: number | null; lon?: number | null };
-
-function placeQuery(place: Place): string | null {
-    const { lat, lon } = place;
-    if (typeof lat === 'number' && typeof lon === 'number' && Math.abs(lat) <= 90 && Math.abs(lon) <= 180) return `${lat},${lon}`;
-    return place.address?.trim() || null;
-}
-
-/** Directions to the branch (as the app: a universal Google Maps link, the app opens when installed). */
-function directionsUrl(place: Place): string | null {
-    const q = placeQuery(place);
-    return q ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(q)}` : null;
-}
-
-function mapUrl(place: Place): string | null {
-    const q = placeQuery(place);
-    return q ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}` : null;
-}
 
 function Icon({ children }: { children: ReactNode }) {
     return (
@@ -233,6 +218,10 @@ export default function BookingLayoutClient({
     const ahead = (status === 'hold' || status === 'confirmed') && !actions.started;
     // The link of «Вы записаны» may be opened again later: a cancelled or finished visit is not greeted.
     const greeted = created && ahead;
+    const guestVisitEndsAt = viewer === 'guest' && ahead ? (endAt ?? startAt).getTime() : null;
+    useEffect(() => {
+        if (guestVisitEndsAt !== null) rememberGuestVisit({ id: bookingId, endsAt: guestVisitEndsAt }, greeted);
+    }, [bookingId, greeted, guestVisitEndsAt]);
     const keepBooking = viewer === 'guest' && ahead ? <GuestKeepBooking bookingId={bookingId} shareTitle={[salonName?.trim(), date, time].filter(Boolean).join(', ')} /> : null;
     const serviceIds = visitServices.map((service) => service.id).filter((id): id is string => !!id);
     // A completed visit goes to «Время» with the same master and services (the W4 rebook entry).

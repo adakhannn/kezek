@@ -1,0 +1,1096 @@
+/*
+ * The home page «Живые таблички» (docs/design/CLIENT_DESIGN_DIRECTION.md §5.1): the violet front with the search, the amber day sign on
+ * its edge, and the places as plates that hang on two ropes. Every colour is a token of globals.css.
+ */
+
+.wrap {
+  --pad: 1rem;
+  width: 100%;
+  max-width: 80rem;
+  margin-inline: auto;
+  padding-inline: var(--pad);
+}
+
+@media (min-width: 640px) {
+  .wrap {
+    --pad: 1.5rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .wrap {
+    --pad: 2rem;
+  }
+}
+
+/* ---- the front ---- */
+
+.front {
+  color: var(--facade-text);
+  --focus-ring: #ffffff;
+  --brand-line: #ffffff;
+}
+
+.hero {
+  position: relative;
+  padding-block: 14px 48px;
+}
+
+.title {
+  font-size: clamp(34px, 10.5vw, 42px);
+  line-height: 1.04;
+  font-weight: 600;
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+  white-space: pre-line;
+}
+
+.lead {
+  margin-top: 12px;
+  font-size: 16px;
+  line-height: 23px;
+  color: var(--facade-text-2);
+  text-wrap: pretty;
+  white-space: pre-line;
+}
+
+.hang {
+  display: none;
+}
+
+.find {
+  display: flex;
+  gap: 8px;
+  margin-top: 20px;
+}
+
+.search {
+  --focus-ring: var(--sign);
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  height: 52px;
+  border-radius: 14px;
+  background: var(--field);
+  color: var(--field-text);
+  scroll-margin-top: 12px;
+}
+
+.search:has(input:focus-visible) {
+  outline: 3px solid var(--focus-ring);
+}
+
+@supports not selector(:has(a)) {
+  .search:focus-within {
+    outline: 3px solid var(--focus-ring);
+  }
+}
+
+.searchIcon {
+  position: absolute;
+  left: 15px;
+  width: 20px;
+  height: 20px;
+  color: var(--field-text-2);
+}
+
+.search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0 4px 0 46px;
+  border: 0;
+  border-radius: 14px;
+  outline: none;
+  background: none;
+  font-size: 16px;
+}
+
+.search input::placeholder {
+  color: var(--field-text-2);
+  opacity: 1;
+}
+
+.search input::-webkit-search-cancel-button {
+  display: none;
+}
+
+/* The microphone, or the cross while something is typed. */
+.search button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin-right: 2px;
+  border-radius: 12px;
+  color: var(--field-text);
+}
+
+.search button[aria-pressed='true'] {
+  background: var(--sign);
+  color: var(--sign-text);
+}
+
+.map {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.map span {
+  display: none;
+}
+
+.hint {
+  margin-top: 8px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--facade-text-2);
+}
+
+.hint:empty {
+  display: none;
+}
+
+.chips {
+  display: flex;
+  gap: 8px;
+  margin: 12px calc(var(--pad) * -1) 0;
+  padding-inline: var(--pad);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.chips::-webkit-scrollbar {
+  display: none;
+}
+
+.chip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding-inline: 14px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.14);
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background-color var(--motion-select) var(--ease-out-strong);
+}
+
+/* The ring of a focused chip would be cut by the scrolling row. */
+.chip:focus-visible {
+  outline-offset: -3px;
+}
+
+.chip svg {
+  width: 18px;
+  height: 18px;
+}
+
+.chip[aria-pressed='true'],
+.chip[data-on='true'] {
+  --focus-ring: var(--sign-deep);
+  background: #ffffff;
+  color: var(--sign-deep);
+}
+
+.chipWaiting {
+  width: 118px;
+  animation: wait 1.4s ease-in-out infinite;
+}
+
+@media (hover: hover) {
+  .map:hover,
+  .chip:not([aria-pressed='true'], [data-on='true']):hover {
+    background: rgba(255, 255, 255, 0.19);
+  }
+}
+
+/* ---- the board: the day sign hangs over the edge of the front, every column of plates has two ropes ---- */
+
+.board {
+  --rope-at: 38px;
+  --gap: 14px;
+  --rope-line: linear-gradient(var(--rope), var(--rope));
+  display: flow-root;
+  background-image: var(--rope-line), var(--rope-line);
+  background-position:
+    var(--rope-at) 0,
+    calc(100% - var(--rope-at)) 0;
+  background-repeat: no-repeat;
+  background-size: 3px calc(100% - 40px);
+}
+
+.day {
+  --focus-ring: var(--sign-deep);
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.25fr;
+  gap: 4px;
+  margin-top: -28px;
+  padding: 6px;
+  border-radius: 18px;
+  background: var(--sign);
+  color: var(--sign-text);
+}
+
+.day button {
+  min-height: 44px;
+  padding-inline: 4px;
+  border-radius: 13px;
+  font-size: 15px;
+  font-weight: 600;
+  text-align: center;
+  transition: background-color var(--motion-select) var(--ease-out-strong);
+}
+
+.day button[aria-pressed='true'] {
+  background: var(--sign-deep);
+  color: #ffffff;
+}
+
+.dayWaiting {
+  min-height: 56px;
+}
+
+.plates {
+  display: grid;
+  gap: var(--gap);
+  padding-top: var(--gap);
+  transition: opacity var(--motion-base) var(--ease-out-strong);
+}
+
+.dim {
+  opacity: 0.6;
+}
+
+.plates > li {
+  min-width: 0;
+}
+
+.plate {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  height: 100%;
+  min-height: 88px;
+  padding: 14px;
+  border-radius: 18px;
+  background: var(--surface-card);
+  color: var(--text-primary);
+  text-align: left;
+}
+
+.picture {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--free-soft);
+  color: var(--free);
+}
+
+.picture svg {
+  width: 22px;
+  height: 22px;
+}
+
+.picture img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.about {
+  display: block;
+  min-width: 0;
+}
+
+.kind,
+.address,
+.queue {
+  display: block;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--text-secondary);
+}
+
+/* The dot stands before every fact and is cut off at the start of a line, so a second line neither starts nor ends with one. */
+.kind {
+  overflow: hidden;
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  margin-left: -12px;
+}
+
+.facts > * {
+  position: relative;
+  padding-left: 12px;
+}
+
+.facts > *::before {
+  content: '·';
+  position: absolute;
+  left: 4.5px;
+  font-weight: 400;
+  color: var(--text-secondary);
+}
+
+.facts b {
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.facts em {
+  font-style: normal;
+  font-weight: 500;
+  color: var(--promo-fg);
+}
+
+.name {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 17px;
+  line-height: 22px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.address {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.queue {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 3px;
+  font-weight: 500;
+  color: var(--now-text);
+}
+
+.queue svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+
+.time {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  min-width: 98px;
+  min-height: 56px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  background: var(--ink-fill);
+  color: var(--on-ink);
+  text-align: center;
+}
+
+.time b {
+  font-size: 18px;
+  line-height: 22px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.time span {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+}
+
+.time svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* Another day than the chosen one, an unknown time, «Отправить». */
+.timeQuiet {
+  gap: 1px;
+  background: none;
+  color: var(--text-primary);
+  box-shadow: inset 0 0 0 1px var(--border-default);
+}
+
+/* A lone word, without a time over it. */
+.timeQuiet > span:only-child {
+  font-size: 14px;
+  line-height: 18px;
+  font-weight: 600;
+}
+
+.timeNone {
+  max-width: 98px;
+  background: none;
+  color: var(--text-muted);
+}
+
+.timeWaiting {
+  background: var(--surface-raised);
+  animation: wait 1.4s ease-in-out infinite;
+}
+
+.ghost {
+  display: block;
+  border-radius: 6px;
+  background: var(--surface-raised);
+  animation: wait 1.4s ease-in-out infinite;
+}
+
+@media (hover: hover) {
+  .plate:hover .time:not(.timeQuiet, .timeNone, .timeWaiting) {
+    background: var(--ink-fill-pressed);
+  }
+
+  .plate:hover .timeQuiet {
+    background: var(--surface-raised);
+  }
+}
+
+@keyframes wait {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+/* ---- plates with words ---- */
+
+.note {
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--surface-card);
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--text-secondary);
+}
+
+.message {
+  padding: 20px;
+  border-radius: 18px;
+  background: var(--surface-card);
+}
+
+.message h3 {
+  font-size: 17px;
+  line-height: 22px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.message p {
+  margin-top: 4px;
+  font-size: 15px;
+  line-height: 22px;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+/* The places the booking chat has found for a phrase. */
+.found {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.found a {
+  display: block;
+  min-height: 44px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--surface-raised);
+  color: var(--text-primary);
+}
+
+.found b {
+  display: block;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.found span {
+  display: block;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--text-secondary);
+}
+
+.call .picture {
+  background: var(--sign);
+  color: var(--sign-deep);
+}
+
+.more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  height: 100%;
+  min-height: 56px;
+  border-radius: 18px;
+  background: var(--surface-card);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.more small {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--text-secondary);
+}
+
+@media (hover: hover) {
+  .more:hover {
+    background: var(--surface-raised);
+  }
+}
+
+/* ---- the amber sign: the invitation for a business and the client's own visit ---- */
+
+.sign {
+  --focus-ring: var(--sign-deep);
+  background: var(--sign);
+  color: var(--sign-text);
+}
+
+.sign a,
+.sign button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding-inline: 20px;
+  border-radius: 12px;
+  font-size: 16px;
+  line-height: 20px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.sign .solid {
+  background: #0e1014;
+  color: #ffffff;
+}
+
+.sign .outlined {
+  box-shadow: inset 0 0 0 1.5px var(--sign-deep);
+}
+
+.sign .plain {
+  min-height: 44px;
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+
+@media (hover: hover) {
+  .sign .solid:hover {
+    background: #2a2e36;
+  }
+
+  .sign .outlined:hover {
+    background: rgba(63, 26, 143, 0.1);
+  }
+}
+
+.invite {
+  display: grid;
+  gap: 14px;
+  margin-top: var(--gap);
+  padding: 20px;
+  border-radius: 18px;
+}
+
+.invite h2 {
+  font-size: 20px;
+  line-height: 25px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+
+.invite p {
+  margin-top: 5px;
+  font-size: 15px;
+  line-height: 22px;
+  text-wrap: pretty;
+}
+
+.invite .face {
+  display: none;
+}
+
+.inviteActions {
+  display: grid;
+  gap: 4px;
+}
+
+.visit {
+  position: relative;
+  margin-block: 22px 26px;
+  padding: 18px;
+  border-radius: 22px;
+}
+
+.visitString {
+  position: absolute;
+  bottom: calc(100% - 3px);
+  left: 50%;
+  width: 250px;
+  height: 38px;
+  margin-left: -125px;
+}
+
+.visitKind {
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 600;
+}
+
+.visitTime {
+  font-size: clamp(25px, 7.2vw, 30px);
+  line-height: 1.2;
+  font-weight: 600;
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+}
+
+.visitWhere {
+  margin-top: 4px;
+  font-size: 15px;
+  line-height: 22px;
+  overflow-wrap: anywhere;
+}
+
+.visitActions {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.sign .visitActions > * {
+  flex: 1 1 auto;
+  padding-inline: 10px;
+}
+
+.visitForget {
+  display: block;
+  min-height: 44px;
+  margin: -18px auto 8px;
+  padding-inline: 16px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--facade-text-2);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+
+.again .title {
+  font-size: 24px;
+  line-height: 28px;
+  letter-spacing: -0.03em;
+}
+
+.again .find {
+  margin-top: 12px;
+}
+
+/* ---- under the board ---- */
+
+.after {
+  display: grid;
+  gap: 40px;
+  margin-block: 44px 56px;
+}
+
+.after h2 {
+  font-size: 22px;
+  line-height: 27px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+
+.after p,
+.steps span span {
+  color: var(--text-secondary);
+  text-wrap: pretty;
+}
+
+.after p {
+  margin-top: 6px;
+  font-size: 15px;
+  line-height: 22px;
+}
+
+.steps {
+  display: grid;
+  gap: 18px;
+  margin-top: 18px;
+}
+
+.steps li {
+  display: grid;
+  grid-template-columns: 32px 1fr;
+  gap: 12px;
+  font-size: 15px;
+  line-height: 22px;
+}
+
+.steps b {
+  display: block;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.number {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: var(--free-soft);
+  font-weight: 700;
+  color: var(--free);
+}
+
+.liveQueue {
+  align-self: start;
+  padding: 20px;
+  border-radius: 18px;
+  background: var(--surface-card);
+}
+
+.example {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.example b {
+  font-size: 34px;
+  line-height: 38px;
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+  color: var(--now-text);
+}
+
+.example span {
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 500;
+  white-space: pre-line;
+}
+
+.after p.exampleNote {
+  margin-top: 8px;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+/* The words of the front while the page is on its way: a client with a booking will see other ones, so they come late. */
+.late {
+  animation: come 0.2s 0.35s ease-out both;
+}
+
+@keyframes come {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ---- widths ---- */
+
+/* A phone does not show more plates than this at once. */
+@media (max-width: 699px) {
+  .waiting > li:nth-child(n + 5) {
+    display: none;
+  }
+}
+
+@media (max-width: 359px) {
+  .plate {
+    grid-template-columns: 36px minmax(0, 1fr) auto;
+    gap: 10px;
+    padding: 12px;
+  }
+
+  .picture {
+    width: 36px;
+    height: 36px;
+  }
+
+  .time {
+    min-width: 86px;
+    padding-inline: 8px;
+  }
+
+  .timeNone {
+    max-width: 86px;
+  }
+
+  .name {
+    -webkit-line-clamp: 3;
+  }
+
+  /* The words «Услуга или название» need this place. */
+  .searchIcon {
+    display: none;
+  }
+
+  .search input {
+    padding-left: 14px;
+  }
+}
+
+@media (min-width: 700px) {
+  .board {
+    --gap: 18px;
+    background-image: var(--rope-line), var(--rope-line), var(--rope-line), var(--rope-line);
+    background-position:
+      var(--rope-at) 0,
+      calc(50% - 48.5px) 0,
+      calc(50% + 48.5px) 0,
+      calc(100% - var(--rope-at)) 0;
+  }
+
+  .day {
+    width: calc((100% - var(--gap)) / 2);
+  }
+
+  .plates {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .note {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+
+  .invite {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 22px;
+    padding: 22px 24px;
+  }
+
+  .invite .face {
+    display: block;
+    width: 62px;
+    height: 62px;
+    color: var(--sign-deep);
+  }
+
+  .after {
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  }
+
+  /* No live queue anywhere: the three steps stand in a row. */
+  .after > :only-child {
+    grid-column: 1 / -1;
+  }
+
+  .after > :only-child .steps {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 380px;
+    gap: 0 40px;
+    padding-block: 26px 68px;
+  }
+
+  .heroText {
+    grid-row: 1;
+    grid-column: 1;
+    min-width: 0;
+  }
+
+  .title {
+    font-size: 64px;
+    line-height: 64px;
+  }
+
+  .lead {
+    margin-top: 16px;
+    font-size: 18px;
+    line-height: 26px;
+  }
+
+  .find {
+    gap: 10px;
+    max-width: 640px;
+    margin-top: 26px;
+  }
+
+  .search,
+  .map {
+    height: 58px;
+  }
+
+  .search input {
+    font-size: 17px;
+  }
+
+  .map {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    width: auto;
+    padding-inline: 18px;
+    font-weight: 500;
+  }
+
+  .map span {
+    display: inline;
+  }
+
+  .chips {
+    flex-wrap: wrap;
+    margin-inline: 0;
+    padding-inline: 0;
+    overflow: visible;
+  }
+
+  .hang {
+    display: block;
+    grid-row: 1;
+    grid-column: 2;
+    justify-self: center;
+    width: 258px;
+    height: 281px;
+    margin-top: -22px;
+  }
+
+  .hang svg {
+    width: 100%;
+    height: 100%;
+  }
+
+  .visitPlace {
+    grid-row: 1;
+    grid-column: 2;
+    align-self: start;
+    padding-top: 22px;
+  }
+
+  .visit {
+    margin: 0;
+    padding: 22px;
+  }
+
+  .visitForget {
+    margin-block: 4px 0;
+  }
+
+  .again .title {
+    font-size: 44px;
+    line-height: 48px;
+    letter-spacing: -0.04em;
+  }
+
+  .again .find {
+    margin-top: 22px;
+  }
+
+  .invite {
+    padding: 24px 28px;
+  }
+
+  .invite h2 {
+    font-size: 26px;
+    line-height: 31px;
+  }
+
+  .invite p {
+    max-width: 40em;
+    font-size: 16px;
+    line-height: 23px;
+  }
+
+  .inviteActions {
+    grid-auto-columns: auto;
+    grid-auto-flow: column;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .inviteActions .plain {
+    order: -1;
+  }
+
+  .after {
+    gap: 72px;
+    margin-block: 72px 80px;
+  }
+}
+
+@media (min-width: 1180px) {
+  .board {
+    --gap: 20px;
+    background-image: var(--rope-line), var(--rope-line), var(--rope-line), var(--rope-line), var(--rope-line), var(--rope-line);
+    background-position:
+      var(--rope-at) 0,
+      calc(33.333% - 53px) 0,
+      calc(33.333% + 46px) 0,
+      calc(66.666% - 46px) 0,
+      calc(66.666% + 53px) 0,
+      calc(100% - var(--rope-at)) 0;
+  }
+
+  .day {
+    width: calc((100% - 2 * var(--gap)) / 3);
+  }
+
+  .plates {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .message {
+    grid-column: span 2;
+  }
+}

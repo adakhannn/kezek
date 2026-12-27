@@ -10,6 +10,7 @@ import { AUDIENCE_TINTS } from '@shared-client/audienceTint';
 import { MONOGRAM_TONE_VALUES } from '@/components/ui/SalonLogo';
 
 const css = readFileSync(join(__dirname, '../../app/globals.css'), 'utf8').replace(/\r\n/g, '\n');
+const homeCss = readFileSync(join(__dirname, '../../app/_components/home/home.module.css'), 'utf8');
 
 function block(start: string): string {
     const at = css.indexOf(start);
@@ -81,7 +82,18 @@ const PAIRS: Pair[] = [
     { name: 'text action on surface', fg: '--accent-text', bg: '--surface-card', min: 4.5 },
 ];
 
-// W-001: the audience switch and the home header.
+// §5.1: the front of the home page and its amber signs.
+PAIRS.push(
+    { name: 'text on the front', fg: '--facade-text', bg: '--facade', min: 4.5 },
+    { name: 'second text on the front', fg: '--facade-text-2', bg: '--facade', min: 4.5 },
+    { name: 'text of the search field', fg: '--field-text', bg: '--field', min: 4.5 },
+    { name: 'placeholder of the search field', fg: '--field-text-2', bg: '--field', min: 4.5 },
+    { name: 'text on the amber sign', fg: '--sign-text', bg: '--sign', min: 4.5 },
+    { name: 'white on the chosen day', fg: '--facade-text', bg: '--sign-deep', min: 4.5 },
+    { name: 'the chosen day vs the sign', fg: '--sign-deep', bg: '--sign', min: 3 },
+);
+
+// W-001: the audience switch.
 for (const side of ['women', 'men']) {
     const tint = `--audience-${side}`;
     PAIRS.push(
@@ -105,6 +117,19 @@ describe('direction C colour pairs (§2.2)', () => {
             }
         });
     }
+
+    test('white stays readable on the buttons of the front, which are a thin white over it', () => {
+        const shades = [...homeCss.matchAll(/background: rgba\(255, 255, 255, ([\d.]+)\)/g)].map((match) => Number(match[1]));
+        expect(shades.length).toBeGreaterThan(0);
+        for (const values of [lightVars, darkVars]) {
+            const front = resolve(values, '--facade');
+            for (const shade of shades) {
+                const mixed = [1, 3, 5].map((at) => Math.round(parseInt(front.slice(at, at + 2), 16) * (1 - shade) + 255 * shade));
+                const button = `#${mixed.map((part) => part.toString(16).padStart(2, '0')).join('')}`;
+                expect(contrast(resolve(values, '--facade-text'), button)).toBeGreaterThanOrEqual(4.5);
+            }
+        }
+    });
 
     test('the spec values are the ones in globals.css', () => {
         expect(resolve(lightVars, '--ink-fill')).toBe('#0e1014');

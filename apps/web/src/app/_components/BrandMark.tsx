@@ -35,6 +35,15 @@ export function BrandSign({ className }: { className?: string }) {
     );
 }
 
+/** The face of the sign without the sign, in the colour of the text around it: next to words on the amber invitation of the home page. */
+export function BrandFace({ className }: { className?: string }) {
+    return (
+        <svg viewBox="140 200 232 230" aria-hidden="true" className={className}>
+            <path d={FACE} fill="none" stroke="currentColor" strokeWidth="40" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+    );
+}
+
 /** The sign and the word, 157 × 48. It sways while a pointer is on the link around it. */
 export function BrandLogo({ className, testId }: { className?: string; testId?: string }) {
     return (

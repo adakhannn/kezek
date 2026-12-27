@@ -5,14 +5,14 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
 import { BusinessEntryLinks } from './BusinessEntryLinks';
-import { CabinetLinkList, hasWorkspace } from './RoleAndBusinessSwitcher';
+import { CabinetLinkList } from './RoleAndBusinessSwitcher';
 import { SignInButton } from './SignInButton';
 import { SignOutButton } from './SignOutButton';
 import { useLanguage } from './i18n/LanguageProvider';
 
 import Link from '@/components/ui/IntentLink';
 import { buttonStyles } from '@/components/ui/buttonStyles';
-import type { ShellAccount } from '@/lib/shellAccount';
+import { hasWorkspace, type ShellAccount } from '@/lib/shellAccount';
 
 type MobileHeaderMenuProps = {
     /** The signed-in account as the server rendered it; null when signed out. */
@@ -61,7 +61,7 @@ function MobileHeaderMenuContent({ account }: MobileHeaderMenuProps) {
             <button
                 type="button"
                 onClick={() => setIsOpen((prev) => !prev)}
-                className="kz-press inline-flex h-11 w-11 items-center justify-center rounded-[var(--radius-control)] text-[var(--text-primary)] hover:bg-[var(--surface-raised)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+                className="kz-on-facade kz-press inline-flex h-11 w-11 items-center justify-center rounded-[var(--radius-control)] text-[var(--text-primary)] hover:bg-[var(--surface-raised)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
                 aria-label={t('header.menu', 'Меню')}
                 aria-expanded={isOpen}
             >

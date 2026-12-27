@@ -1,5 +1,5 @@
 import { AppShellHeaderFrame } from './AppShellHeaderFrame';
-import { AuthStatusServer } from './AuthStatusServer';
+import { AuthStatusServer, HeaderLinks } from './AuthStatusServer';
 import { Logo } from './Logo';
 import { MobileHeaderMenu } from './MobileHeaderMenu';
 import { SignOutDialog } from './SignOutDialog';
@@ -9,8 +9,8 @@ import type { ShellAccount } from '@/lib/shellAccount';
 import { getShellViewer } from '@/lib/shellViewer';
 
 /**
- * A 64 px bar on the page surface with a hairline (client design §4.7). From 1024 px: wordmark,
- * language, «Мои записи» or «Войти», the account menu. Below: the wordmark, the language and the
+ * A 64 px bar on the page surface with a hairline (client design §4.7); on the home page it is the top of the violet front. From
+ * 1024 px: wordmark, «Мои записи», «Для бизнеса», language, «Войти» or the account menu. Below: the wordmark, the language and the
  * burger, which holds the rest, so nothing overflows between 320 and 1024 px. The language is never
  * inside the burger: a visitor who cannot read the page would not look for it there.
  */
@@ -25,6 +25,8 @@ export async function AppShellHeader() {
                 <div className="mr-auto flex min-w-0 items-center">
                     <Logo />
                 </div>
+
+                <HeaderLinks />
 
                 <LanguageSwitcher />
 

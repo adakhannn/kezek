@@ -1,6 +1,9 @@
 export const footerKy = {
     'footer.connectBusiness': 'Бизнести кошуу',
-    'footer.pricing': 'Бизнес үчүн тарифтер',
+    'footer.pricing': 'Тарифтер',
+    'footer.clients': 'Кардарларга',
+    'footer.business': 'Бизнеске',
+    'footer.documents': 'Документтер',
     'footer.joinBusiness': 'Кызматкер болуп кошулуу',
     'footer.help': 'Жардам',
     'footer.map': 'Тейлөө жайлары картада',

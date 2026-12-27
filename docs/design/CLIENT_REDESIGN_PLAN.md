@@ -542,6 +542,8 @@ Each pair implements the same direction sections. Files are the main ones; tests
 
 #### W2 / M2 — home (needs S3, S5)
 
+> History. Since 27 December 2026 the home page is «Живые таблички»: the current description is [direction §3.1–§3.4 and §5.1](CLIENT_DESIGN_DIRECTION.md#51-home). The files named below (tiles, rows, dock, search sheet) are gone.
+
 - **Spec:** direction §3.1–§3.4, §5.1, §4.2/§4.3 (`/` params; `Business` params).
 - **W2 files:** `apps/web/src/app/page.tsx`, `app/_components/{HomeClientComponents,AudienceControls}.tsx`, new `app/_components/home/*` (tiles, day switch, sections, dock, search sheet), dictionary `home.{ru,ky,en}.ts`.
 - **M2 files:** `src/screens/HomeScreen.tsx`, `src/screens/home/*` (new `ServiceTilesSection`, `DaySwitchSection`, `SalonSections`, `SearchDock`, `SearchSheet`; `useHomeScreenData` adds the S3/S5 queries), `src/navigation/types.ts` (`Business` params only), dictionary `discovery.{ru,ky,en}.ts`.

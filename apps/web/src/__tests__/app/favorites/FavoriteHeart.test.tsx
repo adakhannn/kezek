@@ -4,8 +4,6 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { BRANCH_A, BRANCH_B, fail, NETWORK, ok, routedFetch } from '@/__tests__/helpers/favoritesFixtures';
 import { BusinessFavoriteButton, FavoriteHeart } from '@/app/_components/favorites/FavoriteHeart';
 import { FavoritesRoot } from '@/app/_components/favorites/FavoritesRoot';
-import { SalonRow } from '@/app/_components/home/SalonRow';
-import type { HomeRow } from '@/app/_components/home/homeModel';
 import {
     consumeFavoriteSignInIntent,
     FAVORITE_INTENT_STORAGE_KEY,
@@ -250,24 +248,5 @@ describe('the favorite chosen before sign-in (?fav=)', () => {
         await waitFor(() => expect(window.location.search).toBe(''));
         expect(window.location.pathname).toBe('/map');
         expect(calls.filter((call) => call.method === 'PUT')).toHaveLength(0);
-    });
-});
-
-describe('placement', () => {
-    const salon = (branches: HomeRow['salon']['branches']): HomeRow['salon'] => ({
-        id: 'biz-1', slug: 'barber-x', name: 'Barber X', address: null, review_avg: null, review_count: 0, branches,
-    });
-
-    test('home rows: the heart only for a salon with exactly one active branch, outside the row link', async () => {
-        routedFetch({ [`GET ${IDS}`]: ok({ branchIds: [] }) });
-        const one: HomeRow = { salon: salon([{ id: BRANCH_A, name: 'Центр', address: null }]), time: { kind: 'unknown' }, hasPromotion: false, branch: null };
-        const two: HomeRow = { ...one, salon: salon([{ id: BRANCH_A, name: 'Центр', address: null }, { id: BRANCH_B, name: 'Юг', address: null }]) };
-        const { unmount } = render(<SalonRow row={one} href="/b/barber-x" />);
-        const heart = await screen.findByTestId('salon-row-favorite');
-        expect(heart.closest('a')).toBeNull();
-        unmount();
-        render(<SalonRow row={two} href="/b/barber-x" />);
-        await waitFor(() => expect(getFavoritesState().status).toBe('ready'));
-        expect(screen.queryByTestId('salon-row-favorite')).toBeNull();
     });
 });

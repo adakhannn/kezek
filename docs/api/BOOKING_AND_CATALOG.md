@@ -710,7 +710,7 @@ Browser сохраняет только request ID под хешем actor/actio
 
 Успех: `{"ok":true,"data":{"audience":"men"}}`. Ошибки: `401 / auth` без сессии или с неверным Bearer-токеном; `400 / invalid_audience` при неверном JSON, отсутствии поля или другом значении; `500 / internal` при ошибке update; `429`.
 
-Вызывающие: выбор «Женщинам / Мужчинам / Всем» на главной сайта ([AudienceControls](../../apps/web/src/app/_components/AudienceControls.tsx), [AudienceMenu](../../apps/web/src/app/_components/home/AudienceMenu.tsx)) для вошедшего клиента, вместе с cookie `kezek_audience`; «Всем» отправляет `null`, а в cookie пишет `all`, чтобы вопрос первого визита больше не показывался. Гостевой выбор из cookie переносится в пустой профиль при первом серверном рендере каталога после входа ([clientAudience.ts](../../apps/web/src/lib/clientAudience.ts)); выбор в профиле главнее cookie.
+Вызывающие: выбор «Женщинам / Мужчинам / Всем» на главной сайта ([AudienceControls](../../apps/web/src/app/_components/AudienceControls.tsx), [AudienceMenu](../../apps/web/src/app/_components/home/AudienceMenu.tsx)) для вошедшего клиента, вместе с cookie `kezek_audience`; «Всем» отправляет `null`, а в cookie пишет `all`. Гостевой выбор из cookie переносится в пустой профиль при первом серверном рендере каталога после входа ([clientAudience.ts](../../apps/web/src/lib/clientAudience.ts)); выбор в профиле главнее cookie.
 
 ## Рейтинг лучших мастеров
 
@@ -762,7 +762,7 @@ Browser сохраняет только request ID под хешем actor/actio
 <!-- api-contract: GET /api/public/availability -->
 ### GET `/api/public/availability`
 
-Строки главной, панель на странице салона, карточка карты. Публичный; limiter `publicRead` (300 / мин на адрес); `Cache-Control: public, s-maxage=60, stale-while-revalidate=120`. Клиенты: приложение React Query `staleTime: 60_000`, обновление при фокусе и pull-to-refresh; сайт — при открытии и смене дня/плитки, без опроса.
+Таблички главной, панель на странице салона, карточка карты. Публичный; limiter `publicRead` (300 / мин на адрес); `Cache-Control: public, s-maxage=60, stale-while-revalidate=120`. Клиенты: приложение React Query `staleTime: 60_000`, обновление при фокусе и pull-to-refresh; сайт — при открытии и смене дня/плитки, без опроса.
 
 | Query | Обязателен | Значение |
 | --- | --- | --- |
@@ -770,7 +770,7 @@ Browser сохраняет только request ID под хешем actor/actio
 | `biz` | `biz` или `slug` | id бизнесов через запятую, 1–20 (главная, карта); порядок ответа — порядок `biz`, неодобренные и неизвестные пропускаются |
 | `slug` | `biz` или `slug` | один салон (страница салона); неизвестный — 404 |
 | `branch` | нет | один филиал этого бизнеса; неизвестный или неактивный — 404 |
-| `specialty` | нет | `specialties.slug` (плитка главной); неизвестный — 400 `invalid_specialty` |
+| `specialty` | нет | `specialties.slug` (вкладка страницы салона, старая ссылка на главную); неизвестный — 400 `invalid_specialty` |
 | `audience` | нет | `women` \| `men`; другое — 400 `invalid_audience` |
 | `service` | нет, повторяется 1–20 | точные услуги (панель салона после выбора услуг); только вместе со `slug` и `branch`; главнее `specialty`; услуги не этого филиала — 400 |
 | `staff` | нет | один мастер; только со `slug` |
@@ -782,7 +782,7 @@ Browser сохраняет только request ID под хешем actor/actio
 | Поле | Значение |
 | --- | --- |
 | `nearest` (филиал) | первое время `day`; если его нет — первое время следующих дней до `day + 13` (не дальше сегодня + 13); `null` — нет ничего за 14 дней. Один вызов SQL с `p_stop_at_first` |
-| `nearest` (бизнес) | самое раннее `nearest` филиалов; его `branchId` — филиал, который показывает строка главной |
+| `nearest` (бизнес) | самое раннее `nearest` филиалов; его `branchId` — филиал, который показывает табличка главной |
 | `hours` | интервалы `branch_working_hours` на день недели `day` (`extract(dow)`, 0 = воскресенье); `[]` — закрыто или часов нет |
 | `window` | `hours`, расширенные до целых часов, не короче 4 ч; у круглосуточного филиала — 00:00–24:00; без часов — 09:00–21:00 |
 | `mask` | по символу на ячейку 30 минут окна в день `day`: `1` — хотя бы одно время начала в `[начало ячейки, конец)`. `buildAvailabilityMask` из S2 |
@@ -835,7 +835,7 @@ Browser сохраняет только request ID под хешем actor/actio
 
 Плитки «Что сделаем?». Публичный, anon client; limiter `publicRead`; `Cache-Control: public, s-maxage=300, stale-while-revalidate=600`. Query `audience` = `women` \| `men` (другое — 400 `invalid_audience`). Успех: `{"ok":true,"data":[{"slug":"hair","salonCount":7}, …]}` — специальности, кроме `other`, у которых есть хотя бы один салон из `public_bookable_business_ids(_for)` с активной услугой этой специальности в активном филиале и действующей аудиторией (у салона `all` — аудитория услуги) `audience` или `all`; по `specialties.sort`. Названия плиток — из словарей клиентов, не из таблицы. Ошибки: `400 / invalid_audience`, `500 / internal`, `429`.
 
-Тот же фильтр — параметр `specialty=<slug>` у `GET /api/mobile/businesses` и `?specialty=` у главной сайта ([page.tsx](../../apps/web/src/app/page.tsx)): только бизнесы с активной услугой этой специальности для выбранной стороны; фильтр `category` не меняется.
+Тот же фильтр — параметр `specialty=<slug>` у `GET /api/mobile/businesses` и `?s=` или `?specialty=` у главной сайта ([page.tsx](../../apps/web/src/app/(home)/page.tsx)): только бизнесы с активной услугой этой специальности для выбранной стороны; фильтр `category` не меняется.
 
 <!-- api-contract: POST /api/user/update-phone -->
 ### POST `/api/user/update-phone`
@@ -854,7 +854,7 @@ Browser сохраняет только request ID под хешем actor/actio
 
 ## Поиск места по сообщению на главной
 
-Поле «Напишите, куда и когда хотите записаться» ([ASSISTANT §v6](../assistant/ASSISTANT.md#v6-поле-напишите-куда-и-когда-хотите-записаться-на-главной)). Открыто гостям; только места с включённой чат-записью.
+«Подобрать место по этой фразе?» в поиске главной ([ASSISTANT §v6](../assistant/ASSISTANT.md#v6-поиск-места-своими-словами-на-главной)). Открыто гостям; только места с включённой чат-записью.
 
 ### GET `/api/public/assistant`
 

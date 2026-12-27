@@ -65,6 +65,19 @@
   --brand: #6d35d0;
   --brand-line: #6d35d0;
 
+  /* The home page «Живые таблички» (§5.1): the violet front with its white text and its search field, the ropes, and the amber
+     sign (the day switch, the invitation, the client's own booking). The sign keeps its colours in the dark. */
+  --facade: #6d35d0;
+  --facade-text: #ffffff;
+  --facade-text-2: #ece3ff;
+  --field: #ffffff;
+  --field-text: #0e1014;
+  --field-text-2: #676d7a;
+  --rope: #6d35d0;
+  --sign: #ffb547;
+  --sign-text: #2c1166;
+  --sign-deep: #3f1a8f;
+
   /* status pills keep their tones */
   --status-success: #0f9f6e;
   --status-success-soft: #ecfdf5;
@@ -239,6 +252,11 @@
 
     --brand: #a888f2;
     --brand-line: #ffffff;
+    --facade: #3f1a8f;
+    --field: #15171c;
+    --field-text: #f1f3f6;
+    --field-text-2: #a6acb8;
+    --rope: #7a5bc4;
     --free: #a888f2;
     --free-soft: #221b33;
     --busy: #2a2e36;
@@ -694,6 +712,32 @@ select:disabled {
   transition-property: color, background-color, border-color, box-shadow, opacity;
   transition-duration: var(--motion-select);
   transition-timing-function: var(--ease-out-strong);
+}
+
+/*
+ * The violet front of the home page (data-facade: the header of that page and the block under it). The buttons and links that stand
+ * on it (.kz-on-facade) turn white; a menu they open is their neighbour and keeps the ordinary colours.
+ */
+[data-facade] {
+  background: var(--facade);
+}
+
+[data-facade] .kz-on-facade {
+  --text-primary: var(--facade-text);
+  --text-secondary: var(--facade-text-2);
+  --accent-text: var(--facade-text);
+  --surface-card: transparent;
+  --surface-raised: rgba(255, 255, 255, 0.14);
+  --border-default: rgba(255, 255, 255, 0.5);
+  --brand-line: #ffffff;
+  --focus-ring: #ffffff;
+}
+
+/* The last links of the footer stay above the bar at the bottom of a phone (PhoneBar). */
+@media (max-width: 1023.98px) {
+  body:has([data-phone-bar]) footer {
+    padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+  }
 }
 
 /*

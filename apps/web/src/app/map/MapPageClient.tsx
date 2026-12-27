@@ -368,7 +368,7 @@ export default function MapPageClient({ yandexMapsApiKey, initialAudience = null
                     {loading ? (
                         <div className="space-y-2" aria-label={t('common.loading', 'Загрузка...')} data-testid="map-list-loading">
                             {[0, 1, 2, 3].map((item) => (
-                                <MapBranchRowSkeleton key={item} withStrip={false} />
+                                <MapBranchRowSkeleton key={item} />
                             ))}
                         </div>
                     ) : mapLoadFailed ? (

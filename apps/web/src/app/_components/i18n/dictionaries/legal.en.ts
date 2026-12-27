@@ -95,6 +95,7 @@ export const legalEn = {
     'legal.privacy.s7.types': 'Cookies the website sets:',
     'legal.privacy.s7.i1': 'Sign-in cookies (sb-…) — keep you signed in while the session lasts',
     'legal.privacy.s7.i2': 'kezek_lang — the website language, 1 year; kezek_audience — who to show services for (women or men), 1 year; kezek_preferred_cabinet and kezek_staff_id — which workspace and which staff profile to open',
+    'legal.privacy.s7.guest': 'kezek_guest_visit — bookings you made in this browser without signing in (four at most): the booking number and its end time, to show it on the home page and in “My bookings”. Deleted 14 days after the visit or with “Remove from the home page”',
     'legal.privacy.s7.i3': 'kezek_yandex_*, __Host-kezek-telegram-login — protect Yandex and Telegram sign-in, a few minutes',
     'legal.privacy.s7.desk': '__Secure-kezek-desk — only on a salon’s tablet, on the “Reception” page: it identifies the tablet, not a person, up to 90 days; __Secure-kezek-desk-claim — while it is being connected, 20 minutes',
     'legal.privacy.s7.i4': 'The website also keeps your language and the booking choices made before sign-in in your browser; the app keeps your session and language in the phone’s secure storage. Pages with a map load Yandex Maps, and the sign-in page loads the Telegram button',

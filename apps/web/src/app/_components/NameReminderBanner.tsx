@@ -14,17 +14,22 @@ import Link from '@/components/ui/IntentLink';
 export function NameReminderBanner() {
     const pathname = usePathname();
     if (pathname === '/cabinet' || pathname === '/invite' || ['/cabinet/', '/q/', '/business/'].some((section) => pathname.startsWith(section))) return null;
-    return <DismissibleNameReminderBanner key={pathname} />;
+    return <DismissibleNameReminderBanner key={pathname} onFacade={pathname === '/'} />;
 }
 
-function DismissibleNameReminderBanner() {
+function DismissibleNameReminderBanner({ onFacade }: { onFacade: boolean }) {
     const { t } = useLanguage();
     const [show, setShow] = useState(true);
     if (!show) return null;
 
     return (
-        <section className="border-b border-[var(--border-subtle)] bg-[var(--surface-page)]" aria-labelledby="name-reminder-title">
-            <div className="mx-auto flex w-full max-w-7xl items-center gap-3 px-4 py-2 sm:px-6 lg:px-8">
+        // On the home page it stands between the two parts of the violet front.
+        <section
+            data-facade={onFacade || undefined}
+            className={onFacade ? undefined : 'border-b border-[var(--border-subtle)] bg-[var(--surface-page)]'}
+            aria-labelledby="name-reminder-title"
+        >
+            <div className="kz-on-facade mx-auto flex w-full max-w-7xl items-center gap-3 px-4 py-2 sm:px-6 lg:px-8">
                 <svg className="h-5 w-5 shrink-0 text-[var(--accent-text)]" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM12 14a7 7 0 0 0-7 7h14a7 7 0 0 0-7-7Z" />
                 </svg>
