@@ -26,7 +26,7 @@ test('answers with an event a phone opens in its calendar, read as an anonymous 
     const response = await get();
     expect(response.status).toBe(200);
     expect(response.headers.get('content-type')).toContain('text/calendar');
-    expect(response.headers.get('content-disposition')).toBe('inline; filename="kezek.ics"');
+    expect(response.headers.get('content-disposition')).toBe('inline; filename="kelchi.ics"');
     expect(response.headers.get('cache-control')).toBe('private, no-store');
     expect(await response.text()).toContain('SUMMARY:Стрижка — Салон Ак');
     expect(rpc).toHaveBeenCalledWith('booking_receipt_public', { p_id: ID });

@@ -12,7 +12,6 @@ export const homeRu = {
     'home.search.clear': 'Очистить поиск',
     'home.list.title': 'Где записаться',
     'home.card.newSalon': 'Новое',
-    'home.empty.reset': 'Сбросить фильтры',
     'home.more.map': 'Заведения на карте',
     'home.question': 'Что сделаем?',
     'home.specialty.hair': 'Волосы',

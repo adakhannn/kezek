@@ -157,6 +157,8 @@ Update docs when you change:
 - testing workflow
 - roadmap or current operational plan
 
+The step-by-step help for people (`/help` on the site, «Помощь» in the app) is a part of the feature: when the steps, the conditions or the place of a button change, change the guide in the same commit ([docs/HELP.md](docs/HELP.md)). The names of buttons follow the dictionaries by themselves.
+
 Maintain one primary document per topic, as defined in [docs/README.md](docs/README.md). Include document status and review date; preserve the observation date of historical evidence. Use repository-relative links. Distinguish current implementation, design proposals, test results, and deployed facts.
 
 When adding a current guide, link it from the relevant index and regenerate [the document catalog](docs/DOCUMENTATION_MAP.md) with `node scripts/generate-docs-catalog.mjs --write`. Current guides are discovered automatically; historical evidence is excluded by [docs-lib.mjs](scripts/docs-lib.mjs). State the audience, prerequisites, source of technical claims, and expected outcome. For API examples, identify the route/helper and whether validation was by source inspection or execution; a passing link check verifies neither the behavior nor the product.

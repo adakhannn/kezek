@@ -8,7 +8,7 @@
 
 ## Руководства и справочники
 
-Документов: 136.
+Документов: 137.
 
 | Документ | Путь |
 | --- | --- |
@@ -78,6 +78,7 @@
 | [Финансовый API: навигация по исходникам](FINANCE_API.md) | `docs/FINANCE_API.md` |
 | [Правила финансов Kelchi](FINANCE_RULES.md) | `docs/FINANCE_RULES.md` |
 | [Глоссарий Kelchi](GLOSSARY.md) | `docs/GLOSSARY.md` |
+| [Помощь: инструкции для всех ролей](HELP.md) | `docs/HELP.md` |
 | [Локальная проверка Telegram](LOCAL_TELEGRAM_TESTING.md) | `docs/LOCAL_TELEGRAM_TESTING.md` |
 | [Mobile Google Auth: конфигурация приложения и среды](MOBILE_GOOGLE_AUTH_EPIC2_CONFIG.md) | `docs/MOBILE_GOOGLE_AUTH_EPIC2_CONFIG.md` |
 | [Mobile Google Auth: rollout и разбор отказов](MOBILE_GOOGLE_AUTH_ROLLOUT_RUNBOOK.md) | `docs/MOBILE_GOOGLE_AUTH_ROLLOUT_RUNBOOK.md` |

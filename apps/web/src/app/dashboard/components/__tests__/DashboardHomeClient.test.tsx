@@ -108,7 +108,8 @@ describe('DashboardHomeClient', () => {
             expect(checklist.getAttribute('data-stage')).toBe('setup');
             expect(within(checklist).getByText('Сделано 0 из 3')).toBeTruthy();
             const hrefs = within(checklist).getAllByRole('link').map((link) => link.getAttribute('href'));
-            expect(hrefs).toEqual(['/dashboard/branches/new', '/dashboard/services/new', '/dashboard/staff/new']);
+            // The guide to these very steps, then the steps.
+            expect(hrefs).toEqual(['/help/owner#launch', '/dashboard/branches/new', '/dashboard/services/new', '/dashboard/staff/new']);
             expect(within(screen.getByTestId('launch-step-branch')).getByRole('link', { name: 'Добавить филиал' })).toBeTruthy();
             // The hint and the button belong to the step that can be done now.
             expect(within(checklist).queryByText('Добавьте хотя бы одну услугу с ценой и длительностью.')).toBeNull();

@@ -2,6 +2,7 @@ import type { BackgroundQueueHealth } from '@/lib/backgroundQueueHealth';
 import { ratingsRecalcFreshness, type CronHealthStatus } from '@/lib/cronExecutionHealth';
 import { databaseSizeAlert, type DatabaseSizeHealth } from '@/lib/databaseSizeHealth';
 import { logError } from '@/lib/log';
+import { siteAddressAlert, siteAddressHealth } from '@/lib/siteAddressHealth';
 import type { DbTableClient } from '@/lib/supabaseTypes';
 
 type Alert = {
@@ -131,6 +132,8 @@ async function collectHealthCheckAlerts({
     }
     const sizeAlert = database ? databaseSizeAlert(database) : null;
     if (sizeAlert) alerts.push(sizeAlert);
+    const addressAlert = siteAddressAlert(siteAddressHealth(now));
+    if (addressAlert) alerts.push(addressAlert);
     const twoDaysAgo = new Date(now);
     twoDaysAgo.setDate(twoDaysAgo.getDate() - 2);
     const twoDaysAgoYmd = formatDate(twoDaysAgo, tz, 'yyyy-MM-dd');

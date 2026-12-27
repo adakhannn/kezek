@@ -383,7 +383,7 @@ export const manageOpsEn: Record<keyof typeof manageOpsRu, string> = {
     'ops.home.bookingLink.qr': 'QR code',
     'ops.home.bookingLink.qrHide': 'Hide QR code',
     'ops.home.bookingLink.qrAlt': 'QR code of the booking link',
-    'ops.home.bookingLink.qrSaveHint': 'Take a screenshot to save the QR code, or download it on the website: Business → Home → Your link for clients → Download QR code.',
+    'ops.home.bookingLink.qrSaveHint': 'Take a screenshot to save the QR code. A ready poster for printing is on the website: Business → Home → Your booking link for clients → QR code → Poster for printing.',
     'ops.home.kezekMonth.title': 'Kelchi this month',
     'ops.home.kezekMonth.online': 'Online bookings',
     'ops.home.kezekMonth.newClients': 'New clients',

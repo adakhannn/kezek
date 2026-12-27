@@ -16,6 +16,7 @@ import ListRow, { ListGroup } from '../../components/ui/ListRow';
 import MotionPressable from '../../components/ui/MotionPressable';
 import Screen from '../../components/ui/Screen';
 import BookingsToDecideSection from '../../components/BookingsToDecideSection';
+import { HelpRow } from '../../components/HelpRow';
 import { SignOutRow } from '../../components/SignOutRow';
 import Section from '../../components/ui/Section';
 import { SkeletonList } from '../../components/ui/Skeleton';
@@ -310,6 +311,7 @@ export function DashboardScreenSections(props: Props) {
             ) : null}
 
             <ListGroup>
+                <HelpRow role="owner" />
                 <ListRow
                     icon="open-outline"
                     iconTone="neutral"

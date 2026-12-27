@@ -52,6 +52,9 @@ export function DashboardLaunchChecklist({ checklist, selfStaffAction }: {
             {stage === 'advice' ? null : (
                 <p className="type-body mt-1 [color:var(--text-secondary)]">{t(setup ? 'dashboard.launch.intro' : 'dashboard.launch.introBookable')}</p>
             )}
+            {setup ? (
+                <Link href="/help/owner#launch" className="type-label inline-flex min-h-11 items-center [color:var(--accent-text)] hover:underline">{t('dashboard.launch.guide')}</Link>
+            ) : null}
 
             <ol className={clsx('space-y-1', setup ? 'mt-3' : '-mx-3 mt-1')}>
                 {steps.map((step, index) => {

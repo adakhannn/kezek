@@ -212,7 +212,7 @@ export function HomeView(props: HomeViewProps) {
                 <EmptyState
                     title={translate('home.empty.title')}
                     description={translate('home.search.hint')}
-                    action={<Link href={homeHref({ specialty, day })} className={buttonStyles({ variant: 'outline' })}>{translate('home.empty.reset')}</Link>}
+                    action={<Link href={homeHref({ specialty, day })} className={buttonStyles({ variant: 'outline' })}>{translate('home.empty.showAll')}</Link>}
                 />
             );
         } else if (specialty) {

@@ -200,6 +200,9 @@ export function RoleAndBusinessSwitcher({ account, onNavigate }: RoleAndBusiness
                     )}
 
                     <div className="border-t border-[var(--border-subtle)] p-1.5">
+                        <Link href="/help" role="menuitem" onClick={handleNavigate} className="kz-select flex min-h-11 w-full items-center gap-2 rounded-[var(--radius-control)] px-3 text-sm text-[var(--text-secondary)] hover:bg-[var(--surface-raised)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]">
+                            {t('footer.help', 'Помощь')}
+                        </Link>
                         <SignOutButton
                             role="menuitem"
                             onAction={() => setIsOpen(false)}

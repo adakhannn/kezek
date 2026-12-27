@@ -5,6 +5,7 @@ import { readBackgroundQueueHealth, type BackgroundQueueHealth } from '@/lib/bac
 import { ratingsRecalcFreshness, readCronExecutionHealth, type CronHealthStatus } from '@/lib/cronExecutionHealth';
 import { databaseSizeAlert, readDatabaseSizeHealth, type DatabaseSizeHealth } from '@/lib/databaseSizeHealth';
 import { logError } from '@/lib/log';
+import { siteAddressAlert, siteAddressHealth, type SiteAddressHealth } from '@/lib/siteAddressHealth';
 import { TZ } from '@/lib/time';
 
 type HealthStatus = 'ok' | 'degraded' | 'fail';
@@ -33,6 +34,7 @@ type HealthCheckResult = {
         cronExecutions: { ok: boolean; jobs: CronHealthStatus[] };
         backgroundQueues: { ok: boolean; queues: BackgroundQueueHealth[] };
         database: DatabaseSizeHealth;
+        siteAddress: SiteAddressHealth;
         shifts: {
             ok: boolean;
             openShiftsOlderThan2Days: number;
@@ -181,7 +183,10 @@ export async function runAdminHealthCheck({ admin }: { admin: Pick<SupabaseClien
     for (const queue of unhealthyQueues) alerts.push({ type: 'error', message: `Queue ${queue.job}: ${queue.status}`, details: { ...queue } });
     const sizeAlert = databaseSizeAlert(database);
     if (sizeAlert) alerts.push(sizeAlert);
-    const coreOk = shiftsOk && ratingsOk && promotionsOk && database.ok && unhealthyCron.length === 0 && unhealthyQueues.length === 0;
+    const siteAddress = siteAddressHealth(now);
+    const addressAlert = siteAddressAlert(siteAddress);
+    if (addressAlert) alerts.push(addressAlert);
+    const coreOk = shiftsOk && ratingsOk && promotionsOk && database.ok && siteAddress.ok && unhealthyCron.length === 0 && unhealthyQueues.length === 0;
 
     return {
         ok: true,
@@ -222,6 +227,7 @@ export async function runAdminHealthCheck({ admin }: { admin: Pick<SupabaseClien
                 cronExecutions: { ok: unhealthyCron.length === 0, jobs: cronStatuses },
                 backgroundQueues: { ok: unhealthyQueues.length === 0, queues: queueStatuses },
                 database,
+                siteAddress,
                 shifts: {
                     ok: shiftsOk,
                     openShiftsOlderThan2Days: openShiftsCount,

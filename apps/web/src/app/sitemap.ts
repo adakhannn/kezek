@@ -1,3 +1,4 @@
+import { HELP_ROLES } from '@shared-client/help';
 import type { MetadataRoute } from 'next';
 
 import { getPublicSiteOrigin } from '@/lib/siteOrigin';
@@ -33,6 +34,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         { url: `${base}/`, changeFrequency: 'daily', priority: 0.8 },
         { url: `${base}/business`, changeFrequency: 'weekly', priority: 0.7 },
         { url: `${base}/pricing`, changeFrequency: 'weekly', priority: 0.6 },
+        ...['/help', ...HELP_ROLES.map((role) => `/help/${role}`)].map((path) => ({ url: `${base}${path}`, changeFrequency: 'monthly' as const, priority: 0.5 })),
     ];
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;

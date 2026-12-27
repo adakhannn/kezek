@@ -418,7 +418,7 @@ export async function exportBilling(admin: Admin, query: z.infer<typeof exportQu
             som((row.tax_line as Record<string, unknown> | null)?.vat_tyiyn), som((row.tax_line as Record<string, unknown> | null)?.sales_tax_tyiyn),
             row.status, bishkek(row.paid_at), row.esf_number, row.offer_version, row.promo_code, row.void_reason,
         ]);
-        return { ok: true, data: { filename: `kezek-invoices-${query.from}-${query.to}.csv`, body: csv([header, ...rows]) } };
+        return { ok: true, data: { filename: `kelchi-invoices-${query.from}-${query.to}.csv`, body: csv([header, ...rows]) } };
     }
     const { data, error } = await admin.from('billing_payments')
         .select('*,billing_invoices(number,buyer)')
@@ -441,5 +441,5 @@ export async function exportBilling(admin: Admin, query: z.infer<typeof exportQu
             bishkek(row.confirmed_at), row.kkm_receipt_no, row.reject_reason, refunded.has(row.id) ? som(refunded.get(row.id)) : '',
         ];
     });
-    return { ok: true, data: { filename: `kezek-payments-${query.from}-${query.to}.csv`, body: csv([header, ...rows]) } };
+    return { ok: true, data: { filename: `kelchi-payments-${query.from}-${query.to}.csv`, body: csv([header, ...rows]) } };
 }

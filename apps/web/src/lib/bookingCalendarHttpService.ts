@@ -24,7 +24,7 @@ export async function runBookingCalendarHttp(_req: Request, context: unknown): P
         headers: {
             'Content-Type': 'text/calendar; charset=utf-8; method=PUBLISH',
             // Inline: an iPhone offers to add the event at once instead of saving a file.
-            'Content-Disposition': 'inline; filename="kezek.ics"',
+            'Content-Disposition': 'inline; filename="kelchi.ics"',
             'Cache-Control': 'private, no-store',
         },
     });

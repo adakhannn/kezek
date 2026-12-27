@@ -12,7 +12,6 @@ export const homeKy = {
     'home.search.clear': 'Издөөнү тазалоо',
     'home.list.title': 'Кайда жазылса болот',
     'home.card.newSalon': 'Жаңы',
-    'home.empty.reset': 'Чыпкаларды тазалоо',
     'home.more.map': 'Тейлөө жайлары картада',
     'home.question': 'Эмне кылабыз?',
     'home.specialty.hair': 'Чач',

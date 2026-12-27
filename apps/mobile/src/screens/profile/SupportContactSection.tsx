@@ -1,5 +1,6 @@
 import { Linking } from 'react-native';
 
+import { HelpRow } from '../../components/HelpRow';
 import ListRow, { ListGroup } from '../../components/ui/ListRow';
 import Section from '../../components/ui/Section';
 import { SUPPORT_EMAIL, SUPPORT_WHATSAPP } from '../../constants/support';
@@ -8,7 +9,7 @@ import { useLanguage } from '../../i18n';
 import { whatsAppUrl } from '../../lib/contactLinks';
 
 /**
- * «Поддержка» in the profile, for every role: the support e-mail and WhatsApp the website publishes on its legal pages
+ * «Поддержка» in the profile, for every role: the guides («Помощь»), then the support e-mail and WhatsApp the website publishes on its legal pages
  * (R25-24, owner's follow-up «show the contact in the app profile»). A tap opens the mail app or WhatsApp; when the
  * phone has neither, a toast names the address to write to.
  */
@@ -22,6 +23,7 @@ export function SupportContactSection() {
     return (
         <Section title={t('support.title')} caption={t('support.caption')} testID="profile-support">
             <ListGroup inset>
+                <HelpRow />
                 <ListRow
                     icon="mail-outline"
                     iconTone="neutral"

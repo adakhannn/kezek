@@ -7,7 +7,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useLanguage } from '../i18n/LanguageProvider';
 
 import { SalonRow, SalonRowSkeleton } from './SalonRow';
-import { ServiceTiles } from './ServiceTiles';
+import { ServiceTiles, showsServiceTiles } from './ServiceTiles';
 import { homeRow, pushRecentSearch, RECENT_SEARCHES_KEY, RECENT_SEARCHES_MAX, type HomeSalon } from './homeModel';
 
 type Translate = (key: string, fallback?: string) => string;
@@ -245,7 +245,7 @@ export function SearchSheet({
                                     </ul>
                                 </section>
                             ) : null}
-                            {tiles.length > 0 ? (
+                            {showsServiceTiles(tiles, selectedSpecialty) ? (
                                 <section aria-labelledby="home-search-tiles">
                                     <h2 id="home-search-tiles" className="kz-type-label mb-2 text-[var(--text-muted)]">{translate('home.question')}</h2>
                                     <ServiceTiles slugs={tiles} selected={selectedSpecialty} onToggle={onTile} labelledBy="home-search-tiles" />

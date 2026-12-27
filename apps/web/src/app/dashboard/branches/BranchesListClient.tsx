@@ -2,13 +2,12 @@
 
 import { useState } from 'react';
 
-
 import { favoritesOwnerText, useBusinessFavoriteStats } from '@/app/_components/favorites/FavoritesOwnerStats';
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
-import QRCodeGenerator from '@/components/QRCodeGenerator';
+import { QrPosterDialog } from '@/components/QrPosterDialog';
 import Link from '@/components/ui/IntentLink';
-import { ToastContainer } from '@/components/ui/Toast';
-import { useToast } from '@/hooks/useToast';
+import { publicBookingUrl } from '@/lib/bookingLink';
+import { slugifyBusinessName } from '@/lib/businessSlug';
 import { transliterate } from '@/lib/transliterate';
 
 type Branch = {
@@ -32,16 +31,10 @@ export default function BranchesListClient({
     branchLimit: number;
 }) {
     const { t, locale } = useLanguage();
-    const toast = useToast();
     // «В избранном у N клиентов» per branch (favorites CONTRACT §5A): nothing at 0, off or on a failed read.
     const favoriteStats = useBusinessFavoriteStats(branches.length > 0);
     const favoriteCount = (branchId: string) => favoriteStats?.branches.find((item) => item.branchId === branchId)?.count ?? 0;
-    const [qrCodeData, setQrCodeData] = useState<{ 
-        url: string; 
-        branchName: string; 
-        branchAddress: string | null;
-        businessName: string | null;
-    } | null>(null);
+    const [posterBranch, setPosterBranch] = useState<Branch | null>(null);
 
     function formatText(text: string): string {
         // Транслитерируем текст для английского языка
@@ -56,32 +49,16 @@ export default function BranchesListClient({
         return formatText(address);
     }
 
-    const handleGenerateQR = (branch: Branch) => {
-        if (!businessSlug) {
-            toast.showError(t('branches.qr.businessInfoError', 'Не удалось получить информацию о бизнесе'));
-            return;
-        }
-        const baseUrl = typeof window !== 'undefined' ? window.location.origin : '';
-        const bookingUrl = `${baseUrl}/b/${businessSlug}/booking?branch=${branch.id}`;
-        setQrCodeData({ 
-            url: bookingUrl, 
-            branchName: branch.name,
-            branchAddress: branch.address,
-            businessName: businessName,
-        });
-    };
-
     return (
         <>
-            {qrCodeData && (
-                <QRCodeGenerator
-                    url={qrCodeData.url}
-                    branchName={qrCodeData.branchName}
-                    branchAddress={qrCodeData.branchAddress}
-                    businessName={qrCodeData.businessName}
-                    onClose={() => setQrCodeData(null)}
+            {posterBranch && businessSlug ? (
+                <QrPosterDialog
+                    url={`${publicBookingUrl(businessSlug)}?branch=${posterBranch.id}`}
+                    place={[businessName, posterBranch.name].filter((name) => name !== null).map(formatText).join(' · ')}
+                    fileName={`kelchi-${businessSlug}-${slugifyBusinessName(posterBranch.name)}`}
+                    onClose={() => setPosterBranch(null)}
                 />
-            )}
+            ) : null}
         <div className="px-4 sm:px-6 lg:px-8 py-8 space-y-6">
             <div className="bg-[var(--surface-card)] rounded-2xl p-6 shadow-lg border border-[var(--border-subtle)]">
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -189,9 +166,9 @@ export default function BranchesListClient({
                                             </Link>
                                             {businessSlug && (
                                                 <button
-                                                    onClick={() => handleGenerateQR(b)}
+                                                    onClick={() => setPosterBranch(b)}
                                                     className="inline-flex flex-1 items-center justify-center px-3 py-1.5 text-xs font-medium sm:flex-none bg-[var(--surface-card)] text-[var(--text-secondary)] border border-[var(--border-default)] rounded-lg hover:bg-[var(--surface-raised)] hover:border-[var(--status-success)] hover:text-[var(--status-success-text)] transition-all duration-200 flex items-center gap-1"
-                                                    title={t('branches.generateQR', 'Сгенерировать QR код')}
+                                                    title={t('qr.title')}
                                                 >
                                                     <svg
                                                         className="w-4 h-4"
@@ -242,7 +219,6 @@ export default function BranchesListClient({
                 <span className="text-sm text-[var(--text-secondary)]">{t('teamSchedule.closuresMoved')}</span>
                 <span className="shrink-0 font-semibold text-[var(--accent-text)]">{t('teamSchedule.openSchedule')} →</span>
             </Link>
-            <ToastContainer toasts={toast.toasts} onRemove={toast.removeToast} />
         </div>
         </>
     );

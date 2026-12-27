@@ -1,5 +1,6 @@
 ﻿'use client';
 
+import { CircleHelp } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
@@ -9,6 +10,7 @@ import { SignInButton } from './SignInButton';
 import { SignOutButton } from './SignOutButton';
 import { useLanguage } from './i18n/LanguageProvider';
 
+import Link from '@/components/ui/IntentLink';
 import { buttonStyles } from '@/components/ui/buttonStyles';
 import type { ShellAccount } from '@/lib/shellAccount';
 
@@ -17,7 +19,7 @@ type MobileHeaderMenuProps = {
     account: ShellAccount | null;
 };
 
-/** The burger below 1024 px: the account's cabinets, «Для бизнеса» for who has no workspace yet, «Войти» or «Выйти» (client design §4.7). */
+/** The burger below 1024 px: the account's cabinets, «Для бизнеса» for who has no workspace yet, «Помощь», «Войти» or «Выйти» (client design §4.7). */
 export function MobileHeaderMenu({ account }: MobileHeaderMenuProps) {
     const pathname = usePathname();
     return <MobileHeaderMenuContent key={pathname} account={account} />;
@@ -94,6 +96,8 @@ function MobileHeaderMenuContent({ account }: MobileHeaderMenuProps) {
 
                             {account && !hasWorkspace(account.roles) ? <ForBusiness onNavigate={close} /> : null}
 
+                            {account ? <HelpRow onNavigate={close} /> : null}
+
                             <div className={account ? 'border-t border-[var(--border-subtle)] pt-4' : undefined}>
                                 {account ? (
                                     <SignOutButton
@@ -109,10 +113,28 @@ function MobileHeaderMenuContent({ account }: MobileHeaderMenuProps) {
                             </div>
 
                             {account ? null : <ForBusiness onNavigate={close} />}
+                            {account ? null : <HelpRow onNavigate={close} />}
                         </div>
                     </div>
                 </>
             ) : null}
+        </div>
+    );
+}
+
+/** The guides of every role (docs/HELP.md). */
+function HelpRow({ onNavigate }: { onNavigate: () => void }) {
+    const { t } = useLanguage();
+    return (
+        <div className="border-t border-[var(--border-subtle)] pt-2">
+            <Link
+                href="/help"
+                onClick={onNavigate}
+                className="kz-select flex min-h-11 items-center gap-3 rounded-[var(--radius-control)] px-3 text-[15px] font-medium text-[var(--text-primary)] hover:bg-[var(--surface-raised)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+            >
+                <CircleHelp aria-hidden="true" className="h-5 w-5 shrink-0 text-[var(--text-secondary)]" strokeWidth={1.8} />
+                {t('footer.help', 'Помощь')}
+            </Link>
         </div>
     );
 }

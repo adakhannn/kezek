@@ -8,6 +8,10 @@ import { BookingLinkCard } from '@/app/dashboard/components/home/BookingLinkCard
 import { publicBookingUrl } from '@/lib/bookingLink';
 
 jest.mock('@/app/_components/i18n/LanguageProvider', () => ({ useLanguage: jest.fn() }));
+const poster = jest.fn();
+jest.mock('@/components/QrPosterDialog', () => ({
+    QrPosterDialog: (props: { onClose: () => void }) => { poster(props); return <button type="button" onClick={props.onClose}>close the poster</button>; },
+}));
 
 const dictionaries = { ru, ky, en };
 function setLanguage(locale: keyof typeof dictionaries) {
@@ -136,5 +140,17 @@ describe('BookingLinkCard', () => {
         expect(screen.getByRole('button', { name: dictionary['dashboard.bookingLink.qrDownload'] })).toBeTruthy();
         fireEvent.click(screen.getByRole('button', { name: dictionary['dashboard.bookingLink.qrHide'] }));
         expect(screen.queryByTestId('booking-link-qr')).toBeNull();
+    });
+
+    it('opens the poster of the same link', () => {
+        const dictionary = setLanguage('ru');
+
+        render(<BookingLinkCard url={URL_VALUE} bizName="Salon One" ready bookable />);
+        fireEvent.click(screen.getByRole('button', { name: dictionary['dashboard.bookingLink.qr'] }));
+        fireEvent.click(screen.getByRole('button', { name: dictionary['dashboard.bookingLink.poster'] }));
+
+        expect(poster).toHaveBeenLastCalledWith(expect.objectContaining({ url: URL_VALUE, place: 'Salon One', fileName: 'kelchi-salon-one-poster' }));
+        fireEvent.click(screen.getByRole('button', { name: 'close the poster' }));
+        expect(screen.queryByRole('button', { name: 'close the poster' })).toBeNull();
     });
 });

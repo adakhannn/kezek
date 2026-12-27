@@ -11,6 +11,7 @@ import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { LoadFailedNotice } from '@/components/LoadFailedNotice';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
+import Link from '@/components/ui/IntentLink';
 import { Select } from '@/components/ui/Select';
 import { shiftDay } from '@/lib/administrator/deskDay';
 
@@ -27,6 +28,7 @@ export function ReceptionPageClient({ bizId, overview, timeZone, today, first }:
             <header>
                 <h1 className="text-2xl font-semibold text-[var(--text-primary)]">{t('receptionOwner.title')}</h1>
                 <p className="mt-1 text-sm text-[var(--text-secondary)]">{t('receptionDay.subtitle')}</p>
+                <Link href="/help/reception" className="mt-1 inline-flex min-h-11 items-center text-sm font-medium text-[var(--accent-text)] hover:underline">{t('receptionOwner.guide')}</Link>
             </header>
             {settingsFirst ? [settings, day] : [day, settings]}
         </main>

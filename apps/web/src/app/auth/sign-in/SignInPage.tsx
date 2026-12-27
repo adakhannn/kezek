@@ -21,7 +21,7 @@ function isWhatsAppWebSignInEnabled(): boolean {
     return true;
 }
 
-export default function SignInPage() {
+export default function SignInPage({ insideApp }: { insideApp: string | null }) {
     const sp = useSearchParams();
     const router = useRouter();
 
@@ -57,6 +57,7 @@ export default function SignInPage() {
             signInWithYandex={signInWithYandex}
             handleTelegramError={handleTelegramError}
             whatsAppSignInEnabled={whatsAppSignInEnabled}
+            insideApp={insideApp}
         />
     );
 }

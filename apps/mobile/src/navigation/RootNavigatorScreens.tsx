@@ -36,6 +36,7 @@ import RoleApplyScreen from '../screens/apply/RoleApplyScreen';
 import PromotionsScreen from '../screens/business/PromotionsScreen';
 import TopMastersScreen from '../screens/rankings/TopMastersScreen';
 import FavoritesScreen from '../screens/favorites/FavoritesScreen';
+import HelpScreen from '../screens/help/HelpScreen';
 import MyQueueScreen from '../screens/queue/MyQueueScreen';
 import QueueJoinScreen from '../screens/queue/QueueJoinScreen';
 import QueueLinkScreen from '../screens/queue/QueueLinkScreen';
@@ -184,6 +185,11 @@ function ParityStackScreens(Stack: RootStack, t: Translate) {
                 name="DeskPhone"
                 component={DeskPhoneScreen}
                 options={clientDetail(t('queue.client.join'))}
+            />
+            <Stack.Screen
+                name="Help"
+                component={HelpScreen}
+                options={clientDetail(t('help.title'))}
             />
             <Stack.Screen
                 name="BusinessApply"

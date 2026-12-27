@@ -1,3 +1,4 @@
+import type { HelpRole } from '@shared-client/help';
 import { Linking } from 'react-native';
 
 import { getRequestLocale } from '../i18n/locale';
@@ -36,7 +37,7 @@ export async function openWebAsCurrentUser(next: string): Promise<void> {
 }
 
 /** A public page of the website, e.g. `/privacy`, in the app's language. */
-export function webPageUrl(path: '/privacy' | '/terms' | '/data-deletion' | '/business'): string {
+export function webPageUrl(path: '/privacy' | '/terms' | '/data-deletion' | '/business' | `/help/${HelpRole}`): string {
     return `${getMobileApiUrl()}${path}?lang=${getRequestLocale()}`;
 }
 

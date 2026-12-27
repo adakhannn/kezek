@@ -11920,7 +11920,7 @@
     },
     "public.public_catalog_businesses(text,text,text,text,text,integer,integer)": {
       "arguments": "p_audience text DEFAULT NULL::text, p_q text DEFAULT NULL::text, p_cat text DEFAULT NULL::text, p_specialty text DEFAULT NULL::text, p_order text DEFAULT 'rating'::text, p_limit integer DEFAULT 20, p_offset integer DEFAULT 0",
-      "body": "4bb5c386e4a067bcebd9838f0b3bb2b1",
+      "body": "94d22edf336cccfca1b7eb388778ead2",
       "config": [
         "search_path=\"\""
       ],

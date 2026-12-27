@@ -26,6 +26,8 @@ Flow входит в профиль с verified Telegram binding. **С 21.12.202
 6. [SQL transition](../supabase/migrations_archive/20260917130000_telegram_web_login_attempts.sql) блокирует строку `FOR UPDATE`, проверяет browser hash, actor, статус, TTL и актуальную verified связь в `profiles`. После успешного finish помечает attempt consumed и возвращает user ID. Повторный finish закрытой attempt отклоняется.
 7. HTTP service получает Auth user, вызывает `generateLink` и `verifyOtp`, проверяет совпадение user ID, затем прикрепляет cookies сессии к ответу. `generateLink` в этом пути не отправляет email. JSON возвращает `{ok:true,data:{status:"signed_in"}}`, не session tokens. Cookie attempt очищается.
 
+Начатую attempt (token, код сравнения, ссылка на бота, срок) страница держит в `sessionStorage` вкладки (`kezek_telegram_login`) и после перезагрузки продолжает её: телефон выгружает страницу, пока человек в Telegram, а внутри Instagram ссылка на бота открывается на её месте. Одним token войти нельзя: сервер требует и HttpOnly cookie этого браузера. Запись удаляется после входа, отмены, истечения срока и нового create.
+
 Срок attempt — **5 минут**. Новое create заменяет browser-cookie: доступ к прежним attempts из других вкладок этого браузера теряется. Cancel завершает attempt раньше. HTTP ответы handler используют `Cache-Control: no-store` и `Referrer-Policy: no-referrer`.
 
 ## Границы SQL и сессии

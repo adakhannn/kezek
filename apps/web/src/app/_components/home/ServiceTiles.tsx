@@ -25,6 +25,12 @@ type Translate = (key: string, fallback?: string) => string;
  * «Что сделаем?» (direction §3.1): one tile per specialty that has a bookable salon for the client's
  * side, 4 to a row. A tile is a toggle: the chosen one fills with ink; tapping it again shows all salons.
  */
+/** One tile filters nothing (audit U24); a chosen one stays so it can be turned off. A heading above the tiles asks the same. */
+export function showsServiceTiles(slugs: readonly SpecialtySlug[], selected: SpecialtySlug | null): boolean {
+    const known = slugs.filter((slug) => slug in ICONS).length;
+    return known > 1 || (known === 1 && selected !== null);
+}
+
 export function ServiceTiles({
     slugs,
     selected,
@@ -42,8 +48,7 @@ export function ServiceTiles({
     const { t } = useLanguage();
     const translate = t as Translate;
     const tiles = slugs.filter((slug): slug is Exclude<SpecialtySlug, 'other'> => slug in ICONS);
-    // One tile filters nothing (audit U24); a chosen one stays so it can be turned off.
-    if (tiles.length === 0 || (tiles.length === 1 && !selected)) return null;
+    if (!showsServiceTiles(slugs, selected)) return null;
 
     return (
         <div

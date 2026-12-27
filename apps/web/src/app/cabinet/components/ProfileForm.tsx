@@ -17,6 +17,7 @@ import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { PhoneField } from '@/components/ui/PhoneField';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { embeddingApp } from '@/lib/inAppBrowser';
 import { LOCALE_HEADER } from '@/lib/localeHeader';
 import { logError } from '@/lib/log';
 import { supabase } from '@/lib/supabaseClient';
@@ -373,6 +374,10 @@ export default function ProfileForm() {
     }
 
     async function handleGoogleLink() {
+        if (embeddingApp(navigator.userAgent) !== null) {
+            setError(t('auth.signIn.inApp.connect'));
+            return;
+        }
         setLinkingProvider('google');
         setError(null);
         const redirectTo = `${window.location.origin}/auth/callback/google?next=${encodeURIComponent('/cabinet/profile?linked=google')}`;

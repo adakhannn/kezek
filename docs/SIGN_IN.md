@@ -12,6 +12,12 @@
 | WhatsApp | Да | Да | Код из шаблона Meta; сайт и приложение используют одни маршруты | [Настройка](../WHATSAPP_SETUP.md), [провайдер](MOBILE_WHATSAPP_PROVIDER_SETUP.md), [смена шаблона](MOBILE_WHATSAPP_AUTH_TEMPLATE_MIGRATION_CHECKLIST.md), [решение](MOBILE_WHATSAPP_AUTH_ADR.md), [метрики](WHATSAPP_MOBILE_ALERTS_DASHBOARD.md) |
 | Apple | Нет | Только iOS; код готов | Токен Apple передаётся в Supabase; нужны аккаунт Apple Developer и iOS-сборка | [Шаги владельца](OWNER_SETUP.md#вход-через-apple-r25-06) |
 
+## Внутри Instagram, Facebook и TikTok
+
+Эти приложения открывают ссылку в своём окне, а Google в таких окнах никого не впускает. Страница входа узнаёт такое окно и вместо кнопки Google говорит, как открыть Kelchi в обычном браузере; Telegram, Яндекс и WhatsApp остаются. Начатый вход через Telegram переживает перезагрузку страницы: телефон часто выгружает её, пока человек подтверждает вход в боте ([протокол](TELEGRAM_WEB_LOGIN.md#протокол)).
+
+На iPhone узнаются только Instagram, Threads, Facebook и TikTok: окно другого приложения там не отличить от Kelchi, добавленного на экран «Домой», а в нём Google работает. Код — [inAppBrowser.ts](../apps/web/src/lib/inAppBrowser.ts).
+
 ## Привязка к существующему аккаунту
 
 Способы входа привязываются и отвязываются в профиле. Telegram привязывается через бота ([решение](TELEGRAM_LINKING_ADR.md), [протокол](TELEGRAM_PROFILE_LINK.md)) и после этого служит ещё и каналом уведомлений.

@@ -215,6 +215,15 @@ export function MobileSidebar({ bizId, sections, canEditSections = false, messag
                     </svg>
                 ),
             }] : []),
+            {
+                href: '/help/owner',
+                label: t('footer.help', 'Помощь'),
+                icon: (
+                    <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.23 9c.55-1.17 2.03-2 3.77-2 2.21 0 4 1.34 4 3 0 1.4-1.28 2.58-3 2.9-.55.1-1 .55-1 1.1m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                ),
+            },
         ];
         return items.filter((item) => !item.section || sectionVisible(sections, item.section));
     }, [t, sections, canEditSections, messages, reception]);

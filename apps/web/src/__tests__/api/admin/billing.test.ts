@@ -174,7 +174,7 @@ describe('/admin/api/billing', () => {
         }], error: null }));
         const response = await exportCsv(new Request('http://localhost/admin/api/billing/export?kind=invoices&from=2026-12-01&to=2026-12-31'));
         expect(response.headers.get('content-type')).toBe('text/csv; charset=utf-8');
-        expect(response.headers.get('content-disposition')).toContain('kezek-invoices-2026-12-01-2026-12-31.csv');
+        expect(response.headers.get('content-disposition')).toContain('kelchi-invoices-2026-12-01-2026-12-31.csv');
         const bytes = new Uint8Array(await response.arrayBuffer());
         expect([...bytes.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
         const text = new TextDecoder('utf-8', { ignoreBOM: true }).decode(bytes);

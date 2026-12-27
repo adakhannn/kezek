@@ -1,8 +1,8 @@
 <!doctype html>
 <!--
-  The poster under the QR code of a branch: apps/web/public/qr-template.png, 1024 × 1536 (400 × 600 on the page).
-  apps/web/src/components/QRCodeGenerator.tsx puts the code into the empty place on the plate: a white square of
-  522 px, 251 from the left and 625 from the top. Moved here = moved there.
+  The poster with the QR code of a booking link: apps/web/public/qr-template.png, drawn twice as large
+  (2048 × 3072), so that a sheet of A4 prints sharp. apps/web/src/components/QrPosterDialog.tsx puts the code into
+  the white square: 522 px, 251 from the left and 625 from the top. Moved here = moved there, times two.
   Draw it again after a change: node scripts/render-brand-images.mjs qr
 -->
 <html lang="ru">
@@ -21,6 +21,7 @@
     <svg class="back" width="1024" height="1536" viewBox="0 0 1024 1536">
         <path d="M250 372L512 132L774 372" fill="none" stroke="#ffffff" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
         <rect x="132" y="344" width="760" height="856" rx="96" fill="#ffb547"/>
+        <rect x="251" y="625" width="522" height="522" rx="44" fill="#ffffff"/>
         <circle cx="512" cy="132" r="42" fill="#ffffff"/>
     </svg>
     <h1>Сканируйте,<br>чтобы записаться</h1>

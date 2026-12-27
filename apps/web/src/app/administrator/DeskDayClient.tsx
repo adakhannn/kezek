@@ -87,6 +87,7 @@ export function DeskDayClient({ branches, branch, day, today, bookings, closed =
                 </ul>
             )}
             <p className="text-sm text-[var(--text-secondary)]">{t('administrator.closed')}</p>
+            <Link href="/help/administrator" className={buttonStyles({ variant: 'ghost' })}>{t('footer.help')}</Link>
             <LeaveRole branch={branch} />
         </>
     );

@@ -1,4 +1,5 @@
 import type { NavigatorScreenParams } from '@react-navigation/native';
+import type { HelpAppRole } from '@shared-client/help';
 
 import type { ManageRouteParams } from '../screens/manage/manageMenu';
 
@@ -110,6 +111,8 @@ export type RootStackParamList = {
     MyQueue: { entryId?: string } | undefined;
     /** The QR of the tablet in the salon (docs/RECEPTION_DESK.md, the website's /q/<code>); opens signed out too. */
     DeskPhone: { code: string };
+    /** «Помощь» (docs/HELP.md, the website's /help): without a role the list of the guides; topic: the one to open at once. */
+    Help: { role?: HelpAppRole; topic?: string } | undefined;
     /** Connect a new business to Kelchi (web /business/apply). */
     BusinessApply: undefined;
     /** Owner or staff application to an existing business (web /business/role-apply). */

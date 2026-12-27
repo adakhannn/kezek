@@ -220,6 +220,40 @@ export default async function HealthCheckPage() {
                             .join(', ')}
                     </p>
                 </div>
+
+                <div
+                    className={`rounded-xl border p-4 shadow-sm ${
+                        data.checks.siteAddress.ok
+                            ? 'border-emerald-200 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950/30'
+                            : 'border-amber-200 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/30'
+                    }`}
+                >
+                    <div className="flex items-center justify-between gap-2">
+                        <div>
+                            <p className="text-xs font-medium uppercase tracking-wide text-gray-600 dark:text-gray-300">
+                                {t('admin.healthCheck.checks.siteAddress.title', 'Адрес сайта')}
+                            </p>
+                            <p className="mt-1 text-sm text-gray-800 dark:text-gray-100">
+                                {t('admin.healthCheck.checks.siteAddress.paid', '{host} оплачен до {date}, осталось дней: {days}')
+                                    .replace('{host}', data.checks.siteAddress.host)
+                                    .replace('{date}', data.checks.siteAddress.paidUntil.split('-').reverse().join('.'))
+                                    .replace('{days}', String(data.checks.siteAddress.daysLeft))}
+                            </p>
+                        </div>
+                        <span
+                            className={`inline-flex h-8 min-w-[2rem] items-center justify-center rounded-full px-2 text-xs font-semibold ${
+                                data.checks.siteAddress.ok
+                                    ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200'
+                                    : 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200'
+                            }`}
+                        >
+                            {data.checks.siteAddress.ok ? t('common.ok', 'ОК') : t('common.warning', 'Предупреждение')}
+                        </span>
+                    </div>
+                    <p className="mt-2 text-xs text-gray-600 dark:text-gray-400">
+                        {t('admin.healthCheck.checks.siteAddress.hint', 'Продлевается со счёта в кабинете cctld.kg')}
+                    </p>
+                </div>
             </section>
 
             <section className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-800 dark:bg-gray-900">

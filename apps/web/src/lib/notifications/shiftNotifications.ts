@@ -71,7 +71,7 @@ export function buildShiftCloseEmail(data: ShiftCloseNotificationData, locale: N
                 <style>
                     body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
                     .container { max-width: 600px; margin: 0 auto; padding: 20px; }
-                    .header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 20px; border-radius: 8px 8px 0 0; }
+                    .header { background: #6d35d0; color: white; padding: 20px; border-radius: 8px 8px 0 0; }
                     .content { background: #f9fafb; padding: 20px; border-radius: 0 0 8px 8px; }
                     .summary { background: white; padding: 15px; border-radius: 8px; margin: 15px 0; }
                     .summary-row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #e5e7eb; }

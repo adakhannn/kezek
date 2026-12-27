@@ -21652,19 +21652,60 @@ AS $function$
     with ids as (
         select unnest(case when p_audience is null then public.public_bookable_business_ids()
                            else public.public_bookable_business_ids_for(p_audience) end) as id
-    ), pattern as (
-        select case when nullif(pg_catalog.btrim(coalesce(p_q, '')), '') is null then null
-                    else '%' || pg_catalog.replace(pg_catalog.replace(pg_catalog.replace(
-                             pg_catalog.left(pg_catalog.btrim(p_q), 100), '\', '\\'), '%', '\%'), '_', '\_') || '%'
-               end as p
+    ), query as (
+        select replace(lower(btrim(left(coalesce(p_q, ''), 100))), 'ё', 'е') as q
+    ), split as (
+        -- The punctuation around a word goes («ул.»); a word of nothing but signs stays as it is.
+        select coalesce(nullif(regexp_replace(w.word, '^[^[:alnum:]]+|[^[:alnum:]]+$', '', 'g'), ''), w.word) as word
+        from query
+        cross join lateral regexp_split_to_table(query.q, '[\s,;/+–—-]+') with ordinality as w(word, n)
+        where w.word <> ''
+        order by w.n
+        limit 8
+    ), words as (
+        select s.word,
+               -- % _ \ are looked for literally
+               '%' || replace(replace(replace(s.word, '\', '\\'), '%', '\%'), '_', '\_') || '%' as anywhere,
+               case when s.word ~ '^[[:alpha:]]{4,}$' and cardinality(x.lexemes) > 0 then '\m' || x.lexemes[1] end as stem,
+               coalesce(cardinality(x.lexemes) = 0, false)
+                   or s.word in ('ул', 'улица', 'пр', 'проспект', 'пер', 'переулок', 'мкр', 'микрорайон', 'г', 'город', 'көчө', 'көчөсү', 'шаар', 'шаары') as idle
+        from (select word from split union all select q from query where q <> '' and not exists (select 1 from split)) s
+        cross join lateral (
+            select case when s.word ~ '^[a-z]+$' then ts_lexize('pg_catalog.english_stem', s.word)
+                        else ts_lexize('pg_catalog.russian_stem', s.word) end as lexemes) x
+    ), needed as (
+        select w.anywhere, w.stem from words w where not w.idle or not exists (select 1 from words o where not o.idle)
     ), matched as (
         select b.id, b.slug, b.name, b.address, b.phones, b.categories, b.review_avg,
-               coalesce(b.review_count, 0) as review_count, b.logo_url, b.cover_url, b.audience
+               coalesce(b.review_count, 0) as review_count, b.logo_url, b.cover_url, b.audience,
+               query.q <> '' and strpos(replace(lower(b.name), 'ё', 'е'), query.q) > 0 as named
         from public.businesses b
         join ids on ids.id = b.id
-        cross join pattern
+        cross join query
+        left join lateral (
+            select replace(lower(string_agg(t.text, E'\n')), 'ё', 'е') as text
+            from (
+                select concat_ws(E'\n', b.name, b.address) as text
+                union all
+                select c.name_ru from public.categories c where c.is_active and c.slug = any (b.categories)
+                union all
+                select concat_ws(E'\n', br.name, br.address) from public.branches br where br.biz_id = b.id and br.is_active = true
+                union all
+                select concat_ws(E'\n', s.name_ru, s.name_ky, s.name_en, sp.name_ru, sp.name_ky, sp.name_en)
+                from public.services s
+                join public.branches br on br.id = s.branch_id and br.is_active = true
+                left join public.specialties sp on sp.id = s.specialty_id and sp.slug <> 'other'
+                where s.biz_id = b.id and s.active = true
+                  and (p_audience is null
+                       or (case when coalesce(b.audience, 'all') = 'all' then coalesce(s.audience, 'all')
+                                else b.audience end) in (p_audience, 'all'))
+            ) t
+            where query.q <> ''
+        ) found on true
         where b.is_approved = true
-          and (pattern.p is null or b.name ilike pattern.p or b.address ilike pattern.p)
+          and not exists (
+                select 1 from needed w
+                where not (coalesce(found.text like w.anywhere, false) or coalesce(found.text ~ w.stem, false)))
           and (nullif(p_cat, '') is null or b.categories @> array[p_cat])
           and (nullif(p_specialty, '') is null or exists (
                 select 1
@@ -21678,6 +21719,7 @@ AS $function$
     ), page as (
         select m.*,
                row_number() over (order by
+                   m.named desc,
                    case when p_order = 'name' then null else m.review_avg end desc nulls last,
                    case when p_order = 'name' then null else m.review_count end desc,
                    m.name, m.id) as position
@@ -21686,7 +21728,7 @@ AS $function$
     select jsonb_build_object(
         'total', (select count(*) from matched),
         'rows', coalesce((
-            select jsonb_agg(to_jsonb(p) - 'position' order by p.position)
+            select jsonb_agg(to_jsonb(p) - 'position' - 'named' order by p.position)
             from page p
             where p.position > greatest(coalesce(p_offset, 0), 0)
               and p.position <= greatest(coalesce(p_offset, 0), 0) + greatest(least(coalesce(p_limit, 20), 50), 1)

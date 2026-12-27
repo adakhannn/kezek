@@ -32,5 +32,6 @@ test('without the database the public pages are still listed', async () => {
     const entries = await sitemap();
     expect(entries.some(({ url }) => url.endsWith('/pricing'))).toBe(true);
     expect(entries.some(({ url }) => url.endsWith('/business'))).toBe(true);
+    expect(entries.filter(({ url }) => url.includes('/help'))).toHaveLength(6);
     expect(entries.every(({ url }) => !url.includes('/b/'))).toBe(true);
 });

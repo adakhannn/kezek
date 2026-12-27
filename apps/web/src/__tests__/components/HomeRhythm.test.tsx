@@ -271,6 +271,30 @@ it('no specialty on any service (prod today): no tiles row, the rest of home wor
     expect(await screen.findByTestId('home-section-free')).toBeTruthy();
 });
 
+it('one specialty: the sheet of the search asks nothing above an empty place', async () => {
+    setupLocale();
+    setupDb({ services: SPECIALTY_SERVICES.slice(0, 1) });
+    mockFetch();
+
+    await renderHome();
+    fireEvent.click(within(screen.getByTestId('search-dock')).getByTestId('search-field'));
+
+    const sheet = screen.getByTestId('search-sheet');
+    expect(within(sheet).queryByRole('heading', { name: ru['home.question'] })).toBeNull();
+    expect(within(sheet).getByTestId('search-example')).toBeTruthy();
+});
+
+it('a search that found nothing offers all salons', async () => {
+    setupLocale();
+    setupDb({ salons: [] });
+    mockFetch();
+
+    await renderHome({ q: 'клининг' });
+
+    expect(screen.getByText(ru['home.empty.title'])).toBeTruthy();
+    expect(screen.getByRole('link', { name: ru['home.empty.showAll'] }).getAttribute('href')).toBe('/');
+});
+
 it('a tile with no salons says so and offers all salons', async () => {
     setupLocale();
     setupDb({ salons: [] });

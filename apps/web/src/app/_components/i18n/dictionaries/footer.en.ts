@@ -2,6 +2,7 @@ export const footerEn = {
     'footer.connectBusiness': 'Add your business',
     'footer.pricing': 'Plans for businesses',
     'footer.joinBusiness': 'Join as staff',
+    'footer.help': 'Help',
     'footer.map': 'Businesses on the map',
     'footer.dataDeletion': 'Data deletion',
     'footer.privacy': 'Privacy policy',

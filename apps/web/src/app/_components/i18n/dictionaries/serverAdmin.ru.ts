@@ -14,6 +14,7 @@ export const serverAdminRu = {
     'server.admin.ownerUserBlocked': 'Один из пользователей заблокирован и не может быть назначен владельцем.',
     'server.admin.slugInvalid': 'Некорректный slug',
     'server.admin.slugTaken': 'Такой slug уже существует',
+    'server.admin.siteAddressEnds': 'Адрес {host} оплачен до {date}, осталось дней: {days}. Пополните счёт в кабинете cctld.kg',
     'server.admin.categoryInUse': 'Категория используется в {count} бизнес(-ах). Удалите связи или включите force.',
     'server.admin.categoryIdInvalid': 'Некорректный идентификатор категории',
     'server.admin.slugSourceMissing': 'Не из чего сгенерировать slug',

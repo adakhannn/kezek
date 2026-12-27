@@ -14,6 +14,7 @@ export const serverAdminKy = {
     'server.admin.ownerUserBlocked': 'Колдонуучулардын бири бөгөттөлгөн жана ээ болуп дайындала албайт.',
     'server.admin.slugInvalid': 'slug туура эмес',
     'server.admin.slugTaken': 'Мындай slug мурунтан бар',
+    'server.admin.siteAddressEnds': '{host} дареги {date} чейин төлөнгөн, калган күн: {days}. cctld.kg кабинетиндеги эсепти толтуруңуз',
     'server.admin.categoryInUse': 'Категория {count} бизнесте колдонулат. Байланыштарды өчүрүңүз же force параметрин күйгүзүңүз.',
     'server.admin.categoryIdInvalid': 'Категориянын идентификатору туура эмес',
     'server.admin.slugSourceMissing': 'slug түзүү үчүн маалымат жок',

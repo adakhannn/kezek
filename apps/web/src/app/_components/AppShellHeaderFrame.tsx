@@ -11,7 +11,7 @@ export function AppShellHeaderFrame({ children }: { children: React.ReactNode })
 
     return (
         <header
-            className={`${isAdminRoute ? 'relative' : 'sticky top-0'} z-[100] border-b border-[var(--border-subtle)] bg-[var(--surface-page)]`}
+            className={`${isAdminRoute ? 'relative' : 'sticky top-0'} z-[100] border-b border-[var(--border-subtle)] bg-[var(--surface-page)] print:hidden`}
         >
             {children}
         </header>

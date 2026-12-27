@@ -9,11 +9,14 @@ jest.mock('@/lib/databaseSizeHealth', () => ({
     ...jest.requireActual('@/lib/databaseSizeHealth'),
     readDatabaseSizeHealth: jest.fn(),
 }));
+jest.mock('@/lib/siteAddressHealth', () => ({ ...jest.requireActual('@/lib/siteAddressHealth'), siteAddressHealth: jest.fn() }));
 import { runAdminHealthCheck } from '@/lib/adminHealthCheckService';
 import { readCronExecutionHealth } from '@/lib/cronExecutionHealth';
 import { readDatabaseSizeHealth } from '@/lib/databaseSizeHealth';
+import { siteAddressHealth } from '@/lib/siteAddressHealth';
 
 const room = { ok: true, sizeMb: 71, limitMb: 500, percent: 14, largest: [] };
+const paid = { ok: true, host: 'kelchi.kg', paidUntil: '2027-12-27', daysLeft: 300 };
 /** Every source answers and nothing is wrong. */
 const quietTables = (table: string) => {
     const result = { data: table.endsWith('day_metrics') ? { metric_date: new Date().toISOString() } : null, count: 0, error: null };
@@ -33,6 +36,19 @@ describe('adminHealthCheckService', () => {
         jest.clearAllMocks();
         jest.mocked(readCronExecutionHealth).mockResolvedValue(freshRatingsRun as never);
         jest.mocked(readDatabaseSizeHealth).mockResolvedValue(room);
+        jest.mocked(siteAddressHealth).mockReturnValue(paid);
+    });
+
+    test('an address of the site that is about to end is a problem of the whole system', async () => {
+        admin.from.mockImplementation(quietTables);
+        const calm = await runAdminHealthCheck({ admin });
+        expect(calm.ok && calm.data).toMatchObject({ ok: true, alerts: [], checks: { siteAddress: paid } });
+
+        const ending = { ...paid, ok: false, daysLeft: 40 };
+        jest.mocked(siteAddressHealth).mockReturnValue(ending);
+        const late = await runAdminHealthCheck({ admin });
+        expect(late.ok && late.data).toMatchObject({ ok: false, checks: { siteAddress: ending }, services: { core: { status: 'degraded' } },
+            alerts: [{ type: 'warning', details: { daysLeft: 40 } }] });
     });
 
     test('a database that is running out of room is a problem of the whole system', async () => {

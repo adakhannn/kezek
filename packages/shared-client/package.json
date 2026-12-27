@@ -18,6 +18,7 @@
     "./availability": "./src/availability.ts",
     "./branchHours": "./src/branchHours.ts",
     "./reviewRating": "./src/reviewRating.ts",
+    "./help": "./src/help.ts",
     "./rankings": "./src/rankings.ts",
     "./dayOff": "./src/dayOff.ts",
     "./supplies": "./src/supplies.ts",

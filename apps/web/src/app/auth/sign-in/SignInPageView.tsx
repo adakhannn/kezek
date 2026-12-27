@@ -20,6 +20,8 @@ type SignInPageViewProps = {
     signInWithYandex: () => Promise<void>;
     handleTelegramError: (err: string) => void;
     whatsAppSignInEnabled: boolean;
+    /** The page stands in the window of Instagram or another app: its name, '' when unknown (lib/inAppBrowser). */
+    insideApp?: string | null;
 };
 
 const LEGAL_LINK =
@@ -58,6 +60,7 @@ export function SignInPageView({
     signInWithYandex,
     handleTelegramError,
     whatsAppSignInEnabled,
+    insideApp = null,
 }: SignInPageViewProps) {
     const redirectTo = redirectParam || '/';
 
@@ -83,10 +86,18 @@ export function SignInPageView({
         >
             {error ? <AlertBanner variant="danger" message={error} compact /> : null}
 
-            <button type="button" onClick={signInWithGoogle} disabled={sending} className={authMethodClass}>
-                <GoogleIcon />
-                {t('auth.signIn.google', 'Продолжить с Google')}
-            </button>
+            {insideApp === null ? (
+                <button type="button" onClick={signInWithGoogle} disabled={sending} className={authMethodClass}>
+                    <GoogleIcon />
+                    {t('auth.signIn.google', 'Продолжить с Google')}
+                </button>
+            ) : (
+                <AlertBanner
+                    variant="info"
+                    title={insideApp ? t('auth.signIn.inApp.title').replace('{app}', insideApp) : t('auth.signIn.inApp.other')}
+                    message={t('auth.signIn.inApp.text')}
+                />
+            )}
 
             {process.env.NEXT_PUBLIC_TELEGRAM_BOT_LOGIN_ENABLED === 'true' ? (
                 <TelegramBotLogin redirectTo={redirectTo} />

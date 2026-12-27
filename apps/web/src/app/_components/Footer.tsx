@@ -19,7 +19,7 @@ export function Footer({ topOpen = false }: { topOpen?: boolean }) {
     if (pathname === '/reception') return null;
 
     return (
-        <footer className="mt-auto border-t border-[var(--border-subtle)] bg-[var(--surface-page)]">
+        <footer className="mt-auto border-t border-[var(--border-subtle)] bg-[var(--surface-page)] print:hidden">
             <div className="mx-auto flex w-full max-w-7xl flex-col gap-3 px-4 py-6 sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:px-8">
                 <p className="text-sm text-[var(--text-secondary)] lg:shrink-0 lg:whitespace-nowrap" suppressHydrationWarning>
                     © {year} Kelchi. {t('footer.rights', 'Все права защищены.')}
@@ -34,6 +34,9 @@ export function Footer({ topOpen = false }: { topOpen?: boolean }) {
                             {t('ratings.nav.top', 'Лучшие мастера')}
                         </Link>
                     ) : null}
+                    <Link href="/help" className={LINK_CLASS}>
+                        {t('footer.help', 'Помощь')}
+                    </Link>
                     <Link href={BUSINESS_PAGE_HREF} className={LINK_CLASS}>
                         {t('footer.connectBusiness')}
                     </Link>

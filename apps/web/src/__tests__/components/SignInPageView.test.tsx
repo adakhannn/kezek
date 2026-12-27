@@ -46,6 +46,18 @@ describe('SignInPageView (client design §4.8)', () => {
         expect(screen.queryByTestId('sign-in-for-business')).toBeNull();
     });
 
+    test('inside Instagram the page says so instead of a Google button that cannot work', () => {
+        const { unmount } = renderView({ insideApp: 'Instagram' });
+        expect(screen.getByText('Вы открыли Kelchi внутри Instagram')).toBeTruthy();
+        expect(screen.getByText(/Войдите через Telegram или Яндекс/)).toBeTruthy();
+        expect(screen.queryByRole('button', { name: 'Продолжить с Google' })).toBeNull();
+        expect(screen.getByRole('button', { name: 'Продолжить с Telegram' })).toBeTruthy();
+        expect(screen.getByRole('button', { name: 'Продолжить с Яндекс' })).toBeTruthy();
+        unmount();
+        renderView({ insideApp: '', t: tFrom(ky as Record<string, string>) });
+        expect(screen.getByText('Kelchi башка тиркеменин ичинде ачылды')).toBeTruthy();
+    });
+
     test('one title and lead, methods in order, no benefits panel', () => {
         renderView();
         expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Вход в Kelchi');

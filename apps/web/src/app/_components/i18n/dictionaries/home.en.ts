@@ -12,7 +12,6 @@ export const homeEn = {
     'home.search.clear': 'Clear search',
     'home.list.title': 'Where to book',
     'home.card.newSalon': 'New',
-    'home.empty.reset': 'Clear filters',
     'home.more.map': 'Businesses on the map',
     'home.question': 'What would you like?',
     'home.specialty.hair': 'Hair',

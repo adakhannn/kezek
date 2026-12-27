@@ -6,6 +6,8 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import Button from '../components/ui/Button';
 import EmptyState from '../components/ui/EmptyState';
 import { BusinessEntryRows } from '../components/BusinessEntryRows';
+import { HelpRow } from '../components/HelpRow';
+import { ListGroup } from '../components/ui/ListRow';
 import { colors } from '../constants/colors';
 import { space } from '../constants/theme';
 import { useLanguage, type MobileI18nKey } from '../i18n';
@@ -49,7 +51,12 @@ export function SignInPromptScreen({ reason }: { reason: SessionGateReason }) {
                     />
                 }
             />
-            {reason === 'cabinet' ? <BusinessEntryRows testID="sign-in-prompt-for-business" style={styles.forBusiness} /> : null}
+            {reason === 'cabinet' ? (
+                <>
+                    <BusinessEntryRows testID="sign-in-prompt-for-business" style={styles.forBusiness} />
+                    <ListGroup inset style={styles.help}><HelpRow /></ListGroup>
+                </>
+            ) : null}
         </View>
     );
 }
@@ -77,4 +84,5 @@ const styles = StyleSheet.create({
         backgroundColor: colors.surface.page,
     },
     forBusiness: { marginHorizontal: space.lg, marginTop: space.xl },
+    help: { marginHorizontal: space.lg, marginTop: space.md },
 });

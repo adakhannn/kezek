@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import ClientContactActions from '../../components/ClientContactActions';
 import SegmentedTabs from '../../components/SegmentedTabs';
+import { HelpRow } from '../../components/HelpRow';
 import { SignOutRow } from '../../components/SignOutRow';
 import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
@@ -245,6 +246,10 @@ export function StaffScreenSections({
             </Section>
 
             <StaffRankingBlock staffId={staffInfo.id} />
+
+            <ListGroup inset>
+                <HelpRow role="master" />
+            </ListGroup>
 
             <SignOutRow />
         </Screen>

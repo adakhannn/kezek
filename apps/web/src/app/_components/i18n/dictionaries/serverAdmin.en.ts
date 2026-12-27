@@ -14,6 +14,7 @@ export const serverAdminEn = {
     'server.admin.ownerUserBlocked': 'One of the users is blocked and cannot be made the owner.',
     'server.admin.slugInvalid': 'Invalid slug',
     'server.admin.slugTaken': 'This slug already exists',
+    'server.admin.siteAddressEnds': 'The address {host} is paid until {date}, days left: {days}. Top up the account at cctld.kg',
     'server.admin.categoryInUse': 'The category is used by {count} business(es). Remove the links or enable force.',
     'server.admin.categoryIdInvalid': 'Invalid category ID',
     'server.admin.slugSourceMissing': 'There is nothing to generate the slug from',
