@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Keyboard, StyleSheet, TextInput, View } from 'react-native';
+import { Keyboard, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { HOME_SEARCH_MAX } from '@shared-client/homePlates';
 
@@ -14,6 +14,8 @@ import { HOME } from './homeScreenStyles';
 
 /** After this pause in typing the list below answers. */
 const PAUSE_MS = 350;
+/** On a narrower phone the words «Услуга или название» need the place of the picture before them. */
+const PICTURE_FROM_WIDTH = 360;
 
 /**
  * The search of the home screen (direction §3.4): the list under it answers while somebody types; «Найти» on the keyboard answers at once.
@@ -28,6 +30,7 @@ export function HomeSearchField({ q, onSearch, onNote, onFocus }: {
     onFocus: () => void;
 }) {
     const { t } = useLanguage();
+    const pictured = useWindowDimensions().width >= PICTURE_FROM_WIDTH;
     const input = useRef<TextInput | null>(null);
     const [typed, setTyped] = useState(q);
     const [focused, setFocused] = useState(false);
@@ -62,7 +65,7 @@ export function HomeSearchField({ q, onSearch, onNote, onFocus }: {
 
     return (
         <View style={[styles.field, focused ? styles.focused : null]}>
-            <Ionicons name="search" size={20} color={colors.text.secondary} style={styles.icon} />
+            {pictured ? <Ionicons name="search" size={20} color={colors.text.secondary} style={styles.icon} /> : null}
             <TextInput
                 ref={input}
                 value={typed}
@@ -79,7 +82,8 @@ export function HomeSearchField({ q, onSearch, onNote, onFocus }: {
                 returnKeyType="search"
                 onSubmitEditing={submit}
                 autoCorrect={false}
-                style={styles.input}
+                selectionColor={colors.home.sign}
+                style={[styles.input, pictured ? null : styles.inputAlone]}
                 testID="home-search"
             />
             {typed ? (
@@ -118,5 +122,6 @@ const styles = StyleSheet.create({
     focused: { borderColor: colors.home.sign },
     icon: { marginLeft: 13 },
     input: { ...typeScale.body, flex: 1, height: '100%', lineHeight: undefined, fontSize: 16, paddingLeft: 11, paddingRight: 4, paddingVertical: 0, color: colors.text.primary },
+    inputAlone: { paddingLeft: 13 },
     clear: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
 });

@@ -22,7 +22,7 @@ export function SignButton({ title, look, onPress, link = false, testID }: {
 }
 
 const styles = StyleSheet.create({
-    button: { minHeight: 48, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.md, borderRadius: radii.md },
+    button: { minHeight: 48, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.md, paddingVertical: space.xs, borderRadius: radii.md },
     solid: { backgroundColor: colors.home.signButton },
     outlined: { borderWidth: 1.5, borderColor: colors.home.signDeep },
     plain: { minHeight: MIN_TOUCH_TARGET },

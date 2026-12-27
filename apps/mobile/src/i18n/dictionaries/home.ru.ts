@@ -28,7 +28,7 @@ export const homeRu = {
     'home.plate.queue': 'Живая очередь',
     'home.row.today': 'сегодня',
     'home.row.tomorrow': 'завтра',
-    'home.row.noTime': 'Нет мест на 2 недели',
+    'home.row.noTime': 'Нет мест на 2\u00a0недели',
     'home.row.promo': 'Акция',
     'home.row.nearestA11y': 'ближайшее время {when}',
     'home.plates.more': 'Показать ещё',

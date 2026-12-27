@@ -35,7 +35,7 @@ export const homeKy = {
     'home.plate.queue': 'Тирүү кезек',
     'home.row.today': 'бүгүн',
     'home.row.tomorrow': 'эртең',
-    'home.row.noTime': '2 жумага орун жок',
+    'home.row.noTime': '2\u00a0жумага орун жок',
     'home.row.promo': 'Акция',
     'home.row.nearestA11y': 'жакынкы убакыт {when}',
     'home.card.newSalon': 'Жаңы',

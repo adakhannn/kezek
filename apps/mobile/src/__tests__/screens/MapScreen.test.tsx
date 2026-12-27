@@ -503,7 +503,7 @@ describe('MapScreen — free time from S3 (M6)', () => {
         await waitFor(() => expect(screen.getByTestId('map-list-row-br-1-nearest', { includeHiddenElements: true })).toBeTruthy());
         expect(screen.getByTestId('map-list-row-br-1-promo')).toBeTruthy();
         expect(screen.getByTestId('map-list-row-br-1').props.accessibilityLabel).toBe('Low Fade, Центр, Оценка 4.8 из 5, 21 отзыв, Ош, Ленина 1, Акция, ближайшее время сегодня 14:00');
-        expect(screen.getByTestId('map-list-row-br-3').props.accessibilityLabel).toBe('Без страницы, Север, Новый: пока меньше трёх отзывов, Ош, Масалиева 5, Нет мест на 2 недели');
+        expect(screen.getByTestId('map-list-row-br-3').props.accessibilityLabel).toBe('Без страницы, Север, Новый: пока меньше трёх отзывов, Ош, Масалиева 5, Нет мест на 2\u00a0недели');
     });
 
     test('S3 failing: no nearest blocks, no dots, the map, list and card still work', async () => {
@@ -550,6 +550,6 @@ describe('MapScreen — free time from S3 (M6)', () => {
         expect(mapBranchA11yLabel(branch, { nearest: { kind: 'time', time: '14:00', dayKind: 'today', day: today }, hasPromotion: false, freeToday: true }, '350 м', t))
             .toBe('Low Fade, Центр, Баа: 5тен 4.8, 21 пикир, Ош, Ленина 1, 350 м, жакынкы убакыт бүгүн 14:00');
         expect(mapBranchA11yLabel(branch, { nearest: { kind: 'none' }, hasPromotion: true, freeToday: false }, null, t))
-            .toBe('Low Fade, Центр, Баа: 5тен 4.8, 21 пикир, Ош, Ленина 1, Акция, 2 жумага орун жок');
+            .toBe('Low Fade, Центр, Баа: 5тен 4.8, 21 пикир, Ош, Ленина 1, Акция, 2\u00a0жумага орун жок');
     });
 });

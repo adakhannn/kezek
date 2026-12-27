@@ -26,7 +26,7 @@ export const homeEn: Record<keyof typeof homeRu, string> = {
     'home.plate.queue': 'Live queue',
     'home.row.today': 'today',
     'home.row.tomorrow': 'tomorrow',
-    'home.row.noTime': 'Fully booked for 2 weeks',
+    'home.row.noTime': 'Fully booked for 2\u00a0weeks',
     'home.row.promo': 'Offer',
     'home.row.nearestA11y': 'nearest time {when}',
     'home.plates.more': 'Show more',
