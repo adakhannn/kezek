@@ -62,7 +62,7 @@
 | `build` | Web production build | Это сборка, не production smoke; при отсутствии Supabase secrets используются build placeholders |
 | `web_full_tests` | Полный web Jest с coverage-храповиком: `test:coverage --ci --watchAll=false --maxWorkers=50%` | Включает components; внешние сервисы остаются mocked |
 | `e2e_smoke_tests` | `test:e2e:smoke` | Публичные страницы (business apply, sign-in, terms, privacy) без БД, с placeholder Supabase; lifecycle не проверяется |
-| `e2e_visual_regressions` | `pnpm db:start:check` + `scripts/e2e-seed.mjs` + `test:e2e:visual` | Локальный Supabase и fixture в CI, без secrets; Linux-эталоны в `apps/web/e2e/visual-regressions.spec.ts-snapshots/`, даты и время замаскированы |
+| `e2e_visual_regressions` | `pnpm db:start:check` + `scripts/e2e-seed.mjs` + `test:e2e:visual` | Локальный Supabase и fixture в CI, без secrets; Linux-эталоны в `apps/web/e2e/visual-regressions.spec.ts-snapshots/`, переснимает их [отдельный запуск на GitHub](apps/web/e2e/README.md#visual-regressions), даты и время замаскированы |
 | `e2e_tests` | `pnpm db:start:check` + `scripts/e2e-seed.mjs` + `test:e2e:full-seeded` | Локальный Supabase и fixture в CI, без secrets и без production; вход программный (пароль локального GoTrue), не через соцсети; реальные WhatsApp/Telegram/Яндекс.Карты не проверяются |
 | `db_bootstrap` | `supabase start` + `db reset` с нуля, `check:db-types`, `check:sql-functions`, `check:function-catalog` | Локальный стек в CI: baseline, миграции и seed; не проверяет удалённую БД |
 | `mobile_tests` | `test:runInBand` | Jest smoke, без доказательства реального устройства; mobile typecheck — в `lint_typecheck` |

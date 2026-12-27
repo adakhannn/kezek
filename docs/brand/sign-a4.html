@@ -1,0 +1,43 @@
+<!doctype html>
+<!--
+  The sign itself, to print, fold, glue and hang: docs/brand/sign-a4.pdf. The two sides are the same drawing turned
+  about the middle of the sheet, so that folded along the dashed line they meet edge to edge, both faces the right
+  way up. The plate is 172 mm wide; the amber goes 3 mm past the cutting line.
+  Draw it again after a change: node scripts/render-brand-images.mjs sign-a4
+-->
+<html lang="ru">
+<meta charset="utf-8">
+<title>Kelchi: табличка для печати</title>
+<style>
+    @font-face { font-family: Geist; src: url('../../apps/web/src/app/fonts/Geist.ttf'); font-weight: 100 900; }
+    @page { size: A4 portrait; margin: 0; }
+    * { box-sizing: border-box; margin: 0; }
+    html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    body { position: relative; width: 210mm; height: 297mm; overflow: hidden; background: #ffffff; color: #565b66; font-family: Geist, 'Segoe UI', sans-serif; }
+    svg { position: absolute; inset: 0; width: 210mm; height: 297mm; }
+    p { position: absolute; left: 0; right: 0; font-size: 9pt; line-height: 1.2; text-align: center; }
+    .above { bottom: 150mm; }
+    .below { top: 150mm; }
+</style>
+<body>
+    <svg viewBox="0 0 210 297">
+        <defs>
+            <g id="side">
+                <rect x="16" y="6.15" width="178" height="136.2" rx="31.8" fill="#ffb547"/>
+                <rect x="19" y="9.15" width="172" height="130.2" rx="28.8" fill="none" stroke="#c98a2b" stroke-width="0.25" stroke-dasharray="2 1.4"/>
+                <!-- The face of the mark, 370 units wide in the drawing: here it stands straight, the string tilts the sign. -->
+                <g transform="translate(105 74.25) scale(0.46486) translate(-256 -318)" fill="none" stroke="#3f1a8f" stroke-width="40" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M192 222V308M320 222L258 265L320 308M163 354A106 106 0 0 0 349 354"/>
+                </g>
+                <circle cx="52.2" cy="19.5" r="2.4" fill="#ffffff"/>
+                <circle cx="157.8" cy="19.5" r="2.4" fill="#ffffff"/>
+            </g>
+        </defs>
+        <use href="#side"/>
+        <use href="#side" transform="rotate(180 105 148.5)"/>
+        <path d="M6 148.5H204" stroke="#a7adb8" stroke-width="0.25" stroke-dasharray="3 2"/>
+    </svg>
+    <p class="above">1. Сложите лист по этой линии рисунком наружу и склейте. 2. Вырежьте по пунктиру на табличке.</p>
+    <p class="below">3. Проколите белые точки. 4. Проденьте фиолетовую верёвочку, около 30 см. Повесьте на гвоздик чуть наискосок.</p>
+</body>
+</html>

@@ -67,7 +67,17 @@ Specs меняют данные (брони, смены, пакеты); на о�
 
 Эталоны лежат в `visual-regressions.spec.ts-snapshots/*-chromium-linux.png` и сняты в официальном образе `mcr.microsoft.com/playwright:v<версия @playwright/test>-noble` (CI: ubuntu-24.04). Маскируются даты, дни недели, месяцы и поля дат ([spec](visual-regressions.spec.ts)); [visual-regressions.css](visual-regressions.css) скрывает dev-индикатор Next.js. На Windows/macOS имена снимков другие (`-win32`, `-darwin`), поэтому сравнение запускают в контейнере.
 
-Пересъёмка эталонов (стек и `next dev` на хосте, runner в контейнере; так сняты текущие эталоны 25.11.2026). Windows-`node_modules` (pnpm-ссылки) в Linux-контейнер не монтируются, поэтому два чистых JS-пакета ставятся в каталог вне репозитория, а браузер в контейнере ходит на `localhost:3100` и `127.0.0.1:<API-порт>` через TCP-переадресацию на `host.docker.internal` — по тем же адресам, с которыми собрано приложение:
+**Пересъёмка на GitHub**, без Docker на своей машине: [visual-baselines.yml](../../../.github/workflows/visual-baselines.yml) снимает страницы на той же системе, что и проверка в CI, все эталоны сразу; какие изменились, покажет git. Запускает её метка на нужном коммите, около 10 минут. В `main` ничего само не попадает: каждую новую картинку сначала смотрят глазами.
+
+```bash
+git tag visual-baselines-1 && git push origin visual-baselines-1             # запуск; сборки сайта от метки нет
+git fetch origin refs/visual-baselines/latest && git log -1 FETCH_HEAD       # когда готово: в теме коммит, для которого сняты
+git diff --stat HEAD FETCH_HEAD -- apps/web/e2e/visual-regressions.spec.ts-snapshots
+git restore --source=FETCH_HEAD -- apps/web/e2e/visual-regressions.spec.ts-snapshots   # посмотреть и закоммитить
+git push origin :refs/tags/visual-baselines-1 && git tag -d visual-baselines-1
+```
+
+**Пересъёмка на своей машине** (стек и `next dev` на хосте, runner в контейнере). Windows-`node_modules` (pnpm-ссылки) в Linux-контейнер не монтируются, поэтому два чистых JS-пакета ставятся в каталог вне репозитория, а браузер в контейнере ходит на `localhost:3100` и `127.0.0.1:<API-порт>` через TCP-переадресацию на `host.docker.internal` — по тем же адресам, с которыми собрано приложение:
 
 ```bash
 pnpm exec supabase db reset && node scripts/e2e-seed.mjs > apps/web/e2e/.e2e.env   # свежие данные

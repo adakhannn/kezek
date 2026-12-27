@@ -1,0 +1,93 @@
+name: Visual baselines
+
+# Shoots the reference pictures of apps/web/e2e/visual-regressions.spec.ts again, on the same system that compares them
+# in ci.yml (job e2e_visual_regressions), so that an intended change of a page needs no Docker on a laptop.
+# A tag starts it, the pictures come back as one commit under refs/visual-baselines/latest. Nothing gets into main by
+# itself: fetch them, look at every one, commit them by hand. The steps are in apps/web/e2e/README.md.
+# Tags and that ref are not branches, so Vercel builds nothing for them.
+on:
+  push:
+    tags: [ 'visual-baselines-*' ]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: visual-baselines
+
+jobs:
+  shoot:
+    # The system of e2e_visual_regressions: the pictures depend on its fonts.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node & pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Use Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'pnpm'
+
+      - name: Install deps (root)
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Playwright browsers
+        run: pnpm exec playwright install --with-deps chromium
+        working-directory: apps/web
+
+      - name: Start local Supabase (applies baseline, migrations and seed)
+        run: |
+          # Linux hands these ports out to outgoing connections too, and one of them once held the database port.
+          sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
+          pnpm db:start:check
+
+      - name: Seed the e2e fixture and export its env (local test accounts and ids)
+        run: node scripts/e2e-seed.mjs >> "$GITHUB_ENV"
+
+      # Every page, the unchanged ones too: small differences must not pile up under the allowed share. git shows what changed.
+      - name: Shoot the pages
+        run: pnpm test:e2e:visual --update-snapshots=all
+        working-directory: apps/web
+
+      - name: Hand the pictures to the next job
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-baselines
+          path: apps/web/e2e/visual-regressions.spec.ts-snapshots/*.png
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Stop local Supabase
+        if: always()
+        run: pnpm exec supabase stop --no-backup
+
+  hand_over:
+    needs: shoot
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # The only job that may write to the repository: it installs nothing and runs nothing but git.
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Take the pictures
+        uses: actions/download-artifact@v4
+        with:
+          name: visual-baselines
+          path: apps/web/e2e/visual-regressions.spec.ts-snapshots
+
+      - name: Put them where git fetch finds them
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- 'apps/web/e2e/visual-regressions.spec.ts-snapshots/*.png'
+          git diff --cached --stat
+          git commit --quiet --allow-empty -m "Reference pictures shot for $GITHUB_SHA"
+          git push --force origin HEAD:refs/visual-baselines/latest

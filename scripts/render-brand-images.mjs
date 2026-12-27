@@ -1,6 +1,7 @@
 /**
  * Draws every picture of the Kelchi mark: the masters in docs/brand (*.svg), the icons, the link card and the QR
- * poster of the site, and the icon, the splash and the notification icon of the app. Run it after a change of the
+ * poster of the site, the icon, the splash and the notification icon of the app, the avatar for the social networks
+ * and the sign to print (docs/brand/avatar.png, docs/brand/sign-a4.pdf). Run it after a change of the
  * mark, the name, a colour or a text of docs/brand/*.html, look at the pictures, then commit them:
  *   node scripts/render-brand-images.mjs          everything
  *   node scripts/render-brand-images.mjs og qr    only the pictures whose path contains one of the words
@@ -77,11 +78,16 @@ const PICTURES = [
     [`${APP}/splash-icon.png`, 1024, 1024, svg('0 0 512 512', centred(sign({ line: WHITE }), 0.63))],
     [`${APP}/notification-icon.png`, 96, 96, svg('36 47 440 440', mono(WHITE))],
     [`${APP}/favicon.png`, 48, 48, MASTERS['mark-small.svg']],
+    // The networks cut a photo into a circle: the sign is smaller, so that the corners of the plate keep their distance.
+    ['docs/brand/avatar.png', 1080, 1080, tile(sign({ line: WHITE }), { scale: 0.82 })],
     ...[1, 2, 3].flatMap((n) => [
         [`${APP}/logo-mark${n > 1 ? `@${n}x` : ''}.png`, 52 * n, 56 * n, appSign],
         [`${APP}/logo-wordmark${n > 1 ? `@${n}x` : ''}.png`, 157 * n, 48 * n, appLogo],
     ]),
 ];
+
+/** [file, page]: a sheet of paper, the size comes from the page itself. */
+const SHEETS = [['docs/brand/sign-a4.pdf', 'sign-a4.html']];
 
 const only = process.argv.slice(2);
 const wanted = (file) => only.length === 0 || only.some((word) => file.includes(word));
@@ -101,6 +107,14 @@ try {
         await page.screenshot({ path: path.join(root, file), omitBackground: true });
         await page.close();
         console.log(`${file} ${width * scale}×${height * scale}`);
+    }
+    for (const [file, source] of SHEETS.filter(([name]) => wanted(name))) {
+        const page = await browser.newPage();
+        await page.goto(pathToFileURL(path.join(root, 'docs/brand', source)).href);
+        await page.evaluate('document.fonts.ready');
+        await page.pdf({ path: path.join(root, file), printBackground: true, preferCSSPageSize: true });
+        await page.close();
+        console.log(file);
     }
 } finally {
     await browser.close();

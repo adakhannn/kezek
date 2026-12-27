@@ -81,7 +81,7 @@ expo.dev → проект `kezek-mobile` → **Environment variables** → Add. 
 
 ## Имя и знак в чужих кабинетах
 
-Эти страницы видят люди при входе, а меняются они только из ваших аккаунтов. Картинка везде одна: `apps/mobile/assets/icon.png`.
+Эти страницы видят люди при входе, а меняются они только из ваших аккаунтов. Картинка везде одна: [avatar.png](brand/avatar.png).
 
 1. **Telegram**, @BotFather → `kezek_auth_bot`: `/setname`, `/setabouttext`, `/setdescription`, `/setuserpic`, `/setdomain` — тексты [ниже](#запись-через-telegram). Имя `@kezek_auth_bot` сменить нельзя, это видно только в адресе бота.
 2. **Яндекс**, oauth.yandex.ru → приложение «Кезек» → название «Kelchi» и новый значок. Адреса возврата уже добавлены, их не трогать.
@@ -333,7 +333,7 @@ Meta доставляет свободный текст только тому, �
    - `/setname` — `Kelchi — онлайн-запись`
    - `/setabouttext` — `Запись в заведения, вход в Kelchi и уведомления о ваших записях.`
    - `/setdescription` — `Напишите, куда и когда хотите записаться: ассистент на основе ИИ подберёт время, а запись появится, когда вы нажмёте «Записаться». Сюда же приходят вход в Kelchi и уведомления о записях.`
-   - `/setuserpic` — знак Kelchi: `apps/mobile/assets/icon.png`
+   - `/setuserpic` — знак Kelchi: [avatar.png](brand/avatar.png)
    - `/setcommands`: `book - Выбрать заведение`, `help - Как записаться`, `stop - Выключить ассистента` (каждая с новой строки)
    - `/setjoingroups` — Disable
 5. **Переменная в Vercel** (Production): `TELEGRAM_ASSISTANT_ENABLED=true`, затем новая выкладка. Остальные уже есть: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `NEXT_PUBLIC_TELEGRAM_BOT_USERNAME`, `WHATSAPP_ASSISTANT_HASH_SECRET`, `ASSISTANT_ENABLED`, `ANTHROPIC_API_KEY` — проверить, что заданы. `WHATSAPP_ASSISTANT_HASH_SECRET` не менять: он общий с WhatsApp.
