@@ -65,9 +65,9 @@ Specs меняют данные (брони, смены, пакеты); на о�
 
 ## Visual regressions
 
-Эталоны лежат в `visual-regressions.spec.ts-snapshots/*-chromium-linux.png` и сняты в официальном образе `mcr.microsoft.com/playwright:v<версия @playwright/test>-noble` (CI: ubuntu-24.04). Маскируются даты, дни недели, месяцы и поля дат ([spec](visual-regressions.spec.ts)); [visual-regressions.css](visual-regressions.css) скрывает dev-индикатор Next.js. На Windows/macOS имена снимков другие (`-win32`, `-darwin`), поэтому сравнение запускают в контейнере.
+Эталоны лежат в `visual-regressions.spec.ts-snapshots/*-chromium-linux.png`. Нынешние сняты 27.12.2026 на GitHub, на той же ubuntu-24.04, что и сравнивает их в CI. Маскируются даты, дни недели, месяцы и поля дат ([spec](visual-regressions.spec.ts)); [visual-regressions.css](visual-regressions.css) скрывает dev-индикатор Next.js. На Windows/macOS имена снимков другие (`-win32`, `-darwin`), поэтому сравнение запускают в контейнере.
 
-**Пересъёмка на GitHub**, без Docker на своей машине: [visual-baselines.yml](../../../.github/workflows/visual-baselines.yml) снимает страницы на той же системе, что и проверка в CI, все эталоны сразу; какие изменились, покажет git. Запускает её метка на нужном коммите, около 10 минут. В `main` ничего само не попадает: каждую новую картинку сначала смотрят глазами.
+**Пересъёмка на GitHub**, без Docker на своей машине: [visual-baselines.yml](../../../.github/workflows/visual-baselines.yml) снимает страницы на той же системе, что и проверка в CI, все эталоны сразу; какие изменились, покажет git. Запускает её метка на нужном коммите, около 5 минут. В `main` ничего само не попадает: каждую новую картинку сначала смотрят глазами.
 
 ```bash
 git tag visual-baselines-1 && git push origin visual-baselines-1             # запуск; сборки сайта от метки нет
