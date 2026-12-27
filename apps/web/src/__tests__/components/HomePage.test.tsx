@@ -159,6 +159,14 @@ describe('the plates', () => {
         expect(plates()[0].querySelector('img')).toBeNull();
         expect(plates()[0].querySelector('svg')).toBeTruthy();
     });
+
+    it('a logo that failed before the page came alive gives way too', async () => {
+        const complete = jest.spyOn(HTMLImageElement.prototype, 'complete', 'get').mockReturnValue(true);
+        await openHome('/', { list: listOf({ ...AIGERIM, logo_url: 'https://test.supabase.co/storage/v1/object/public/a.png' }) });
+        expect(plates()[0].querySelector('img')).toBeNull();
+        expect(plates()[0].querySelector('svg')).toBeTruthy();
+        complete.mockRestore();
+    });
 });
 
 describe('the day', () => {

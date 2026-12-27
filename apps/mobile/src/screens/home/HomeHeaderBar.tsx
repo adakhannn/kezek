@@ -27,7 +27,7 @@ export function HomeHeaderActions() {
     const { hasSession } = useNavigationSession();
     return (
         <View style={styles.headerActions}>
-            <LanguageSwitcher color={colors.home.onFront} />
+            <LanguageSwitcher color={colors.home.onFront} style={hasSession ? styles.headerLast : null} />
             {hasSession ? null : <HomeHeaderSignIn />}
         </View>
     );

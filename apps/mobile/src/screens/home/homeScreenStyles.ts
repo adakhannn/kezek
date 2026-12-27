@@ -29,6 +29,8 @@ export const HOME = {
 
 export const styles = StyleSheet.create({
     headerActions: { flexDirection: 'row', alignItems: 'center', paddingRight: space.xs },
+    /** The last of them ends where the plates end. */
+    headerLast: { paddingRight: space.md },
     headerSignIn: {
         minHeight: MIN_TOUCH_TARGET,
         minWidth: MIN_TOUCH_TARGET,

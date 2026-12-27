@@ -22,15 +22,24 @@ import { dayWord } from './nearestTime';
 /** From one fact to the next, with the dot between them. */
 const FACT_GAP = 12;
 
-/** The place's own logo, or the picture of what it does: also when the logo does not load. */
+/** The place's own logo; the picture of what it does until the logo is there, and when it does not load. */
 function PlatePicture({ salon }: { salon: HomeSalon }) {
+    const [loaded, setLoaded] = useState<string | null>(null);
     const [failed, setFailed] = useState<string | null>(null);
     const uri = displayStorageUrl(salon.logo_url);
     return (
         <View style={plateStyles.picture}>
-            {uri && failed !== uri
-                ? <Image source={{ uri }} style={styles.logo} resizeMode="cover" onError={() => setFailed(uri)} testID={`home-salon-${salon.id}-logo`} />
-                : <KindIcon slug={salon.kind?.slug} />}
+            {uri && loaded === uri ? null : <KindIcon slug={salon.kind?.slug} />}
+            {uri && failed !== uri ? (
+                <Image
+                    source={{ uri }}
+                    style={StyleSheet.absoluteFill}
+                    resizeMode="cover"
+                    onLoad={() => setLoaded(uri)}
+                    onError={() => setFailed(uri)}
+                    testID={`home-salon-${salon.id}-logo`}
+                />
+            ) : null}
         </View>
     );
 }
@@ -164,7 +173,6 @@ export function PlateSkeleton() {
 }
 
 const styles = StyleSheet.create({
-    logo: { width: '100%', height: '100%' },
     factsFrame: { overflow: 'hidden' },
     facts: { flexDirection: 'row', flexWrap: 'wrap', marginLeft: -FACT_GAP },
     fact: { maxWidth: '100%', paddingLeft: FACT_GAP },

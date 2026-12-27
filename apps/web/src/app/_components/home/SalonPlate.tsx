@@ -23,11 +23,13 @@ type Translate = (key: string, fallback?: string) => string;
 /** The place's own logo, or the picture of what it does: also when the logo does not load. */
 function PlatePicture({ salon }: { salon: HomeSalon }) {
     const [failed, setFailed] = useState(false);
+    // The picture comes with the page: it may have failed before React could hear about it.
+    const failedEarly = (picture: HTMLImageElement | null) => { if (picture?.complete && picture.naturalWidth === 0) setFailed(true); };
     return (
         <span className={styles.picture}>
             {salon.logo_url && !failed ? (
                 // eslint-disable-next-line @next/next/no-img-element -- salon pictures come from public storage through the proxy
-                <img src={displayAvatarUrl(salon.logo_url)} alt="" width={44} height={44} decoding="async" onError={() => setFailed(true)} />
+                <img ref={failedEarly} src={displayAvatarUrl(salon.logo_url)} alt="" width={44} height={44} decoding="async" onError={() => setFailed(true)} />
             ) : (
                 <KindIcon slug={salon.kind?.slug} />
             )}

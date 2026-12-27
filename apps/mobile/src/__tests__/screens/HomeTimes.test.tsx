@@ -204,11 +204,17 @@ test('«Живая очередь» hangs on who takes people from it right now,
     await waitFor(() => expect(screen.queryByTestId('home-salon-bravo-queue')).toBeNull());
 });
 
-test('the logo of the place, or the picture of what it does when it does not load', async () => {
-    show({ [LIST]: homePage([place('alpha', 'Альфа', { logo_url: 'https://cdn.test/logo.png' }), place('bravo', 'Браво')]) });
+test('the logo of the place; the picture of what it does until the logo is there, and when it does not load', async () => {
+    const logo_url = 'https://cdn.test/logo.png';
+    show({ [LIST]: homePage([place('alpha', 'Альфа', { logo_url }), place('bravo', 'Браво', { logo_url }), place('charlie', 'Чарли')]) });
     const logo = await screen.findByTestId('home-salon-alpha-logo');
-    expect(logo.props.source).toEqual({ uri: 'https://cdn.test/logo.png' });
+    const kindShown = (id: string) => within(screen.getByTestId(`home-salon-${id}`)).queryByText('cut-outline') !== null;
+    expect(logo.props.source).toEqual({ uri: logo_url });
+    expect(['alpha', 'bravo', 'charlie'].map(kindShown)).toEqual([true, true, true]);
+    expect(screen.queryByTestId('home-salon-charlie-logo')).toBeNull();
+
+    fireEvent(logo, 'load');
+    fireEvent(screen.getByTestId('home-salon-bravo-logo'), 'error');
+    expect(['alpha', 'bravo'].map(kindShown)).toEqual([false, true]);
     expect(screen.queryByTestId('home-salon-bravo-logo')).toBeNull();
-    fireEvent(logo, 'error');
-    expect(screen.queryByTestId('home-salon-alpha-logo')).toBeNull();
 });
