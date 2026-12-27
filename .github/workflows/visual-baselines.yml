@@ -87,7 +87,15 @@ jobs:
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          # A commit without history that holds nothing but the pictures: the token of a run may not push a commit that
+          # carries a changed workflow file, and the commit under the tag may well be one.
+          git checkout --quiet --orphan pictures
+          git read-tree --empty
           git add -- 'apps/web/e2e/visual-regressions.spec.ts-snapshots/*.png'
-          git diff --cached --stat
-          git commit --quiet --allow-empty -m "Reference pictures shot for $GITHUB_SHA"
-          git push --force origin HEAD:refs/visual-baselines/latest
+          git commit --quiet -m "Reference pictures shot for $GITHUB_SHA"
+          git show --stat --format=%s
+          # The log of a run is open only to those who are signed in, an annotation to everybody.
+          if ! git push --force origin HEAD:refs/visual-baselines/latest 2> push.log; then
+            echo "::error::$(tr '\n' ' ' < push.log)"
+            exit 1
+          fi
