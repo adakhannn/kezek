@@ -18,6 +18,7 @@ import BusinessSettingsScreen from '../../screens/manage/catalog/BusinessSetting
 import ServiceEditScreen from '../../screens/manage/catalog/ServiceEditScreen';
 import { buildServicePayload, NEW_SERVICE_FORM } from '../../screens/manage/catalog/serviceForm';
 import { nearbyEndpoint } from '../../screens/map/branchMapBridge';
+import { homePage, serve } from '../homeAnswers';
 import { createTestQueryClient } from '../testQueryClient';
 
 let mockAudience: ClientAudience | null = null;
@@ -157,15 +158,14 @@ describe('client side', () => {
         expect(result.current.servicesData).toEqual([]);
     });
 
-    test('the catalog asks the API for the side and an empty side offers the other one', async () => {
+    test('the home asks the API for the side, and an empty side offers everybody', async () => {
         mockAudience = 'men';
-        jest.mocked(supabase.from).mockImplementation(() => chain({ data: [], error: null }) as never);
-        api.mockImplementation(async (endpoint: string) => (endpoint.startsWith('/mobile/businesses') ? [] : { ok: true, data: [] }));
+        serve(api, { '/mobile/home': homePage([]) });
         render(withQuery(<HomeScreen />));
         expect(await screen.findByText('Для мужчин здесь пока ничего нет', {}, { timeout: 5000 })).toBeTruthy();
-        expect(api).toHaveBeenCalledWith('/mobile/businesses?audience=men&page=1&limit=20');
-        fireEvent.press(screen.getByText('Показать услуги для женщин'));
-        expect(mockChoose).toHaveBeenCalledWith('women');
+        expect(api).toHaveBeenCalledWith('/mobile/home?audience=men&page=1', { skipAuth: true });
+        fireEvent.press(screen.getByText('Показать все'));
+        expect(mockChoose).toHaveBeenCalledWith(null);
     });
 
     test('«Рядом» on the map sends the side only when one is chosen', () => {

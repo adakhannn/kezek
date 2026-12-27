@@ -4,11 +4,15 @@ import { Pressable, Text, View } from 'react-native';
 
 import { LanguageSwitcher } from '../../components/LanguageSwitcher';
 import Logo from '../../components/Logo';
+import { colors } from '../../constants/colors';
 import { useLanguage } from '../../i18n';
 import { useNavigationSession } from '../../navigation/NavigationSessionContext';
 import type { RootStackParamList } from '../../navigation/types';
 
 import { styles } from './homeScreenStyles';
+
+/** The header of the Home tab is the top of its violet front. */
+export const homeHeaderStyle = { backgroundColor: colors.home.front };
 
 /** The Home tab's header title: the Kelchi logo, no «Главная». */
 export function HomeHeaderTitle() {
@@ -23,7 +27,7 @@ export function HomeHeaderActions() {
     const { hasSession } = useNavigationSession();
     return (
         <View style={styles.headerActions}>
-            <LanguageSwitcher />
+            <LanguageSwitcher color={colors.home.onFront} />
             {hasSession ? null : <HomeHeaderSignIn />}
         </View>
     );

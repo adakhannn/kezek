@@ -11,30 +11,21 @@ import { supabase } from './supabase';
  * language; a signed-in client also has it in profiles.audience.
  */
 
-/** What the device keeps: a side, or `all` for «Всем» (the first-visit question is answered, no filter). */
-export type StoredAudienceChoice = ClientAudience | 'all';
-
-/** The choice stored on this device, or null when none is stored or the store cannot be read. */
-export async function readStoredAudienceChoice(): Promise<StoredAudienceChoice | null> {
+/** The side chosen on this device, or null for «Всем», when none is stored or the store cannot be read. */
+export async function readStoredAudience(): Promise<ClientAudience | null> {
     try {
         const value = await SecureStore.getItemAsync(AUDIENCE_STORAGE_KEY);
-        return isClientAudience(value) || value === 'all' ? value : null;
+        return isClientAudience(value) ? value : null;
     } catch (error) {
         logWarn('Audience', 'Failed to read the stored audience', error);
         return null;
     }
 }
 
-/** The side chosen on this device, or null when none (or «Всем») is stored. */
-export async function readStoredAudience(): Promise<ClientAudience | null> {
-    const value = await readStoredAudienceChoice();
-    return value === 'all' ? null : value;
-}
-
-/** Stores the choice (`all` = «Всем»); a failure is logged and the app keeps it for this run. */
-export async function saveStoredAudience(value: StoredAudienceChoice): Promise<void> {
+/** Stores the choice, null («Всем») as `all` like the website's cookie; a failure is logged and the app keeps it for this run. */
+export async function saveStoredAudience(value: ClientAudience | null): Promise<void> {
     try {
-        await SecureStore.setItemAsync(AUDIENCE_STORAGE_KEY, value);
+        await SecureStore.setItemAsync(AUDIENCE_STORAGE_KEY, value ?? 'all');
     } catch (error) {
         logWarn('Audience', 'Failed to store the audience', error);
     }

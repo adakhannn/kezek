@@ -61,7 +61,30 @@ export const colors = {
         nowText: '#ffb457',
     },
 
-    /** W-001: the tint of the chosen side, only for the audience switch and the home header. */
+    /**
+     * «Живые таблички» (direction §5.1): the violet front of the home screen, the amber signs on it and the ropes the plates hang on.
+     * Only the home screen and its header; on every other screen violet stays free time and amber «сегодня».
+     */
+    home: {
+        front: '#3f1a8f',
+        onFront: '#ffffff',
+        /** The lead and hints on the front. */
+        onFront2: '#ece3ff',
+        /** Chips and the map button: white over the front. */
+        veil: 'rgba(255, 255, 255, 0.14)',
+        /** The search field; its words are `text.primary`, the placeholder and the lens `text.secondary`. */
+        field: '#15171c',
+        rope: '#7a5bc4',
+        /** The day switch, the invitation for a business and the client's own visit. */
+        sign: '#ffb547',
+        onSign: '#2c1166',
+        /** The chosen day on a sign, the ring of its second button, the words of a chosen chip. */
+        signDeep: '#3f1a8f',
+        /** The one filled button on a sign, with white words. */
+        signButton: '#0e1014',
+    },
+
+    /** W-001: the tint of the chosen side, only on the switch of the map and of a salon page. */
     audience: AUDIENCE_TINTS.dark,
 
     /**

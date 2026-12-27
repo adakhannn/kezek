@@ -17,7 +17,7 @@ type Props<T extends string> = {
      * labels never wrap, so keep them to one or two short words.
      */
     scrollable?: boolean;
-    /** A small inline control (36 high, content width, 44 touch target via hitSlop): Home's audience toggle. */
+    /** A small inline control (36 high, content width, 44 touch target via hitSlop): the side of a business page. */
     compact?: boolean;
     /** The audience switch only (W-001): the track's fill and the 3:1 boundary of the track and the chosen segment. */
     tint?: { tint: string; edge: string } | null;

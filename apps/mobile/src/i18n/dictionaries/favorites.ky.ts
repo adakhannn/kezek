@@ -9,7 +9,6 @@ export const favoritesKy: Record<keyof typeof favoritesRu, string> = {
     'favorites.pickBranch': 'Кайсы филиалды кошосуз?',
     'favorites.pickBranchHint': 'Филиалдарды белгилеңиз — алар «Тандалгандарда» пайда болот.',
     'favorites.signIn': 'Тандалгандарга сактоо үчүн кириңиз',
-    'favorites.all': 'Баары',
     'favorites.book': 'Жазылуу',
     'favorites.unavailable': 'Мындан ары жазылуу кабыл алынбайт',
     'favorites.empty': 'Тейлөө жайынын барагындагы ♡ белгисин басыңыз — ал ушул жерде пайда болот',

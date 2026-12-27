@@ -14,7 +14,7 @@ import { createTranslate, translatePlural } from '../../../i18n';
 import { apiRequest } from '../../../lib/api';
 import { NavigationSessionProvider } from '../../../navigation/NavigationSessionContext';
 import { BusinessFavoriteButton, BranchFavoriteButton } from '../../../screens/favorites/FavoriteHeart';
-import FavoritesScreen, { FavoritesCabinetEntry, FavoritesHomeBlock } from '../../../screens/favorites/FavoritesScreen';
+import FavoritesScreen, { FavoritesCabinetEntry } from '../../../screens/favorites/FavoritesScreen';
 import { PendingFavoriteSync } from '../../../screens/favorites/PendingFavoriteSync';
 import {
     PENDING_FAVORITE_KEY,
@@ -287,20 +287,11 @@ describe('the list', () => {
         expect(await screen.findByText('Low Fade')).toBeTruthy();
     });
 
-    test('home shows the block only with saved branches; the cabinet entry counts them', async () => {
+    test('the cabinet entry counts them and opens the list', async () => {
         mockRoutes(listRoutes());
-        const view = renderWith(<><FavoritesHomeBlock /><FavoritesCabinetEntry /></>);
-        expect(await screen.findByTestId('favorites-home-block')).toBeTruthy();
-        expect(await screen.findByText('2 заведения')).toBeTruthy();
-        fireEvent.press(screen.getByLabelText('Все'));
+        renderWith(<FavoritesCabinetEntry />);
+        fireEvent.press(await screen.findByText('2 заведения'));
         expect(mockNavigate).toHaveBeenCalledWith('Favorites');
-        view.unmount();
-
-        mockRoutes(listRoutes([]));
-        renderWith(<FavoritesHomeBlock />);
-        await waitFor(() => expect(api).toHaveBeenCalledWith('/api/me/favorites'));
-        await act(async () => undefined);
-        expect(screen.queryByTestId('favorites-home-block')).toBeNull();
     });
 });
 

@@ -1,5 +1,5 @@
 /**
- * The booking steps and the home lists in Kyrgyz: the language stored on the device is used.
+ * The booking steps and the home screen in Kyrgyz: the language stored on the device is used.
  */
 import React from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
@@ -13,8 +13,9 @@ import { LOCALE_STORAGE_KEY } from '../../i18n/localeStorage';
 import { supabase } from '../../lib/supabase';
 import BookingStep5Time from '../../screens/booking/BookingStep5Time';
 import { formatBookingDateLabel, formatBookingPrice, formatShortMonth } from '../../screens/booking/bookingFormat';
-import { DiscoveryEntries, SalonListState } from '../../screens/home/DiscoverySections';
-import { SearchDock } from '../../screens/home/SearchDock';
+import { NobodyPlate } from '../../screens/home/BoardMessages';
+import { HomeFront } from '../../screens/home/HomeFront';
+import { BARBERSHOP, NAILS } from '../homeAnswers';
 import { createTestQueryClient } from '../testQueryClient';
 
 jest.mock('@react-navigation/native', () => ({
@@ -60,35 +61,35 @@ describe('booking flow in Kyrgyz', () => {
         expect(screen.queryByText('Сегодня')).toBeNull();
     });
 
-    test('home lists speak Kyrgyz', async () => {
-        render(
-            <LanguageProvider>
-                <DiscoveryEntries
-                    branches={[]}
-                    status="idle"
-                    error={null}
-                    onRequestNearby={jest.fn()}
-                    onOpenTopMasters={jest.fn()}
-                    onOpenBusiness={jest.fn()}
+    test('the home speaks Kyrgyz, the kinds of services too', async () => {
+        const nothing = jest.fn();
+        renderInKyrgyz(
+            <>
+                <HomeFront
+                    q=""
+                    kind={null}
+                    kinds={[BARBERSHOP, NAILS]}
+                    audience={null}
+                    audienceFailed={false}
+                    isOffline={false}
+                    visit={null}
+                    onSearch={nothing}
+                    onKind={nothing}
+                    onAudience={nothing}
+                    onMap={nothing}
+                    onSearchFocus={nothing}
                 />
-                <SalonListState
-                    isLoading={false}
-                    error={null}
-                    search="kezek"
-                    specialty={null}
-                    onRetry={jest.fn()}
-                    onClearSearch={jest.fn()}
-                    onClearSpecialty={jest.fn()}
-                />
-                <SearchDock query="" onOpenSearch={jest.fn()} onOpenMap={jest.fn()} />
-            </LanguageProvider>,
+                <NobodyPlate filters={{ q: '', kind: NAILS.slug, audience: 'men' }} kinds={[BARBERSHOP, NAILS]} onShowAll={nothing} onEverywhere={nothing} onOpenPlace={nothing} />
+            </>,
         );
 
-        expect(await screen.findByText('Жанымда', {}, { timeout: 15000 })).toBeTruthy();
+        expect(await screen.findByText('Убакыт тандап,\nкеле бериңиз', {}, { timeout: 15000 })).toBeTruthy();
         expect(screen.getByLabelText('Тейлөө жайлары картада')).toBeTruthy();
-        expect(screen.getByText('Аталышы, кызмат, дарек')).toBeTruthy();
-        expect(screen.getByText('Эч нерсе табылган жок')).toBeTruthy();
-        expect(screen.getByText('Тазалоо')).toBeTruthy();
+        expect(screen.getByPlaceholderText('Кызмат же аталыш')).toBeTruthy();
+        expect(screen.getByText('Кимге: баарына')).toBeTruthy();
+        expect(screen.getByText('Маникюр жана педикюр')).toBeTruthy();
+        expect(screen.getByText('Азыр тандалганы: Маникюр жана педикюр, эркектерге.')).toBeTruthy();
+        expect(screen.getByText('Баарын көрсөтүү')).toBeTruthy();
     });
 });
 

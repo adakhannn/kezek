@@ -4,12 +4,12 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { BackHandler, Linking, StyleSheet } from 'react-native';
 import * as Location from 'expo-location';
 import { useNetworkState } from 'expo-network';
+import { addCalendarDays, homeToday } from '@shared-client/homePlates';
 
 import { apiRequest } from '../../lib/api';
 import { YANDEX_MARKS_HEIGHT } from '../../lib/yandexMaps/shared';
 import { createTranslate } from '../../i18n';
 import MapScreen, { mapBranchA11yLabel } from '../../screens/MapScreen';
-import { addIsoDays, homeToday } from '../../screens/home/homeAvailability';
 import { branchAvailabilityMap, mapBusinessChunks } from '../../screens/map/mapAvailability';
 import { BRANCH_MAP_SOURCE, type BranchMapCommand } from '../../screens/map/branchMapBridge';
 import { createTestQueryClient } from '../testQueryClient';
@@ -437,8 +437,8 @@ describe('MapScreen — free time from S3 (M6)', () => {
             },
             {
                 bizId: 'biz-2', tz: 'Asia/Bishkek', hasPromotion: false,
-                nearest: { branchId: 'br-2', day: addIsoDays(today, 1), startAt: at14(addIsoDays(today, 1)) },
-                branches: [{ branchId: 'br-2', status: 'ok', nearest: { day: addIsoDays(today, 1), startAt: at14(addIsoDays(today, 1)) } }],
+                nearest: { branchId: 'br-2', day: addCalendarDays(today, 1), startAt: at14(addCalendarDays(today, 1)) },
+                branches: [{ branchId: 'br-2', status: 'ok', nearest: { day: addCalendarDays(today, 1), startAt: at14(addCalendarDays(today, 1)) } }],
             },
             { bizId: 'biz-3', tz: 'Asia/Bishkek', hasPromotion: false, nearest: null, branches: [{ branchId: 'br-3', status: 'ok', nearest: null }] },
         ],

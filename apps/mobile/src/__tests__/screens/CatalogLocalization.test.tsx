@@ -16,7 +16,6 @@ import { useBookingStep2Services } from '../../screens/booking/useBookingStep2Se
 import { BookingDetailsSections } from '../../screens/bookingDetails/BookingDetailsSections';
 import type { BookingDetails } from '../../screens/bookingDetails/types';
 import { bookingTitle, mapClientBookingListItemToBooking } from '../../screens/cabinet/types';
-import { NextVisitRow } from '../../screens/home/BookingActivitySections';
 import { getPromotionTitle, getServiceName } from '../../utils/i18n';
 import { createTestQueryClient } from '../testQueryClient';
 
@@ -176,32 +175,5 @@ describe('screens show catalog names in the app language', () => {
         expect(screen.getByText(/Discount/)).toBeTruthy();
         expect(screen.queryByText('Стрижка')).toBeNull();
         expect(screen.queryByText(/Скидка/)).toBeNull();
-    });
-
-    test('the home next-visit row speaks Kyrgyz and names the Kyrgyz service to screen readers', async () => {
-        useStoredLocale('ky');
-
-        render(
-            <LanguageProvider>
-                <NextVisitRow
-                    booking={
-                        {
-                            id: 'b-1',
-                            start_at: '2099-01-01T10:00:00Z',
-                            end_at: '2099-01-01T11:00:00Z',
-                            status: 'confirmed',
-                            business: { name: 'Salon', slug: 'salon', tz: null },
-                            branch: null,
-                            service: { name_ru: 'Стрижка', name_ky: 'Чач кыркуу', name_en: 'Haircut' },
-                        }
-                    }
-                    onOpenBooking={jest.fn()}
-                />
-            </LanguageProvider>,
-        );
-
-        expect(await screen.findByText(/^Сиздин жазылууңуз: .+ • 16:00 · Salon$/, {}, { timeout: 15000 })).toBeTruthy();
-        expect(screen.getByTestId('home-next-visit').props.accessibilityLabel).toContain('Чач кыркуу');
-        expect(screen.getByTestId('home-next-visit').props.accessibilityLabel).not.toContain('Стрижка');
     });
 });

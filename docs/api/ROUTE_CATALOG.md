@@ -2,11 +2,11 @@
 
 Статус: автоматически построенная карта исходников. Генератор читает TypeScript AST и локальные re-export; приложение и handlers не выполняются.
 
-В текущем дереве: **407 route-файлов, 491 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
+В текущем дереве: **408 route-файлов, 492 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
 
 Для каждой пары есть один api-contract marker в тематическом справочнике. Это контроль полноты навигации; факты контракта сверены чтением исходников, runtime NOT_RUN.
 
-Контрольная сумма 1018 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `d3959f45b96c31bae8228d014d9bf505f8423f86f8a7a9dfada6e7c155f1a849`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
+Контрольная сумма 1022 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `c6775d0ed6144182ff6f0657a1a7fbea1625fdba2818080880be521bc5021863`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
 
 [Руководство API](../../API_DOCUMENTATION.md) объясняет границы контрактов. Колонка «Делегирование» содержит вызванные из route функции с префиксом run и re-export; это указатель чтения, не полный граф вызовов или доказательство авторизации.
 
@@ -298,6 +298,7 @@
 | `/api/mobile/bookings` | GET | [route](../../apps/web/src/app/api/mobile/bookings/route.ts) | [runListMobileBookingsHttp](../../apps/web/src/lib/mobileBookingsHttpService.ts) | [справочник](CLIENT_AND_AUTH_FLOWS.md) |
 | `/api/mobile/businesses` | GET | [route](../../apps/web/src/app/api/mobile/businesses/route.ts) | [runMobileBusinessesHttp](../../apps/web/src/lib/mobileBusinessesHttpService.ts) | [справочник](CLIENT_AND_AUTH_FLOWS.md) |
 | `/api/mobile/categories` | GET | [route](../../apps/web/src/app/api/mobile/categories/route.ts) | [runMobileCategoriesHttp](../../apps/web/src/lib/mobileCategoriesHttpService.ts) | [справочник](CLIENT_AND_AUTH_FLOWS.md) |
+| `/api/mobile/home` | GET | [route](../../apps/web/src/app/api/mobile/home/route.ts) | [runMobileHomeHttp](../../apps/web/src/lib/mobileHomeHttpService.ts) | [справочник](CLIENT_AND_AUTH_FLOWS.md) |
 | `/api/mobile/manager/bookings` | GET | [route](../../apps/web/src/app/api/mobile/manager/bookings/route.ts) | [runListManagerBookingsHttp](../../apps/web/src/lib/mobileManagerHttpService.ts) | [справочник](CLIENT_AND_AUTH_FLOWS.md) |
 | `/api/mobile/manager/businesses` | GET | [route](../../apps/web/src/app/api/mobile/manager/businesses/route.ts) | [runListManagedBusinessesHttp](../../apps/web/src/lib/mobileManagerHttpService.ts) | [справочник](CLIENT_AND_AUTH_FLOWS.md) |
 | `/api/mobile/push-tokens` | POST, DELETE | [route](../../apps/web/src/app/api/mobile/push-tokens/route.ts) | [runRegisterPushTokenHttp, runUnregisterPushTokenHttp](../../apps/web/src/lib/mobilePushTokensHttpService.ts) | [справочник](CLIENT_AND_AUTH_FLOWS.md) |

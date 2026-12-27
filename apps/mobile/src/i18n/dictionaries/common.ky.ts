@@ -12,7 +12,6 @@ export const commonKy: Record<keyof typeof commonRu, string> = {
     'audience.option.men': 'Эркектерге',
     'audience.option.all': 'Баарына',
     'audience.prompt.title': 'Кызматтарды кимге тандайбыз?',
-    'audience.prompt.description': 'Ылайыктуусун гана көрсөтөбүз. Тандооңузду каалаган убакта өзгөртө аласыз.',
     'audience.empty.women': 'Бул жерде азырынча аялдар үчүн эч нерсе жок',
     'audience.empty.men': 'Бул жерде азырынча эркектер үчүн эч нерсе жок',
     'audience.empty.showWomen': 'Аялдар үчүн кызматтарды көрсөтүү',

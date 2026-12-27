@@ -4,7 +4,7 @@ import { useUserRole } from '../hooks/useUserRole';
 import { useLanguage } from '../i18n';
 import DashboardScreen from '../screens/DashboardScreen';
 import HomeScreen from '../screens/HomeScreen';
-import { HomeHeaderActions, HomeHeaderTitle } from '../screens/home/HomeHeaderBar';
+import { HomeHeaderActions, HomeHeaderTitle, homeHeaderStyle } from '../screens/home/HomeHeaderBar';
 import StaffScreen from '../screens/StaffScreen';
 import { screenErrorLayout } from '../components/ScreenErrorBoundary';
 import { CabinetNavigator } from './CabinetNavigator';
@@ -51,6 +51,7 @@ export default function MainNavigator() {
                 options={{
                     title: t('nav.home'),
                     // Client design §4.1: the wordmark instead of a «Главная» title; the language, and «Войти» while signed out.
+                    headerStyle: homeHeaderStyle,
                     headerTitle: HomeHeaderTitle,
                     headerTitleAlign: 'left',
                     headerRight: HomeHeaderActions,

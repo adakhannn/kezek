@@ -94,9 +94,11 @@ Web variable names keep the existing names where the role is the same (so existi
 | brand violet (27.12.2026, instead of the three-colour ribbon) | `#6d35d0` | `#a888f2` | `--brand` | `brand.violet` | Booking progress line, success ring — nothing else. The mark itself: [brand](../brand/README.md) |
 | **home: front** | `#6d35d0` | `#3f1a8f` | `--facade` | `home.front` | The front of the home page with its header, nowhere else |
 | home: text on the front | `#ffffff`, second `#ece3ff` | the same | `--facade-text`, `--facade-text-2` | `home.onFront`, `home.onFront2` | Heading, buttons; the line under it |
+| home: buttons on the front | white 14 % over the front (the map 16 %, under a mouse 19 %) | white 14 % | in `home.module.css` | `home.veil` | Kinds, «Кому», the map; a chosen one is white with the deep violet of the sign |
 | home: search field | `#ffffff`, text `#0e1014`, second `#676d7a` | `#15171c`, `#f1f3f6`, `#a6acb8` | `--field`, `--field-text`, `--field-text-2` | `home.field`, `text.primary`, `text.secondary` | The field on the front |
 | home: ropes | `#6d35d0` | `#7a5bc4` | `--rope` | `home.rope` | The two lines every column of plates hangs on; decoration |
 | **home: amber sign** | `#ffb547`, text `#2c1166`, deep `#3f1a8f` | the same | `--sign`, `--sign-text`, `--sign-deep` | `home.sign`, `home.onSign`, `home.signDeep` | The day sign, the client's own visit, the invitation for a business |
+| home: button on the sign | `#0e1014`, white text | the same | in `home.module.css` | `home.signButton` | «Открыть запись», «Подключить бизнес»; the second button is a deep violet outline |
 
 Retired on client screens: indigo `#4f46e5` / `#4338ca`, `#a5b4fc`, `colors.gradient.*`, `tone.accent`, the orange promo tone. Staff and owner screens follow whatever gate DC1 decides (plan).
 
@@ -420,6 +422,16 @@ Copy is ru / ky / en; existing strings are kept unless a new text is given. New 
 
 **Desktop:** from 700 px two columns of plates, from 1180 px three, every column on its own two ropes; the day sign is as wide as the first column. From 1024 px the front has two columns: words and search on the left, on the right the signboard of the mark, or the client's own visit in its place; «Мои записи» and «Для бизнеса» are in the header instead of the bar.
 
+**In the app** ([HomeScreen](../../apps/mobile/src/screens/HomeScreen.tsx)) the same page in the dark colours, always one column. What differs:
+
+- The header of the tab stays in place while the page scrolls, in the colour of the front. No footer and no bar: the app has its own tabs.
+- A booking needs an account (since 2 December 2026), so the line under the heading is «Запись к мастерам и в заведения Оша. Без звонков и переписки.», the second step of «Как записаться» is «Войдите или создайте аккаунт», and there is no visit of a guest.
+- The kind, the day and the words live while the app is open; there is no address to write them into. A pull down reads everything again.
+- «Позовите его» opens the phone's share sheet; «Подробнее» opens the page for businesses on the website, in the language of the app.
+- The list comes with one answer, [`GET /api/mobile/home`](../api/CLIENT_AND_AUTH_FLOWS.md), the free times with another, a page of 20 at a time.
+
+The rules both homes follow are one code: days, order of the plates, the note under the day sign, how many plates are shown at first ([homePlates](../../packages/shared-client/src/homePlates.ts)); the icons of the kinds are [categoryIcons](../../packages/shared-client/src/categoryIcons.ts).
+
 **What stays off the page:** the strip of free hours and the heart (both are on the salon page), «Новое» on a place without reviews, tiles of services, sections «Свободно сегодня» / «Позже», «Рядом», «Лучшие мастера», «Вы недавно смотрели». The map button leads to «Рядом».
 
 **Data:** the server sends the front at once and the rest as it becomes known: kinds, list, free times, facts ([homeCatalog](../../apps/web/src/lib/homeCatalog.ts), kept for one or two minutes for everybody), the own visit and the favourites of this person ([homeViewer](../../apps/web/src/lib/homeViewer.ts), at most 2 s). So the plates hang before their times do. Another day is asked by the browser (`GET /api/public/availability`), other words or filters by the server. Every catalogue page of 20 is ordered by itself, so «Показать ещё» moves nothing above.
@@ -430,7 +442,7 @@ Copy is ru / ky / en; existing strings are kept unless a new text is given. New 
 - The day is over: the page stands on tomorrow by itself with «Сегодня свободного времени уже нет. Показываем завтра.»; the day was chosen by hand → «… Ниже ближайшее.» / «На этот день свободного времени нет. Ниже ближайшее.», and the plates show their next day.
 - Nobody: §3.4 for words; «Пока никого нет» + what is chosen + «Показать все»; for a side alone «Для мужчин здесь пока ничего нет».
 - The list failed: «Не удалось загрузить список» + «Повторить» in place of the plates; the day sign, the call and the invitation stay. The times failed: plates in the order of the catalogue with «Записаться».
-- Offline (app): existing `OfflineBanner` under the top bar.
+- Offline (app): the `OfflineBanner` first on the front, on the colour of the page (amber letters on violet are hard to read); the kept list stays. Without a kept list, «Не удалось загрузить список».
 
 ### 5.2 Salon page
 

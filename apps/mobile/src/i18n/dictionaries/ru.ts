@@ -36,6 +36,7 @@ import { clientAssistantRu } from './clientAssistant.ru';
 import { supportRu } from './support.ru';
 import { helpRu } from './help.ru';
 import { sectionsRu } from './sections.ru';
+import { homeRu } from './home.ru';
 import { bookingHistoryRu } from './bookingHistory.ru';
 import { branchClosuresRu } from './branchClosures.ru';
 import { teamScheduleRu } from './teamSchedule.ru';
@@ -82,6 +83,7 @@ export const ru = {
     ...timeOffRequestsRu,
     ...receptionRu,
     ...sectionsRu,
+    ...homeRu,
 } as const;
 
 /** Every mobile dictionary key; t() accepts only these. */

@@ -55,7 +55,7 @@ import {
 import { BranchFavoriteButton } from './favorites/FavoriteHeart';
 import { buildBranchMapHtml } from './map/branchMapHtml';
 import { freeTodayIds, UNKNOWN_AVAILABILITY, useMapAvailability, type BranchAvailability } from './map/mapAvailability';
-import { NearestTime, nearestWhenText } from './home/SalonSections';
+import { NearestTime, nearestWhenText } from './home/nearestTime';
 
 type MapScreenNavigation = NativeStackNavigationProp<RootStackParamList, 'Map'>;
 
@@ -595,15 +595,15 @@ export function mapBranchA11yLabel(branch: BranchMapItem, availability: BranchAv
         branch.address,
         distanceText,
     ].filter((part): part is string => Boolean(part));
-    if (availability.hasPromotion) parts.push(t('discovery.home.promo'));
+    if (availability.hasPromotion) parts.push(t('home.row.promo'));
     const when = nearestWhenText(availability.nearest, t);
-    if (when) parts.push(t('discovery.home.nearest.a11y', { when }));
-    if (availability.nearest.kind === 'none') parts.push(t('discovery.home.nearest.none'));
+    if (when) parts.push(t('home.row.nearestA11y', { when }));
+    if (availability.nearest.kind === 'none') parts.push(t('home.row.noTime'));
     return parts.join(', ');
 }
 
 /**
- * A salon in the map's list (direction C §5.8: `SalonRow` without a strip): 48 thumb, the name, the
+ * A salon in the map's list (direction C §5.8): 48 thumb, the name, the
  * branch · short address · distance, «Акция», the branch's nearest free time on the right. The whole
  * row is one button; it opens the card with «Записаться», «Маршрут» and «Показать на карте».
  */
@@ -642,7 +642,7 @@ function MapSalonRow({ branch, distanceKm, availability, onPress }: {
                     {availability.hasPromotion ? (
                         <>
                             {' · '}
-                            <Text style={styles.promo} testID={`${id}-promo`}>{t('discovery.home.promo')}</Text>
+                            <Text style={styles.promo} testID={`${id}-promo`}>{t('home.row.promo')}</Text>
                         </>
                     ) : null}
                 </Text>
@@ -730,7 +730,7 @@ function BranchCard({ branch, availability, bottomInset, onLayout, onClose, onBo
                             {availability.hasPromotion ? (
                                 <>
                                     {' · '}
-                                    <Text style={styles.cardPromo} testID="map-card-promo">{t('discovery.home.promo')}</Text>
+                                    <Text style={styles.cardPromo} testID="map-card-promo">{t('home.row.promo')}</Text>
                                 </>
                             ) : null}
                         </Text>

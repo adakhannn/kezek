@@ -11,7 +11,6 @@ export const commonRu = {
     'audience.option.men': 'Мужчинам',
     'audience.option.all': 'Всем',
     'audience.prompt.title': 'Кому подбираем услуги?',
-    'audience.prompt.description': 'Покажем только подходящее. Выбор можно поменять в любой момент.',
     'audience.empty.women': 'Для женщин здесь пока ничего нет',
     'audience.empty.men': 'Для мужчин здесь пока ничего нет',
     'audience.empty.showWomen': 'Показать услуги для женщин',

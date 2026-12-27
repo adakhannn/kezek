@@ -20,7 +20,7 @@ column-level `grant select` для `anon` и `authenticated` (как `descriptio
 
 ## Кто что видит при выборе стороны `X` (`women` или `men`)
 
-- **Каталог (главная, поиск, карта, «Рядом со мной», `/api/mobile/businesses`, `/api/branches/map|nearby`):**
+- **Каталог (главная, поиск, карта, «Рядом», `/api/mobile/home`, `/api/branches/map|nearby`):**
   только бизнесы, у которых есть хотя бы одна активная услуга с действующей аудиторией `X` или `all`.
   (Салон `men` не виден стороне `women`; салон `all` только с женскими услугами не виден стороне `men`.)
   Без выбора (`audience` не передан/`null`) — как сейчас, всё.
@@ -80,7 +80,7 @@ column-level `grant select` для `anon` и `authenticated` (как `descriptio
 
 ## API (контракт для сайта и приложения)
 
-- `GET /api/mobile/businesses?...&audience=women|men` — фильтр каталога; без параметра — как раньше.
+- `GET /api/mobile/home?...&audience=women|men` — фильтр каталога; без параметра — все. То же у `GET /api/mobile/businesses` прежних сборок.
 - `GET /api/branches/map?...&audience=` и `GET /api/branches/nearby?...&audience=` — то же для карты.
 - Публичные ответы бизнеса и услуг содержат `audience` (у услуг — действующую).
 - `POST /api/profile/audience` — см. выше; ответ `{ok:true,data:{audience}}`.
@@ -132,8 +132,8 @@ column-level `grant select` для `anon` и `authenticated` (как `descriptio
   выбор в профиле главнее и записывается на устройство; пустой профиль получает выбор устройства. Выбор, сделанный, пока
   профиль читается, не перезаписывается.
 - Главная: кнопка «Кому: всем» в ряду фильтров, как на сайте. «Всем» хранится на устройстве как `all` и сохраняется в профиль как
-  `null` — фильтра нет; `audience` в `/api/mobile/businesses` и «Рядом»
-  (`/api/branches/nearby`), сторона — часть ключей React Query. Карта и её список — `/api/branches/map?audience=` и
+  `null` — фильтра нет; `audience` в `/api/mobile/home` и `/api/public/availability`,
+  сторона — часть ключей React Query. Карта и её список — `/api/branches/map?audience=` и
   переключатель в шапке. Пустая сторона — «Для мужчин здесь пока ничего нет» и «Показать все» (снимает фильтр), на карте ещё и
   кнопка другой стороны; карта и список при этом остаются. На сайте так же.
 - Страница бизнеса и шаг «Услуга» читают `businesses.audience` и `services.audience` из Supabase и фильтруют

@@ -459,7 +459,7 @@ RLS включён, доступ только service role, функции `SECU
   адресе; Kelchi их не хранит. Гостю чат отвечает на них сразу; если гостям писать нельзя, страница показывает его слова и «Войдите».
 - Код: [homeAssistantService](../../apps/web/src/lib/assistant/homeAssistantService.ts),
   [PhrasePlate](../../apps/web/src/app/_components/home/PhrasePlate.tsx),
-  [приложение](../../apps/mobile/src/screens/home/HomeBookingChat.tsx). Контракты —
+  [приложение](../../apps/mobile/src/screens/home/PhrasePlate.tsx). Контракты —
   [BOOKING_AND_CATALOG](../api/BOOKING_AND_CATALOG.md#поиск-места-по-сообщению-на-главной).
 
 ## v7: «Позвать сотрудника»

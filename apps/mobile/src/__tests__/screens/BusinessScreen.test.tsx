@@ -8,6 +8,7 @@ import React from 'react';
 import { Linking } from 'react-native';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { QueryClientProvider } from '@tanstack/react-query';
+import { addCalendarDays, homeToday } from '@shared-client/homePlates';
 
 import BusinessScreen, { BusinessPageContent } from '../../screens/business/BusinessScreen';
 import {
@@ -32,7 +33,6 @@ import {
     summaryTitle,
 } from '../../screens/business/salon/salonModel';
 import { fetchBusinessPage } from '../../screens/business/useBusinessPageData';
-import { addIsoDays, homeToday } from '../../screens/home/homeAvailability';
 import { createTranslate } from '../../i18n';
 import { apiRequest } from '../../lib/api';
 import { supabase } from '../../lib/supabase';
@@ -53,7 +53,7 @@ jest.setTimeout(30000);
 const api = apiRequest as jest.MockedFunction<typeof apiRequest>;
 const ru = createTranslate('ru');
 const TODAY = homeToday();
-const TOMORROW = addIsoDays(TODAY, 1);
+const TOMORROW = addCalendarDays(TODAY, 1);
 
 const data: BusinessPageData = {
     business: {
@@ -250,8 +250,8 @@ describe('salon page rules (M3)', () => {
         expect(initialBranchId(branches, undefined, { serviceIds: [], services: [] })).toBe('b-center');
         expect(initialPanelDay(undefined, TODAY)).toBe(TODAY);
         expect(initialPanelDay(TOMORROW, TODAY)).toBe(TOMORROW);
-        expect(initialPanelDay(addIsoDays(TODAY, 14), TODAY)).toBe(TODAY);
-        expect(initialPanelDay(addIsoDays(TODAY, -1), TODAY)).toBe(TODAY);
+        expect(initialPanelDay(addCalendarDays(TODAY, 14), TODAY)).toBe(TODAY);
+        expect(initialPanelDay(addCalendarDays(TODAY, -1), TODAY)).toBe(TODAY);
         expect(initialPanelDay('soon', TODAY)).toBe(TODAY);
     });
 

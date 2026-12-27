@@ -53,8 +53,8 @@ describe('perceived performance contracts', () => {
         const home = read('src/screens/HomeScreen.tsx');
         const booking = read('src/screens/BookingScreen.tsx');
 
-        // Home rows open the salon page with the name to paint at once (direction C: no card button).
-        expect(home).toContain('previewName: row.business.name');
+        // A plate of the home opens the page of the place with the name to paint at once.
+        expect(home).toContain('previewName: salon.name');
         expect(booking).toContain('contextName={businessData?.business.name ?? previewName ?? null}');
         // The entry draws the «Время» frame (progress 2/3) around the skeleton.
         expect(booking).toContain('<BookingStepScreen step="time"');

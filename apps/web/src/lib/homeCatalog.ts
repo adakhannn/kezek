@@ -11,6 +11,7 @@ import {
     type HomeList,
     type HomeSalon,
     type HomeTimes,
+    type MobileHomeDto,
 } from '@/app/_components/home/homeModel';
 import { keepAnswer } from '@/lib/keepAnswer';
 import { logWarn } from '@/lib/log';
@@ -207,6 +208,16 @@ export async function loadHomeFacts(): Promise<HomeFacts> {
     }
 }
 
+/** The places whose live queue takes people at this moment; a mark on the plate, so what could not be read is not claimed. */
+async function loadOpenQueues(salons: readonly HomeSalon[]): Promise<string[]> {
+    try {
+        return await keptQueues(salons.filter((salon) => salon.liveQueue).map((salon) => salon.id).sort());
+    } catch (error) {
+        logWarn('Home', 'Open queues are unavailable', error);
+        return [];
+    }
+}
+
 /**
  * The free time of the page's day, sent with the page: on a slow line the second request of the browser came seconds later. Null when it
  * could not be read: the browser asks once more, and without an answer the plates hang without a time.
@@ -219,10 +230,17 @@ export async function loadHomeTimes(list: HomeList, { day, specialty, audience }
                 logWarn('Home', 'Free time is unavailable', error);
                 return null;
             }))),
-        keptQueues(list.salons.filter((salon) => salon.liveQueue).map((salon) => salon.id).sort()).catch((error: unknown) => {
-            logWarn('Home', 'Open queues are unavailable', error);
-            return [];
-        }),
+        loadOpenQueues(list.salons),
     ]);
     return { availability: joinAvailability(parts), queues };
+}
+
+/** One page of the home screen of the app, from the same kept answers as the website. The app asks the free times apart. A list that cannot be read throws. */
+export async function loadMobileHome({ audience, q, cat, page }: Omit<HomeCatalogQuery, 'specialty'>): Promise<MobileHomeDto> {
+    const [{ total, salons }, kinds, facts] = await Promise.all([
+        keptPage({ audience, q, cat, specialty: null, page }),
+        loadHomeKinds(audience, cat),
+        loadHomeFacts(),
+    ]);
+    return { total, salons, queues: await loadOpenQueues(salons), kinds, facts };
 }

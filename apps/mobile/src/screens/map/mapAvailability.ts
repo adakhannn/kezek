@@ -2,17 +2,17 @@
  * Free time on the map (direction C §5.8): the nearest block of a branch on its card and list row,
  * and the violet dot on the pins of branches with a free start today. The data is package S3
  * (GET /api/public/availability, `biz` = up to 20 business ids, today), called without the
- * Authorization header like the home rows — the map never computes free time another way.
+ * Authorization header like the home's plates — the map never computes free time another way.
  * Availability is an enhancement: a failed or slow answer leaves cards, rows and pins without it.
  */
 import { useMemo } from 'react';
 import { useQueries } from '@tanstack/react-query';
 import type { ClientAudience } from '@shared-client/audience';
+import { homeToday } from '@shared-client/homePlates';
 
 import {
     AVAILABILITY_BIZ_LIMIT,
     fetchHomeAvailability,
-    homeToday,
     nearestBlockAt,
     type AvailabilityAnswer,
     type NearestBlock,
@@ -71,7 +71,7 @@ export function useMapAvailability(branches: readonly BranchMapItem[], audience:
     const results = useQueries({
         queries: chunks.map((bizIds) => ({
             queryKey: [MAP_AVAILABILITY_QUERY_KEY, today, audience ?? 'all', bizIds.join(',')],
-            queryFn: () => fetchHomeAvailability({ day: today, bizIds, specialty: null, audience }),
+            queryFn: () => fetchHomeAvailability({ day: today, bizIds, audience }),
             enabled,
             staleTime: 60_000,
             retry: false,

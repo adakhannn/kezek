@@ -1,516 +1,345 @@
+/**
+ * Home «Живые таблички» (docs/design/CLIENT_DESIGN_DIRECTION.md §5.1): the front with its search and filters, what stands in place of the
+ * plates, the pages of the list and the signs after it. The plates with their times and the day sign: HomeTimes.test.tsx; the client's own
+ * visit: HomeVisit.test.tsx.
+ */
 import React from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react-native';
-import { QueryClientProvider } from '@tanstack/react-query';
-import * as Location from 'expo-location';
+import { Linking, Share } from 'react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { QueryClientProvider, onlineManager } from '@tanstack/react-query';
+import type { Session } from '@supabase/supabase-js';
 
-import HomeScreen from '../../screens/HomeScreen';
+import { AudienceProvider } from '../../contexts/AudienceContext';
 import { apiRequest } from '../../lib/api';
+import { NavigationSessionProvider } from '../../navigation/NavigationSessionContext';
+import HomeScreen from '../../screens/HomeScreen';
+import { NAILS, NEVER, TODAY, free, homePage, place, serve, times } from '../homeAnswers';
 import { createTestQueryClient } from '../testQueryClient';
 
-let mockIsOffline = false;
 const mockNavigate = jest.fn();
+let mockIsOffline = false;
+let mockUser: { id: string } | null = null;
 
-jest.mock('@react-navigation/native', () => ({
-    NavigationContainer: ({ children }: { children: React.ReactNode }) => children,
-    useNavigation: () => ({
-        navigate: mockNavigate,
-        goBack: jest.fn(),
-    }),
-}));
-
-jest.mock('../../hooks/useNetworkStatus', () => ({
-    useNetworkStatus: () => ({
-        isOffline: mockIsOffline,
-    }),
-}));
-
+jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: mockNavigate, goBack: jest.fn() }) }));
+jest.mock('../../hooks/useNetworkStatus', () => ({ useNetworkStatus: () => ({ isOffline: mockIsOffline }) }));
+jest.mock('../../lib/api', () => ({ apiRequest: jest.fn() }));
 jest.mock('../../lib/supabase', () => ({
     supabase: {
         auth: {
-            getUser: jest.fn().mockResolvedValue({
-                data: {
-                    user: { id: 'test-user-id' },
-                },
-                error: null,
-            }),
+            getUser: jest.fn(async () => (mockUser
+                ? { data: { user: mockUser }, error: null }
+                : { data: { user: null }, error: Object.assign(new Error('Auth session missing!'), { name: 'AuthSessionMissingError' }) })),
+            getSession: jest.fn(async () => ({ data: { session: mockUser ? { user: mockUser } : null } })),
+            onAuthStateChange: jest.fn(() => ({ data: { subscription: { unsubscribe: jest.fn() } } })),
         },
     },
 }));
 
-jest.mock('../../lib/api', () => ({
-    apiRequest: jest.fn(),
-}));
-
-
-describe('HomeScreen', () => {
-    const mockedApiRequest = apiRequest as jest.MockedFunction<typeof apiRequest>;
-    let mockRankingsOpen = true;
-    const mockedLocation = Location as jest.Mocked<typeof Location>;
-
-    const renderWithProviders = (component: React.ReactElement) => {
-        const queryClient = createTestQueryClient();
-
-        return render(
-            <QueryClientProvider client={queryClient}>
-                {component}
-            </QueryClientProvider>,
-        );
-    };
-
-    beforeEach(() => {
-        mockIsOffline = false;
-        mockRankingsOpen = true;
-        mockNavigate.mockClear();
-        mockedLocation.hasServicesEnabledAsync.mockResolvedValue(true);
-        mockedLocation.requestForegroundPermissionsAsync.mockResolvedValue({
-            status: 'granted',
-            granted: true,
-            canAskAgain: true,
-            expires: 'never',
-        } as Location.LocationPermissionResponse);
-        mockedLocation.getCurrentPositionAsync.mockResolvedValue({
-            coords: {
-                latitude: 42.8746,
-                longitude: 74.5698,
-                altitude: null,
-                accuracy: null,
-                altitudeAccuracy: null,
-                heading: null,
-                speed: null,
-            },
-            timestamp: 0,
-        } as Location.LocationObject);
-        mockedLocation.getLastKnownPositionAsync.mockResolvedValue({
-            coords: {
-                latitude: 42.8746,
-                longitude: 74.5698,
-                altitude: null,
-                accuracy: null,
-                altitudeAccuracy: null,
-                heading: null,
-                speed: null,
-            },
-            timestamp: 0,
-        } as Location.LocationObject);
-        mockedApiRequest.mockImplementation(async (endpoint: string) => {
-            if (endpoint.startsWith('/mobile/businesses')) {
-                return [
-                    {
-                        id: 'biz-1',
-                        name: 'Test Salon',
-                        slug: 'test-salon',
-                        address: 'Some street',
-                        phones: ['+996555000111'],
-                        categories: ['hair', 'nails'],
-                        review_avg: 4.5, review_count: 12,
-                    },
-                ];
-            }
-
-            if (endpoint === '/mobile/bookings') {
-                return [];
-            }
-
-            // Audit P2: a city has a public top, so «Лучшие мастера» is offered.
-            if (endpoint === '/rankings/periods') {
-                return { ok: true, data: { periods: [], rankingsOpen: mockRankingsOpen, openCities: mockRankingsOpen ? ['osh'] : [] } };
-            }
-
-            if (endpoint.startsWith('/api/branches/nearby')) {
-                return [];
-            }
-
-            return [];
-        });
-    });
-
-    afterEach(() => {
-        mockedApiRequest.mockReset();
-        jest.clearAllMocks();
-    });
-
-    test('renders hero title', async () => {
-        renderWithProviders(<HomeScreen />);
-
-        expect(await screen.findByTestId('home-hero-title')).toBeTruthy();
-    });
-
-    test('shows upcoming booking times in the business time zone (ARCH-11)', async () => {
-        mockedApiRequest.mockImplementation(async (endpoint: string) => {
-            if (endpoint === '/mobile/bookings') {
-                return [
-                    {
-                        id: 'booking-almaty',
-                        start_at: '2099-01-15T14:00:00Z',
-                        end_at: '2099-01-15T15:00:00Z',
-                        status: 'confirmed',
-                        service: { name_ru: 'Almaty Cut' },
-                        staff: null,
-                        branch: { name: 'Almaty Branch', address: null },
-                        business: { name: 'Almaty Salon', slug: 'almaty-salon', tz: 'Asia/Almaty' },
-                    },
-                ];
-            }
-
-            return [];
-        });
-
-        renderWithProviders(<HomeScreen />);
-
-        // 14:00Z is 19:00 in Almaty (UTC+5); the Bishkek default would show 20:00.
-        // The next visit is one compact row above the question (direction C §5.1).
-        expect(await screen.findByText(/ • 19:00 · Almaty Salon$/)).toBeTruthy();
-        expect(screen.queryByText(/ • 20:00/)).toBeNull();
-    });
-
-    test('a place in the live queue is not «the next visit»: its card has a time that moves', async () => {
-        const row = (id: string, start: string, extra: Record<string, unknown> = {}) => ({
-            id, start_at: `2099-01-15T${start}:00Z`, end_at: `2099-01-15T${start.replace(':00', ':30')}:00Z`, status: 'confirmed', service: { name_ru: 'Cut' }, staff: null,
-            branch: { name: 'Center', address: null }, business: { name: 'Salon', slug: 'salon', tz: 'Asia/Bishkek' }, ...extra,
-        });
-        mockedApiRequest.mockImplementation(async (endpoint: string) => (endpoint === '/mobile/bookings' ? [row('place', '05:00', { walk_in: true }), row('by-time', '09:00')] : []));
-        renderWithProviders(<HomeScreen />);
-        expect(await screen.findByText(/ • 15:00 · Salon$/)).toBeTruthy();
-        expect(screen.queryByText(/ • 11:00/)).toBeNull();
-    });
-
-    test('renders loaded business list', async () => {
-        renderWithProviders(<HomeScreen />);
-
-        expect(await screen.findByText('Test Salon')).toBeTruthy();
-        // No cover and no logo in the payload: the 48 thumb draws the one-letter monogram.
-        expect(screen.queryByTestId('home-salon-biz-1-thumb-cover', { includeHiddenElements: true })).toBeNull();
-        expect(screen.getByTestId('home-salon-biz-1-thumb-monogram', { includeHiddenElements: true })).toBeTruthy();
-    });
-
-    test('a salon cover from the list payload (cover_url, «Обложка страницы») fills the row thumb', async () => {
-        mockedApiRequest.mockImplementation(async (endpoint: string) => (endpoint.startsWith('/mobile/businesses')
-            ? [{ id: 'biz-1', name: 'Test Salon', slug: 'test-salon', address: null, phones: null, categories: null, rating_score: null, cover_url: 'https://cdn.test/cover.jpg' }]
-            : []));
-        renderWithProviders(<HomeScreen />);
-
-        expect(await screen.findByTestId('home-salon-biz-1-thumb-cover', { includeHiddenElements: true })).toBeTruthy();
-    });
-
-    test('after the lists: «Рядом со мной» and «Лучшие мастера», then the business row; the map is in the dock', async () => {
-        renderWithProviders(<HomeScreen />);
-
-        expect(await screen.findByText('Рядом со мной')).toBeTruthy();
-        expect(await screen.findByTestId('home-top-masters')).toBeTruthy();
-        expect(screen.getByText('Подключить бизнес')).toBeTruthy();
-        expect(screen.getByText('Стать сотрудником')).toBeTruthy();
-        expect(screen.getByTestId('home-search-dock')).toBeTruthy();
-        expect(screen.getByLabelText('Заведения на карте')).toBeTruthy();
-        // The question replaces the old hero line; no B2B card and no «CRM» tagline.
-        expect(screen.getByText('Что сделаем?')).toBeTruthy();
-        expect(screen.queryByText('Запишитесь онлайн')).toBeNull();
-        expect(screen.queryByText('Найдите свой сервис')).toBeNull();
-    });
-
-    test('«Лучшие мастера» is hidden until some city has a public top (audit P2)', async () => {
-        mockRankingsOpen = false;
-        renderWithProviders(<HomeScreen />);
-        expect(await screen.findByText('Рядом со мной')).toBeTruthy();
-        await waitFor(() => expect(mockedApiRequest).toHaveBeenCalledWith('/rankings/periods', undefined));
-        expect(screen.queryByTestId('home-top-masters')).toBeNull();
-    });
-
-    test('opens the mobile branch map from the search dock', async () => {
-        renderWithProviders(<HomeScreen />);
-
-        fireEvent.press(await screen.findByTestId('home-map'));
-
-        expect(mockNavigate).toHaveBeenCalledWith('Map');
-    });
-
-    test('loads nearby branches after location permission is granted', async () => {
-        mockedApiRequest.mockImplementation(async (endpoint: string) => {
-            if (endpoint.startsWith('/mobile/businesses')) {
-                return [];
-            }
-
-            if (endpoint === '/mobile/bookings') {
-                return [];
-            }
-
-            if (endpoint.startsWith('/api/branches/nearby')) {
-                return {
-                    ok: true,
-                    data: [
-                        {
-                            id: 'branch-near-1',
-                            businessId: 'biz-near-1',
-                            businessName: 'Nearby Salon',
-                            businessSlug: 'nearby-salon',
-                            branchName: 'Main Branch',
-                            address: 'Chui 1',
-                            lat: 42.87,
-                            lon: 74.56,
-                            categoryId: 'cat-1',
-                            categoryName: 'hair',
-                            distanceKm: 1.2,
-                        },
-                    ],
-                };
-            }
-
-            return [];
-        });
-
-        renderWithProviders(<HomeScreen />);
-
-        fireEvent.press(await screen.findByText('Рядом со мной'));
-
-        await waitFor(() => {
-            expect(mockedLocation.requestForegroundPermissionsAsync).toHaveBeenCalled();
-            expect(mockedApiRequest).toHaveBeenCalledWith(
-                '/api/branches/nearby?lat=42.8746&lon=74.5698&limit=5&radiusKm=20',
-            );
-        });
-        expect(await screen.findByText('Nearby Salon')).toBeTruthy();
-        expect(await screen.findByText('1,2 км')).toBeTruthy();
-    });
-
-    test('falls back to last known location when current GPS lookup fails', async () => {
-        mockedLocation.getCurrentPositionAsync.mockRejectedValueOnce(new Error('Location timeout'));
-        mockedApiRequest.mockImplementation(async (endpoint: string) => {
-            if (endpoint.startsWith('/mobile/businesses') || endpoint === '/mobile/bookings') {
-                return [];
-            }
-
-            if (endpoint.startsWith('/api/branches/nearby')) {
-                return [
-                    {
-                        id: 'branch-last-known',
-                        businessId: 'biz-last-known',
-                        businessName: 'Last Known Salon',
-                        businessSlug: 'last-known-salon',
-                        branchName: 'Center',
-                        address: 'Lenina 1',
-                        distanceKm: 2.4,
-                    },
-                ];
-            }
-
-            return [];
-        });
-
-        renderWithProviders(<HomeScreen />);
-
-        fireEvent.press(await screen.findByText('Рядом со мной'));
-
-        await waitFor(() => {
-            expect(mockedLocation.getLastKnownPositionAsync).toHaveBeenCalled();
-            expect(mockedApiRequest).toHaveBeenCalledWith(
-                '/api/branches/nearby?lat=42.8746&lon=74.5698&limit=5&radiusKm=20',
-            );
-        });
-        expect(await screen.findByText('Last Known Salon')).toBeTruthy();
-    });
-
-    test('shows a clear nearby permission denial state', async () => {
-        mockedLocation.requestForegroundPermissionsAsync.mockResolvedValueOnce({
-            status: 'denied',
-            granted: false,
-            canAskAgain: true,
-            expires: 'never',
-        } as Location.LocationPermissionResponse);
-
-        renderWithProviders(<HomeScreen />);
-
-        fireEvent.press(await screen.findByText('Рядом со мной'));
-
-        expect(await screen.findByText(
-            'Доступ к геолокации не разрешён. Можно попробовать ещё раз или выбрать заведение из списка ниже.',
-        )).toBeTruthy();
-    });
-
-    test('the dock opens the search sheet with the field', async () => {
-        renderWithProviders(<HomeScreen />);
-
-        fireEvent.press(await screen.findByTestId('home-search-open'));
-        const searchInput = await screen.findByTestId('home-search-input');
-        fireEvent.changeText(searchInput, 'Salon');
-
-        expect(searchInput.props.value).toBe('Salon');
-    });
-
-    test('the sheet debounces its search while keeping the input responsive', async () => {
-        renderWithProviders(<HomeScreen />);
-
-        fireEvent.press(await screen.findByTestId('home-search-open'));
-        const searchInput = await screen.findByTestId('home-search-input');
-        fireEvent.changeText(searchInput, 'S');
-        fireEvent.changeText(searchInput, 'Sa');
-        fireEvent.changeText(searchInput, 'Salon');
-
-        expect(searchInput.props.value).toBe('Salon');
-
-        await waitFor(() => {
-            expect(mockedApiRequest).toHaveBeenCalledWith('/mobile/businesses?search=Salon&page=1&limit=20');
-        });
-        expect(mockedApiRequest).not.toHaveBeenCalledWith('/mobile/businesses?search=S&page=1&limit=20');
-        expect(mockedApiRequest).not.toHaveBeenCalledWith('/mobile/businesses?search=Sa&page=1&limit=20');
-    });
-
-    test('no tiles while no specialty has salons (prod today): the rest of home stays', async () => {
-        renderWithProviders(<HomeScreen />);
-
-        expect(await screen.findByText('Test Salon')).toBeTruthy();
-        expect(screen.queryByTestId('home-tiles')).toBeNull();
-        expect(screen.getByTestId('home-day')).toBeTruthy();
-    });
-
-    test('a tile filters the catalogue and the free time; tapping it again shows all salons', async () => {
-        const base = mockedApiRequest.getMockImplementation()!;
-        mockedApiRequest.mockImplementation(async (endpoint: string, init?: unknown) => {
-            if (endpoint.startsWith('/public/specialties')) {
-                return { ok: true, data: [{ slug: 'hair', salonCount: 2 }, { slug: 'brows_lashes', salonCount: 1 }, { slug: 'other', salonCount: 1 }, { slug: 'nails', salonCount: 0 }] };
-            }
-            return base(endpoint, init as never);
-        });
-        renderWithProviders(<HomeScreen />);
-
-        const tile = await screen.findByTestId('home-tiles-hair');
-        expect(screen.queryByTestId('home-tiles-other')).toBeNull();
-        expect(screen.queryByTestId('home-tiles-nails')).toBeNull();
-        fireEvent.press(tile);
-
-        await waitFor(() => {
-            expect(mockedApiRequest).toHaveBeenCalledWith('/mobile/businesses?specialty=hair&page=1&limit=20');
-        });
-        expect(screen.getByTestId('home-tiles-hair').props.accessibilityState).toMatchObject({ selected: true });
-
-        fireEvent.press(screen.getByTestId('home-tiles-hair'));
-        expect(screen.getByTestId('home-tiles-hair').props.accessibilityState).toMatchObject({ selected: false });
-    });
-
-    test('a search without results offers «Сбросить», which clears the query', async () => {
-        mockedApiRequest.mockImplementation(async (endpoint: string) => {
-            if (endpoint === '/mobile/businesses?page=1&limit=20') {
-                return [{ id: 'biz-1', name: 'Test Salon', slug: 'test-salon', address: 'Some street', phones: null, categories: ['hair'], review_avg: 4.5, review_count: 12 }];
-            }
-            if (endpoint.startsWith('/mobile/businesses?')) return [];
-            return [];
-        });
-
-        renderWithProviders(<HomeScreen />);
-        expect(await screen.findByText('Test Salon')).toBeTruthy();
-
-        fireEvent.press(screen.getByTestId('home-search-open'));
-        const searchInput = await screen.findByTestId('home-search-input');
-        fireEvent.changeText(searchInput, 'missing');
-        fireEvent(searchInput, 'submitEditing');
-
-        expect(await screen.findByText('Ничего не нашли')).toBeTruthy();
-        fireEvent.press(screen.getByText('Сбросить'));
-
-        expect(await screen.findByText('Test Salon')).toBeTruthy();
-        expect(mockedApiRequest).toHaveBeenCalledWith('/mobile/businesses?search=missing&page=1&limit=20');
-    });
-
-    test('uses a virtualized list for salon rows', async () => {
-        const queryClient = createTestQueryClient();
-        const view = render(
-            <QueryClientProvider client={queryClient}>
-                <HomeScreen />
-            </QueryClientProvider>,
-        );
-
-        expect(await screen.findByText('Test Salon')).toBeTruthy();
-        expect(view.UNSAFE_getByType(require('react-native').FlatList)).toBeTruthy();
-    });
-
-    test('loads the next business page when the virtualized list reaches its end', async () => {
-        mockedApiRequest.mockImplementation(async (endpoint: string) => {
-            if (endpoint === '/mobile/businesses?page=1&limit=20') {
-                return Array.from({ length: 20 }, (_, index) => ({
-                    id: `biz-${index + 1}`,
-                    name: `Salon ${index + 1}`,
-                    slug: `salon-${index + 1}`,
-                    address: 'Some street',
-                    phones: null,
-                    categories: ['hair'],
-                    review_avg: 4.5, review_count: 12,
-                }));
-            }
-
-            if (endpoint === '/mobile/businesses?page=2&limit=20') {
-                return [
-                    {
-                        id: 'biz-21',
-                        name: 'Salon 21',
-                        slug: 'salon-21',
-                        address: 'Some street',
-                        phones: null,
-                        categories: ['hair'],
-                        review_avg: 4.5, review_count: 12,
-                    },
-                ];
-            }
-
-            return [];
-        });
-
-        const view = renderWithProviders(<HomeScreen />);
-        await screen.findByText('Salon 1');
-
-        const list = view.UNSAFE_getByType(require('react-native').FlatList);
-        fireEvent(list, 'onEndReached');
-
-        await waitFor(() => {
-            expect(mockedApiRequest).toHaveBeenCalledWith('/mobile/businesses?page=2&limit=20');
-            // The «Салоны» title (no free time in this mock) and 21 rows.
-            expect(list.props.data.filter((item: { type: string }) => item.type === 'row')).toHaveLength(21);
-        });
-    });
-
-    test('refetches businesses after recovering from offline network error', async () => {
-        mockIsOffline = true;
-        mockedApiRequest.mockImplementation(async (endpoint: string) => {
-            if (endpoint.startsWith('/mobile/businesses')) {
-                throw new Error('Network request failed');
-            }
-
-            return [];
-        });
-
-        const queryClient = createTestQueryClient();
-        const view = render(
-            <QueryClientProvider client={queryClient}>
-                <HomeScreen />
-            </QueryClientProvider>,
-        );
-
-        expect(await screen.findByText('Не удалось загрузить список')).toBeTruthy();
-
-        mockedApiRequest.mockClear();
-        mockedApiRequest.mockImplementation(async (endpoint: string) => {
-            if (endpoint.startsWith('/mobile/businesses')) {
-                return [
-                    {
-                        id: 'biz-restored',
-                        name: 'Restored Salon',
-                        slug: 'restored-salon',
-                        address: 'Some street',
-                        phones: null,
-                        categories: ['hair'],
-                        review_avg: 5, review_count: 12,
-                    },
-                ];
-            }
-
-            return [];
-        });
+const api = jest.mocked(apiRequest);
+const PLACES = [place('biz-a', 'Альфа'), place('biz-b', 'Браво')];
+const LIST = '/mobile/home';
+const TIMES = '/public/availability';
+const ANSWERS = { [LIST]: homePage(PLACES), [TIMES]: times(TODAY, [free('biz-a', TODAY, '14:00'), free('biz-b', TODAY, '15:00')]) };
+
+function screenOf() {
+    const client = createTestQueryClient();
+    const session = mockUser ? { user: mockUser } as Session : null;
+    return (
+        <QueryClientProvider client={client}>
+            <NavigationSessionProvider value={{ session, hasSession: Boolean(session) }}>
+                <AudienceProvider><HomeScreen /></AudienceProvider>
+            </NavigationSessionProvider>
+        </QueryClientProvider>
+    );
+}
+
+/** The lists asked for, without the address: «cat=…&page=1». */
+const lists = () => api.mock.calls.map(([endpoint]) => endpoint).filter((endpoint) => endpoint.startsWith(LIST)).map((endpoint) => decodeURIComponent(endpoint.split('?')[1]));
+const shownNames = () => (screen.getByTestId('home-list').props.data as { row: { salon: { name: string } } }[]).map(({ row }) => row.salon.name);
+
+beforeEach(() => {
+    mockIsOffline = false;
+    mockUser = null;
+    mockNavigate.mockReset();
+    api.mockReset();
+    serve(api, ANSWERS);
+});
+afterEach(() => { jest.restoreAllMocks(); });
+
+test('signed out: the promise, the plates, the call for one\'s own master, the invitation and how a booking goes', async () => {
+    render(screenOf());
+
+    expect(await screen.findByTestId('home-salon-biz-a')).toBeTruthy();
+    expect(screen.getByTestId('home-title')).toHaveTextContent('Выберите время и приходите');
+    expect(screen.getByText('Запись к мастерам и в заведения Оша.\nБез звонков и переписки.')).toBeTruthy();
+    expect(shownNames()).toEqual(['Альфа', 'Браво']);
+    expect(screen.getByTestId('home-call')).toBeTruthy();
+    expect(screen.getByTestId('home-invite')).toHaveTextContent(/период запуска бесплатно/);
+    expect(screen.getByText('Войдите или создайте аккаунт')).toBeTruthy();
+    // Nobody lets clients into a live queue yet, and all the places are on the screen.
+    expect(screen.queryByTestId('home-live-queue')).toBeNull();
+    expect(screen.queryByTestId('home-more')).toBeNull();
+    // One answer for everybody: the CDN keeps it.
+    expect(api).toHaveBeenCalledWith('/mobile/home?page=1', { skipAuth: true });
+
+    fireEvent.press(screen.getByTestId('home-map'));
+    expect(mockNavigate).toHaveBeenCalledWith('Map');
+});
+
+test('while the list is on its way: the shapes of plates, and nothing is promised', async () => {
+    serve(api, { ...ANSWERS, [LIST]: () => NEVER });
+    render(screenOf());
+
+    expect(screen.getByTestId('home-loading')).toHaveProp('accessibilityLabel', 'Загружаем заведения');
+    expect(screen.getAllByTestId('home-plate-skeleton')).toHaveLength(6);
+    await waitFor(() => expect(lists()).toEqual(['page=1']));
+    expect(screen.queryByTestId('home-kind-barbershop')).toBeNull();
+    expect(screen.getByTestId('home-audience')).toHaveTextContent('Кому: всем');
+    expect(screen.queryByTestId('home-invite')).toBeNull();
+    expect(screen.queryByTestId('home-nobody')).toBeNull();
+});
+
+test('the list was not read: it says so, and «Повторить» asks again', async () => {
+    serve(api, { ...ANSWERS, [LIST]: new Error('HTTP 500') });
+    render(screenOf());
+
+    expect(await screen.findByText('Не удалось загрузить список')).toBeTruthy();
+    expect(screen.queryByTestId('home-nobody')).toBeNull();
+    // What was not read is not promised.
+    expect(screen.getByTestId('home-invite')).not.toHaveTextContent(/бесплатно/);
+    serve(api, ANSWERS);
+    fireEvent.press(screen.getByTestId('home-retry'));
+    expect(await screen.findByTestId('home-salon-biz-a')).toBeTruthy();
+    expect(screen.queryByTestId('home-failed')).toBeNull();
+});
+
+test('without a connection: the banner and the same message; the list comes back with the connection', async () => {
+    mockIsOffline = true;
+    onlineManager.setOnline(false);
+    try {
+        render(screenOf());
+        expect(await screen.findByTestId('home-failed')).toBeTruthy();
+        expect(within(screen.getByTestId('home-front')).getByText(/Нет сети|Нет интернета|Нет подключения/)).toBeTruthy();
+        expect(lists()).toEqual([]);
 
         mockIsOffline = false;
-        view.rerender(
-            <QueryClientProvider client={queryClient}>
-                <HomeScreen />
-            </QueryClientProvider>,
-        );
+        act(() => onlineManager.setOnline(true));
+        expect(await screen.findByTestId('home-salon-biz-a')).toBeTruthy();
+    } finally {
+        onlineManager.setOnline(true);
+    }
+});
 
-        expect(await screen.findByText('Restored Salon')).toBeTruthy();
-        expect(mockedApiRequest).toHaveBeenCalledWith('/mobile/businesses?page=1&limit=20');
+test('a kind of service: its button asks for it, a second press takes it off', async () => {
+    serve(api, { ...ANSWERS, [LIST]: (endpoint: string) => (endpoint.includes('cat=') ? homePage([PLACES[1]]) : homePage(PLACES)) });
+    render(screenOf());
+    await screen.findByTestId('home-salon-biz-a');
+
+    const nails = screen.getByTestId('home-kind-manikyur-pedikyur');
+    expect(nails).toHaveTextContent('Маникюр и педикюр');
+    expect(nails.props.accessibilityState).toEqual({ selected: false });
+    fireEvent.press(nails);
+    await waitFor(() => expect(shownNames()).toEqual(['Браво']));
+    expect(lists()).toEqual(['page=1', 'cat=manikyur-pedikyur&page=1']);
+    expect(screen.getByTestId('home-kind-manikyur-pedikyur').props.accessibilityState).toEqual({ selected: true });
+
+    fireEvent.press(screen.getByTestId('home-kind-manikyur-pedikyur'));
+    await waitFor(() => expect(shownNames()).toEqual(['Альфа', 'Браво']));
+});
+
+test('one kind alone is no choice: its button is not offered', async () => {
+    serve(api, { ...ANSWERS, [LIST]: homePage(PLACES, { kinds: [NAILS] }) });
+    render(screenOf());
+    await screen.findByTestId('home-salon-biz-a');
+    expect(screen.queryByTestId('home-kind-manikyur-pedikyur')).toBeNull();
+    expect(screen.getByTestId('home-audience')).toBeTruthy();
+});
+
+test('a kind that cannot be read can still be taken off', async () => {
+    serve(api, { ...ANSWERS, [LIST]: (endpoint: string) => (endpoint.includes('cat=') ? new Error('HTTP 500') : homePage(PLACES)) });
+    render(screenOf());
+    fireEvent.press(await screen.findByTestId('home-kind-barbershop'));
+    expect(await screen.findByTestId('home-failed')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('home-kind-barbershop'));
+    expect(await screen.findByTestId('home-salon-biz-a')).toBeTruthy();
+});
+
+test('«Кому: всем» opens the three sides; the chosen one is named and asked for, nobody is asked first', async () => {
+    render(screenOf());
+    await screen.findByTestId('home-salon-biz-a');
+    expect(screen.queryByTestId('home-audience-sheet')).toBeNull();
+
+    fireEvent.press(screen.getByTestId('home-audience'));
+    expect(await screen.findByText('Кому подбираем услуги?')).toBeTruthy();
+    expect(screen.getByTestId('home-audience-all').props.accessibilityState).toMatchObject({ checked: true });
+    fireEvent.press(screen.getByTestId('home-audience-men'));
+
+    expect(await screen.findByText('Кому: мужчинам')).toBeTruthy();
+    await waitFor(() => expect(lists()).toContain('audience=men&page=1'));
+    await waitFor(() => expect(api).toHaveBeenCalledWith(expect.stringMatching(/^\/public\/availability\?.*&audience=men$/), { skipAuth: true }));
+});
+
+describe('the search', () => {
+    test('answers after a pause in typing, not at every letter', async () => {
+        render(screenOf());
+        const field = await screen.findByTestId('home-search');
+        fireEvent.changeText(field, 'С');
+        fireEvent.changeText(field, 'Ст');
+        fireEvent.changeText(field, 'Стрижка ');
+        await waitFor(() => expect(lists()).toContain('q=Стрижка&page=1'));
+        expect(lists()).toEqual(['page=1', 'q=Стрижка&page=1']);
+        expect(field.props.value).toBe('Стрижка ');
+    });
+
+    test('one letter waits for the next one, or for «Найти» on the keyboard', async () => {
+        render(screenOf());
+        const field = await screen.findByTestId('home-search');
+        fireEvent.changeText(field, 'С');
+        await act(() => new Promise((resolve) => { setTimeout(resolve, 500); }));
+        expect(lists()).toEqual(['page=1']);
+        fireEvent(field, 'submitEditing');
+        await waitFor(() => expect(lists()).toContain('q=С&page=1'));
+    });
+
+    test('nobody: it repeats the words, and «Показать все» empties the field too', async () => {
+        serve(api, { ...ANSWERS, [LIST]: (endpoint: string) => homePage(endpoint.includes('q=') ? [] : PLACES) });
+        render(screenOf());
+        fireEvent.changeText(await screen.findByTestId('home-search'), 'пилатес');
+        expect(await screen.findByText('По запросу «пилатес» никого нет')).toBeTruthy();
+        expect(screen.getByText('Попробуйте другое слово: услугу, название или улицу.')).toBeTruthy();
+        expect(screen.queryByTestId('home-everywhere')).toBeNull();
+
+        fireEvent.press(screen.getByTestId('home-show-all'));
+        expect(await screen.findByTestId('home-salon-biz-a')).toBeTruthy();
+        expect(screen.getByTestId('home-search').props.value).toBe('');
+    });
+
+    test('nobody of the chosen kind: it names the filter, and «Искать среди всех» keeps the words', async () => {
+        serve(api, { ...ANSWERS, [LIST]: (endpoint: string) => homePage(endpoint.includes('q=') && endpoint.includes('cat=') ? [] : PLACES) });
+        render(screenOf());
+        fireEvent.press(await screen.findByTestId('home-kind-barbershop'));
+        fireEvent.changeText(screen.getByTestId('home-search'), 'укладка');
+        expect(await screen.findByText('Сейчас выбрано: Барбершоп.')).toBeTruthy();
+
+        fireEvent.press(screen.getByTestId('home-everywhere'));
+        expect(await screen.findByTestId('home-salon-biz-a')).toBeTruthy();
+        expect(lists().at(-1)).toBe('q=укладка&page=1');
+        expect(screen.getByTestId('home-search').props.value).toBe('укладка');
+        expect(screen.getByTestId('home-kind-barbershop').props.accessibilityState).toEqual({ selected: false });
+    });
+
+    test('the cross empties the field at once', async () => {
+        render(screenOf());
+        const field = await screen.findByTestId('home-search');
+        expect(screen.queryByTestId('home-search-clear')).toBeNull();
+        fireEvent.changeText(field, 'маникюр');
+        fireEvent.press(screen.getByLabelText('Очистить поиск'));
+        expect(field.props.value).toBe('');
+        expect(screen.queryByTestId('home-search-clear')).toBeNull();
+    });
+
+    test('a phrase nobody answers goes to the booking chat; its place opens with the same words', async () => {
+        serve(api, {
+            ...ANSWERS,
+            [LIST]: (endpoint: string) => homePage(endpoint.includes('q=') ? [] : PLACES),
+            '/api/public/assistant': { enabled: true },
+            '/api/public/assistant/voice': { enabled: false },
+            '/api/public/assistant/find': { businesses: [{ slug: 'biz-b-page', name: 'Браво', address: 'Ош, улица Ленина, 1' }] },
+        });
+        render(screenOf());
+        fireEvent.changeText(await screen.findByTestId('home-search'), 'стрижка завтра вечером');
+        fireEvent.press(await screen.findByTestId('home-phrase-find'));
+        fireEvent.press(await screen.findByTestId('home-phrase-place-biz-b-page'));
+        expect(mockNavigate).toHaveBeenCalledWith('Business', { slug: 'biz-b-page', previewName: 'Браво', ask: 'стрижка завтра вечером' });
+    });
+});
+
+describe('a long list', () => {
+    const many = Array.from({ length: 21 }, (_, index) => place(`biz-${index + 1}`, `Место ${index + 1}`));
+    const byPages = (endpoint: string) => homePage(endpoint.endsWith('page=2') ? many.slice(20) : many.slice(0, 20), { total: 21 });
+
+    test('seven plates at first; «Показать ещё» adds seven and asks for the next page in time', async () => {
+        serve(api, { [LIST]: byPages, [TIMES]: times(TODAY, []) });
+        render(screenOf());
+        expect(await screen.findByTestId('home-more')).toHaveTextContent(/Показать ещё.*7 из 21/);
+        expect(shownNames()).toHaveLength(7);
+
+        fireEvent.press(screen.getByTestId('home-more'));
+        expect(shownNames()).toHaveLength(14);
+        expect(lists()).toEqual(['page=1']);
+
+        fireEvent.press(screen.getByTestId('home-more'));
+        await waitFor(() => expect(shownNames()).toHaveLength(21));
+        expect(lists()).toEqual(['page=1', 'page=2']);
+        expect(shownNames().at(-1)).toBe('Место 21');
+        expect(screen.queryByTestId('home-more')).toBeNull();
+    });
+
+    test('the next page was not read: the plates stay, and the button asks again', async () => {
+        serve(api, { [LIST]: (endpoint: string) => (endpoint.endsWith('page=2') ? new Error('HTTP 500') : byPages(endpoint)), [TIMES]: times(TODAY, []) });
+        render(screenOf());
+        fireEvent.press(await screen.findByTestId('home-more'));
+        fireEvent.press(screen.getByTestId('home-more'));
+        expect(await screen.findByTestId('home-more-failed')).toBeTruthy();
+        expect(shownNames()).toHaveLength(20);
+
+        serve(api, { [LIST]: byPages, [TIMES]: times(TODAY, []) });
+        fireEvent.press(screen.getByTestId('home-more'));
+        await waitFor(() => expect(shownNames()).toHaveLength(21));
+        expect(screen.queryByTestId('home-more-failed')).toBeNull();
+    });
+});
+
+test('a pull down asks again for the list and for the free times', async () => {
+    render(screenOf());
+    await screen.findByText('с 14:00');
+    api.mockClear();
+    await act(async () => { await screen.getByTestId('home-list').props.refreshControl.props.onRefresh(); });
+    expect(api.mock.calls.map(([endpoint]) => endpoint.split('?')[0]).sort()).toEqual([LIST, TIMES]);
+});
+
+describe('the signs after the plates', () => {
+    test('«Позовите его» sends the page for businesses by the phone\'s own sheet', async () => {
+        const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction' });
+        render(screenOf());
+        fireEvent.press(await screen.findByTestId('home-call'));
+        expect(share).toHaveBeenCalledWith({ message: expect.stringMatching(/^В Kelchi клиенты записываются сами.* https?:\/\/\S+\/business\S*$/) });
+
+        share.mockRejectedValue(new Error('no sheet'));
+        fireEvent.press(screen.getByTestId('home-call'));
+        expect(await screen.findByText('Не получилось')).toBeTruthy();
+    });
+
+    test('«Подключить бизнес» opens the application, «Подробнее» the page of the website', async () => {
+        const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+        render(screenOf());
+        fireEvent.press(await screen.findByTestId('home-invite-connect'));
+        expect(mockNavigate).toHaveBeenCalledWith('BusinessApply');
+        fireEvent.press(screen.getByTestId('home-invite-more'));
+        expect(open).toHaveBeenCalledWith(expect.stringMatching(/\/business/));
+    });
+
+    test.each([
+        ['a client', { isBusinessManager: false, isStaff: false }, true],
+        ['an owner', { isBusinessManager: true, isStaff: false }, false],
+        ['a master', { isBusinessManager: false, isStaff: true }, false],
+    ])('the invitation for %s', async (_who, roles, invited) => {
+        mockUser = { id: 'user-1' };
+        serve(api, { ...ANSWERS, '/me/roles': { data: roles }, '/mobile/bookings': [], '/api/queue/my': { ok: true, data: { items: [] } } });
+        render(screenOf());
+        await screen.findByTestId('home-salon-biz-a');
+        await waitFor(() => expect(api).toHaveBeenCalledWith('/me/roles'));
+        // The answer has been read: until then nobody is invited.
+        await act(() => new Promise((resolve) => { setTimeout(resolve, 50); }));
+        expect(Boolean(screen.queryByTestId('home-invite'))).toBe(invited);
+        expect(screen.getByTestId('home-call')).toBeTruthy();
+    });
+
+    test('«Можно и без записи» only while clients may join some queue', async () => {
+        serve(api, { ...ANSWERS, [LIST]: homePage(PLACES, { facts: { queueExists: true, free: false } }) });
+        render(screenOf());
+        await screen.findByTestId('home-salon-biz-a');
+        expect(screen.getByTestId('home-live-queue')).toHaveTextContent(/Пример: так это выглядит в телефоне/);
+        expect(screen.getByTestId('home-invite')).not.toHaveTextContent(/бесплатно/);
     });
 });

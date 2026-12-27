@@ -2,6 +2,7 @@ import { useNavigation, useRoute, type RouteProp } from '@react-navigation/nativ
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { localDayAndMinutes } from '@shared-client/availability';
 import { closedDayText, readClosedDay } from '@shared-client/branchClosures';
+import { homeToday } from '@shared-client/homePlates';
 import type { RankingBadge } from '@shared-client/rankings';
 import { resolveBusinessTimeZone } from '@shared-client/timezone';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -37,7 +38,6 @@ import { useStaffCatalogue } from '../booking/useBookingStep3Staff';
 import { useBookingWorkLocations } from '../booking/useBookingWorkLocations';
 import { BusinessFavoriteButton } from '../favorites/FavoriteHeart';
 import ClientBookingChat from './chat/ClientBookingChat';
-import { homeToday } from '../home/homeAvailability';
 import WalkInQueueEntry from '../queue/WalkInQueueEntry';
 import {
     businessAudienceView,

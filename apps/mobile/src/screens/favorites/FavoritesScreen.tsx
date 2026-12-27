@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
@@ -8,9 +8,8 @@ import EmptyState from '../../components/ui/EmptyState';
 import ErrorState from '../../components/ui/ErrorState';
 import ListRow, { ListGroup } from '../../components/ui/ListRow';
 import Screen from '../../components/ui/Screen';
-import Section from '../../components/ui/Section';
 import { SkeletonCard, SkeletonList } from '../../components/ui/Skeleton';
-import { layout, space } from '../../constants/theme';
+import { space } from '../../constants/theme';
 import { translatePlural, useLanguage } from '../../i18n';
 import type { RootStackParamList } from '../../navigation/types';
 import { FavoriteRow, type FavoriteActions } from './FavoriteRow';
@@ -18,11 +17,8 @@ import { useFavoritesList, useFavoriteToggle } from './useFavorites';
 
 type RootNavigation = NativeStackNavigationProp<RootStackParamList>;
 
-/** The home block shows this many saved branches; «Все» opens the full list. */
-export const FAVORITES_HOME_SIZE = 6;
-
 /** Open the salon page on the branch, «Записаться» into the booking flow with the branch, remove by the heart. */
-export function useFavoriteActions(): FavoriteActions {
+function useFavoriteActions(): FavoriteActions {
     const navigation = useNavigation<RootNavigation>();
     const { toggle } = useFavoriteToggle();
     return useMemo(() => ({
@@ -84,33 +80,6 @@ export default function FavoritesScreen() {
     );
 }
 
-/**
- * The home block «Избранное» (signed in, at least one saved branch): the first six, side by side; «Все»
- * opens the full list. Nothing while loading, after a failure or with the feature off — home has its own
- * content and the cabinet keeps the way in.
- */
-export function FavoritesHomeBlock() {
-    const { t } = useLanguage();
-    const navigation = useNavigation<RootNavigation>();
-    const { userId, available, items } = useFavoritesList();
-    const actions = useFavoriteActions();
-    if (!userId || !available || items.length === 0) return null;
-    return (
-        <Section
-            title={t('favorites.title')}
-            actionLabel={t('favorites.all')}
-            onAction={() => navigation.navigate('Favorites')}
-            testID="favorites-home-block"
-        >
-            <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} style={styles.bleedRow} contentContainerStyle={styles.bleedContent}>
-                {items.slice(0, FAVORITES_HOME_SIZE).map((item) => (
-                    <FavoriteRow key={item.branchId} item={item} actions={actions} compact />
-                ))}
-            </ScrollView>
-        </Section>
-    );
-}
-
 /** The cabinet's way into «Избранное» with the count; shown whenever the server offers favorites. */
 export function FavoritesCabinetEntry() {
     const { t } = useLanguage();
@@ -133,6 +102,4 @@ export function FavoritesCabinetEntry() {
 
 const styles = StyleSheet.create({
     list: { gap: space.sm },
-    bleedRow: { marginHorizontal: -layout.gutter, flexGrow: 0 },
-    bleedContent: { paddingHorizontal: layout.gutter, gap: space.sm },
 });

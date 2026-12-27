@@ -71,35 +71,6 @@ export const bookingRu = {
     'booking.signIn.message': 'Запись появится в кабинете вместе с историей визитов. Выбранные услуга, мастер и время сохранятся.',
     'booking.signIn.cta': 'Войти и записаться',
 
-    // Home: header, search and list
-    'booking.home.clearSearch': 'Очистить поиск',
-    'booking.home.loadingMore': 'Загружаем ещё...',
-
-    // Home: upcoming bookings and recent places
-    'booking.home.booking': 'Запись',
-    'booking.home.openBookingHint': 'Открывает детали записи',
-    'booking.home.recentPlaceLabel': 'Недавнее место: {name}',
-    'booking.home.openBusinessHint': 'Открывает запись в это заведение',
-
-    // Home: categories, nearby branches and businesses
-    'booking.home.nearbyEmpty': 'В радиусе 20 км ничего не нашли. Можно выбрать заведение из общего списка ниже.',
-    'booking.home.openMapHint': 'Открывает карту филиалов',
-    'booking.home.nearbyOpenHint': 'Открыть запись в это заведение',
-    'booking.home.nearbyUnavailableHint': 'Сюда пока нельзя записаться',
-    'booking.home.distanceKm': '{distance} км',
-    'booking.home.nearby.locating': 'Запрашиваем доступ и определяем ваше местоположение...',
-    'booking.home.nearby.loading': 'Ищем ближайшие филиалы по вашему местоположению...',
-    'booking.home.nearby.denied': 'Доступ к геолокации не разрешён. Можно попробовать ещё раз или выбрать заведение из списка ниже.',
-    'booking.home.nearby.unavailable': 'Геолокация сейчас недоступна. Включите её в настройках телефона или выберите заведение из списка ниже.',
-    'booking.home.nearby.errorNetwork': 'Не удалось загрузить ближайшие филиалы. Проверьте интернет и попробуйте снова.',
-    'booking.home.nearby.error': 'Не удалось загрузить ближайшие филиалы. Попробуйте снова.',
-    'booking.home.nearby.ready': 'Нашли филиалы рядом с вами. Выберите подходящий вариант или продолжайте смотреть общий список.',
-    'booking.home.nearby.idle': 'Разрешите геолокацию, и мы покажем ближайшие филиалы с учётом расстояния.',
-    'booking.home.loadingData': 'Загружаем данные...',
-    'booking.home.loadErrorTitle': 'Не удалось загрузить список',
-    'booking.home.emptyTitle': 'В каталоге пока пусто',
-    'booking.home.emptyMessage': 'Список появится здесь, как только будут доступные варианты.',
-
     // MapScreen
     'booking.map.unavailableTitle': 'Карта недоступна',
     'booking.map.noKeyMessage': 'Карта пока не настроена. Каталог можно посмотреть списком.',

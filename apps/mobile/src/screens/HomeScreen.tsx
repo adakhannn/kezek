@@ -1,274 +1,198 @@
-import React, { useCallback, useMemo, useState } from 'react';
-import { FlatList, RefreshControl, View } from 'react-native';
+import { useCallback, useRef, useState } from 'react';
+import { FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 import { useNavigation } from '@react-navigation/native';
-import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { HomeRow } from '@shared-client/homePlates';
 
-import LoadingSpinner from '../components/ui/LoadingSpinner';
+import MotionPressable from '../components/ui/MotionPressable';
 import { colors } from '../constants/colors';
+import { layout, space, typeScale } from '../constants/theme';
+import { useUserRole } from '../hooks/useUserRole';
 import { useLanguage } from '../i18n';
-import { MainTabParamList, RootStackParamList } from '../navigation/types';
+import { useNavigationSession } from '../navigation/NavigationSessionContext';
+import type { RootStackParamList } from '../navigation/types';
 
-import {
-    BookedDayNote,
-    DaySwitchSection,
-    DiscoveryEntries,
-    HomeBookingChat,
-    HomeScreenHeader,
-    HomeSectionTitle,
-    NextVisitRow,
-    RecentPlacesSection,
-    SalonListState,
-    SalonRow,
-    SearchDock,
-    SearchSheet,
-    ServiceTilesSection,
-} from './home/HomeScreenSections';
-import { FavoritesHomeBlock } from './favorites/FavoritesScreen';
-import { BusinessEntryRows } from '../components/BusinessEntryRows';
-import ActiveQueueCard from './queue/ActiveQueueCard';
-import { styles } from './home/homeScreenStyles';
-import { formatShortDay, type SalonRowModel } from './home/homeAvailability';
-import { useHomeScreenData } from './home/useHomeScreenData';
-import { useRankingsOpen } from './rankings/useRankingsOpen';
-
-type HomeScreenNavigationProp = NativeStackNavigationProp<MainTabParamList, 'Home'>;
+import { AudienceSheet } from './home/AudienceSheet';
+import { FailedPlate, NobodyPlate } from './home/BoardMessages';
+import { CallPlate, InviteSign } from './home/BusinessPlates';
+import { DaySign } from './home/DaySign';
+import { Hanging } from './home/Hanging';
+import { HomeFront } from './home/HomeFront';
+import { HomeVisitCard } from './home/HomeVisitCard';
+import { HowItWorks } from './home/HowItWorks';
+import { PlateSkeleton, SalonPlate } from './home/SalonPlate';
+import { HOME, messageStyles } from './home/homeScreenStyles';
+import { useHome, type HomePlate } from './home/useHome';
 
 type RootNavigation = {
-    navigate: (
-        screen: keyof RootStackParamList,
-        params?: RootStackParamList[keyof RootStackParamList],
-    ) => void;
+    navigate: (screen: keyof RootStackParamList, params?: RootStackParamList[keyof RootStackParamList]) => void;
 };
 
-/** One line of the home list: a section title, the «всё занято» note, or a salon row. */
-type HomeItem =
-    | { type: 'title'; key: string; title: string; clearable?: boolean }
-    | { type: 'booked'; key: string; canSeeTomorrow: boolean }
-    | { type: 'row'; key: string; row: SalonRowModel; index: number; animateStrip: boolean };
+const WAITING_PLATES = [0, 1, 2, 3, 4, 5];
 
 /**
- * Home of direction C «Ритм» (docs/design/CLIENT_DESIGN_DIRECTION.md §5.1): the signed-in extras,
- * «Что сделаем?» with the audience, the service tiles, Сегодня / Завтра / Другой день, then the salons
- * split into «Свободно …» (nearest time + strip) and «Позже», the secondary entries, and the search dock
- * above the tab bar. Everything works signed out (C1).
+ * Home «Живые таблички» (docs/design/CLIENT_DESIGN_DIRECTION.md §5.1), the website's home page in the app: the violet front with the
+ * search, the amber day sign on its edge, and every place as a plate on two ropes with its nearest free time. The client's own visit hangs
+ * first. Everything works signed out (C1); a booking needs an account.
  */
 export default function HomeScreen() {
-    const navigation = useNavigation<HomeScreenNavigationProp>();
+    const navigation = useNavigation() as unknown as RootNavigation;
     const { t } = useLanguage();
-    const data = useHomeScreenData();
-    const {
-        user,
-        search,
-        applySearch,
-        clearSearch,
-        specialty,
-        setSpecialty,
-        day,
-        setDay,
-        today,
-        tomorrow,
-        sections,
-        businesses,
-    } = data;
-    const [searchOpen, setSearchOpen] = useState(false);
-    const rootNavigation = navigation as unknown as RootNavigation;
-    // Audit P2: «Лучшие мастера» only once some city has a public top, as the site's home.
-    const rankingsOpen = useRankingsOpen();
+    const { hasSession } = useNavigationSession();
+    const { isBusinessManager, isStaff, isLoading: rolesLoading } = useUserRole();
+    const reduceMotion = useReducedMotion();
+    const list = useRef<FlatList<HomePlate> | null>(null);
+    const [sidesOpen, setSidesOpen] = useState(false);
+    const home = useHome();
+    const { shownDay, today, queues, dimmed, chooseAudience, chooseKind, search } = home;
 
-    const openBusiness = useCallback((slug: string, previewName?: string) => {
-        rootNavigation.navigate('Business', { slug, previewName });
-    }, [rootNavigation]);
-
-    // A row opens the salon page on the branch of its nearest time, with the tile and the day (§4.4).
-    const openRow = useCallback((row: SalonRowModel) => {
-        rootNavigation.navigate('Business', {
-            slug: row.business.slug,
-            previewName: row.business.name,
-            ...(row.branchId ? { branch: row.branchId } : {}),
-            ...(specialty ? { specialty } : {}),
-            day,
+    // The page of the place opens on the branch and the day of the time the plate names.
+    const openPlace = useCallback(({ salon, branch, time }: HomeRow) => {
+        navigation.navigate('Business', {
+            slug: salon.slug,
+            previewName: salon.name,
+            ...(branch ? { branch: branch.id } : {}),
+            day: time.kind === 'nearest' ? time.day : shownDay,
         });
-    }, [day, rootNavigation, specialty]);
+    }, [navigation, shownDay]);
 
-    const openBooking = useCallback((bookingId: string) => {
-        rootNavigation.navigate('BookingDetails', { id: bookingId });
-    }, [rootNavigation]);
+    /** Without the filters, the side among them. */
+    const widen = (words: string) => {
+        if (home.audience) chooseAudience(null);
+        chooseKind(null);
+        search(words);
+    };
 
-    const items = useMemo<HomeItem[]>(() => {
-        if (businesses.length === 0) return [];
-        const rows = (list: SalonRowModel[], prefix: string, animateStrip: boolean): HomeItem[] =>
-            list.map((row, index) => ({ type: 'row', key: `${prefix}-${row.business.id}`, row, index, animateStrip }));
+    // Between the field and the keyboard the answers are seen.
+    const bringSearchUp = (y: number) => list.current?.scrollToOffset({ offset: Math.max(0, y - space.md), animated: !reduceMotion });
 
-        if (search) {
-            return [
-                { type: 'title', key: 'search', title: t('discovery.home.searchResults', { query: search }), clearable: true },
-                ...rows(sections.kind === 'plain' ? sections.rows : [...sections.free, ...sections.later], 'search', false),
-            ];
-        }
-        if (sections.kind === 'plain') {
-            return [{ type: 'title', key: 'salons', title: t('discovery.home.salonsTitle') }, ...rows(sections.rows, 'salon', false)];
-        }
-        const freeTitle = day === today
-            ? t('discovery.home.section.freeToday')
-            : day === tomorrow
-                ? t('discovery.home.section.freeTomorrow')
-                // Lower case mid-sentence in Russian only, as the website: «Свободно пт, 11 дек.».
-                : t('discovery.home.section.freeOn', { date: formatShortDay(day, t.locale, { lower: t.locale === 'ru' }) });
-        const list: HomeItem[] = [{ type: 'title', key: 'free', title: freeTitle }];
-        if (sections.free.length === 0) list.push({ type: 'booked', key: 'booked', canSeeTomorrow: day === today });
-        list.push(...rows(sections.free, 'free', true));
-        if (sections.later.length > 0) {
-            list.push({ type: 'title', key: 'later', title: t('discovery.home.section.later') });
-            list.push(...rows(sections.later, 'later', false));
-        }
-        return list;
-    }, [businesses.length, day, search, sections, t, today, tomorrow]);
+    const renderPlate = useCallback(({ item: { row, loading } }: { item: HomePlate }) => (
+        <Hanging dimmed={dimmed}>
+            <SalonPlate row={row} day={shownDay} today={today} queueOpen={queues.has(row.salon.id)} loading={loading} onOpen={openPlace} />
+        </Hanging>
+    ), [dimmed, openPlace, queues, shownDay, today]);
 
-    const renderItem = useCallback(({ item }: { item: HomeItem }) => {
-        if (item.type === 'title') {
-            return (
-                <View style={styles.sectionTitle}>
-                    <HomeSectionTitle
-                        title={item.title}
-                        onClear={item.clearable ? clearSearch : undefined}
-                        clearLabel={t('booking.home.clearSearch')}
-                        testID={`home-section-${item.key}`}
+    const header = (
+        <View>
+            <HomeFront
+                q={home.q}
+                kind={home.kind}
+                kinds={home.kinds}
+                audience={home.audience}
+                audienceFailed={home.audienceFailed}
+                isOffline={home.isOffline}
+                visit={home.visit ? (
+                    <HomeVisitCard
+                        visit={home.visit}
+                        now={home.now}
+                        onOpenBooking={(id) => navigation.navigate('BookingDetails', { id })}
+                        onOpenQueue={(entryId) => navigation.navigate('MyQueue', { entryId })}
                     />
-                </View>
-            );
-        }
-        if (item.type === 'booked') {
-            return <BookedDayNote onSeeTomorrow={item.canSeeTomorrow ? () => setDay(tomorrow) : undefined} />;
-        }
-        return (
-            <View style={styles.rowWrap}>
-                <SalonRow
-                    row={item.row}
-                    index={item.index}
-                    animateStrip={item.animateStrip}
-                    branchAddress={item.row.branchId ? data.branchAddresses[item.row.branchId] : null}
-                    onOpen={openRow}
-                />
-            </View>
-        );
-    }, [clearSearch, data.branchAddresses, openRow, setDay, t, tomorrow]);
-
-    const listHeader = (
-        <View style={styles.header}>
-            {user ? (
-                <View style={styles.extras}>
-                    {/* The active live queue ticket first (docs/WALK_IN_QUEUE.md §11), then the next visit. */}
-                    <ActiveQueueCard testID="home-active-queue" />
-                    <NextVisitRow booking={data.nextVisit} onOpenBooking={openBooking} />
-                    {/* «Избранное» (favorites CONTRACT §5A): only with at least one saved branch. */}
-                    <FavoritesHomeBlock />
-                </View>
-            ) : null}
-            <HomeScreenHeader showOfflineBanner={data.showOfflineBanner} />
-            <ServiceTilesSection
-                tiles={data.specialtyTiles}
-                loading={data.specialtiesLoading}
-                value={specialty}
-                onChange={setSpecialty}
+                ) : null}
+                onSearch={search}
+                onKind={chooseKind}
+                onAudience={() => setSidesOpen(true)}
+                onMap={() => navigation.navigate('Map')}
+                onSearchFocus={bringSearchUp}
             />
-            <DaySwitchSection day={day} today={today} onChange={setDay} />
-            {search ? null : (
-                <HomeBookingChat
-                    onOpenPlace={(place, text) => rootNavigation.navigate('Business', { slug: place.slug, previewName: place.name, ask: text })}
-                />
-            )}
+            <DaySign value={home.day} today={today} onChange={home.chooseDay} />
+            {home.note ? (
+                <Hanging dimmed={dimmed}>
+                    <View style={messageStyles.note} testID="home-note">
+                        <Text style={messageStyles.noteText} accessibilityLiveRegion="polite">{t(`home.note.${home.note}`)}</Text>
+                    </View>
+                </Hanging>
+            ) : null}
         </View>
     );
 
-    const listFooter = (
+    const empty = home.waiting ? (
+        <View accessible accessibilityRole="progressbar" accessibilityLabel={t('home.board.loading')} testID="home-loading">
+            {WAITING_PLATES.map((index) => <Hanging key={index}><PlateSkeleton /></Hanging>)}
+        </View>
+    ) : (
+        <Hanging dimmed={dimmed}>
+            {home.failed ? <FailedPlate busy={home.busy} onRetry={home.retry} /> : (
+                <NobodyPlate
+                    filters={home.filters}
+                    kinds={home.kinds ?? []}
+                    onShowAll={() => widen('')}
+                    onEverywhere={() => widen(home.filters.q)}
+                    onOpenPlace={(place, ask) => navigation.navigate('Business', { slug: place.slug, previewName: place.name, ask })}
+                />
+            )}
+        </Hanging>
+    );
+
+    const footer = (
         <>
-            {data.isLoadingMoreBusinesses ? (
-                <View style={styles.listFooter}>
-                    <LoadingSpinner message={t('booking.home.loadingMore')} />
-                </View>
+            {home.hasMore ? (
+                <Hanging>
+                    <MotionPressable scale="subtle" onPress={home.showMore} disabled={home.moreBusy} style={styles.more} testID="home-more">
+                        <Text style={styles.moreText}>{t('home.plates.more')}</Text>
+                        <Text style={styles.moreCount}>{t('home.plates.count', { shown: home.plates.length, total: home.total })}</Text>
+                    </MotionPressable>
+                    {home.moreFailed ? (
+                        <Text style={styles.moreFailed} accessibilityLiveRegion="polite" testID="home-more-failed">{t('home.failed.text')}</Text>
+                    ) : null}
+                </Hanging>
             ) : null}
-            {data.hasMoreBusinesses ? null : (
-                <View style={styles.footerBlock}>
-                    <DiscoveryEntries
-                        branches={data.nearbyBranches}
-                        status={data.nearbyStatus}
-                        error={data.nearbyError}
-                        onRequestNearby={data.requestNearbyBranches}
-                        onOpenTopMasters={rankingsOpen ? () => rootNavigation.navigate('TopMasters') : undefined}
-                        onOpenBusiness={openBusiness}
-                    />
-                    {user ? <RecentPlacesSection places={data.recentPlaces} onOpenPlace={openBusiness} /> : null}
-                    <BusinessEntryRows testID="home-for-business" />
-                </View>
-            )}
+            {home.waiting ? null : <Hanging><CallPlate /></Hanging>}
+            {!home.waiting && (!hasSession || (!rolesLoading && !isBusinessManager && !isStaff)) ? (
+                <Hanging><InviteSign free={home.facts.free} onConnect={() => navigation.navigate('BusinessApply')} /></Hanging>
+            ) : null}
+            <HowItWorks queueExists={home.facts.queueExists} />
         </>
-    );
-
-    const listEmpty = (
-        <View style={styles.emptyWrap}>
-            <SalonListState
-                isLoading={data.isBusinessesLoading && !data.refreshing}
-                error={data.businessesError}
-                search={search}
-                specialty={specialty}
-                onRetry={() => void data.retryBusinesses()}
-                onClearSearch={clearSearch}
-                onClearSpecialty={() => setSpecialty(null)}
-            />
-        </View>
     );
 
     return (
         <View style={styles.screen}>
-            <FlatList<HomeItem>
-                style={styles.list}
-                contentContainerStyle={styles.listContent}
-                data={items}
-                keyExtractor={(item) => item.key}
-                renderItem={renderItem}
-                ListHeaderComponent={listHeader}
-                ListEmptyComponent={listEmpty}
-                ListFooterComponent={listFooter}
-                onEndReached={data.hasMoreBusinesses ? data.loadMoreBusinesses : undefined}
-                onEndReachedThreshold={0.5}
+            <FlatList<HomePlate>
+                ref={list}
+                style={styles.screen}
+                contentContainerStyle={styles.content}
+                data={home.plates}
+                keyExtractor={({ row }) => row.salon.id}
+                renderItem={renderPlate}
+                ListHeaderComponent={header}
+                ListEmptyComponent={empty}
+                ListFooterComponent={footer}
                 initialNumToRender={8}
                 maxToRenderPerBatch={8}
-                updateCellsBatchingPeriod={50}
-                windowSize={5}
-                removeClippedSubviews
+                windowSize={7}
                 keyboardShouldPersistTaps="handled"
+                keyboardDismissMode="on-drag"
                 refreshControl={
                     <RefreshControl
-                        refreshing={data.refreshing}
-                        onRefresh={data.onRefresh}
-                        tintColor={colors.accent.text}
+                        refreshing={home.refreshing}
+                        onRefresh={() => void home.refresh()}
+                        tintColor={colors.home.onFront}
                         colors={[colors.accent.fill]}
                         progressBackgroundColor={colors.surface.card}
                     />
                 }
                 testID="home-list"
             />
-            <SearchDock query={search} onOpenSearch={() => setSearchOpen(true)} onOpenMap={() => rootNavigation.navigate('Map')} />
-            <SearchSheet
-                visible={searchOpen}
-                initialQuery={search}
-                recent={data.recentSearches}
-                tiles={data.specialtyTiles}
-                specialty={specialty}
-                onClose={() => setSearchOpen(false)}
-                onApply={(query) => {
-                    applySearch(query);
-                    setSearchOpen(false);
-                }}
-                onPickSpecialty={(slug) => {
-                    setSpecialty(slug);
-                    setSearchOpen(false);
-                }}
-                onOpenSalon={(row) => {
-                    setSearchOpen(false);
-                    openBusiness(row.business.slug, row.business.name);
-                }}
-            />
+            <AudienceSheet visible={sidesOpen} audience={home.audience} onClose={() => setSidesOpen(false)} onChoose={chooseAudience} />
         </View>
     );
 }
+
+const styles = StyleSheet.create({
+    screen: { flex: 1, backgroundColor: colors.surface.page },
+    content: { paddingBottom: layout.tabBarClearance },
+    more: {
+        minHeight: HOME.timeHeight,
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        alignItems: 'center',
+        justifyContent: 'center',
+        columnGap: 10,
+        paddingHorizontal: layout.gutter,
+        borderRadius: HOME.plateRadius,
+        backgroundColor: colors.surface.card,
+    },
+    moreText: { ...typeScale.bodyStrong, color: colors.text.primary },
+    moreCount: { ...typeScale.caption, color: colors.text.secondary },
+    moreFailed: { ...typeScale.caption, marginTop: space.sm, color: colors.text.secondary, textAlign: 'center' },
+});

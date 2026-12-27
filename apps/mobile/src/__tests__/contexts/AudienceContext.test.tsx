@@ -7,10 +7,9 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { Text } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 
-import { AudienceCatalogBar, AudienceEmptyState, AudienceSalonHint } from '../../components/AudienceControls';
+import { AudienceEmptyState, AudienceSalonHint, AudienceSwitch } from '../../components/AudienceControls';
 import { AudienceProvider, useAudience } from '../../contexts/AudienceContext';
-import { HomeScreenHeader } from '../../screens/home/HomeScreenHeader';
-import { readStoredAudience, readStoredAudienceChoice, syncAudienceWithProfile } from '../../lib/audienceStorage';
+import { readStoredAudience, syncAudienceWithProfile } from '../../lib/audienceStorage';
 import { apiRequest } from '../../lib/api';
 import { supabase } from '../../lib/supabase';
 
@@ -72,8 +71,13 @@ async function settle() {
 }
 
 function Probe() {
-    const { audience } = useAudience();
-    return <Text testID="audience">{audience ?? 'none'}</Text>;
+    const { audience, choose } = useAudience();
+    return (
+        <>
+            <Text testID="audience">{audience ?? 'none'}</Text>
+            <Text testID="everyone" onPress={() => choose(null)}>Всем</Text>
+        </>
+    );
 }
 
 function renderProvider(children: React.ReactNode = null) {
@@ -131,10 +135,9 @@ describe('audience storage and profile sync', () => {
 
     test('the stored side is applied at start; a choice is stored and, signed out, not sent', async () => {
         getItem.mockResolvedValue('women');
-        renderProvider(<AudienceCatalogBar />);
+        renderProvider(<AudienceSwitch />);
         await settle();
         expect(screen.getByTestId('audience').props.children).toBe('women');
-        expect(screen.queryByTestId('audience-prompt')).toBeNull();
 
         fireEvent.press(screen.getByTestId('audience-switch-men'));
         await settle();
@@ -143,79 +146,49 @@ describe('audience storage and profile sync', () => {
         expect(profileWrites()).toEqual([]);
     });
 
-    test('until a side is chosen the card asks; a button picks the side, stores it and saves it signed in', async () => {
+    test('until a side is chosen there is none; a chosen one is stored and, signed in, saved', async () => {
         signedIn(true);
-        renderProvider(<AudienceCatalogBar />);
+        renderProvider(<AudienceSwitch />);
         await settle();
         expect(screen.getByTestId('audience').props.children).toBe('none');
-        expect(screen.getByText('Кому подбираем услуги?')).toBeTruthy();
 
-        fireEvent.press(screen.getByTestId('audience-prompt-women'));
+        fireEvent.press(screen.getByTestId('audience-switch-women'));
         await settle();
-        expect(screen.queryByTestId('audience-prompt')).toBeNull();
-        expect(screen.getByTestId('audience-switch')).toBeTruthy();
+        expect(screen.getByTestId('audience').props.children).toBe('women');
         expect(setItem).toHaveBeenCalledWith('kezek_audience', 'women');
         expect(profileWrites()).toEqual(['women']);
     });
 
-    test('«Всем» (as the website): stores all, saves null signed in, shows everything and is not asked again', async () => {
+    test('«Всем» (as the website): stores all, saves null signed in and shows everything', async () => {
         signedIn(true);
-        const first = renderProvider(<AudienceCatalogBar />);
+        getItem.mockResolvedValue('women');
+        const first = renderProvider();
         await settle();
-        expect(screen.getByTestId('audience-prompt-all')).toBeTruthy();
-
-        fireEvent.press(screen.getByTestId('audience-prompt-all'));
+        fireEvent.press(screen.getByTestId('everyone'));
         await settle();
         expect(screen.getByTestId('audience').props.children).toBe('none');
-        expect(screen.queryByTestId('audience-prompt')).toBeNull();
         expect(setItem).toHaveBeenCalledWith('kezek_audience', 'all');
+        expect(profileWrites()).toEqual([null]);
+
+        // The same choice once more changes nothing.
+        fireEvent.press(screen.getByTestId('everyone'));
+        await settle();
         expect(profileWrites()).toEqual([null]);
         first.unmount();
 
-        // The next start reads «all» back: no side, and the question stays answered.
+        // The next start reads «all» back: no side.
         getItem.mockResolvedValue('all');
-        await expect(readStoredAudienceChoice()).resolves.toBe('all');
-        renderProvider(<AudienceCatalogBar />);
+        renderProvider();
         await settle();
         expect(screen.getByTestId('audience').props.children).toBe('none');
-        expect(screen.queryByTestId('audience-prompt')).toBeNull();
-    });
-
-    test('home: after «Всем» the dropdown reads «Всем ▾» and its sheet offers the two sides and «Всем»', async () => {
-        getItem.mockResolvedValue('all');
-        renderProvider(<HomeScreenHeader showOfflineBanner={false} />);
-        await settle();
-        expect(screen.queryByTestId('audience-prompt')).toBeNull();
-        expect(screen.getByTestId('home-audience').props.accessibilityLabel).toContain('Всем');
-
-        fireEvent.press(screen.getByTestId('home-audience'));
-        await settle();
-        expect(screen.getByTestId('home-audience-women')).toBeTruthy();
-        expect(screen.getByTestId('home-audience-men')).toBeTruthy();
-        expect(screen.getByTestId('home-audience-all').props.accessibilityState).toMatchObject({ selected: true });
-
-        fireEvent.press(screen.getByTestId('home-audience-women'));
-        await settle();
-        expect(screen.getByTestId('audience').props.children).toBe('women');
-        expect(setItem).toHaveBeenCalledWith('kezek_audience', 'women');
-    });
-
-    test('home: a fresh install asks under the question until answered', async () => {
-        renderProvider(<HomeScreenHeader showOfflineBanner={false} />);
-        await settle();
-        expect(screen.queryByTestId('home-audience')).toBeNull();
-        fireEvent.press(screen.getByTestId('audience-prompt-all'));
-        await settle();
-        expect(screen.queryByTestId('audience-prompt')).toBeNull();
-        expect(screen.getByTestId('home-audience')).toBeTruthy();
     });
 
     test('a failed profile save says so; the side still applies on the device', async () => {
         signedIn(true);
         mockedApiRequest.mockRejectedValue(new Error('offline'));
-        renderProvider(<AudienceCatalogBar />);
+        renderProvider(<AudienceSwitch />);
         await settle();
-        fireEvent.press(screen.getByTestId('audience-prompt-men'));
+        fireEvent.press(screen.getByTestId('audience-switch-men'));
         await settle();
         expect(screen.getByTestId('audience').props.children).toBe('men');
         expect(screen.getByTestId('audience-save-error')).toBeTruthy();

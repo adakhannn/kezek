@@ -4,7 +4,7 @@ Status: draft for the owner, 28 November 2026. Prepared by the marketing role; n
 The owner publishes in Google Play Console and App Store Connect.
 
 Scope: the mobile app in `apps/mobile` (Expo, package/bundle `kg.kezek.app`), roles client, master
-(staff) and business owner/manager. Super-admin is web-only and is not mentioned. Every claim was
+(staff) and business owner/administrator. Super-admin is web-only and is not mentioned. Every claim was
 checked against the app's screens and dictionaries; see [Claims to fact-check](#claims-to-fact-check)
 before publishing.
 
@@ -52,7 +52,7 @@ App name:
 ```text
 Kelchi — запись в салоны Оша
 ```
-Count: 27 / 30
+Count: 28 / 30
 
 Short description:
 
@@ -67,7 +67,7 @@ Full description (the same text is used as the App Store description):
 Kelchi — онлайн-запись на услуги в Оше: стрижка, маникюр, массаж, косметология и другие. Выберите услугу, мастера и свободное время — без звонков и переписок.
 
 ДЛЯ КЛИЕНТОВ
-• Каталог бизнесов Оша: поиск по названию или адресу, популярные категории, ближайшие филиалы и карта.
+• Заведения и мастера Оша: у каждого сразу видно ближайшее свободное время. Поиск по услуге, названию или улице, карта и филиалы рядом с вами.
 • Страница бизнеса: филиалы, услуги с ценами в сомах и длительностью, команда, действующие акции, ссылки на Instagram, 2ГИС и карты.
 • Запись в несколько шагов: филиал, одна или несколько услуг, мастер или «Любой мастер», дата и свободное время.
 • Каталог, услуги и свободное время видны без регистрации. Запись — после входа: все записи и история визитов будут в личном кабинете.
@@ -85,7 +85,7 @@ Kelchi — онлайн-запись на услуги в Оше: стрижка
 • Смены и статистика за день, месяц и год: клиенты, ваша доля.
 • Работаете в нескольких бизнесах — переключайтесь между ними. Приглашение в команду принимается в приложении.
 
-ДЛЯ ВЛАДЕЛЬЦЕВ И УПРАВЛЯЮЩИХ
+ДЛЯ ВЛАДЕЛЬЦЕВ И АДМИНИСТРАТОРОВ
 • Кабинет бизнеса: календарь дня по мастерам, список записей с фильтрами, быстрая запись клиента на стойке.
 • Подтверждайте записи, отмечайте приход или неявку, отменяйте.
 • Филиалы с адресом на карте и графиком работы, услуги и мастера, которые их выполняют, акции филиала.
@@ -97,7 +97,7 @@ Kelchi — онлайн-запись на услуги в Оше: стрижка
 
 Kelchi работает и на сайте: kelchi.kg
 ```
-Count: 2443 / 4000
+Count: 2483 / 4000
 
 The notifications bullet above is the no-push version. Push alternative (do not publish until push
 is verified on a device):
@@ -117,7 +117,7 @@ What's new:
 • Кабинет бизнеса: календарь, сотрудники, услуги, акции и аналитика.
 • Русский, кыргызский и английский языки.
 ```
-Count: 300 / 500
+Count: 301 / 500
 
 ### App Store (ru)
 
@@ -126,7 +126,7 @@ Name:
 ```text
 Kelchi: запись в салоны Оша
 ```
-Count: 26 / 30
+Count: 27 / 30
 
 Subtitle:
 
@@ -142,7 +142,7 @@ Promotional text:
 ```
 Count: 167 / 170
 
-Description: the [full description above](#google-play-ru-ru) (2443 / 4000).
+Description: the [full description above](#google-play-ru-ru) (2483 / 4000).
 
 Keywords (comma-separated, no spaces, no words from the name «Kelchi», «запись», «салоны», «Оша» — so no «Ош» either):
 
@@ -156,7 +156,7 @@ What's New (Apple shows it only from the second version; keep it for 1.0.1+):
 ```text
 Первая версия Kelchi в App Store: каталог бизнесов Оша, онлайн-запись, перенос и отмена записи, кабинет сотрудника и кабинет бизнеса. Русский, кыргызский и английский языки.
 ```
-Count: 172 / 4000
+Count: 173 / 4000
 
 ---
 
@@ -177,7 +177,7 @@ App name:
 ```text
 Kelchi — салонго жазылуу
 ```
-Count: 23 / 30
+Count: 24 / 30
 
 Short description:
 
@@ -192,10 +192,10 @@ Full description:
 Kelchi — Ош шаарында кызматтарга онлайн жазылуу: чач кыркуу, маникюр, массаж, косметология жана башкалар. Кызматты, чеберди жана бош убакытты тандаңыз — чалуусуз жана кат алышуусуз.
 
 КАРДАРЛАР ҮЧҮН
-• Оштогу бизнестердин каталогу: аталышы же дареги боюнча издөө, популярдуу категориялар, жакынкы филиалдар жана карта.
+• Оштогу тейлөө жайлары жана чеберлер: ар биринин эң жакынкы бош убактысы дароо көрүнөт. Кызматы, аталышы же көчөсү боюнча издөө, карта жана жаныңыздагы филиалдар.
 • Бизнестин баракчасы: филиалдар, баасы (сом менен) жана узактыгы жазылган кызматтар, команда, учурдагы акциялар, Instagram, 2ГИС жана карталарга шилтемелер.
 • Бир нече кадам менен жазылуу: филиал, бир же бир нече кызмат, чебер же «Ар кандай кызматкер», күн жана бош убакыт.
-• Катталбай деле жазылса болот — атыңыз жана телефонуңуз жетиштүү. Аккаунтка кирип жазылсаңыз, бардык жазылуулар жана визиттердин тарыхы жеке кабинетте болот.
+• Каталог, кызматтар жана бош убакыт катталбай эле көрүнөт. Жазылуу — аккаунтка киргенден кийин: бардык жазылуулар жана визиттердин тарыхы жеке кабинетте болот.
 • Визит башталганга чейин жазылууну колдонмонун ичинде эле жокко чыгарсаңыз, ал эми ырасталганын жылдырсаңыз болот (акция же пакет менен жазылууну тейлөө жайы жылдырат).
 • Бир басуу менен кайра жазылуу, чалуу, WhatsApp аркылуу жазуу, картадан жол табуу.
 • Визит тууралуу ырастоо жана эскертүү — Telegram аркылуу, аны профилде туташтырсаңыз.
@@ -210,7 +210,7 @@ Kelchi — Ош шаарында кызматтарга онлайн жазыл�
 • Күн, ай жана жыл боюнча сменалар жана статистика: кардарлар, сиздин үлүшүңүз.
 • Бир нече бизнесте иштесеңиз — алардын ортосунда которулуңуз. Командага чакырууну колдонмодон кабыл аласыз.
 
-ЭЭЛЕРИ ЖАНА МЕНЕДЖЕРЛЕР ҮЧҮН
+ЭЭЛЕРИ ЖАНА АДМИНИСТРАТОРЛОР ҮЧҮН
 • Бизнес кабинети: чеберлер боюнча күндүн календары, чыпкалары бар жазылуулар тизмеси, стойкада кардарды тез жазуу.
 • Жазылууларды ырастаңыз, келгенин же келбегенин белгилеңиз, жокко чыгарыңыз.
 • Дареги картада белгиленген, иш графиги бар филиалдар, кызматтар жана аларды аткарган чеберлер, филиалдын акциялары.
@@ -222,7 +222,7 @@ Kelchi — Ош шаарында кызматтарга онлайн жазыл�
 
 Kelchi сайтта да иштейт: kelchi.kg
 ```
-Count: 2712 / 4000
+Count: 2760 / 4000
 
 The notifications bullet above is the no-push version. Push alternative (do not publish until push
 is verified on a device):
@@ -242,16 +242,16 @@ Kelchi'нин Google Play'деги биринчи версиясы.
 • Бизнес кабинети: календарь, кызматкерлер, кызматтар, акциялар жана аналитика.
 • Орус, кыргыз жана англис тилдери.
 ```
-Count: 352 / 500
+Count: 353 / 500
 
 ### App Store (ky, if a Kyrgyz localization becomes available)
 
 Name:
 
 ```text
-Kelchi: Оштогу салондорго кезек
+Kelchi: Оштогу онлайн жазылуу
 ```
-Count: 30 / 30
+Count: 29 / 30
 
 Subtitle:
 
@@ -267,21 +267,21 @@ Promotional text:
 ```
 Count: 147 / 170
 
-Description: the [full description above](#google-play-ky-kg) (2712 / 4000).
+Description: the [full description above](#google-play-ky-kg) (2760 / 4000).
 
-Keywords (no words from the name «Kelchi», «Оштогу», «салондорго», «кезек»):
+Keywords (no words from the name «Kelchi», «Оштогу», «онлайн», «жазылуу»):
 
 ```text
-маникюр,барбершоп,чач,чачтарач,каш,кирпик,косметолог,чебер,сулуулук,жазылуу,онлайн,Кыргызстан
+маникюр,барбершоп,чач,чачтарач,каш,кирпик,косметолог,чебер,сулуулук,салон,кезек,Кыргызстан
 ```
-Count: 93 / 100, 12 keywords, 175 UTF-8 bytes
+Count: 90 / 100, 12 keywords, 169 UTF-8 bytes
 
 What's New (from the second version):
 
 ```text
 Kelchi'нин App Store'догу биринчи версиясы: Оштогу бизнестердин каталогу, онлайн жазылуу, жазылууну жылдыруу жана жокко чыгаруу, кызматкердин кабинети жана бизнес кабинети. Орус, кыргыз жана англис тилдери.
 ```
-Count: 205 / 4000
+Count: 206 / 4000
 
 ---
 
@@ -294,7 +294,7 @@ App name:
 ```text
 Kelchi: Osh salon booking
 ```
-Count: 24 / 30
+Count: 25 / 30
 
 Short description:
 
@@ -309,10 +309,10 @@ Full description (also the App Store description):
 Kelchi is online booking for services in Osh: haircuts, nails, massage, skin care and more. Pick a service, a master and a free time — no calls, no back-and-forth messages.
 
 FOR CLIENTS
-• A catalogue of businesses in Osh: search by name or address, popular categories, nearby branches and a map.
+• Places and masters in Osh, each with its nearest free time in plain sight. Search by service, name or street, see the map and the branches near you.
 • Business pages: branches, services with prices in som and durations, the team, current promotions, links to Instagram, 2GIS and maps.
 • Book in a few steps: branch, one or several services, a master or «Any master», date and a free time.
-• Book without registering — a name and a phone number are enough. Book while signed in and every booking and past visit stays in My account.
+• See the catalogue, services and free times without an account. Booking comes after sign-in: every booking and past visit stays in My account.
 • Cancel a booking in the app before the visit starts, or reschedule a confirmed one (a booking with a promotion or package is rescheduled by the business).
 • Book again in one tap, call, message on WhatsApp, get directions on the map.
 • Booking confirmations and reminders in Telegram once you connect it in your profile.
@@ -327,7 +327,7 @@ FOR MASTERS
 • Shifts and statistics by day, month and year: clients and your share.
 • Work for several businesses? Switch between them. Accept a team invitation in the app.
 
-FOR OWNERS AND MANAGERS
+FOR OWNERS AND ADMINISTRATORS
 • Business dashboard: a day calendar by master, a filtered booking list and quick booking at the front desk.
 • Confirm bookings, mark arrivals or no-shows, cancel.
 • Branches with a map location and opening hours, services and the masters who do them, branch promotions.
@@ -339,7 +339,7 @@ FOR OWNERS AND MANAGERS
 
 Kelchi also works on the web: kelchi.kg
 ```
-Count: 2466 / 4000
+Count: 2511 / 4000
 
 The notifications bullet above is the no-push version. Push alternative (do not publish until push
 is verified on a device):
@@ -359,7 +359,7 @@ The first version of Kelchi on Google Play.
 • Business dashboard: calendar, staff, services, promotions and analytics.
 • Russian, Kyrgyz and English.
 ```
-Count: 331 / 500
+Count: 332 / 500
 
 ### App Store (en-US)
 
@@ -368,7 +368,7 @@ Name:
 ```text
 Kelchi: Osh salon booking
 ```
-Count: 24 / 30
+Count: 25 / 30
 
 Subtitle:
 
@@ -384,7 +384,7 @@ Haircuts, nails, massage and more in Osh in one app: services with prices, maste
 ```
 Count: 158 / 170
 
-Description: the [full description above](#google-play-en-us) (2466 / 4000).
+Description: the [full description above](#google-play-en-us) (2511 / 4000).
 
 Keywords (no words from the name «Kelchi», «Osh», «salon», «booking»):
 
@@ -398,7 +398,7 @@ What's New (from the second version):
 ```text
 The first version of Kelchi on the App Store: a catalogue of businesses in Osh, online booking, rescheduling and cancelling, Staff workspace and Business dashboard. Russian, Kyrgyz and English.
 ```
-Count: 192 / 4000
+Count: 193 / 4000
 
 ---
 
@@ -437,7 +437,7 @@ General rules for all shots:
 
 | # | Screen (file) | State and data to show | Caption ru | Caption ky | Caption en |
 | --- | --- | --- | --- | --- | --- |
-| C1 | Home (`screens/HomeScreen.tsx`) | Hero «Найдите свой сервис», category chips, list with «Тестовый бизнес 1» and «2», signed in so «Ближайшие записи» shows one confirmed booking | Услуги Оша в одном приложении | Оштогу кызматтар бир колдонмодо | Osh services in one app |
+| C1 | Home (`screens/HomeScreen.tsx`) | Signed out: «Выберите время и приходите» on the violet front, the amber «Сегодня / Завтра / Другой день» under it and at least three plates with a time («с 14:00», «Записаться»), so shoot it before noon | Услуги Оша в одном приложении | Оштогу кызматтар бир колдонмодо | Osh services in one app |
 | C2 | Business page (`screens/business/BusinessScreen.tsx`) | «Тестовый бизнес 1»: services with prices in сом and minutes, team, one active promotion | Услуги, цены и мастера — заранее | Кызматтар, баалар жана чеберлер — алдын ала | Services, prices and masters up front |
 | C3 | Booking, time step (`screens/booking/BookingStep5Time.tsx`) | A Monday with several free slots (Тестовый бизнес 2 branch is open on Mondays), one slot selected | Свободное время сразу видно | Бош убакыт дароо көрүнөт | See free times at a glance |
 | C4 | Booking, confirmation (`screens/booking/BookingStep6Confirm.tsx`) | Branch, service, master, «27 нояб. • 19:00», price in сом, button «Подтвердить» | Проверьте и запишитесь | Текшерип, жазылыңыз | Check and book |
@@ -454,7 +454,7 @@ General rules for all shots:
 | M4 | Shifts and statistics (`screens/ShiftsScreen.tsx`) | Period «Месяц», shifts count, clients, staff share | Статистика за день, месяц и год | Күн, ай жана жыл боюнча статистика | Stats by day, month and year |
 | M5 | Create booking (`screens/StaffCreateBookingScreen.tsx`) | «Мои услуги» with the master's own services, a free time selected | Запишите клиента сами | Кардарды өзүңүз жазыңыз | Book a client yourself |
 
-### Owner / manager (Business dashboard)
+### Owner / administrator (Business dashboard)
 
 | # | Screen (file) | State and data to show | Caption ru | Caption ky | Caption en |
 | --- | --- | --- | --- | --- | --- |
@@ -481,7 +481,7 @@ before publishing; the rest were confirmed in code and need only a look in the r
 | 5 | **gate** «Вход без пароля» (methods not listed) | `src/screens/auth/SignInScreen.tsx`, `src/screens/auth/hooks/authFeatureFlags.ts`, `auth.ru.ts` | Google, Telegram and WhatsApp code are in the app. WhatsApp needs `WHATSAPP_OTP_HASH_SECRET` in Vercel (`docs/OWNER_ACTIONS.md` §2). Sign in with Apple is being added; App Store review requires it when Google sign-in is offered |
 | 6 | Browsing without an account, booking after sign-in | `src/screens/booking/BookingStep6Confirm.tsx` (`booking.signIn.*`) | Since 2 December 2026 the app has no guest booking: the server asks a guest booking for the website captcha, which the app cannot show, so step 6 asks to sign in and keeps the selection |
 | 7 | Browsing the catalogue without an account | `src/navigation/RootNavigator.tsx` (comment «need no account»), `discovery.ru.ts` | — |
-| 8 | Search by name or address, categories, nearby branches (20 km), map | `src/screens/home/SearchSection.tsx`, `src/screens/home/useHomeScreenData.ts`, `booking.home.*`, `src/screens/MapScreen.tsx` | The branch map is the website map inside a WebView (`MapScreen.tsx`), so it needs the site reachable |
+| 8 | The nearest free time of each place; search by service, name or street; kinds of service; map and nearby branches (20 km) | `src/screens/HomeScreen.tsx`, `src/screens/home/*`, `home.*`, `src/screens/MapScreen.tsx` | The branch map is the website map inside a WebView (`MapScreen.tsx`), so it needs the site reachable |
 | 9 | Business page: branches, services with prices in сом and duration, team, promotions, Instagram / 2ГИС / map links | `src/screens/business/BusinessScreen.tsx`, `discovery.business.*` | Links appear only if the business filled them in |
 | 10 | Several services in one booking, «Любой мастер» | `src/screens/booking/BookingStep2Service.tsx`, `BookingStep3Staff.tsx`, `booking.step3.anyMaster` | — |
 | 11 | Reschedule and cancel before the visit starts | `src/screens/bookingDetails/RescheduleSheet.tsx`, `cabinet.details.reschedule*`, `cabinet.details.startedNotice` | Rules (`packages/core-domain/src/booking/statusTransitions.ts`, `clientBookingActions`): cancel — status «В ожидании» or «Подтверждено» and the visit has not started; reschedule — only «Подтверждено», not started, and no promotion or visit package (`cabinet.details.benefitRescheduleNotice`). After the start only the business can change it (`BOOKING_ALREADY_STARTED`). The copy states these limits |
@@ -535,6 +535,7 @@ before publishing; the rest were confirmed in code and need only a look in the r
 - Пункт о записи без регистрации обещал, что после входа «все записи сохранятся»: гостевая запись к аккаунту не привязывается, теперь «записывайтесь после входа».
 - Кадр C5: запись без акции и пакета, иначе нет кнопки «Перенести запись» и видна строка «Оплачено пакетом» (`cabinet.details.paidWithPackage`, она остаётся в приложении — избегать в кадрах).
 - Пересчитаны длины полных описаний: ru 2438, ky 2701, en 2460 из 4000 (15.12.2026, после замены слова «салон»: 2443, 2712, 2466); строки push-варианта 74/75/74. Остальные поля не менялись и в лимитах.
+- 28.12.2026, новая главная: первый пункт для клиентов говорит о ближайшем свободном времени и поиске по услуге; «Популярных категорий» и «Ближайших филиалов» на главной больше нет, «Рядом» — на карте. В ky и en пункт о записи без регистрации обещал лишнее: с 02.12.2026 в приложении записываются после входа, теперь как в ru. «Управляющих» нет с 18.12.2026, есть администратор. Имя для App Store на ky после смены названия стало длиннее предела на букву и заменено. Длины пересчитаны во всех полях.
 
 **Остаётся гейтом (зависит от владельца):**
 - `BOOKING_NOTIFICATION_WORKER_ENABLED=true` в Vercel (OWNER_ACTIONS №17): без него не уходят ни Telegram, ни push — тогда и строку о напоминаниях публиковать нельзя.

@@ -12,7 +12,6 @@ export const commonEn: Record<keyof typeof commonRu, string> = {
     'audience.option.men': 'Men',
     'audience.option.all': 'Everyone',
     'audience.prompt.title': 'Who are we choosing services for?',
-    'audience.prompt.description': 'We will show only what fits. You can change this at any time.',
     'audience.empty.women': 'Nothing for women here yet',
     'audience.empty.men': 'Nothing for men here yet',
     'audience.empty.showWomen': 'Show services for women',

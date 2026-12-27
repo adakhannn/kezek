@@ -16,12 +16,12 @@ import {
     HOME_PAGE_SIZE,
     HOME_PAGES_TOGETHER,
     HOME_PLATES_STEP,
-    addCalendarDays,
     firstPlates,
     homeDayNote,
     homeRows,
     homeToday,
     opensOnTomorrow,
+    ownHomeDay,
     salonRowHref,
     type HomeDay,
     type HomeFacts,
@@ -67,11 +67,6 @@ export type HomeBoardProps = {
     onRetry: () => void;
 };
 
-/** The day the page stands on by itself: today, or tomorrow when today is over everywhere. */
-function ownDay(tomorrow: boolean, today: string): HomeDay {
-    return tomorrow ? { kind: 'tomorrow', day: addCalendarDays(today, 1) } : { kind: 'today', day: today };
-}
-
 /**
  * The board of the home page (direction §5.1): the day sign, the places as plates on two ropes, the call for one's own master and the
  * invitation for a business. The page sends the list and the times as they become known, so the plates hang before their times do.
@@ -81,7 +76,7 @@ export function HomeBoard(props: HomeBoardProps) {
     const titleId = useId();
     // Late in the evening the page has moved to tomorrow; the next list is expected to do the same while it is on its way.
     const [evening, setEvening] = useState(false);
-    const expected = props.chosen ?? ownDay(evening, homeToday(props.now));
+    const expected = props.chosen ?? ownHomeDay(evening, homeToday(props.now));
     return (
         <div className={styles.wrap}>
             <section className={styles.board} aria-labelledby={titleId} data-testid="home-board">
@@ -150,7 +145,7 @@ function TimedPlates(props: KnownListProps) {
         if (!chosen) onEvening(tomorrow);
     }, [chosen, onEvening, tomorrow]);
 
-    const day = chosen ?? ownDay(tomorrow, today);
+    const day = chosen ?? ownHomeDay(tomorrow, today);
     // While another day is on its way the plates of the previous one stay as they were.
     const [settled, setSettled] = useState(day.day);
     if (!waiting && settled !== day.day) setSettled(day.day);

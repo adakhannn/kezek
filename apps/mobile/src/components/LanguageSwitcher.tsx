@@ -37,9 +37,9 @@ function LanguageSheet({ visible, onClose }: { visible: boolean; onClose: () => 
 /**
  * The language control, as in the website's header: a globe and the current language by its own name,
  * opening the list. The globe is for someone who cannot read the screen. In the Home header (signed in
- * and out) and on the sign-in screen.
+ * and out) and on the sign-in screen. `color`: the globe and the name where the header is not the page's colour.
  */
-export function LanguageSwitcher({ style }: { style?: StyleProp<ViewStyle> }) {
+export function LanguageSwitcher({ style, color }: { style?: StyleProp<ViewStyle>; color?: string }) {
     const { locale, t } = useLanguage();
     const [open, setOpen] = useState(false);
     return (
@@ -52,9 +52,9 @@ export function LanguageSwitcher({ style }: { style?: StyleProp<ViewStyle> }) {
                 style={({ pressed }) => [styles.button, pressed ? styles.pressed : null, style]}
                 testID="language-switcher"
             >
-                <Ionicons name="globe-outline" size={20} color={colors.text.secondary} />
+                <Ionicons name="globe-outline" size={20} color={color ?? colors.text.secondary} />
                 {/* Capped: in the Home header it stands between the wordmark and «Войти» on a 320 dp phone. */}
-                <Text style={styles.name} numberOfLines={1} maxFontSizeMultiplier={1.2}>{LANGUAGE_NAMES[locale]}</Text>
+                <Text style={[styles.name, color ? { color } : null]} numberOfLines={1} maxFontSizeMultiplier={1.2}>{LANGUAGE_NAMES[locale]}</Text>
             </Pressable>
             <LanguageSheet visible={open} onClose={() => setOpen(false)} />
         </>

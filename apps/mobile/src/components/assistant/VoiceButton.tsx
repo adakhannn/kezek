@@ -27,6 +27,8 @@ type Props = {
     disabled?: boolean;
     /** The words «Сказать голосом» / «Остановить запись» next to the icon, not only for screen readers (audit U10). */
     labelled?: boolean;
+    /** Inside a field (the search of the home screen): no edge of its own, amber while it records. */
+    plain?: boolean;
 };
 
 /**
@@ -38,7 +40,7 @@ export function VoiceButton(props: Props) {
     return enabled.data === true ? <Microphone {...props} /> : null;
 }
 
-function Microphone({ onText, onNote, disabled = false, labelled = false }: Props) {
+function Microphone({ onText, onNote, disabled = false, labelled = false, plain = false }: Props) {
     const { t } = useLanguage();
     const recorder = useAudioRecorder(RECORDING);
     const [state, setState] = useState<'ready' | 'starting' | 'recording' | 'busy'>('ready');
@@ -124,10 +126,14 @@ function Microphone({ onText, onNote, disabled = false, labelled = false }: Prop
             accessibilityRole="button"
             accessibilityLabel={t(on ? 'clientChat.voice.stop' : 'clientChat.voice.start')}
             accessibilityState={{ selected: on, busy: state === 'busy' }}
-            style={[styles.button, labelled && styles.labelled, on && styles.on, off && styles.off]}
+            style={[styles.button, labelled && styles.labelled, plain && styles.plain, on && (plain ? styles.plainOn : styles.on), off && styles.off]}
             testID="voice-button"
         >
-            <Ionicons name={on ? 'stop' : 'mic-outline'} size={22} color={on ? colors.accent.onFill : colors.text.primary} />
+            <Ionicons
+                name={on ? 'stop' : 'mic-outline'}
+                size={22}
+                color={!on ? colors.text.primary : plain ? colors.home.onSign : colors.accent.onFill}
+            />
             {labelled ? (
                 <Text style={[styles.label, on && styles.labelOn]} numberOfLines={1} testID="voice-button-label">
                     {t(on ? 'clientChat.voice.stop' : 'clientChat.voice.start')}
@@ -146,5 +152,7 @@ const styles = StyleSheet.create({
     label: { ...typeScale.callout, fontWeight: '600', color: colors.text.primary },
     labelOn: { color: colors.accent.onFill },
     on: { backgroundColor: colors.accent.fill, borderColor: colors.accent.fill },
+    plain: { borderWidth: 0, borderRadius: radii.md, backgroundColor: 'transparent' },
+    plainOn: { backgroundColor: colors.home.sign },
     off: { opacity: 0.5 },
 });

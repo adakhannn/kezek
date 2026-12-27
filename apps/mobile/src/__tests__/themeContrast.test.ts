@@ -56,6 +56,38 @@ describe('W-001: the tint of the chosen side', () => {
     });
 });
 
+/** The violet front and the signs on ropes (docs/design/CLIENT_DESIGN_DIRECTION.md §2.1, §5.1). */
+describe('the home screen', () => {
+    const { home } = colors;
+    const onVeil = composite(home.onFront, home.front, 0.14);
+
+    test('the veil is the one these pairs are counted with', () => {
+        expect(home.veil).toBe('rgba(255, 255, 255, 0.14)');
+    });
+
+    test.each([
+        ['the title on the front', home.onFront, home.front],
+        ['the lead on the front', home.onFront2, home.front],
+        ['a button of the filters', home.onFront, onVeil],
+        ['the chosen button', home.signDeep, home.onFront],
+        ['the placeholder of the search', colors.text.secondary, home.field],
+        ['the typed words', colors.text.primary, home.field],
+        ['words on an amber sign', home.onSign, home.sign],
+        ['the chosen day on the amber sign', home.onFront, home.signDeep],
+        ['the main button of an amber sign', home.onFront, home.signButton],
+    ])('text: %s is at least 4.5:1', (_name, foreground, background) => {
+        expect(contrastRatio(foreground, background)).toBeGreaterThanOrEqual(4.5);
+    });
+
+    test.each([
+        ['the amber ring of the search', home.sign, home.front],
+        ['an amber sign on the front', home.sign, home.front],
+        ['an amber sign on the page', home.sign, colors.surface.page],
+    ])('non-text: %s is at least 3:1', (_name, foreground, background) => {
+        expect(contrastRatio(foreground, background)).toBeGreaterThanOrEqual(3);
+    });
+});
+
 describe('semantic theme contrast', () => {
     test.each([
         ['primary on page', colors.text.primary, colors.surface.canvas],

@@ -9,7 +9,6 @@ export const favoritesEn: Record<keyof typeof favoritesRu, string> = {
     'favorites.pickBranch': 'Which branch to add?',
     'favorites.pickBranchHint': 'Tick the branches — they will appear in Favorites.',
     'favorites.signIn': 'Sign in to save favorites',
-    'favorites.all': 'All',
     'favorites.book': 'Book',
     'favorites.unavailable': 'No longer takes bookings',
     'favorites.empty': 'Tap ♡ on a business page to see it here',

@@ -32,14 +32,14 @@ export function favoritePlaceLine(item: FavoriteItem, locale: 'ru' | 'ky' | 'en'
  * filled heart that removes it. A branch that no longer takes bookings is grey with «Больше не принимает
  * записи», without «Записаться»; removing still works.
  */
-export function FavoriteRow({ item, actions, compact = false }: { item: FavoriteItem; actions: FavoriteActions; compact?: boolean }) {
+export function FavoriteRow({ item, actions }: { item: FavoriteItem; actions: FavoriteActions }) {
     const { t, locale } = useLanguage();
     const target = favoriteBookingTarget(item);
     const place = favoritePlaceLine(item, locale);
     const name = item.business.name;
     return (
         <View
-            style={[styles.row, compact ? styles.compact : null, item.bookable ? null : styles.dimmed]}
+            style={[styles.row, item.bookable ? null : styles.dimmed]}
             testID={`favorite-item-${item.branchId}`}
         >
             <View style={styles.top}>
@@ -55,7 +55,7 @@ export function FavoriteRow({ item, actions, compact = false }: { item: Favorite
                     <SalonThumb size={48} name={name} coverUrl={item.business.coverUrl} logoUrl={item.business.logoUrl} />
                     <View style={styles.text}>
                         <Text style={styles.name} numberOfLines={2}>{name}</Text>
-                        {place ? <Text style={styles.meta} numberOfLines={compact ? 1 : 2}>{place}</Text> : null}
+                        {place ? <Text style={styles.meta} numberOfLines={2}>{place}</Text> : null}
                         {item.bookable ? null : (
                             <Text style={styles.unavailable} testID={`favorite-unavailable-${item.branchId}`}>{t('favorites.unavailable')}</Text>
                         )}
@@ -70,7 +70,6 @@ export function FavoriteRow({ item, actions, compact = false }: { item: Favorite
                         onPress={() => actions.onBook({ ...target, name })}
                         size="sm"
                         variant="outline"
-                        fullWidth={compact}
                         accessibilityLabel={t('favorites.bookA11y', { name })}
                         testID={`favorite-book-${item.branchId}`}
                     />
@@ -82,7 +81,6 @@ export function FavoriteRow({ item, actions, compact = false }: { item: Favorite
 
 const styles = StyleSheet.create({
     row: { padding: space.md, gap: space.sm, borderRadius: radii.card, backgroundColor: colors.surface.card },
-    compact: { width: 260 },
     dimmed: { opacity: colors.interactive.disabledOpacity },
     top: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
     info: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md },

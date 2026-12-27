@@ -254,8 +254,22 @@ Limiter: `public/shared` = 10 / 60 секунд, `publicRead` = 300 / 60 сек�
 
 ## Мобильный каталог и брони
 
+<!-- api-contract: GET /api/mobile/home -->
+### GET `/api/mobile/home`
+
+Главная приложения одним ответом: страница списка, кнопки «Вид услуги» и то, что экран может обещать (28.12.2026, [как устроена главная](../design/CLIENT_DESIGN_DIRECTION.md#51-home)). Собирается из тех же запомненных ответов, что главная сайта. Свободное время приложение спрашивает отдельно: `GET /api/public/availability`, по одному запросу на страницу списка. Источники: [route](../../apps/web/src/app/api/mobile/home/route.ts) → [HTTP](../../apps/web/src/lib/mobileHomeHttpService.ts) → [homeCatalog](../../apps/web/src/lib/homeCatalog.ts); `MobileHomeDto` в [homePlates](../../packages/shared-client/src/homePlates.ts).
+
+| Аспект | Контракт |
+| --- | --- |
+| Auth / input | Публичный, без сессии; приложение шлёт запрос без заголовка `Authorization`. Query: `audience` (`women`/`men`; пусто или нет — без фильтра; другое — 400 `invalid_audience`), `cat` — slug вида услуги (буквы, цифры, `-`, `_`; иное не учитывается), `q` — слова поиска, обрезаются до 200 (каталог ищет по первым 100), `page` — целое 1…100, не число → 1 |
+| Success | `S({total, salons, queues, kinds, facts})`. `salons` — до 20 мест страницы, по рейтингу: `{id, slug, name, address, kind: {slug, name} \| null, review_avg, review_count, logo_url, cover_url, liveQueue, branches: [{id, name, address}]}`; `queues` — id мест этой страницы, где мастер прямо сейчас берёт людей из живой очереди; `kinds` — до 12 видов услуг, у которых есть место для этой стороны, самые частые первыми, выбранный `cat` среди них всегда; `facts` — `{queueExists, free}`: есть ли место с живой очередью для клиентов и идёт ли бесплатный период запуска. `name` у видов — по-русски, другие языки подставляет `categoryName` |
+| Errors | 400 `invalid_audience`; 500 — список не прочитан (пустым списком это не бывает); 429. Виды, отметки очереди и факты — дополнение: не прочитались, значит пусто или `false`, а список приходит |
+| Limiter / effects | `publicRead`, 300 / мин на адрес. `Cache-Control: public, s-maxage=60, stale-while-revalidate=120`; на сервере список, виды и факты помнятся 2 минуты, очереди — минуту. Ничего не изменяет |
+
 <!-- api-contract: GET /api/mobile/businesses -->
 ### GET `/api/mobile/businesses`
+
+Код приложения с 28.12.2026 этот адрес не вызывает (главная читает `GET /api/mobile/home`); он остаётся для уже установленных сборок.
 
 Источники: [route](../../apps/web/src/app/api/mobile/businesses/route.ts) → [HTTP](../../apps/web/src/lib/mobileBusinessesHttpService.ts) → [service](../../apps/web/src/lib/mobileBusinessesService.ts); `PublicBusinessDto` в [shared types](../../packages/shared-client/src/types.ts).
 
@@ -270,6 +284,8 @@ Limiter: `public/shared` = 10 / 60 секунд, `publicRead` = 300 / 60 сек�
 
 <!-- api-contract: GET /api/mobile/categories -->
 ### GET `/api/mobile/categories`
+
+Код приложения с 28.12.2026 этот адрес не вызывает (главная читает `GET /api/mobile/home`); он остаётся для уже установленных сборок.
 
 Источники: [route](../../apps/web/src/app/api/mobile/categories/route.ts) → [HTTP](../../apps/web/src/lib/mobileCategoriesHttpService.ts) → [service](../../apps/web/src/lib/mobileCategoriesService.ts).
 

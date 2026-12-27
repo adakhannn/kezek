@@ -13,8 +13,9 @@ import EmptyState from './ui/EmptyState';
 
 /**
  * «Для кого» in the app (docs/AUDIENCE_SPLIT.md), as the website's AudienceControls: the switch
- * «Женщинам / Мужчинам», the first-visit card, the empty catalog and the hint of a salon for the
- * other side. The choice is a visibility filter, never a booking rule.
+ * «Женщинам / Мужчинам» of the map and of a business page, the empty map and the hint of a salon for the
+ * other side (the home has its own button, home/AudienceSheet). The choice is a visibility filter, never
+ * a booking rule.
  */
 
 const OPTION_KEYS: Record<ClientAudience, MobileI18nKey> = {
@@ -53,45 +54,8 @@ function SaveFailedNote({ failed }: { failed: boolean }) {
     );
 }
 
-/** The first-visit answers, as the website: a side, or «Всем» (null — no filter, not asked again). */
-const PROMPT_CHOICES: { key: ClientAudience | 'all'; label: MobileI18nKey }[] = [
-    ...CLIENT_AUDIENCES.map((key) => ({ key, label: OPTION_KEYS[key] })),
-    { key: 'all', label: 'audience.option.all' },
-];
-
-/**
- * Above the catalog: the card «Кому подбираем салоны?» with «Женщинам / Мужчинам / Всем» until the
- * client answers once (the catalog shows everything meanwhile), then the switch.
- */
-export function AudienceCatalogBar({ compact = false }: { compact?: boolean }) {
-    const { t } = useLanguage();
-    const { answered, choose, saveFailed } = useAudience();
-    if (answered) return <AudienceSwitch compact={compact} />;
-    return (
-        <Card variant="plain" padding="md" style={styles.prompt} testID="audience-prompt">
-            <Text style={styles.title} accessibilityRole="header">{t('audience.prompt.title')}</Text>
-            <Text style={styles.text}>{t('audience.prompt.description')}</Text>
-            <View style={styles.buttons}>
-                {PROMPT_CHOICES.map(({ key, label }) => (
-                    // MotionPressable styles its inner view: the wrapper shares the width.
-                    <View key={key} style={styles.buttonCell}>
-                        <Button
-                            title={t(label)}
-                            onPress={() => choose(key === 'all' ? null : key)}
-                            variant="outline"
-                            fullWidth
-                            testID={`audience-prompt-${key}`}
-                        />
-                    </View>
-                ))}
-            </View>
-            <SaveFailedNote failed={saveFailed} />
-        </Card>
-    );
-}
-
 /** «Для мужчин здесь пока ничего нет» with the ways out: the other side, or everything («Показать все»). */
-export function AudienceEmptyState({ audience, compact }: { audience: ClientAudience; compact?: boolean }) {
+export function AudienceEmptyState({ audience }: { audience: ClientAudience }) {
     const { t } = useLanguage();
     const { choose } = useAudience();
     const other = otherAudience(audience);
@@ -99,7 +63,6 @@ export function AudienceEmptyState({ audience, compact }: { audience: ClientAudi
         <View testID="audience-empty">
             <EmptyState
                 icon="search"
-                compact={compact}
                 title={t(audience === 'women' ? 'audience.empty.women' : 'audience.empty.men')}
                 action={(
                     <View style={styles.emptyActions}>
@@ -146,9 +109,6 @@ const styles = StyleSheet.create({
     prompt: { gap: space.sm },
     title: { ...typeScale.headline, color: colors.text.primary },
     text: { ...typeScale.body, color: colors.text.secondary },
-    buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginTop: space.xs },
-    // Three in a row; a narrow screen or a long Kyrgyz label wraps «Всем» to the next line.
-    buttonCell: { flexGrow: 1, flexBasis: 96 },
     emptyActions: { gap: space.sm, alignSelf: 'stretch' },
     error: { ...typeScale.caption, color: colors.tone.danger.fg, marginTop: -space.sm },
 });

@@ -9,10 +9,10 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { localDayAndMinutes, parseClockMinutes } from '@shared-client/availability';
 import type { ClientAudience } from '@shared-client/audience';
+import { HOME_CALENDAR_TZ } from '@shared-client/homePlates';
 
 import { apiRequest } from '../../../lib/api';
 import {
-    HOME_TIME_ZONE,
     maskToCells,
     type AvailabilityAnswer,
     type AvailabilityBranch,
@@ -56,7 +56,7 @@ export async function fetchSalonAvailability(input: SalonAvailabilityInput): Pro
     const business = answer?.businesses?.[0];
     const branch = business?.branches?.find((item) => item.branchId === input.branchId);
     if (!business || !branch || branch.status !== 'ok') throw new Error('Availability unavailable');
-    return { tz: business.tz || HOME_TIME_ZONE, branch };
+    return { tz: business.tz || HOME_CALENDAR_TZ, branch };
 }
 
 export function salonAvailabilityKey(input: SalonAvailabilityInput) {

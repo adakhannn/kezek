@@ -32,6 +32,7 @@ import { clientAssistantEn } from './clientAssistant.en';
 import { supportEn } from './support.en';
 import { helpEn } from './help.en';
 import { sectionsEn } from './sections.en';
+import { homeEn } from './home.en';
 import { bookingHistoryEn } from './bookingHistory.en';
 import { branchClosuresEn } from './branchClosures.en';
 import { teamScheduleEn } from './teamSchedule.en';
@@ -79,4 +80,5 @@ export const en: Dictionary = {
     ...timeOffRequestsEn,
     ...receptionEn,
     ...sectionsEn,
+    ...homeEn,
 };

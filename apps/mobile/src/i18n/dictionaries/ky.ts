@@ -32,6 +32,7 @@ import { clientAssistantKy } from './clientAssistant.ky';
 import { supportKy } from './support.ky';
 import { helpKy } from './help.ky';
 import { sectionsKy } from './sections.ky';
+import { homeKy } from './home.ky';
 import { bookingHistoryKy } from './bookingHistory.ky';
 import { branchClosuresKy } from './branchClosures.ky';
 import { teamScheduleKy } from './teamSchedule.ky';
@@ -79,4 +80,5 @@ export const ky: Dictionary = {
     ...timeOffRequestsKy,
     ...receptionKy,
     ...sectionsKy,
+    ...homeKy,
 };

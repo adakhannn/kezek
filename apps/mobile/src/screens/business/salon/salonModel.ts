@@ -7,6 +7,7 @@
 
 import { parseClockMinutes, type HoursInterval } from '@shared-client/availability';
 import { isAllDay } from '@shared-client/branchHours';
+import { addCalendarDays } from '@shared-client/homePlates';
 
 import { translatePlural, type Translate } from '../../../i18n';
 import {
@@ -15,7 +16,7 @@ import {
     summarizeServices,
     type ServiceStaffLink,
 } from '../../booking/bookingSelection';
-import { addIsoDays, isSpecialtySlug, SPECIALTY_SLUGS, type SpecialtySlug } from '../../home/homeAvailability';
+import { isSpecialtySlug, SPECIALTY_SLUGS, type SpecialtySlug } from '../../home/homeAvailability';
 import { formatServicePrice, type BusinessPageBranch, type BusinessPageService } from '../businessPageModel';
 
 // ---------------------------------------------------------------------------------------------
@@ -44,7 +45,7 @@ export function initialBranchId(
 /** The panel day: the `day` param when it is one of the 14 days S answers for (today … today + 13), else today. */
 export function initialPanelDay(param: string | undefined, today: string): string {
     if (!param || !/^\d{4}-\d{2}-\d{2}$/.test(param)) return today;
-    return param >= today && param <= addIsoDays(today, 13) ? param : today;
+    return param >= today && param <= addCalendarDays(today, 13) ? param : today;
 }
 
 /** The `specialty` param when it is a known tile slug. */

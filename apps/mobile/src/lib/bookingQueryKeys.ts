@@ -3,7 +3,7 @@ import type { QueryClient } from '@tanstack/react-query';
 /**
  * One place for the react-query keys of everything that shows bookings (audit M1, M2).
  * Each screen builds its key from here; after any create, cancel, move or status change the
- * caller runs `invalidateBookingEverywhere`, so every tab (home «Следующий визит», the cabinet,
+ * caller runs `invalidateBookingEverywhere`, so every tab (the visit on the home, the cabinet,
  * the dashboard, the business lists and calendar, the master's day) reads the booking again.
  */
 export const bookingKeys = {
@@ -11,7 +11,7 @@ export const bookingKeys = {
     detail: (bookingId: string) => ['booking', bookingId] as const,
     /** Client cabinet list. */
     clientList: (userId: string | null | undefined) => ['bookings', userId] as const,
-    /** Client home: «Следующий визит» and recent places. */
+    /** Client home: the client's own bookings, and under them the nearest one in detail. */
     home: (userId: string | null | undefined) => ['home-bookings', userId] as const,
     /** Owner/administrator dashboard list. */
     managerList: (userId: string | null | undefined, bizId: string | null, scope: string) =>

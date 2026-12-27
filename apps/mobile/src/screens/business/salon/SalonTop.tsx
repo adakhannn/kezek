@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { closedDayText, closureSentences, readClosedDay } from '@shared-client/branchClosures';
+import { addCalendarDays } from '@shared-client/homePlates';
 import { publicReviewRating } from '@shared-client/reviewRating';
 import { useState, type ReactNode } from 'react';
 import { Image, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -15,7 +16,7 @@ import { selectionHaptic } from '../../../lib/haptics';
 import { reviewCountText } from '../../../lib/ratingText';
 import { shortAddress } from '../../../utils/address';
 import { formatStaffName } from '../../../utils/i18n';
-import { addIsoDays, formatShortDay } from '../../home/homeAvailability';
+import { formatShortDay } from '../../home/homeAvailability';
 import type { BusinessPageBranch, BusinessPageBusiness } from '../businessPageModel';
 import { nearestStart, panelStrip, type SalonBranchAvailability } from './salonAvailability';
 import { openingStateText, type OpeningState } from './salonModel';
@@ -153,8 +154,8 @@ export function BranchSwitch({ branches, value, onChange }: {
 
 /** The day word of the panel: «Сегодня», «Завтра» or «Пт, 11 дек.». */
 function dayWord(day: string, today: string, locale: ReturnType<typeof useLanguage>['locale'], t: ReturnType<typeof useLanguage>['t']) {
-    if (day === today) return t('discovery.home.day.today');
-    if (day === addIsoDays(today, 1)) return t('discovery.home.day.tomorrow');
+    if (day === today) return t('home.day.today');
+    if (day === addCalendarDays(today, 1)) return t('home.day.tomorrow');
     return formatShortDay(day, locale);
 }
 
@@ -215,9 +216,9 @@ export function AvailabilityPanel({ day, today, scope, query, onRetry, onPickDay
             const nearest = nearestStart(query.data);
             const nearestText = nearest
                 ? `${nearest.day === today
-                    ? t('discovery.home.nearest.today')
-                    : nearest.day === addIsoDays(today, 1)
-                        ? t('discovery.home.nearest.tomorrow')
+                    ? t('home.row.today')
+                    : nearest.day === addCalendarDays(today, 1)
+                        ? t('home.row.tomorrow')
                         : formatShortDay(nearest.day, locale, { lower: true })}, ${nearest.time}`
                 : null;
             const label = nearestText ? t('discovery.salon.panel.nearestAction', { nearest: nearestText }) : null;

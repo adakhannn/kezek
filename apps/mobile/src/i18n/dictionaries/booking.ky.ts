@@ -71,35 +71,6 @@ export const bookingKy: Record<keyof typeof bookingRu, string> = {
     'booking.signIn.message': 'Жазылуу визиттердин тарыхы менен кабинетте болот. Тандалган кызмат, чебер жана убакыт сакталат.',
     'booking.signIn.cta': 'Кирип жазылуу',
 
-    // Home: header, search and list
-    'booking.home.clearSearch': 'Издөөнү тазалоо',
-    'booking.home.loadingMore': 'Дагы жүктөп жатабыз...',
-
-    // Home: upcoming bookings and recent places
-    'booking.home.booking': 'Жазылуу',
-    'booking.home.openBookingHint': 'Жазылуунун деталдарын ачат',
-    'booking.home.recentPlaceLabel': 'Акыркы жер: {name}',
-    'booking.home.openBusinessHint': 'Бул жерге жазылууну ачат',
-
-    // Home: categories, nearby branches and businesses
-    'booking.home.nearbyEmpty': '20 км аралыкта эч нерсе табылган жок. Төмөнкү жалпы тизмеден тандасаңыз болот.',
-    'booking.home.openMapHint': 'Филиалдардын картасын ачат',
-    'booking.home.nearbyOpenHint': 'Бул жерге жазылууну ачуу',
-    'booking.home.nearbyUnavailableHint': 'Бул жерге азырынча жазылууга болбойт',
-    'booking.home.distanceKm': '{distance} км',
-    'booking.home.nearby.locating': 'Уруксат сурап, жайгашкан жериңизди аныктап жатабыз...',
-    'booking.home.nearby.loading': 'Жайгашкан жериңиз боюнча жакынкы филиалдарды издеп жатабыз...',
-    'booking.home.nearby.denied': 'Жайгашкан жерге кирүүгө уруксат берилген жок. Кайра аракет кылсаңыз же төмөнкү тизмеден тандасаңыз болот.',
-    'booking.home.nearby.unavailable': 'Геолокация азыр жеткиликсиз. Аны телефондун жөндөөлөрүнөн күйгүзүңүз же төмөнкү тизмеден тандаңыз.',
-    'booking.home.nearby.errorNetwork': 'Жакынкы филиалдарды жүктөө мүмкүн болгон жок. Интернетти текшерип, кайра аракет кылыңыз.',
-    'booking.home.nearby.error': 'Жакынкы филиалдарды жүктөө мүмкүн болгон жок. Кайра аракет кылыңыз.',
-    'booking.home.nearby.ready': 'Сизге жакын филиалдар табылды. Ылайыктуусун тандаңыз же жалпы тизмени карай бериңиз.',
-    'booking.home.nearby.idle': 'Геолокацияга уруксат бериңиз, ошондо жакынкы филиалдарды аралыгы менен көрсөтөбүз.',
-    'booking.home.loadingData': 'Маалыматтарды жүктөп жатабыз...',
-    'booking.home.loadErrorTitle': 'Тизмени жүктөө мүмкүн болгон жок',
-    'booking.home.emptyTitle': 'Каталог азырынча бош',
-    'booking.home.emptyMessage': 'Жеткиликтүү варианттар пайда болгондо тизме ушул жерде көрүнөт.',
-
     // MapScreen
     'booking.map.unavailableTitle': 'Карта жеткиликсиз',
     'booking.map.noKeyMessage': 'Карта азырынча жөндөлгөн эмес. Каталогду тизме менен көрсөңүз болот.',

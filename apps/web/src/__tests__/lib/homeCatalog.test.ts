@@ -1,5 +1,5 @@
 /** What the home page reads for everybody (lib/homeCatalog): the list, the kinds of service, the free time and the facts. */
-import { loadHomeFacts, loadHomeKinds, loadHomeList, loadHomeTimes, readHomeCatalog, readHomeKinds } from '@/lib/homeCatalog';
+import { loadHomeFacts, loadHomeKinds, loadHomeList, loadHomeTimes, loadMobileHome, readHomeCatalog, readHomeKinds } from '@/lib/homeCatalog';
 import { logWarn } from '@/lib/log';
 import { loadPublicAvailability } from '@/lib/publicAvailability';
 import { createSupabaseAnonClient } from '@/lib/supabaseHelpers';
@@ -149,6 +149,37 @@ describe('the free time', () => {
         await expect(loadHomeTimes(places(1, () => true), FILTERS)).resolves.toEqual({ availability: null, queues: [] });
         await expect(loadHomeTimes({ ok: false }, FILTERS)).resolves.toEqual({ availability: null, queues: [] });
         await expect(loadHomeTimes(places(0), FILTERS)).resolves.toEqual({ availability: null, queues: [] });
+    });
+});
+
+describe('the answer for the app', () => {
+    const PAGE = { audience: 'men', q: 'гель', cat: 'massazh', page: 2 } as const;
+
+    test('one page of the list with the queues that are open, the kinds and the facts', async () => {
+        const { rpc, queueRpc } = setup({
+            catalog: ({ p_offset }) => ({ data: { total: 21, rows: p_offset === 20 ? [business('a', ['massazh'])] : [business('b', ['barbershop'])] }, error: null }),
+            businesses: { data: [{ id: 'a', walk_in_queue_mode: 'clients' }], error: null },
+            masters: { a: [{ staff_id: 's' }] },
+        });
+        await expect(loadMobileHome(PAGE)).resolves.toMatchObject({
+            total: 21,
+            salons: [{ id: 'a', liveQueue: true, kind: { slug: 'massazh', name: 'Массаж' } }],
+            queues: ['a'],
+            kinds: [{ slug: 'massazh' }, { slug: 'barbershop' }],
+            facts: { queueExists: true, free: true },
+        });
+        // The list is one page and not all the pages up to it.
+        expect(rpc.mock.calls.filter(([, args]) => args.p_order === 'rating').map(([, args]) => args)).toEqual([{
+            p_order: 'rating', p_limit: 20, p_offset: 20, p_audience: 'men', p_q: 'гель', p_cat: 'massazh',
+        }]);
+        expect(queueRpc).toHaveBeenCalledTimes(1);
+    });
+
+    test('a list that cannot be read is a failure; the marks, the kinds and the facts are not', async () => {
+        setup({ catalog: () => ({ data: null, error: { message: 'down' } }) });
+        await expect(loadMobileHome(PAGE)).rejects.toBeTruthy();
+        setup({ rows: [business('a', null)], businesses: { data: [{ id: 'a', walk_in_queue_mode: 'clients' }], error: null }, masters: { a: new Error('down') }, billing: { data: null, error: new Error('down') } });
+        await expect(loadMobileHome({ ...PAGE, page: 1 })).resolves.toMatchObject({ total: 1, queues: [], facts: { queueExists: false, free: false } });
     });
 });
 

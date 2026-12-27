@@ -71,35 +71,6 @@ export const bookingEn: Record<keyof typeof bookingRu, string> = {
     'booking.signIn.message': 'The booking will be in your account with your visit history. The chosen service, master and time are kept.',
     'booking.signIn.cta': 'Sign in and book',
 
-    // Home: header, search and list
-    'booking.home.clearSearch': 'Clear search',
-    'booking.home.loadingMore': 'Loading more...',
-
-    // Home: upcoming bookings and recent places
-    'booking.home.booking': 'Booking',
-    'booking.home.openBookingHint': 'Opens the booking details',
-    'booking.home.recentPlaceLabel': 'Recent place: {name}',
-    'booking.home.openBusinessHint': 'Opens booking at this business',
-
-    // Home: categories, nearby branches and businesses
-    'booking.home.nearbyEmpty': 'Nothing found within 20 km. You can choose a business from the list below.',
-    'booking.home.openMapHint': 'Opens the map of branches',
-    'booking.home.nearbyOpenHint': 'Open booking at this business',
-    'booking.home.nearbyUnavailableHint': 'This business is not open for booking yet',
-    'booking.home.distanceKm': '{distance} km',
-    'booking.home.nearby.locating': 'Requesting access and getting your location...',
-    'booking.home.nearby.loading': 'Looking for branches near your location...',
-    'booking.home.nearby.denied': 'Location access was not allowed. You can try again or choose a business from the list below.',
-    'booking.home.nearby.unavailable': 'Location is unavailable right now. Turn it on in the phone settings or choose a business from the list below.',
-    'booking.home.nearby.errorNetwork': 'Could not load the nearest branches. Check the internet and try again.',
-    'booking.home.nearby.error': 'Could not load the nearest branches. Please try again.',
-    'booking.home.nearby.ready': 'We found branches near you. Choose one or keep browsing the full list.',
-    'booking.home.nearby.idle': 'Allow location access and we will show the nearest branches by distance.',
-    'booking.home.loadingData': 'Loading data...',
-    'booking.home.loadErrorTitle': 'Could not load the list',
-    'booking.home.emptyTitle': 'The catalog is empty for now',
-    'booking.home.emptyMessage': 'The list appears here as soon as options are available.',
-
     // MapScreen
     'booking.map.unavailableTitle': 'The map is unavailable',
     'booking.map.noKeyMessage': 'The map is not set up yet. You can browse the catalog as a list.',
