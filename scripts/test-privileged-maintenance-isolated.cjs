@@ -102,6 +102,10 @@ let created=false;
   for(const id of [owner,manager,stranger]) assert.equal(await caller(id,'select is_super_admin()'),'f');
   await sql(`insert into user_roles values('${stranger}','${roleSuper}','${otherBiz}')`);
   assert.equal(await caller(stranger,'select is_super_admin()'),'f','Tenant super_admin is not global');
+  // 20261231860000 asks the same inside plpgsql: the three stores answer as before.
+  await installLiveFunction(sql,'public.is_super_admin()');
+  for(const id of [platform,legacy,oldGlobal]) assert.equal(await caller(id,'select is_super_admin()'),'t');
+  for(const id of [owner,manager,stranger]) assert.equal(await caller(id,'select is_super_admin()'),'f');
   // 20261231300000: a branch is given by accepting a link only; the two commands that gave it without consent are dropped.
   for(const name of ['grant_branch_admin','revoke_branch_admin']) {
    await sql(`drop function ${name}(uuid,uuid)`);

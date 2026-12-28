@@ -20,7 +20,11 @@ const stubs = Object.fromEntries(ACCESS_HELPERS.map((signature) => [signature, {
     reason: 'access helper of _assert_internal_booking_access; the suite calls the commands as postgres, which skips the role checks',
     skip: ['body'],
 }]));
-const stubSql = (signature) => liveFunctionSql(signature).replace(/\$function\$[\s\S]*?\$function\$/, '$function$ select false $function$');
+const stubSql = (signature) => {
+    const definition = liveFunctionSql(signature);
+    const body = /^ LANGUAGE plpgsql$/m.test(definition) ? 'begin return false; end;' : 'select false';
+    return definition.replace(/\$function\$[\s\S]*?\$function\$/, () => `$function$ ${body} $function$`);
+};
 
 const OUTSIDE = /SCHEDULE_OUTSIDE_WORKING_HOURS/;
 

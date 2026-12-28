@@ -89,6 +89,8 @@ const created = [];
     assert.equal(legacySession.status,200);
     sql(`insert into user_suspensions(user_id) values('${legacy.data.id}');`);
     sql(source('20261111090000_user_lifecycle.sql')); sql(source('20261128120000_session_guard_no_deadlock.sql'));
+    // The check before every request of the API, as 20261231860000 left it: everything below runs with it.
+    installLiveFunction(sql, 'public.user_lifecycle_access_allowed()');
     assert.equal((await http(authUrl,'/user','GET',undefined,legacySession.data.access_token)).status,403,'migration revokes preexisting legacy suspension sessions');
     assert.equal(sql(`select count(*) from auth.refresh_tokens where user_id='${legacy.data.id}'`),'0');
     fails(`insert into auth.sessions(id,user_id) values(gen_random_uuid(),'${legacy.data.id}');`,/USER_SUSPENDED/);

@@ -45,7 +45,7 @@ const eventually=async(predicate)=>{for(let n=0;n<300;n++){if(predicate())return
     insert into roles(id,key,name,scope) values('${role}','super_admin','Platform admin','platform'),('${tenantRole}','admin','Business admin','business');`);
   sql(definition('20261110131000_shift_hours_adjustment.sql','finance_is_platform_admin'));
   sql('revoke all on function finance_is_platform_admin(uuid) from public,anon,authenticated,service_role;');
-  sql(definition('20261110132000_privileged_maintenance_acl.sql','is_super_admin'));
+  sql(definition('20261231860000_lighter_row_policies.sql','is_super_admin'));
   sql(source('20261110134000_platform_admin_commands.sql'));
   reset();
   for(const store of ['global','legacy','null-business']){

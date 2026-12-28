@@ -65,6 +65,8 @@ pnpm test:sql:isolated
 
 [cron execution heartbeat](../scripts/test-cron-execution-isolated.cjs) проверяет lifecycle/права/lease/freshness на synthetic PostgreSQL и входит в обязательную CI SQL matrix вместе с auth/finance/booking/outbox/slots.
 
+[Правила доступа к строкам](../scripts/test-lighter-row-policies-isolated.cjs) (B-104) сравнивает, что видит, меняет, удаляет и добавляет каждый из пятнадцати людей (владелец, совладелец, мастер, уволенный, клиент, посторонний, заблокированный и другие), гость и вход без аккаунта: до миграции, после неё, после отката и снова после миграции. Планы запросов проверяются там же: правило не читает роли внутри вопроса и не спрашивает функцию на каждую строку. И миграция, и откат сразу отступают, если таблица занята, и ничего не меняют.
+
 [Reporting completeness](../scripts/test-reporting-completeness.mjs) и [shift-close backlog](../scripts/test-shift-close-backlog.mjs) также входят в [единый registry suites](../scripts/sql-isolated-suites.json). Детальная область assertions определяется каждым runner; общий PASS не заменяет replay на фактической схеме.
 
 [WhatsApp inbox](../scripts/test-whatsapp-inbox-isolated.cjs) проверяет concurrent receive/claim, phone ownership, реальные защищённые booking transitions и атомарность outbox/receipt, lease/ambiguity, конечные retries, legacy quarantine и PII pruning с tombstone. Provider не вызывается.

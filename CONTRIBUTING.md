@@ -134,6 +134,21 @@ In a probe (`scripts/sql/probe-*.sql`) compare what an answer holds with `is dis
 `null <> 'x'` is null, and an `if` on it raises nothing. A new check is shown to fail once without the rule it guards.
 Without a local `psql`, pipe `begin;` + the scenarios + `rollback;` into `docker exec -i <db container> psql -v ON_ERROR_STOP=1`.
 
+A row policy asks who the viewer is once per query, never once per row and never through other tables (B-104):
+
+- the businesses, masters, branches and services of the viewer come from the lists `private.viewer_*_ids()` in a scalar subquery:
+  `biz_id = any ((select private.viewer_owner_biz_ids())::uuid[])`, next to `(select public.is_super_admin())`. A policy that reads
+  `user_roles`, `staff` or `businesses` itself drags the policies of those tables into every query of a signed-in person:
+  preparing such a query took ten times longer than answering it;
+- no function gets a column of the row: asked per row, 20 000 rows took a second;
+- a row that is visible because another one is (the services of a booking) leans on the policies of that table with a plain
+  `exists (select 1 from public.bookings b where b.id = booking_id)`;
+- a helper that every request asks is written in plpgsql: it keeps its plan for the connection, a function in sql is planned
+  anew at each call.
+
+`scripts/test-lighter-row-policies-isolated.cjs` compares who reads, changes, deletes and adds what, and fails when a policy of the
+main tables reads the roles inside the query.
+
 Links in `apps/web` are `@/components/ui/IntentLink`, not `next/link` (enforced by ESLint in `src/app`): it prefetches
 a page when somebody reaches for the link with a mouse, a pen or the keyboard. A finger prefetches nothing: between the
 touch and the press there is no time to gain, only two more requests beside the page itself. A plain `next/link` prefetches every visible link, and each of those is a

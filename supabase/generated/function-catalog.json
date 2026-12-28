@@ -2,6 +2,9 @@
   "serverVersionMajor": 17,
   "dropped": [
     "private.bookings_created_via_backfill_rows",
+    "private.viewer_booked_branch",
+    "private.viewer_booked_service",
+    "private.viewer_booked_staff",
     "private.walk_in_earliest_fit",
     "private.walk_in_pull_forward",
     "public.apply_promotion_to_booking_impl_20261109",
@@ -4676,9 +4679,9 @@
       "strict": false,
       "volatility": "v"
     },
-    "private.viewer_booked_branch(uuid)": {
-      "arguments": "p_branch_id uuid",
-      "body": "8866166cd00033f6677cb05179609143",
+    "private.viewer_active_staff_ids()": {
+      "arguments": "",
+      "body": "c31c012957c08fa29f0b8407dc595d09",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -4690,15 +4693,15 @@
         "service_role": false
       },
       "kind": "f",
-      "language": "sql",
+      "language": "plpgsql",
       "owner": "postgres",
-      "result": "boolean",
+      "result": "uuid[]",
       "strict": false,
       "volatility": "s"
     },
-    "private.viewer_booked_service(uuid)": {
-      "arguments": "p_service_id uuid",
-      "body": "78f35432330431649ccc74d9ba658feb",
+    "private.viewer_booked_branch_ids()": {
+      "arguments": "",
+      "body": "52828a686c745e287b396d06e8ad39e5",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -4710,15 +4713,15 @@
         "service_role": false
       },
       "kind": "f",
-      "language": "sql",
+      "language": "plpgsql",
       "owner": "postgres",
-      "result": "boolean",
+      "result": "uuid[]",
       "strict": false,
       "volatility": "s"
     },
-    "private.viewer_booked_staff(uuid)": {
-      "arguments": "p_staff_id uuid",
-      "body": "74fcd849aa8ffe5941489a579d820812",
+    "private.viewer_booked_service_ids()": {
+      "arguments": "",
+      "body": "5e8137294a745f6e8a47da7e0689ec69",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -4730,9 +4733,109 @@
         "service_role": false
       },
       "kind": "f",
-      "language": "sql",
+      "language": "plpgsql",
       "owner": "postgres",
-      "result": "boolean",
+      "result": "uuid[]",
+      "strict": false,
+      "volatility": "s"
+    },
+    "private.viewer_booked_staff_ids()": {
+      "arguments": "",
+      "body": "b864f9c0a72fe78756c8807cc93335a8",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": true,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "uuid[]",
+      "strict": false,
+      "volatility": "s"
+    },
+    "private.viewer_owned_biz_ids()": {
+      "arguments": "",
+      "body": "aa388ad1c53888675980411a5637f6a8",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": true,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "uuid[]",
+      "strict": false,
+      "volatility": "s"
+    },
+    "private.viewer_owner_biz_ids()": {
+      "arguments": "",
+      "body": "8775aa4141a5aa5a5b9c57ef5efb5ecc",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": true,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "uuid[]",
+      "strict": false,
+      "volatility": "s"
+    },
+    "private.viewer_role_biz_ids()": {
+      "arguments": "",
+      "body": "8db7a6725227ba57fdd22b4cde016660",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": true,
+        "authenticated": true,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "uuid[]",
+      "strict": false,
+      "volatility": "s"
+    },
+    "private.viewer_staff_biz_ids()": {
+      "arguments": "",
+      "body": "e96dfd0aaa7efa12349db448b4f4d717",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": true,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "uuid[]",
       "strict": false,
       "volatility": "s"
     },
@@ -11046,7 +11149,7 @@
     },
     "public.has_role(text,uuid)": {
       "arguments": "p_role_key text, p_biz_id uuid DEFAULT NULL::uuid",
-      "body": "37727aac478befca174c1a4befdc280a",
+      "body": "1591afbe38614c018ec7e9cf4b84390b",
       "config": [
         "search_path=public"
       ],
@@ -11058,7 +11161,7 @@
         "service_role": true
       },
       "kind": "f",
-      "language": "sql",
+      "language": "plpgsql",
       "owner": "postgres",
       "result": "boolean",
       "strict": false,
@@ -11202,7 +11305,7 @@
     },
     "public.is_super_admin()": {
       "arguments": "",
-      "body": "93a633b27ef8dce61b5c8414072b2279",
+      "body": "93c9bd34d38357b2b8ebb367dfc4d50e",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -11214,7 +11317,7 @@
         "service_role": true
       },
       "kind": "f",
-      "language": "sql",
+      "language": "plpgsql",
       "owner": "postgres",
       "result": "boolean",
       "strict": false,
@@ -14745,7 +14848,7 @@
     },
     "public.user_lifecycle_access_allowed()": {
       "arguments": "",
-      "body": "6ac8875e42fb0dedc50587a48b0df193",
+      "body": "5563e00d95cfd6f3b35df18758c501f9",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -14757,7 +14860,7 @@
         "service_role": true
       },
       "kind": "f",
-      "language": "sql",
+      "language": "plpgsql",
       "owner": "postgres",
       "result": "boolean",
       "strict": false,

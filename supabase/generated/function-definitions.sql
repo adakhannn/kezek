@@ -5399,38 +5399,110 @@ end;
 $function$
 ;
 
--- signature: private.viewer_booked_branch(uuid)
-CREATE OR REPLACE FUNCTION private.viewer_booked_branch(p_branch_id uuid)
- RETURNS boolean
- LANGUAGE sql
+-- signature: private.viewer_active_staff_ids()
+CREATE OR REPLACE FUNCTION private.viewer_active_staff_ids()
+ RETURNS uuid[]
+ LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO 'pg_catalog', 'public'
 AS $function$
-    select exists (select 1 from public.bookings b where b.branch_id = p_branch_id and b.client_id = auth.uid());
+begin
+    return array(select s.id from public.staff s where s.user_id = auth.uid() and s.is_active);
+end;
 $function$
 ;
 
--- signature: private.viewer_booked_service(uuid)
-CREATE OR REPLACE FUNCTION private.viewer_booked_service(p_service_id uuid)
- RETURNS boolean
- LANGUAGE sql
+-- signature: private.viewer_booked_branch_ids()
+CREATE OR REPLACE FUNCTION private.viewer_booked_branch_ids()
+ RETURNS uuid[]
+ LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO 'pg_catalog', 'public'
 AS $function$
-    select exists (select 1 from public.bookings b where b.client_id = auth.uid() and b.service_id = p_service_id)
-        or exists (select 1 from public.bookings b join public.booking_services bs on bs.booking_id = b.id
-                    where b.client_id = auth.uid() and bs.service_id = p_service_id);
+begin
+    return array(select distinct b.branch_id from public.bookings b where b.client_id = auth.uid() and b.branch_id is not null);
+end;
 $function$
 ;
 
--- signature: private.viewer_booked_staff(uuid)
-CREATE OR REPLACE FUNCTION private.viewer_booked_staff(p_staff_id uuid)
- RETURNS boolean
- LANGUAGE sql
+-- signature: private.viewer_booked_service_ids()
+CREATE OR REPLACE FUNCTION private.viewer_booked_service_ids()
+ RETURNS uuid[]
+ LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO 'pg_catalog', 'public'
 AS $function$
-    select exists (select 1 from public.bookings b where b.staff_id = p_staff_id and b.client_id = auth.uid());
+begin
+    return array(select b.service_id from public.bookings b where b.client_id = auth.uid() and b.service_id is not null
+                 union
+                 select bs.service_id from public.bookings b join public.booking_services bs on bs.booking_id = b.id where b.client_id = auth.uid());
+end;
+$function$
+;
+
+-- signature: private.viewer_booked_staff_ids()
+CREATE OR REPLACE FUNCTION private.viewer_booked_staff_ids()
+ RETURNS uuid[]
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+begin
+    return array(select distinct b.staff_id from public.bookings b where b.client_id = auth.uid() and b.staff_id is not null);
+end;
+$function$
+;
+
+-- signature: private.viewer_owned_biz_ids()
+CREATE OR REPLACE FUNCTION private.viewer_owned_biz_ids()
+ RETURNS uuid[]
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+begin
+    return array(select b.id from public.businesses b where b.owner_id = auth.uid());
+end;
+$function$
+;
+
+-- signature: private.viewer_owner_biz_ids()
+CREATE OR REPLACE FUNCTION private.viewer_owner_biz_ids()
+ RETURNS uuid[]
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+begin
+    return array(select ur.biz_id from public.user_roles ur join public.roles r on r.id = ur.role_id
+                  where ur.user_id = auth.uid() and ur.biz_id is not null and r.key = 'owner');
+end;
+$function$
+;
+
+-- signature: private.viewer_role_biz_ids()
+CREATE OR REPLACE FUNCTION private.viewer_role_biz_ids()
+ RETURNS uuid[]
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+begin
+    return array(select ur.biz_id from public.user_roles ur where ur.user_id = auth.uid() and ur.biz_id is not null);
+end;
+$function$
+;
+
+-- signature: private.viewer_staff_biz_ids()
+CREATE OR REPLACE FUNCTION private.viewer_staff_biz_ids()
+ RETURNS uuid[]
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+begin
+    return array(select s.biz_id from public.staff s where s.user_id = auth.uid());
+end;
 $function$
 ;
 
@@ -19655,18 +19727,20 @@ $function$
 -- signature: public.has_role(text,uuid)
 CREATE OR REPLACE FUNCTION public.has_role(p_role_key text, p_biz_id uuid DEFAULT NULL::uuid)
  RETURNS boolean
- LANGUAGE sql
+ LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-  select exists(
-    select 1
-    from public.user_roles ur
-    join public.roles r on r.id = ur.role_id
-    where ur.user_id = auth.uid()
-      and r.key = p_role_key
-      and (p_biz_id is null and ur.biz_id is null or ur.biz_id = p_biz_id)
-  );
+begin
+    return exists (
+        select 1
+          from public.user_roles ur
+          join public.roles r on r.id = ur.role_id
+         where ur.user_id = auth.uid()
+           and r.key = p_role_key
+           and (p_biz_id is null and ur.biz_id is null or ur.biz_id = p_biz_id)
+    );
+end;
 $function$
 ;
 
@@ -19928,17 +20002,19 @@ $function$
 -- signature: public.is_super_admin()
 CREATE OR REPLACE FUNCTION public.is_super_admin()
  RETURNS boolean
- LANGUAGE sql
+ LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO 'pg_catalog', 'public'
 AS $function$
- select auth.uid() is not null and (
-  exists(select 1 from public.user_global_roles g join public.roles r on r.id=g.role_id
-   where g.user_id=auth.uid() and r.scope='platform' and r.key='super_admin')
-  or exists(select 1 from public.super_admins_legacy l where l.user_id=auth.uid())
-  or exists(select 1 from public.user_roles u join public.roles r on r.id=u.role_id
-   where u.user_id=auth.uid() and u.biz_id is null and r.key='super_admin')
- );
+begin
+    return auth.uid() is not null and (
+        exists (select 1 from public.user_global_roles g join public.roles r on r.id = g.role_id
+                 where g.user_id = auth.uid() and r.scope = 'platform' and r.key = 'super_admin')
+        or exists (select 1 from public.super_admins_legacy l where l.user_id = auth.uid())
+        or exists (select 1 from public.user_roles u join public.roles r on r.id = u.role_id
+                    where u.user_id = auth.uid() and u.biz_id is null and r.key = 'super_admin')
+    );
+end;
 $function$
 ;
 
@@ -27583,16 +27659,19 @@ $function$
 -- signature: public.user_lifecycle_access_allowed()
 CREATE OR REPLACE FUNCTION public.user_lifecycle_access_allowed()
  RETURNS boolean
- LANGUAGE sql
+ LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO 'pg_catalog', 'public'
 AS $function$
-  select auth.uid() is null or exists (
-    select 1 from auth.users u where u.id=auth.uid() and coalesce(u.banned_until,now())<=now()
-      and not exists(select 1 from public.user_suspensions s where s.user_id=u.id)
-      and (not exists(select 1 from public.user_lifecycle_commands c where c.user_id=u.id)
-        or exists(select 1 from auth.sessions s where s.user_id=u.id and s.id::text=auth.jwt()->>'session_id'))
-  );
+begin
+    if auth.uid() is null then return true; end if;
+    return exists (
+        select 1 from auth.users u where u.id = auth.uid() and coalesce(u.banned_until, now()) <= now()
+            and not exists (select 1 from public.user_suspensions s where s.user_id = u.id)
+            and (not exists (select 1 from public.user_lifecycle_commands c where c.user_id = u.id)
+                or exists (select 1 from auth.sessions s where s.user_id = u.id and s.id::text = auth.jwt() ->> 'session_id'))
+    );
+end;
 $function$
 ;
 

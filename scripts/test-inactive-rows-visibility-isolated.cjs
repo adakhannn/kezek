@@ -52,7 +52,7 @@ revoke all on schema private from public;
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claims', true)::jsonb ->> 'sub', '')::uuid $$;
 grant usage on schema auth, public to anon, authenticated, service_role;
 grant execute on function auth.uid() to anon, authenticated, service_role;
-create function public.is_super_admin() returns boolean language sql stable security definer set search_path = pg_catalog, public as $$ select false $$;
+create function public.is_super_admin() returns boolean language plpgsql stable security definer set search_path = pg_catalog, public as $$ begin return false; end $$;
 
 create table public.roles (id uuid primary key, key text not null);
 create table public.user_roles (user_id uuid not null, biz_id uuid, role_id uuid not null references public.roles(id));
@@ -169,6 +169,14 @@ let created = false;
         await sql(migration);
         assert.equal(await sql(policies), once);
         assert.doesNotMatch(once, /read (branches|staff) of approved business/);
+
+        // 20261231860000_lighter_row_policies asks the same by lists (its own check compares the rights) and drops the two helpers.
+        const lighter = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'migrations', '20261231860000_lighter_row_policies.sql'), 'utf8').replace(/\r/g, '');
+        const drops = lighter.split('\n').filter((line) => /^drop function private\.viewer_booked_(branch|staff)\(uuid\);$/.test(line));
+        assert.equal(drops.length, 2);
+        await sql(`drop policy "Clients can view branches of own bookings" on public.branches;
+drop policy "Clients can view staff of own bookings" on public.staff;
+${drops.join('\n')}`);
 
         await assertLiveFunctions(sql, {
             suite: 'test-inactive-rows-visibility-isolated.cjs',
