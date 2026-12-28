@@ -6,6 +6,7 @@ import { ReactNode, useEffect, useState } from 'react';
 import { SignOutButton } from '../SignOutButton';
 
 import Link from '@/components/ui/IntentLink';
+import { LinkIcon } from '@/components/ui/LinkPendingIndicator';
 import { buttonStyles } from '@/components/ui/buttonStyles';
 
 export type WorkspaceNavItem = {
@@ -64,9 +65,10 @@ export function WorkspaceNavList({
                         key={item.href}
                         href={item.href}
                         aria-current={active ? 'page' : undefined}
-                        onClick={onNavigate}
+                        // The sheet stays with the turning ring until the section opens; the present page has nothing to open.
+                        onClick={pathname === item.href ? onNavigate : undefined}
                         className={clsx(
-                            'group flex items-center gap-3 rounded-[var(--radius-lg)] px-3.5 py-3 text-sm font-medium transition-all duration-200',
+                            'group flex items-center gap-3 rounded-[var(--radius-lg)] px-3.5 py-3 text-sm font-medium transition-all duration-200 has-[[data-opening]]:text-[var(--accent-primary)]',
                             active
                                 ? 'bg-[color:color-mix(in_srgb,var(--accent-primary)_14%,var(--surface-card))] text-[var(--accent-primary)] shadow-[var(--shadow-xs)]'
                                 : 'text-[var(--text-secondary)] hover:bg-[var(--surface-emphasis)] hover:text-[var(--text-primary)]',
@@ -80,7 +82,7 @@ export function WorkspaceNavList({
                                     : 'border-[var(--border-subtle)] bg-[var(--surface-card)] group-hover:border-[var(--border-default)]',
                             )}
                         >
-                            {item.icon}
+                            <LinkIcon>{item.icon}</LinkIcon>
                         </span>
                         <span className="truncate">{item.label}</span>
                     </Link>
@@ -158,13 +160,13 @@ function WorkspaceTabletRail({ items, pathname, navTitle }: Pick<WorkspaceNavLis
                                 aria-label={item.label}
                                 aria-current={active ? 'page' : undefined}
                                 className={clsx(
-                                    'group flex min-h-12 w-full items-center gap-2.5 rounded-2xl border px-3 py-2 text-left text-xs font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]',
+                                    'group flex min-h-12 w-full items-center gap-2.5 rounded-2xl border px-3 py-2 text-left text-xs font-medium transition-all duration-200 has-[[data-opening]]:text-[var(--accent-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]',
                                     active
                                         ? 'border-[color:color-mix(in_srgb,var(--accent-primary)_25%,transparent)] bg-[color:color-mix(in_srgb,var(--accent-primary)_16%,var(--surface-card))] text-[var(--accent-primary)] shadow-[var(--shadow-xs)]'
                                         : 'border-transparent text-[var(--text-secondary)] hover:border-[var(--border-subtle)] hover:bg-[var(--surface-emphasis)] hover:text-[var(--text-primary)]',
                                 )}
                             >
-                                <span className="shrink-0 [&>svg]:h-5 [&>svg]:w-5">{item.icon}</span>
+                                <span className="shrink-0 [&>svg]:h-5 [&>svg]:w-5"><LinkIcon>{item.icon}</LinkIcon></span>
                                 <span className="min-w-0 truncate">{item.label}</span>
                             </Link>
                         );
@@ -202,13 +204,13 @@ function WorkspaceMobileBar({
                         href={item.href}
                         aria-current={active ? 'page' : undefined}
                         className={clsx(
-                            'flex min-w-0 flex-col items-center justify-center gap-1 rounded-[18px] py-2 text-[10px] font-medium tracking-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]',
+                            'flex min-w-0 flex-col items-center justify-center gap-1 rounded-[18px] py-2 text-[10px] font-medium tracking-tight transition-colors has-[[data-opening]]:text-[var(--accent-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]',
                             active
                                 ? 'bg-[color:color-mix(in_srgb,var(--accent-primary)_16%,var(--surface-card))] text-[var(--accent-primary)]'
                                 : 'text-[var(--text-muted)] hover:bg-[var(--surface-emphasis)] hover:text-[var(--text-primary)]',
                         )}
                     >
-                        <span className="[&>svg]:h-5 [&>svg]:w-5">{item.icon}</span>
+                        <span className="[&>svg]:h-5 [&>svg]:w-5"><LinkIcon>{item.icon}</LinkIcon></span>
                         <span className="w-full truncate text-center">{item.mobileLabel ?? item.label}</span>
                     </Link>
                 );

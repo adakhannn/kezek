@@ -17,6 +17,7 @@ import { rootMetadata } from './rootMetadata';
 
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { FreshPages } from '@/components/FreshPages';
+import { OpeningLine } from '@/components/OpeningLine';
 import { PerformanceTracking } from '@/components/PerformanceTracking';
 import { favoritesEnabled } from '@/lib/favorites/favoritesConfig';
 import { readOpenRankingCities } from '@/lib/rankings/rankingsOpen';
@@ -70,6 +71,7 @@ export default async function RootLayout({
                     <FreshPages />
                     <ReactQueryProvider>
                         <LanguageProvider initialLocale={locale} initialDictionary={pageDictionary(locale)}>
+                            <OpeningLine />
                             <div className="relative flex min-h-screen flex-col bg-[var(--surface-canvas)]">
                                 <AppShellHeader />
                                 <AuthStatusUpdater />

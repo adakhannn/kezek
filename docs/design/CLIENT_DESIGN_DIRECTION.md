@@ -515,6 +515,7 @@ Web `not-found.tsx`: centred 400 px column on canvas, 48 raised circle with a co
 
 - Every list: skeleton in the final shape → content (cross-fade 180 ms) → `EmptyState` (what it means + one next action) or `ErrorState` (retry). A failure is never shown as empty; «Загрузка…» text is never a loading state.
 - Availability is an enhancement: when package S fails or is slow, plates, rows and panels render without times and strips; nothing blocks booking.
+- A page being opened (web, every page and cabinet): the present page stays, a 3 px line runs along the top of the window (`--brand` on its 20 % tint), over sheets and dialogs; in a menu the icon of the pressed section becomes a turning ring, and the sheet of a menu stays until the section is on the screen. The app opens a screen at once with its skeleton, so it has no line.
 - Offline (app): `OfflineBanner` under the header; cached content stays visible.
 
 ---
@@ -538,6 +539,7 @@ Web: CSS transitions/keyframes on the `--motion-*` variables (so `prefers-reduce
 | **Home plates** | waiting parts breathe (opacity 1 → 0.5, 1.4 s); another list or day dims the present plates to 0.6; the signboard of the front sways once for 1.8 s | all still |
 | **Progress line** | ribbon fill width 280 ms `cubic-bezier(0.77,0,0.175,1)` | final width at once |
 | **Success** | ring draw 420 ms, check spring `{ duration: 400, dampingRatio: 0.7 }`, title at 200 ms; app `notificationAsync(Success)` | no draw; fade in; haptic kept |
+| **Opening line** (web) | appears 150 ms after the tap (a quick page shows none), fade 120 ms; a 40 % part runs across in 1.1 s; leaves with the new page | the whole line breathes like a skeleton; the ring stands still |
 | **Header title** (salon page, app) | fades in 160 ms when the identity scrolls out | instant |
 
 Never animate: tab switches, segmented sliding, scrolling itself (programmatic «scroll into view» is instant on open, smooth 240 ms only after a tap), pull-to-refresh beyond the native control, text content, layout of a list on refresh. No ease-in anywhere. Nothing blocks input: a tap during any animation acts immediately.

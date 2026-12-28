@@ -5,7 +5,9 @@ import IntentLink from '@/components/ui/IntentLink';
 
 jest.mock('next/link', () => ({
     __esModule: true,
-    default: ({ prefetch, children, ...rest }: { prefetch?: boolean | null; children: React.ReactNode }) => <a data-prefetch={String(prefetch)} {...rest}>{children}</a>,
+    default: ({ prefetch, onNavigate: _onNavigate, children, ...rest }: { prefetch?: boolean | null; onNavigate?: unknown; children: React.ReactNode }) => (
+        <a data-prefetch={String(prefetch)} {...rest}>{children}</a>
+    ),
 }));
 
 const prefetch = () => screen.getByRole('link').getAttribute('data-prefetch');

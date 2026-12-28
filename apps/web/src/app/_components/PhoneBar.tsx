@@ -8,6 +8,7 @@ import { BUSINESS_PAGE_HREF } from './businessLinks';
 import { useLanguage } from './i18n/LanguageProvider';
 
 import Link from '@/components/ui/IntentLink';
+import { LinkIcon } from '@/components/ui/LinkPendingIndicator';
 import type { ShellRoles } from '@/lib/shellAccount';
 
 /** The last place: «Для бизнеса», or the cabinet of who already works here. */
@@ -47,11 +48,13 @@ export function PhoneBar({ roles }: { roles: ShellRoles | null }) {
                     href={href}
                     aria-current={current ? 'page' : undefined}
                     className={clsx(
-                        'kz-select flex min-h-14 min-w-0 flex-col items-center justify-center gap-0.5 rounded-[var(--radius-control)] text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--focus-ring)]',
+                        'kz-select flex min-h-14 min-w-0 flex-col items-center justify-center gap-0.5 rounded-[var(--radius-control)] text-xs has-[[data-opening]]:text-[var(--free)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--focus-ring)]',
                         current ? 'font-semibold text-[var(--free)]' : 'font-medium text-[var(--text-secondary)]',
                     )}
                 >
-                    <Icon aria-hidden="true" className="h-[22px] w-[22px]" strokeWidth={1.8} />
+                    <span className="grid h-[22px] w-[22px] place-items-center">
+                        <LinkIcon><Icon aria-hidden="true" className="h-[22px] w-[22px]" strokeWidth={1.8} /></LinkIcon>
+                    </span>
                     <span className="max-w-full truncate">{label}</span>
                 </Link>
             ))}

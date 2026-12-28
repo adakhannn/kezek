@@ -136,7 +136,10 @@ Without a local `psql`, pipe `begin;` + the scenarios + `rollback;` into `docker
 
 Links in `apps/web` are `@/components/ui/IntentLink`, not `next/link` (enforced by ESLint in `src/app`): it prefetches
 a page when somebody reaches for the link. A plain `next/link` prefetches every visible link, and each of those is a
-server call here: the home page made 28 of them, the owner's cabinet about 40.
+server call here: the home page made 28 of them, the owner's cabinet about 40. While a page is opening, a second press on
+its link asks for nothing more (for 8 seconds), and `OpeningLine` in the root layout shows the line at the top of the
+window; it hears of every navigation from the router, by a link or by `router.push()` (`src/instrumentation-client.ts`),
+so a page adds nothing of its own. In a menu the icon of a link goes into `<LinkIcon>`: a turning ring takes its place.
 
 The header and whatever else every page loads does not import `@/lib/supabaseClient` directly (62 KB before the page
 works): `onAuthChange()` and `hasSessionCookie()` are in `src/lib/browserSession.ts`, one-off calls use `await import()`.

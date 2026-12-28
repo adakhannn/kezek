@@ -8,6 +8,7 @@
 import { addBreadcrumb, captureException, captureMessage, flush, getIsolationScope, init, isInitialized, withScope } from '@sentry/nextjs';
 
 import { setMonitoringReporter } from './lib/monitoring';
+import { navigationStarted } from './lib/openingPage';
 import { createSentryReporter, safeBeforeSend, scrubBreadcrumb } from './lib/sentryMonitoring';
 
 const dsn = process.env.NEXT_PUBLIC_SENTRY_DSN;
@@ -31,3 +32,6 @@ if (dsn) {
         { server: false },
     ));
 }
+
+/** The router calls it at the start of every navigation, by a link and by code: the line at the top (OpeningLine). */
+export const onRouterTransitionStart = navigationStarted;

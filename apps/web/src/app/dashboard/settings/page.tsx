@@ -51,9 +51,9 @@ export default async function BusinessSettingsPage() {
         );
     }
 
-    // Read apart; null when it failed: the form then says so and offers a retry, never a wrong «Выключена».
-    const walkInQueue = await readWalkInQueueSettings(admin, bizId);
-    const [{ data, error }, me] = await Promise.all([
+    const [walkInQueue, { data, error }, me] = await Promise.all([
+        // Read apart; null when it failed: the form then says so and offers a retry, never a wrong «Выключена».
+        readWalkInQueueSettings(admin, bizId),
         admin
             .from('businesses')
             .select('contact_phone,contact_whatsapp,contact_email,website_url,tz,description,logo_url,cover_url,shift_open_radius_m,audience,ranking_opt_out,review_requests_enabled')
