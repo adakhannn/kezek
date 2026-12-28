@@ -14,12 +14,18 @@ const script = path.join(root, 'scripts/vercel-ignore-build.mjs');
 test('documents, checks, the app and the database are not the site', () => {
     for (const file of ['docs/BUGS.md', 'README.md', 'apps/web/src/lib/notifications/README.md', '.github/workflows/ci.yml', 'apps/mobile/src/App.tsx',
         'supabase/migrations/20261231760000_booking_client_note.sql', 'scripts/test-queue-and-slots-db.mjs', 'apps/web/e2e/live-queue.spec.ts',
-        'apps/web/src/__tests__/api/quick-hold.test.ts', 'packages/core-domain/src/booking/clientNote.test.ts']) assert.equal(isPartOfTheSite(file), false, file);
+        'apps/web/src/__tests__/api/quick-hold.test.ts', 'packages/core-domain/src/booking/clientNote.test.ts', 'apps/web/src/types/supabase.ts']) assert.equal(isPartOfTheSite(file), false, file);
 });
 
 test('everything else is', () => {
     for (const file of ['apps/web/src/app/page.tsx', 'apps/web/public/icon.png', 'apps/web/package.json', 'apps/web/vercel.json', 'vercel.json', 'package.json', 'pnpm-lock.yaml',
         'pnpm-workspace.yaml', '.npmrc', 'packages/shared-client/src/branchHours.ts', 'packages/core-domain/package.json', 'apps/web/src/lib/docs/page.ts', 'something-new/file.ts']) assert.equal(isPartOfTheSite(file), true, file);
+});
+
+test('the generated types of the database leave nothing in the site', () => {
+    const imports = execFileSync('git', ['grep', '-h', '-E', "types/supabase['\"]", '--', 'apps/web/src', 'packages'], { cwd: root, encoding: 'utf8' }).split(/\r?\n/).filter(Boolean);
+    assert.ok(imports.length > 5, 'the types are imported somewhere');
+    for (const line of imports) assert.match(line, /^(import|export) type \{/, line);
 });
 
 test('one file of the site among many documents is enough', () => {

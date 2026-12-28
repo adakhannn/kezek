@@ -17,6 +17,8 @@ const NOT_THE_SITE = [
     /^apps\/web\/e2e\//,
     /(^|\/)__tests__\//,
     /\.(test|spec)\.tsx?$/,
+    // Written from the database for the type checker alone: every import of it is an `import type`, and the test keeps it so.
+    /^apps\/web\/src\/types\/supabase\.ts$/,
 ];
 
 /** A push is built within minutes. An older commit is a person's Redeploy, most often after a variable was changed. */
