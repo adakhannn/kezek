@@ -132,7 +132,7 @@ describe('resolveBizContextForManagers – выбор бизнеса', () => {
             branch_limit: 2,
         });
         expect(mockAdmin.select).toHaveBeenCalledWith(
-            'id,name,slug,rating_score,tz,owner_id,branch_limit,contact_phone,contact_whatsapp,contact_email,website_url',
+            'id,name,slug,rating_score,tz,owner_id,branch_limit,contact_phone,contact_whatsapp,contact_email,website_url,in_catalog',
         );
     });
 
