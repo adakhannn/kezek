@@ -8,7 +8,8 @@ import { asService, asyncSql, json, lit, refusal, run, service, serviceJson, sql
 
 const near = (actual, expected, message) => assert.ok(Math.abs(actual - expected) <= 1, `${message}: ${actual}, expected ${expected}`);
 const stands = (spot, from, to, message) => { near(spot.from, from, `${message}: start`); near(spot.to, to, `${message}: end`); };
-const minutesFromNow = value => (Date.parse(value) - Date.now()) / 60_000;
+/** From the whole minute, as the queue itself stands: counted with the seconds, «61» read 59.99 when a new minute began meanwhile. */
+const minutesFromNow = value => (Date.parse(value) - Math.floor(Date.now() / 60_000) * 60_000) / 60_000;
 
 const masters = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q', 'r', 's', 't', 'u', 'v', 'w', 'x', 'y', 'z', 'z2', 'z3', 'z4', 'z5', 'z6', 'z7', 'z8', 'z9',
     'came', 'over', 'ask', 'sum', 'sum2', 'sum3', 'stale', 'stale2', 'wrong', 'fix', 'fix2', 'fix3', 'idle', 'sits', 'long', 'told', 'past'];

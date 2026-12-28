@@ -5,6 +5,7 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 
+import { pauseBaseTimers } from './pause-base-timers.mjs';
 import { refuseTarget } from '../run-sql-tests.mjs';
 
 const container = process.env.KEZEK_PSQL_DOCKER;
@@ -67,6 +68,7 @@ export async function withQueueSalon({ masters, clients, noPhone = [] }, body) {
     const users = ['owner', ...masters.map(m => `u_${m}`), ...clients];
     const S = { s15: id('s15'), s30: id('s30'), s60: id('s60') };
     const at = minutes => `date_trunc('minute', now()) + interval '${minutes} minutes'`;
+    const startBaseTimers = pauseBaseTimers(sql);
     try {
         sql(`begin;
             insert into auth.users(id, email) values ${users.map(u => `(${lit(id(u))}, ${lit(`${u}-${tag}@queue-slots.kezek.test`)})`).join(', ')};
@@ -197,5 +199,6 @@ export async function withQueueSalon({ masters, clients, noPhone = [] }, body) {
             delete from public.profiles where id in (select id from auth.users where email like '%-${tag}@queue-slots.kezek.test');
             delete from auth.users where email like '%-${tag}@queue-slots.kezek.test';`, true);
         if (result.status !== 0) console.warn(`queue salon cleanup incomplete: ${result.stderr.slice(0, 300)}`);
+        startBaseTimers();
     }
 }

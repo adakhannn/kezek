@@ -22,6 +22,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 
+import { pauseBaseTimers } from './lib/pause-base-timers.mjs';
 import { refuseTarget } from './run-sql-tests.mjs';
 
 const container = process.env.KEZEK_PSQL_DOCKER;
@@ -110,6 +111,7 @@ async function main() {
     const [S30, S60, S15, SB] = [id('s30'), id('s60'), id('s15'), id('sB')];
     const wholeDay = JSON.stringify([{ start: '00:00', end: '23:59' }]);
     const cleanup = [];
+    const startBaseTimers = pauseBaseTimers(sql);
 
     try {
         sql(`begin;
@@ -577,6 +579,7 @@ async function main() {
                 delete from auth.users where email like '%-${tag}@walk-in.kezek.test';`, true);
             if (result.status !== 0) console.warn(`walk-in queue cleanup incomplete: ${result.stderr.slice(0, 300)}`);
         }
+        startBaseTimers();
     }
 }
 

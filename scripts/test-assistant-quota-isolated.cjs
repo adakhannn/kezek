@@ -353,7 +353,8 @@ const usage = (b, status, at = 'now()') => `insert into public.assistant_usage(b
             [['Айгуль', 3, 40, 2000], [null, 1, 50, 0], ['Гость', 1, 100, 0]],
             'most visits first; spent on visits (a package line is not money); a phone typed as the name gives no first name');
         for (const c of lapsed.clients) assert.match(c.ref, /^c_[0-9a-f]{10}$/);
-        const text = JSON.stringify(lapsed);
+        // Without the refs: they are random, and «996» stood in one of them by chance about once in 150 runs.
+        const text = JSON.stringify(lapsed, (key, value) => (key === 'ref' ? undefined : value));
         assert.ok(!/996|0555|0700|Секретова|Телефонов|a:|p:/.test(text), `no phone, surname or raw card key: ${text}`);
         assert.deepEqual(Object.keys(lapsed.clients[0]).sort(), ['daysSinceLastVisit', 'firstName', 'lastInitial', 'lastVisit', 'ref', 'spent', 'visits']);
         assert.deepEqual(lapsed.clients.map((c) => c.lastInitial), ['С', null, 'Т'], 'the surname initial only, none without a first name');

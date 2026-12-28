@@ -400,6 +400,10 @@ jobs:
     # Clean database from the repository: prod baseline + migrations + seed,
     # then generated types must match. No linked project or secrets.
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        # Named, so it runs with pipefail: a check stays red although its output also goes to sql.log.
+        shell: bash
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -420,39 +424,43 @@ jobs:
         run: |
           # Linux hands these ports out to outgoing connections too, and one of them once held the database port.
           sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
-          pnpm db:start:check
+          pnpm db:start:check 2>&1 | tee sql.log
 
       - name: Re-run from scratch with db reset
-        run: pnpm exec supabase db reset
+        run: pnpm exec supabase db reset 2>&1 | tee sql.log
 
       - name: Generated database types match the schema
-        run: pnpm check:db-types
+        run: pnpm check:db-types 2>&1 | tee sql.log
 
       - name: SQL functions pass plpgsql_check
-        run: pnpm check:sql-functions
+        run: pnpm check:sql-functions 2>&1 | tee sql.log
 
       - name: Function catalog matches the migrations
-        run: pnpm check:function-catalog
+        run: pnpm check:function-catalog 2>&1 | tee sql.log
 
       - name: SQL scenarios on the full chain (one rolled-back transaction)
         env:
           SUPABASE_DB_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
-        run: pnpm test:sql
+        run: pnpm test:sql 2>&1 | tee sql.log
 
       - name: Walk-in queue on the full chain (two sessions, committed synthetic rows)
         env:
           SUPABASE_DB_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
-        run: pnpm test:sql:walk-in
+        run: pnpm test:sql:walk-in 2>&1 | tee sql.log
 
       - name: The live queue and bookings by time together, on the full chain (committed synthetic rows)
         env:
           SUPABASE_DB_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
-        run: pnpm test:sql:queue-and-slots
+        run: pnpm test:sql:queue-and-slots 2>&1 | tee sql.log
 
       - name: Booking history and cancellation reasons on the full chain (rolled back)
         env:
           SUPABASE_DB_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
-        run: pnpm test:sql:booking-events
+        run: pnpm test:sql:booking-events 2>&1 | tee sql.log
+
+      - name: Name what failed
+        if: failure()
+        run: node scripts/ci-name-failure.mjs sql.log
 
       - name: Stop local Supabase
         if: always()
@@ -594,7 +602,12 @@ jobs:
           done
 
       - name: Run isolated SQL contracts
-        run: node scripts/${{ matrix.runner }}
+        shell: bash
+        run: node scripts/${{ matrix.runner }} 2>&1 | tee sql.log
+
+      - name: Name what failed
+        if: failure()
+        run: node scripts/ci-name-failure.mjs sql.log
 
   redis_tests:
     runs-on: ubuntu-latest

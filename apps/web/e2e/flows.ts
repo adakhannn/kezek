@@ -277,9 +277,9 @@ export async function openStaffShiftOfDay(page: Page, staffId: string, ymd: stri
     return card;
 }
 
-/** An amount of the shift summary ("Итого сотруднику за смену", …) as a number. */
+/** An amount of the shift summary ("Итого сотруднику за смену", …) as a number. In `main`: the footer says «Бизнесу» too. */
 export async function shiftSummaryAmount(page: Page, label: string): Promise<number> {
-    const value = page.getByText(label, { exact: true }).locator('xpath=following-sibling::div[1]');
+    const value = page.getByRole('main').getByText(label, { exact: true }).locator('xpath=following-sibling::div[1]');
     await expect(value).toBeVisible();
     const text = (await value.textContent()) ?? '';
     return Number(text.replace(/[^\d,.-]/g, '').replace(',', '.'));
