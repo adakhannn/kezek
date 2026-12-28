@@ -1,3 +1,4 @@
+import { refuseUnlessSuperAdmin } from '../_components/superAdminOnly';
 
 import { ApplicationStatusButton } from './ApplicationStatusButton';
 
@@ -31,6 +32,9 @@ type BusinessRegistrationApplication = {
 };
 
 export default async function BusinessApplicationsPage() {
+    const refusal = await refuseUnlessSuperAdmin('/admin/business-applications');
+    if (refusal) return refusal;
+
     const locale = await getServerLocale();
     const t = getT(locale);
     const result = await readAdminBusinessApplications(createSupabaseAdminClient());

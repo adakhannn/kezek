@@ -1,3 +1,4 @@
+import { refuseUnlessSuperAdmin } from '../../_components/superAdminOnly';
 
 import { ManualBusinessCreateForm, type ManualBusinessCategory } from './ManualBusinessCreateForm';
 
@@ -6,6 +7,9 @@ import { createSupabaseAdminClient } from '@/lib/supabaseHelpers';
 export const dynamic = 'force-dynamic';
 
 export default async function ManualBusinessCreatePage() {
+    const refusal = await refuseUnlessSuperAdmin('/admin/businesses/new');
+    if (refusal) return refusal;
+
     const admin = createSupabaseAdminClient();
 
     const { data, error } = await admin

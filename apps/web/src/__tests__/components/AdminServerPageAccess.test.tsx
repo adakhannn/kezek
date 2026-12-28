@@ -3,8 +3,11 @@ import { createServerClient } from '@supabase/ssr';
 import { createClient } from '@supabase/supabase-js';
 import { render, screen } from '@testing-library/react';
 
+import AdminHomePage from '@/app/admin/page';
+import BusinessApplicationsPage from '@/app/admin/business-applications/page';
 import CategoriesPage from '@/app/admin/categories/page';
 import BusinessesPage from '@/app/admin/businesses/page';
+import NewBusinessPage from '@/app/admin/businesses/new/page';
 import MembersPage from '@/app/admin/businesses/[id]/members/page';
 import NewMemberPage from '@/app/admin/businesses/[id]/members/new/page';
 import RolesPage from '@/app/admin/roles/page';
@@ -37,6 +40,7 @@ jest.mock('@/app/_components/i18n/server', () => ({
     getT: () => (key: string, fallback?: string) => fallback ?? key,
 }));
 jest.mock('@/app/admin/_components/AdminEntityFlowTabs', () => ({ AdminEntityFlowTabs: () => null }));
+jest.mock('@/app/admin/businesses/new/ManualBusinessCreateForm', () => ({ ManualBusinessCreateForm: () => <div data-testid="new-business" /> }));
 jest.mock('@/app/admin/businesses/[id]/members/MembersClient', () => ({
     __esModule: true,
     default: ({ canManage }: { canManage: boolean }) => <div data-testid="members">{canManage ? 'manage' : 'read-only'}</div>,
@@ -68,7 +72,9 @@ function query(table: string) {
         : table === 'businesses' ? [] : table === 'rating_global_config' ? null : []);
     const chain = {
         select: jest.fn().mockReturnThis(), eq: jest.fn().mockReturnThis(), order: jest.fn().mockReturnThis(),
-        limit: jest.fn().mockReturnThis(), in: jest.fn().mockReturnThis(), maybeSingle: jest.fn(async () => response),
+        limit: jest.fn().mockReturnThis(), in: jest.fn().mockReturnThis(), neq: jest.fn().mockReturnThis(),
+        gte: jest.fn().mockReturnThis(), lt: jest.fn().mockReturnThis(), returns: jest.fn().mockReturnThis(),
+        maybeSingle: jest.fn(async () => response),
         then: (resolve: (value: RpcResult) => unknown) => Promise.resolve(response).then(resolve),
     };
     return chain;
@@ -94,6 +100,9 @@ beforeEach(() => {
 });
 
 const pages = [
+    { name: 'home', run: () => AdminHomePage(), allowed: () => screen.getByRole('heading', { name: 'Панель администратора' }) },
+    { name: 'business applications', run: () => BusinessApplicationsPage(), allowed: () => screen.getByRole('heading', { name: 'admin.businessApplications.title' }) },
+    { name: 'new business', run: () => NewBusinessPage(), allowed: () => screen.getByTestId('new-business') },
     { name: 'categories', run: () => CategoriesPage(), allowed: () => screen.getByRole('heading', { name: 'Категории бизнеса' }) },
     { name: 'businesses', run: () => BusinessesPage(), allowed: () => screen.getByRole('heading', { name: 'Бизнесы' }) },
     { name: 'members', run: () => MembersPage(params()), allowed: () => screen.getByTestId('members') },

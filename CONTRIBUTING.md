@@ -147,7 +147,9 @@ works): `onAuthChange()` and `hasSessionCookie()` are in `src/lib/browserSession
 Supabase clients in `apps/web` come from the factories (enforced by ESLint):
 
 - `createSupabaseServerClient()` — the caller's cookie session (RLS applies);
-- `createSupabaseAdminClient()` / `getServiceClient()` — service role, bypasses RLS: only after the caller's permission is checked, never in client components;
+- `createSupabaseAdminClient()` / `getServiceClient()` — service role, bypasses RLS: only after the caller's permission is checked, never in client components.
+  A page checks the person itself, before its first read: the check of its layout does not protect it, because Next renders
+  the two apart and puts everything the page has read into the answer (`pagesCheckThemselves.test.ts` looks after it);
 - `SUPABASE_SERVICE_ROLE_KEY` is read only by `src/lib/env.ts`; use `isSupabaseServiceRoleConfigured()` for presence checks;
 - `src/app/**` must not import `@supabase/ssr` or `createClient` directly (the Google OAuth callback, which writes auth cookies, is the documented exception).
 

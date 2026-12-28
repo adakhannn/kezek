@@ -1,3 +1,4 @@
+import { refuseUnlessSuperAdmin } from './_components/superAdminOnly';
 
 import { getT } from '@/app/_components/i18n/server';
 import { Card } from '@/components/ui/Card';
@@ -38,6 +39,9 @@ function fmtTimeBishkek(iso: string) {
 }
 
 export default async function AdminHomePage() {
+    const refusal = await refuseUnlessSuperAdmin('/admin');
+    if (refusal) return refusal;
+
     const t = await getT();
     let label = bishkekDayRange().label;
     const warnings: DashboardWarning[] = [];

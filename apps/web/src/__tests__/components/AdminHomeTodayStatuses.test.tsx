@@ -16,6 +16,9 @@ jest.mock('@/lib/env', () => ({
     isSupabaseServiceRoleConfigured: () => true,
 }));
 
+// Who may see the page: components/AdminServerPageAccess.test.tsx.
+jest.mock('@/app/admin/_components/superAdminOnly', () => ({ refuseUnlessSuperAdmin: async () => null }));
+
 jest.mock('@/app/_components/i18n/server', () => ({
     getT: async () => {
         const dictionaries = jest.requireActual('@/app/_components/i18n/dictionaries');
