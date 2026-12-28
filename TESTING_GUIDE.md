@@ -60,7 +60,7 @@
 | --- | --- | --- |
 | `lint_typecheck` | Lint (scripts, packages, apps/web и apps/mobile), docs links, offline OpenAPI/SDK generation + typed consumer, shared client build/test typechecks + Jest, SQL runner unit checks, generated cron manifest parity, hotspot guardrails, typecheck web + mobile | Shared-client проверяется отдельными обязательными шагами |
 | `build` | Web production build | Это сборка, не production smoke; при отсутствии Supabase secrets используются build placeholders |
-| `web_full_tests` | Полный web Jest с coverage-храповиком: `test:coverage --ci --watchAll=false --maxWorkers=50%` | Включает components; внешние сервисы остаются mocked |
+| `web_full_tests` | Полный web Jest с coverage-храповиком: `test:coverage --ci --watchAll=false --maxWorkers=50%` | Включает components; внешние сервисы остаются mocked. Имя упавшего теста и недобранный порог покрытия видны в аннотациях джобы без входа в GitHub (у `mobile_tests` — имя теста) |
 | `e2e_smoke_tests` | `test:e2e:smoke` | Публичные страницы (business apply, sign-in, terms, privacy) без БД, с placeholder Supabase; lifecycle не проверяется |
 | `e2e_visual_regressions` | `pnpm db:start:check` + `scripts/e2e-seed.mjs` + `test:e2e:visual` | Локальный Supabase и fixture в CI, без secrets; Linux-эталоны в `apps/web/e2e/visual-regressions.spec.ts-snapshots/`, переснимает их [отдельный запуск на GitHub](apps/web/e2e/README.md#visual-regressions), даты и время замаскированы |
 | `e2e_tests` | `pnpm db:start:check` + `scripts/e2e-seed.mjs` + `test:e2e:full-seeded` | Локальный Supabase и fixture в CI, без secrets и без production; вход программный (пароль локального GoTrue), не через соцсети; реальные WhatsApp/Telegram/Яндекс.Карты не проверяются |

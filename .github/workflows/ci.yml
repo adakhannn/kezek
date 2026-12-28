@@ -137,8 +137,17 @@ jobs:
       - name: Install deps (root)
         run: pnpm install --frozen-lockfile
 
+      # GitHub shows the log of a job only to a signed-in reader, its annotations to everybody: a failed test and a
+      # missed coverage limit are named there, so nobody has to repeat the whole run on a laptop to learn the name.
       - name: Run all web Jest suites with the coverage ratchet (jest.config.js)
-        run: pnpm test:coverage --ci --watchAll=false --maxWorkers=50%
+        run: |
+          set -o pipefail
+          pnpm test:coverage --ci --watchAll=false --maxWorkers=50% --reporters=default --reporters=github-actions 2>&1 | tee jest.log
+        working-directory: apps/web
+
+      - name: Name what failed
+        if: failure()
+        run: grep -hE 'coverage threshold|^FAIL |^Tests:|failed to run' jest.log | sort -u | head -8 | sed 's/^/::error::/' || true
         working-directory: apps/web
 
   e2e_smoke_tests:
@@ -327,7 +336,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Run mobile smoke tests
-        run: pnpm test:runInBand
+        run: pnpm test:runInBand --reporters=default --reporters=github-actions
         working-directory: apps/mobile
 
   mobile_build:
