@@ -194,7 +194,7 @@ describe('owner home: the launch steps (launchPlan, the same rows as the website
         expect(mockNavigate).toHaveBeenCalledWith('ManageServiceEdit', route);
     });
 
-    test('«Я сам работаю мастером»: shown while offered, one tap creates the card and reloads', async () => {
+    test('«Я тоже работаю мастером»: shown while offered, one tap creates the card and reloads', async () => {
         const posts: string[] = [];
         serve(overview({ canAddSelfAsStaff: true, launchChecklist: launchChecklistFixture(['branch', 'services']) }), (endpoint) => {
             posts.push(endpoint);
@@ -208,7 +208,7 @@ describe('owner home: the launch steps (launchPlan, the same rows as the website
         await waitFor(() => expect(api.mock.calls.filter(([endpoint]) => endpoint === '/api/dashboard/overview').length).toBeGreaterThan(1));
     });
 
-    test('«Я сам работаю мастером» is hidden when the owner has a card', async () => {
+    test('«Я тоже работаю мастером» is hidden when the owner has a card', async () => {
         serve(overview({ canAddSelfAsStaff: false, launchChecklist: launchChecklistFixture(['branch', 'services']) }));
         renderScreen();
         expect(await screen.findByTestId('overview-launch-staff', {}, { timeout: 5000 })).toBeTruthy();

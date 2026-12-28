@@ -9,7 +9,6 @@ export const favoritesRu = {
     'favorites.pickBranch': 'Какой филиал добавить?',
     'favorites.pickBranchHint': 'Отметьте филиалы — они появятся в «Избранном».',
     'favorites.signIn': 'Войдите, чтобы сохранять в избранное',
-    'favorites.all': 'Все',
     'favorites.book': 'Записаться',
     'favorites.unavailable': 'Больше не принимает записи',
     'favorites.empty': 'Нажмите ♡ на странице заведения, чтобы оно появилось здесь',

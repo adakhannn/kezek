@@ -2,6 +2,7 @@ import * as Location from 'expo-location';
 
 import type { Translate } from '../i18n';
 import { getApiErrorCode } from './errors';
+import { readPositionFix } from './positionFix';
 
 /**
  * The phone's position for opening a shift (20261208090000): a business can let masters open the day's
@@ -11,22 +12,14 @@ import { getApiErrorCode } from './errors';
  */
 export type ShiftPosition = { lat: number; lon: number; accuracy: number | null };
 
-const FIX_TIMEOUT_MS = 15_000;
-
-export async function readShiftPosition(timeoutMs: number = FIX_TIMEOUT_MS): Promise<ShiftPosition | null> {
+export async function readShiftPosition(timeoutMs?: number): Promise<ShiftPosition | null> {
     try {
         if (!(await Location.hasServicesEnabledAsync())) return null;
         const permission = await Location.requestForegroundPermissionsAsync();
         if (permission.status !== 'granted') return null;
-        let timer: ReturnType<typeof setTimeout> | undefined;
-        const timeout = new Promise<null>((resolve) => { timer = setTimeout(() => resolve(null), timeoutMs); });
-        const fix = await Promise.race([
-            Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }),
-            timeout,
-        ]).finally(() => { if (timer) clearTimeout(timer); });
+        const fix = await readPositionFix(Location.Accuracy.High, timeoutMs);
         if (!fix) return null;
-        const { latitude, longitude, accuracy } = fix.coords;
-        if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null;
+        const { latitude, longitude, accuracy } = fix;
         return { lat: latitude, lon: longitude, accuracy: typeof accuracy === 'number' && Number.isFinite(accuracy) ? accuracy : null };
     } catch {
         return null;

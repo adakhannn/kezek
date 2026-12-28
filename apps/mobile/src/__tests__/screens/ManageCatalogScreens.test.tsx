@@ -59,14 +59,16 @@ describe('a read that cannot start or fails', () => {
 
     test('opened without a connection the lists and the forms say so instead of crashing; the connection brings them', async () => {
         onlineManager.setOnline(false);
-        api.mockResolvedValue({ ok: true, data: overview });
+        api.mockRejectedValue(new TypeError('Network request failed'));
         const list = renderWith(<ServicesScreen {...props(params)} />);
         expect(await screen.findByText('Не удалось загрузить данные')).toBeTruthy();
+        api.mockResolvedValue({ ok: true, data: overview });
         act(() => onlineManager.setOnline(true));
         expect(await screen.findByText('Стрижка')).toBeTruthy();
         list.unmount();
 
         onlineManager.setOnline(false);
+        api.mockRejectedValue(new TypeError('Network request failed'));
         for (const node of [<ServiceEditScreen {...props(params)} />, <BranchesScreen {...props(params)} />, <BusinessSettingsScreen {...props(params)} />]) {
             const view = renderWith(node);
             expect(await screen.findByText('Не удалось загрузить данные')).toBeTruthy();

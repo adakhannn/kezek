@@ -16,10 +16,12 @@ jest.mock('../../../lib/webLinks', () => ({ openWebAsCurrentUser: jest.fn() }));
 jest.mock('../../../screens/manage/currentBusiness', () => ({ ensureCurrentBusiness: jest.fn(async () => undefined) }));
 /** What the owner's three tables answer; readCardBranches ends every read with `order`. */
 let mockTables: Record<string, unknown[]> = {};
+/** A request that never left the phone. */
+let mockTablesError: Error | null = null;
 jest.mock('../../../lib/supabase', () => ({
     supabase: {
         from: jest.fn((table: string) => {
-            const query = { select: jest.fn(), eq: jest.fn(), order: jest.fn(async () => ({ data: mockTables[table] ?? [], error: null })) };
+            const query = { select: jest.fn(), eq: jest.fn(), order: jest.fn(async () => (mockTablesError ? { data: null, error: mockTablesError } : { data: mockTables[table] ?? [], error: null })) };
             query.select.mockReturnValue(query);
             query.eq.mockReturnValue(query);
             return query;
@@ -123,6 +125,7 @@ beforeEach(() => {
     mockConfirm.mockResolvedValue(false);
     share.mockResolvedValue({ action: 'sharedAction' });
     mockTables = { branches: [CENTRE], services: [service('s1', 'Стрижка'), service('s2', 'Укладка', { active: false })], branch_working_hours: HOURS };
+    mockTablesError = null;
     mockParams = { ...route };
     serve();
 });
@@ -310,6 +313,7 @@ describe('ManageStaffNewScreen (/dashboard/staff/new)', () => {
 
     test('opened without a connection: that is said, not «no branch»; a card is linked without the list', async () => {
         onlineManager.setOnline(false);
+        mockTablesError = new TypeError('Network request failed');
         try {
             const view = renderWithClient(<ManageStaffNewScreen />);
             expect(await screen.findByText('Не удалось загрузить данные', {}, { timeout: 5000 })).toBeTruthy();
@@ -324,7 +328,7 @@ describe('ManageStaffNewScreen (/dashboard/staff/new)', () => {
         }
     });
 
-    test('«Я сам работаю мастером» only while the owner has no card; one tap makes it with everything on it', async () => {
+    test('«Я тоже работаю мастером» only while the owner has no card; one tap makes it with everything on it', async () => {
         canAddSelf = true;
         serve({ '/api/staff/self': { ok: true, data: { staff_id: 'card-1', status: 'created', ...SET_UP } } });
         renderWithClient(<ManageStaffNewScreen />);

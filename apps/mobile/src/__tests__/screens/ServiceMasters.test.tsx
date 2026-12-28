@@ -22,7 +22,7 @@ const writes = jest.fn();
 let links: { staff_id: string; service_id: string }[] = [];
 
 /** The reads stay on the tables; any write to them fails the test. */
-function mockTables() {
+function mockTables(error: Error | null = null) {
     from.mockImplementation((table: string) => {
         const rows: Record<string, () => unknown[]> = {
             staff: () => [{ id: 'm1', full_name: 'Айбек', branch_id: 'b1', is_active: true }, { id: 'm2', full_name: 'Бакыт', branch_id: 'b1', is_active: true }],
@@ -32,7 +32,7 @@ function mockTables() {
         const builder: Record<string, unknown> = {};
         for (const method of ['select', 'eq', 'order']) builder[method] = () => builder;
         for (const method of ['insert', 'delete', 'upsert', 'update']) builder[method] = () => { writes(table, method); return builder; };
-        builder.then = (resolve: (value: unknown) => unknown) => Promise.resolve({ data: rows[table](), error: null }).then(resolve);
+        builder.then = (resolve: (value: unknown) => unknown) => Promise.resolve(error ? { data: null, error } : { data: rows[table](), error: null }).then(resolve);
         return builder;
     });
 }
@@ -69,6 +69,7 @@ test('the masters of a service are switched through the route, on the business o
 
 test('without a connection the list is not «no masters»', async () => {
     onlineManager.setOnline(false);
+    mockTables(new TypeError('Network request failed'));
     try {
         show(<ServiceMastersSection bizId="biz-1" serviceId="s1" branchId="b1" />);
         expect((await screen.findAllByText('Не удалось загрузить данные')).length).toBeGreaterThan(0);

@@ -7,7 +7,7 @@ import type { DbClient } from '@/lib/supabaseTypes';
 import { todayDateString } from '@/lib/time';
 
 /**
- * «Я сам работаю мастером» (salon onboarding): the owner of a small salon who sees clients too gets
+ * «Я тоже работаю мастером» (salon onboarding): the owner of a small salon who sees clients too gets
  * a staff card linked to their own account in one tap.
  *
  * Roles: the card is written with the service client (staff_guard_client_write refuses user_id from a

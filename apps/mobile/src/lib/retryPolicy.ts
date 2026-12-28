@@ -1,3 +1,5 @@
+import { onlineManager } from '@tanstack/react-query';
+
 import { getRawErrorMessage, isAccountSuspendedError, isNetworkError } from './errors';
 import { isTimeoutError } from './fetchWithTimeout';
 
@@ -27,6 +29,8 @@ export function isTransientQueryError(error: unknown): boolean {
 }
 
 export function shouldRetryQuery(failureCount: number, error: unknown): boolean {
+    // Nothing to repeat without a connection: the screen says so at once, and the connection coming back reads it again.
+    if (!onlineManager.isOnline()) return false;
     // A timed-out request already waited the full bound (20 s for Supabase): retry it once, not twice.
     if (/timeout|timed out/i.test(getRawErrorMessage(error)) || isTimeoutError(error)) return failureCount < 1;
     return failureCount < 2 && isTransientQueryError(error);

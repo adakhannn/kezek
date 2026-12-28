@@ -293,7 +293,7 @@ export function CabinetScreenSections({
                 <>
                     {!isOfflineData ? <RebookBlock userId={userId} /> : null}
                     {!isOfflineData ? <FavoritesCabinetEntry /> : null}
-                    <VisitPackagesBlock userId={userId} />
+                    {!isOfflineData ? <VisitPackagesBlock userId={userId} /> : null}
                 </>
             ) : null}
 
@@ -310,6 +310,7 @@ export function CabinetScreenSections({
                         icon="trophy-outline"
                         title={t('ratings.nav.top')}
                         subtitle={t('ratings.top.entryHint')}
+                        subtitleNumberOfLines={3}
                         onPress={() => navigation.navigate('TopMasters')}
                         testID="cabinet-top-masters"
                     />

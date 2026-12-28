@@ -12,7 +12,7 @@ import { ru } from '@/app/_components/i18n/dictionaries/ru';
 /** The keys of favorites CONTRACT §6. */
 const CONTRACT_KEYS = [
     'favorites.title', 'favorites.add', 'favorites.remove', 'favorites.added', 'favorites.removed', 'favorites.pickBranch',
-    'favorites.signIn', 'favorites.all', 'favorites.book', 'favorites.unavailable', 'favorites.empty', 'favorites.offline',
+    'favorites.signIn', 'favorites.book', 'favorites.unavailable', 'favorites.empty', 'favorites.offline',
     'favorites.owner.count.one', 'favorites.owner.count.few', 'favorites.owner.count.many', 'favorites.owner.none',
 ];
 

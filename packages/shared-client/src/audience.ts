@@ -65,7 +65,7 @@ export function salonSideFor(
 }
 
 /**
- * Whether a salon page offers «Женщинам / Мужчинам»: when it has services for both sides, or when the client's
+ * Whether a salon page offers «Женщинам / Мужчинам / Всем»: when it has services for both sides, or when the client's
  * choice hides some of its services. A men-only barbershop shows no switch to a man (audit U11): «Женщинам»
  * there would lead to an empty list.
  */

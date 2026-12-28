@@ -46,7 +46,7 @@ function admin({
 const run = (client: ReturnType<typeof admin>, overrides: Partial<Parameters<typeof runSelfStaffCard>[0]> = {}) =>
     runSelfStaffCard({ admin: client as never, bizId, userId: ownerId, business, ...overrides });
 
-describe('runSelfStaffCard («Я сам работаю мастером»)', () => {
+describe('runSelfStaffCard («Я тоже работаю мастером»)', () => {
     beforeEach(() => jest.clearAllMocks());
 
     test('creates a card linked to the owner and never touches roles: the owner role is kept', async () => {

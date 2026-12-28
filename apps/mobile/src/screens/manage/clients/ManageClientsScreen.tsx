@@ -135,7 +135,7 @@ export default function ManageClientsScreen() {
                                 item.lastVisitAt
                                     ? t('clientCard.list.lastVisit', { date: clientDate(item.lastVisitAt, t, params.tz) })
                                     : t('clientCard.list.noVisitsYet'),
-                                item.visits > 0 ? translatePlural(t, 'clientCard.visits', item.visits) : null,
+                                item.visits > 0 ? translatePlural(t, 'clientCard.visits', item.visits).replace(/ /g, '\u00a0') : null,
                             ].filter(Boolean).join(' · '),
                         ].filter((line): line is string => !!line);
                         return (
@@ -144,7 +144,8 @@ export default function ManageClientsScreen() {
                                 leading={<Avatar name={name} size={40} />}
                                 title={name}
                                 subtitle={lines.join('\n')}
-                                subtitleNumberOfLines={lines.length}
+                                // Beside a large sum the number of visits goes to the next line instead of being cut.
+                                subtitleNumberOfLines={lines.length + 1}
                                 trailing={(
                                     <View style={styles.trailing}>
                                         {item.visits > 0 || item.spent > 0 ? <Text style={styles.spent}>{formatMoney(item.spent, t)}</Text> : null}

@@ -82,7 +82,7 @@ const cardFields = ({ branchId, serviceIds, branchHours }: NewCardRequest) => ({
     branch_id: branchId, is_active: true, service_ids: serviceIds, ...(branchHours ? { schedule: 'branch' } : {}),
 });
 
-/** «Я сам работаю мастером» (POST /api/staff/self): the owner's own card with every service and the hours of the branch; the owner role is kept. */
+/** «Я тоже работаю мастером» (POST /api/staff/self): the owner's own card with every service and the hours of the branch; the owner role is kept. */
 export async function createSelfStaffCard(bizId: string): Promise<{ staff_id: string; status: 'created' | 'reactivated' | 'already_active' } & NewCardSetup> {
     return unwrap(await request(bizId, '/api/staff/self', json({ set_up: true })), 'self_staff_failed');
 }

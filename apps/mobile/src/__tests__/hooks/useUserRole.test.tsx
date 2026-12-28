@@ -124,6 +124,7 @@ describe('useUserRole (audit M8)', () => {
         const client = createTestQueryClient();
         client.setQueryData(['user'], { id: 'user-1' });
         onlineManager.setOnline(false);
+        api.mockRejectedValue(new TypeError('Network request failed'));
         const { result, unmount } = mountHook(client);
         await waitFor(() => expect(result.current.loadError).toBeTruthy());
         expect(result.current.isLoading).toBe(false);
@@ -134,6 +135,5 @@ describe('useUserRole (audit M8)', () => {
         next.setQueryData(['user'], { id: 'user-1' });
         const second = mountHook(next);
         await waitFor(() => expect(second.result.current).toMatchObject({ isStaff: true, loadError: null, isLoading: false }));
-        expect(api).not.toHaveBeenCalled();
     });
 });

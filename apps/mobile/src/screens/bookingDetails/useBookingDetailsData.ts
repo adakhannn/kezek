@@ -53,6 +53,8 @@ export function useBookingDetailsData({ bookingId, onCancelled, onRescheduled }:
             }
         },
         enabled: !!bookingId,
+        // The saved copy counts as just read; the connection coming back replaces it.
+        refetchOnReconnect: 'always',
     });
 
     const cancelMutation = useMutation({

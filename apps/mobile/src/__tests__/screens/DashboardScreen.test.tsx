@@ -1,7 +1,7 @@
 import React from 'react';
 import { Alert, Linking } from 'react-native';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { defaultScheduler, notifyManager, QueryClientProvider } from '@tanstack/react-query';
+import { defaultScheduler, notifyManager, onlineManager, QueryClientProvider } from '@tanstack/react-query';
 import { ApiError } from '@shared-client/api';
 
 import { ALL_LAUNCH_STEPS, launchChecklistFixture } from '../launchChecklistFixture';
@@ -81,6 +81,21 @@ describe('DashboardScreen (O1)', () => {
         renderScreen();
         expect(await screen.findByText('Не удалось загрузить раздел «Бизнес»')).toBeTruthy();
         expect(screen.getByText('Повторить')).toBeTruthy();
+    });
+
+    test('opened without a connection an owner is not told that they own nothing; the connection brings the business (B-099)', async () => {
+        onlineManager.setOnline(false);
+        try {
+            api.mockRejectedValue(new TypeError('Network request failed'));
+            renderScreen();
+            expect(await screen.findByText('Не удалось загрузить раздел «Бизнес»')).toBeTruthy();
+            expect(screen.queryByText('Вы не являетесь владельцем бизнеса')).toBeNull();
+            mockApi({ businesses: [BIZ] });
+            act(() => onlineManager.setOnline(true));
+            expect(await screen.findByText('Low Fade')).toBeTruthy();
+        } finally {
+            onlineManager.setOnline(true);
+        }
     });
 
     test('shows today\'s bookings of the business with client, master and contact actions; upcoming on the other tab', async () => {

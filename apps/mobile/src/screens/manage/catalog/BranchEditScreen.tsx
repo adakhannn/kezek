@@ -27,6 +27,7 @@ import { space } from '../../../constants/theme';
 import { useConfirm } from '../../../contexts/ConfirmContext';
 import { useToast } from '../../../contexts/ToastContext';
 import { translatePlural, useLanguage } from '../../../i18n';
+import { readPositionFix } from '../../../lib/positionFix';
 import type { RootStackParamList } from '../../../navigation/types';
 import {
     applyMapPick,
@@ -214,8 +215,12 @@ function BranchEditor({ bizId, detail, initial, businessContacts, onDone, onSetH
                 setLocationError(t('catalog.app.locationDenied'));
                 return;
             }
-            const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
-            const { latitude, longitude } = position.coords;
+            const position = await readPositionFix(Location.Accuracy.High);
+            if (!position) {
+                setLocationError(t('catalog.app.locationFailed'));
+                return;
+            }
+            const { latitude, longitude } = position;
             const places = await Location.reverseGeocodeAsync({ latitude, longitude }).catch(() => []);
             const address = formatGeocodedAddress(places[0]);
             update({

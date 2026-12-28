@@ -6,7 +6,7 @@ import { getBizContextForManagers } from '@/lib/authBiz';
 import { runSelfStaffCard } from '@/lib/staffSelfCardService';
 import { getServiceClient } from '@/lib/supabaseService';
 
-/** POST /api/staff/self: the owner's own staff card in the current business («Я сам работаю мастером»). */
+/** POST /api/staff/self: the owner's own staff card in the current business («Я тоже работаю мастером»). */
 export async function runSelfStaffCardHttp(req: Request): Promise<NextResponse> {
     const { userId, bizId, business } = await getBizContextForManagers();
     const mismatch = businessMismatchResponse(req, bizId);

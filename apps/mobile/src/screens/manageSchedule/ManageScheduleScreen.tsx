@@ -123,6 +123,7 @@ export default function ManageScheduleScreen() {
                         icon="calendar-clear-outline"
                         title={t('teamSchedule.daysOffSettings')}
                         subtitle={t('teamSchedule.daysOffSettingsHint')}
+                        subtitleNumberOfLines={3}
                         onPress={() => navigation.navigate('ManageDaysOff', base)}
                         testID="schedule-days-off-settings"
                     />

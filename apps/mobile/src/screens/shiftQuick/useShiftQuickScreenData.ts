@@ -87,6 +87,8 @@ export function useShiftQuickScreenData() {
         queryKey, queryFn: () => loadFinance(true), enabled: !!owner, retry: 1,
         // Every save puts the confirmed rows here itself; returning to the screen need not load the day again at once.
         staleTime: 30_000,
+        // The saved copy of the day counts as just read; the connection coming back replaces it.
+        refetchOnReconnect: 'always',
     });
     const readQueue = useCallback(async (queueOwner: ShiftOwner) => {
         try {

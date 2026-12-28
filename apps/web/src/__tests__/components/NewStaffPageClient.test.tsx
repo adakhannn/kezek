@@ -55,7 +55,7 @@ describe('/dashboard/staff/new', () => {
         const { container } = render(<NewStaffPageClient branches={[centre]} canAddSelfAsStaff />);
 
         expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Добавить мастера');
-        expect(screen.getByRole('button', { name: 'Я сам работаю мастером' })).toBeTruthy();
+        expect(screen.getByRole('button', { name: 'Я тоже работаю мастером' })).toBeTruthy();
         expect(byName()).toBeTruthy();
         expect(screen.getByText('Мастер уже есть в Kelchi? Пригласите его')).toBeTruthy();
         expect((container.querySelector('details.group') as HTMLDetailsElement).open).toBe(false);
@@ -64,15 +64,15 @@ describe('/dashboard/staff/new', () => {
         expect(screen.queryByText(/ФИО/)).toBeNull();
     });
 
-    test('«Я сам работаю мастером» is hidden when the owner already has a card', () => {
+    test('«Я тоже работаю мастером» is hidden when the owner already has a card', () => {
         render(<NewStaffPageClient branches={[centre]} canAddSelfAsStaff={false} />);
-        expect(screen.queryByRole('button', { name: 'Я сам работаю мастером' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Я тоже работаю мастером' })).toBeNull();
     });
 
-    test('«Я сам работаю мастером» asks for a card that is ready for clients and says what it got', async () => {
+    test('«Я тоже работаю мастером» asks for a card that is ready for clients and says what it got', async () => {
         answer({ ok: true, data: { ...saved, staff_id: 'me', status: 'created' } });
         render(<NewStaffPageClient branches={[centre]} canAddSelfAsStaff />);
-        fireEvent.click(screen.getByRole('button', { name: 'Я сам работаю мастером' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Я тоже работаю мастером' }));
 
         const result = await screen.findByTestId('staff-new-result');
         expect(fetchMock.mock.calls[0][0]).toBe('/api/staff/self');
@@ -175,7 +175,7 @@ describe('/dashboard/staff/new', () => {
         expect(screen.getByText('Сначала добавьте филиал')).toBeTruthy();
         expect(screen.getByRole('link', { name: 'Добавить филиал' }).getAttribute('href')).toBe('/dashboard/branches/new');
         expect(screen.queryByTestId('staff-new-by-name')).toBeNull();
-        expect(screen.queryByRole('button', { name: 'Я сам работаю мастером' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Я тоже работаю мастером' })).toBeNull();
         expect(screen.queryByRole('textbox')).toBeNull();
     });
 

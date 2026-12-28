@@ -332,6 +332,25 @@ describe('«Проверка»', () => {
             expect(mockCreate).toHaveBeenCalledTimes(2);
         });
 
+        test('going back to change the time keeps the name of the other person and the phone typed here', async () => {
+            known({ phone: null });
+            mockSlots = [SLOT_MORNING];
+            const client = createTestQueryClient();
+            const show = (step: React.ReactElement) => <QueryClientProvider client={client}><BookingProvider><Seeded seed={seed}>{step}</Seeded></BookingProvider></QueryClientProvider>;
+            const view = render(show(<BookingStep6Confirm />));
+            fireEvent.changeText(await screen.findByTestId('booking-client-phone'), '555 000 222');
+            fireEvent.press(screen.getByTestId('booking-review-visitor-change'));
+            fireEvent.changeText(screen.getByTestId('booking-visitor-name'), 'Айша');
+            view.rerender(show(<BookingStep5Time />));
+            expect(await screen.findByLabelText('Шаг 2 из 3: Время')).toBeTruthy();
+            known({ phone: null });
+            view.rerender(show(<BookingStep6Confirm />));
+            expect((await screen.findByTestId('booking-visitor-name')).props.value).toBe('Айша');
+            expect((await screen.findByTestId('booking-client-phone')).props.value).toBe('555 000 222');
+            fireEvent.press(screen.getByTestId('booking-book'));
+            expect(mockCreate).toHaveBeenLastCalledWith(expect.objectContaining({ visitor_name: 'Айша', client_phone: '+996555000222' }));
+        });
+
         test('a client without one gives it before the booking', async () => {
             known({ phone: null, whatsapp_phone: '+996700000002', whatsapp_verified: false });
             renderStep(<BookingStep6Confirm />, seed);

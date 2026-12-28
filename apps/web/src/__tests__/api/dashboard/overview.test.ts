@@ -87,7 +87,7 @@ describe('GET /api/dashboard/overview (the /dashboard numbers for the mobile app
             servicesActive: 1, branchesCount: 1, needOnboarding: false, ratingScore: 61.5, ratingConfigScope: 'global',
             ratingWeights: { reviews: 40, productivity: 30, loyalty: 20, discipline: 10, windowDays: 30 },
             launchChecklist: { ready: true, bookable: true, next: 'contacts' },
-            // The owner has no card of their own: «Я сам работаю мастером» is offered.
+            // The owner has no card of their own: «Я тоже работаю мастером» is offered.
             canAddSelfAsStaff: true,
         });
         expect(body.data.launchChecklist.steps).toHaveLength(7);

@@ -19,7 +19,7 @@ export const clientAssistantKy: Record<keyof typeof clientAssistantRu, string> =
     'clientChat.home.previous.found': 'Сиз мурда барган жер:',
     'clientChat.home.previous.signIn': 'Кирсеңиз, мурда барган жерлериңизди табабыз. Азырынча ылайыктуусу:',
     'clientChat.home.previous.none': 'Бул жерлерде мурунку жазылууларыңыз табылган жок. Ылайыктуусу:',
-    'clientChat.home.none': 'ЖИ ылайыктуу жер тапкан жок. Ал бардык жерлерди билбейт: төмөнкү тизмени караңыз, ал жактан да жазылса болот.',
+    'clientChat.home.none': 'ЖИ ылайыктуу жер тапкан жок. Ал бардык жерлерди билбейт: «Баарын көрсөтүү» баскычын басып, өзүңүз тандаңыз.',
     'clientChat.home.error': 'Жер тандалган жок. Кайра аракет кылыңыз же төмөнкү тизмеден тандаңыз.',
     'clientChat.home.pending': 'Сиз жаздыңыз: «{text}». Кириңиз, чат ушул билдирүүгө жооп берет.',
     'clientChat.title': 'Чатта жазылуу',

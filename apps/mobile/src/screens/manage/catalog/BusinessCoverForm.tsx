@@ -173,7 +173,7 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
     },
     empty: { ...typeScale.callout, color: colors.text.secondary },
-    actions: { gap: space.xs, marginTop: space.md, alignItems: 'flex-start' },
+    actions: { gap: space.sm, marginTop: space.md, alignItems: 'flex-start' },
     buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
     hint: { ...typeScale.caption, color: colors.text.secondary },
 });

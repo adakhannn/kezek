@@ -6,11 +6,11 @@ import { typeScale } from '../../constants/theme';
 /**
  * One muted line of context at the top of a screen ("Салон «Бигуди» · Бишкек"). It replaces the
  * second big title screens used to repeat under the navigation header. Optional: skip it when
- * the header already says everything.
+ * the header already says everything. Never cut: on some screens it is a whole sentence (a guide of «Помощь»).
  */
 export default function ScreenIntro({ children, testID }: { children: string; testID?: string }) {
     return (
-        <Text style={styles.intro} numberOfLines={2} testID={testID}>
+        <Text style={styles.intro} testID={testID}>
             {children}
         </Text>
     );

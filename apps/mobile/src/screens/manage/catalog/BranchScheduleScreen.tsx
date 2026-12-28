@@ -134,7 +134,7 @@ function ScheduleEditor({ bizId, branchId, initial, onSaved }: { bizId: string; 
                 />
             )}
         >
-            <ScreenIntro>{t('catalog.scheduling.branchHint')}</ScreenIntro>
+            <View style={styles.intro}><ScreenIntro>{t('catalog.scheduling.branchHint')}</ScreenIntro></View>
             {!isSet ? <FeedbackBanner variant="warning" message={t('catalog.branches.schedule.notSet')} compact /> : null}
             {error ? <FeedbackBanner variant="danger" message={error} compact /> : null}
             <ScheduleConflictList bizId={bizId} conflicts={conflicts} withStaff />
@@ -278,6 +278,8 @@ function RangesEditor({ label, ranges, add, suggest, onChange, disabled, testID 
 }
 
 const styles = StyleSheet.create({
+    // The line pulls the next block up, and the blocks of this screen stand closer than elsewhere.
+    intro: { marginBottom: space.sm },
     day: { gap: space.md },
     dayHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md },
     dayName: { ...typeScale.headline, color: colors.text.primary },

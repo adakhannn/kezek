@@ -150,6 +150,7 @@ jest.mock('expo-network', () => ({
 jest.mock('expo-location', () => ({
     Accuracy: {
         Balanced: 3,
+        High: 4,
     },
     hasServicesEnabledAsync: jest.fn(async () => true),
     requestForegroundPermissionsAsync: jest.fn(async () => ({

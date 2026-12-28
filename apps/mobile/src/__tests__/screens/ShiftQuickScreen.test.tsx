@@ -1,6 +1,6 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { QueryClientProvider } from '@tanstack/react-query';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { onlineManager, QueryClientProvider } from '@tanstack/react-query';
 import * as SecureStore from 'expo-secure-store';
 
 import ShiftQuickScreen from '../../screens/ShiftQuickScreen';
@@ -121,6 +121,7 @@ describe('ShiftQuickScreen', () => {
     });
 
     afterEach(() => {
+        onlineManager.setOnline(true);
         mockedApiRequest.mockReset();
         jest.mocked(readShiftPosition).mockClear();
         mockedSupabase.from.mockReset();
@@ -330,6 +331,8 @@ describe('ShiftQuickScreen', () => {
         renderWithProviders(<ShiftQuickScreen />);
 
         expect(await screen.findByText(TEXT.activeStatus)).toBeTruthy();
+        // The phone knows that there is no connection: the row must still reach the queue on the phone, not wait in memory (B-099).
+        onlineManager.setOnline(false);
         fireEvent.press(await screen.findByText(TEXT.addClient));
         fireEvent.changeText(await screen.findByPlaceholderText(TEXT.clientName), 'Offline Client');
         fireEvent.changeText(await screen.findByPlaceholderText(TEXT.service), 'Offline Cut');
@@ -346,6 +349,7 @@ describe('ShiftQuickScreen', () => {
         expect(await screen.findByText(/1 изменение ждёт отправки/)).toBeTruthy();
 
         isOnline = true;
+        act(() => onlineManager.setOnline(true));
         fireEvent.press(await screen.findByText(TEXT.retry));
 
         await waitFor(async () => {
@@ -406,6 +410,8 @@ describe('ShiftQuickScreen', () => {
         renderWithProviders(<ShiftQuickScreen />);
 
         expect(await screen.findByText(TEXT.activeStatus)).toBeTruthy();
+        // The phone knows that there is no connection: the row must still reach the queue on the phone, not wait in memory (B-099).
+        onlineManager.setOnline(false);
         fireEvent.press(await screen.findByText(TEXT.addClient));
         fireEvent.changeText(await screen.findByPlaceholderText(TEXT.clientName), 'Offline Client');
         fireEvent.press(await screen.findByText(TEXT.save));

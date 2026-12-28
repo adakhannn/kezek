@@ -13,17 +13,20 @@ import EmptyState from './ui/EmptyState';
 
 /**
  * «Для кого» in the app (docs/AUDIENCE_SPLIT.md), as the website's AudienceControls: the switch
- * «Женщинам / Мужчинам» of the map and of a business page, the empty map and the hint of a salon for the
+ * «Женщинам / Мужчинам / Всем» of the map and of a business page, the empty map and the hint of a salon for the
  * other side (the home has its own button, home/AudienceSheet). The choice is a visibility filter, never
  * a booking rule.
  */
 
-const OPTION_KEYS: Record<ClientAudience, MobileI18nKey> = {
+type Option = ClientAudience | 'all';
+const OPTIONS: readonly Option[] = [...CLIENT_AUDIENCES, 'all'];
+const OPTION_KEYS: Record<Option, MobileI18nKey> = {
     women: 'audience.option.women',
     men: 'audience.option.men',
+    all: 'audience.option.all',
 };
 
-/** The two sides as segments; none is selected while the client has not chosen. */
+/** The two sides and «Всем», which is also the state before any choice. */
 export function AudienceSwitch({ testID = 'audience-switch', compact = false }: { testID?: string; compact?: boolean }) {
     const { t } = useLanguage();
     const { audience, choose, saveFailed } = useAudience();
@@ -31,9 +34,9 @@ export function AudienceSwitch({ testID = 'audience-switch', compact = false }: 
     return (
         <View accessibilityLabel={t('audience.switch.label')}>
             <SegmentedTabs
-                tabs={CLIENT_AUDIENCES.map((key) => ({ key, label: t(OPTION_KEYS[key]) }))}
-                value={audience}
-                onChange={choose}
+                tabs={OPTIONS.map((key) => ({ key, label: t(OPTION_KEYS[key]) }))}
+                value={audience ?? 'all'}
+                onChange={(key) => choose(key === 'all' ? null : key)}
                 scrollable={false}
                 compact={compact}
                 tint={tintSide ? colors.audience[tintSide] : null}

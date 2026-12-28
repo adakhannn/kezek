@@ -5,8 +5,8 @@
  */
 import React from 'react';
 import * as SecureStore from 'expo-secure-store';
-import { render, screen } from '@testing-library/react-native';
-import { QueryClientProvider } from '@tanstack/react-query';
+import { act, render, screen, waitFor } from '@testing-library/react-native';
+import { onlineManager, QueryClientProvider } from '@tanstack/react-query';
 
 import CabinetScreen from '../../screens/CabinetScreen';
 import { apiRequest } from '../../lib/api';
@@ -79,6 +79,33 @@ describe('CabinetScreen offline copy', () => {
         renderCabinet();
         expect(await screen.findByText('Показываем сохранённые записи', {}, { timeout: 5000 })).toBeTruthy();
         expect((await screen.findAllByText('Cached Cut')).length).toBeGreaterThan(0);
+    });
+
+    test('opened without a connection: the saved bookings, not «Записей пока нет»; the connection brings the fresh ones (B-099)', async () => {
+        const visit = (name: string) => ({
+            id: 'visit', start_at: '2099-12-02T14:00:00Z', end_at: '2099-12-02T14:30:00Z', status: 'confirmed', service: { name_ru: name },
+            staff: null, branch: { name: 'Cached Branch' }, business: { name: 'Cached Business', tz: 'Asia/Bishkek' },
+        });
+        mockedApiRequest.mockResolvedValue({ ok: true, data: [visit('Cached Cut')] } as never);
+        const first = renderCabinet();
+        expect((await screen.findAllByText('Cached Cut', {}, { timeout: 5000 })).length).toBeGreaterThan(0);
+        first.unmount();
+
+        onlineManager.setOnline(false);
+        try {
+            mockedApiRequest.mockRejectedValue(new TypeError('Network request failed'));
+            renderCabinet();
+            expect(await screen.findByText('Показываем сохранённые записи', {}, { timeout: 5000 })).toBeTruthy();
+            expect(screen.getAllByText('Cached Cut').length).toBeGreaterThan(0);
+            expect(screen.queryByText('Записей пока нет')).toBeNull();
+
+            mockedApiRequest.mockResolvedValue({ ok: true, data: [visit('Fresh Cut')] } as never);
+            act(() => onlineManager.setOnline(true));
+            expect((await screen.findAllByText('Fresh Cut', {}, { timeout: 5000 })).length).toBeGreaterThan(0);
+            await waitFor(() => expect(screen.queryByText('Показываем сохранённые записи')).toBeNull());
+        } finally {
+            onlineManager.setOnline(true);
+        }
     });
 
     test('a place in the live queue has its own card; without a connection the saved list still shows it', async () => {

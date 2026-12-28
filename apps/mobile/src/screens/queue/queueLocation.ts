@@ -1,5 +1,6 @@
 import * as Location from 'expo-location';
 
+import { readPositionFix } from '../../lib/positionFix';
 import type { QueuePosition } from './clientQueueApi';
 
 /**
@@ -13,22 +14,14 @@ export type QueueLocationResult =
     | { status: 'services_off' }
     | { status: 'unavailable' };
 
-const FIX_TIMEOUT_MS = 15_000;
-
-export async function readQueueLocation(timeoutMs: number = FIX_TIMEOUT_MS): Promise<QueueLocationResult> {
+export async function readQueueLocation(timeoutMs?: number): Promise<QueueLocationResult> {
     try {
         if (!(await Location.hasServicesEnabledAsync())) return { status: 'services_off' };
         const permission = await Location.requestForegroundPermissionsAsync();
         if (permission.status !== 'granted') return { status: 'denied' };
-        let timer: ReturnType<typeof setTimeout> | undefined;
-        const timeout = new Promise<null>((resolve) => { timer = setTimeout(() => resolve(null), timeoutMs); });
-        const fix = await Promise.race([
-            Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }),
-            timeout,
-        ]).finally(() => { if (timer) clearTimeout(timer); });
+        const fix = await readPositionFix(Location.Accuracy.High, timeoutMs);
         if (!fix) return { status: 'unavailable' };
-        const { latitude, longitude, accuracy } = fix.coords;
-        if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return { status: 'unavailable' };
+        const { latitude, longitude, accuracy } = fix;
         return {
             status: 'ok',
             position: { lat: latitude, lon: longitude, accuracy_m: typeof accuracy === 'number' && Number.isFinite(accuracy) ? accuracy : null },

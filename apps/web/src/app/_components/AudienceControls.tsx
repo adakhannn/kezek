@@ -14,7 +14,7 @@ import { readAudienceCookie, writeAudienceCookie } from '@/lib/audienceCookie';
 import { logWarn } from '@/lib/log';
 
 /**
- * «Для кого» on the website (docs/AUDIENCE_SPLIT.md): the choice, the switch «Женщинам / Мужчинам» of the map and
+ * «Для кого» on the website (docs/AUDIENCE_SPLIT.md): the choice, the switch «Женщинам / Мужчинам / Всем» of the map and
  * of a business page, and the empty states (the home page has its own button, home/AudienceMenu). The choice goes
  * into the kezek_audience cookie and, for a signed-in client, into the profile (POST /api/profile/audience); server
  * pages read it on the next render.
@@ -78,6 +78,11 @@ export function useAudienceChoice({ initial, signedIn, onChanged }: ChoiceOption
     return { audience, choose, saving, failed };
 }
 
+type Option = ClientAudience | 'all';
+const OPTIONS: readonly Option[] = [...CLIENT_AUDIENCES, 'all'];
+const OPTION_KEYS = { women: 'audience.option.women', men: 'audience.option.men', all: 'audience.option.all' } as const;
+
+/** The two sides and «Всем» (null), which is also the state before any choice. */
 export function AudienceSwitch({
     value,
     onChange,
@@ -85,7 +90,7 @@ export function AudienceSwitch({
     className,
 }: {
     value: ClientAudience | null;
-    onChange: (value: ClientAudience) => void;
+    onChange: (value: ClientAudience | null) => void;
     disabled?: boolean;
     className?: string;
 }) {
@@ -98,8 +103,8 @@ export function AudienceSwitch({
             data-audience-tint={audienceTintSide(value) ?? undefined}
             className={clsx('kz-audience-switch inline-flex max-w-full items-center gap-1 rounded-full bg-[var(--surface-raised)] p-1', className)}
         >
-            {CLIENT_AUDIENCES.map((option) => {
-                const active = option === value;
+            {OPTIONS.map((option) => {
+                const active = option === (value ?? 'all');
                 return (
                     <button
                         key={option}
@@ -107,16 +112,16 @@ export function AudienceSwitch({
                         aria-pressed={active}
                         disabled={disabled}
                         data-audience={option}
-                        onClick={() => { if (!active) onChange(option); }}
+                        onClick={() => { if (!active) onChange(option === 'all' ? null : option); }}
                         className={clsx(
                             // 36 px segments (client design §4.1); the transparent band keeps a 44 px target.
-                            "kz-select relative inline-flex min-h-9 flex-1 items-center justify-center whitespace-nowrap rounded-full px-4 text-sm font-medium before:absolute before:inset-x-0 before:-inset-y-1 before:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] disabled:opacity-60",
+                            "kz-select relative inline-flex min-h-9 flex-1 items-center justify-center whitespace-nowrap rounded-full px-2 text-sm font-medium before:absolute before:inset-x-0 before:-inset-y-1 before:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] disabled:opacity-60 min-[360px]:px-3 sm:px-4",
                             active
                                 ? 'bg-[var(--accent-fill)] text-[var(--accent-on-fill)]'
                                 : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]',
                         )}
                     >
-                        {t(option === 'women' ? 'audience.option.women' : 'audience.option.men')}
+                        {t(OPTION_KEYS[option])}
                     </button>
                 );
             })}

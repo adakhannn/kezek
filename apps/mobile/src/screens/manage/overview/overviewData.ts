@@ -56,7 +56,7 @@ export type DashboardOverview = {
     needOnboarding: boolean;
     /** Somebody has booked here or stood in the live queue, ever; missing on an older server, then the home keeps its numbers. */
     hadClients?: boolean;
-    /** The owner has no active staff card: «Я сам работаю мастером» is offered. */
+    /** The owner has no active staff card: «Я тоже работаю мастером» is offered. */
     canAddSelfAsStaff?: boolean;
     /** The public booking link to share (package 3); missing on an older server, null without a slug. */
     bookingLink?: string | null;

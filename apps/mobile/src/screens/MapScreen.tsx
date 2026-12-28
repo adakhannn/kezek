@@ -30,6 +30,7 @@ import { useToast } from '../contexts/ToastContext';
 import { useNetworkStatus } from '../hooks/useNetworkStatus';
 import { useLanguage, type Translate } from '../i18n';
 import { apiRequest } from '../lib/api';
+import { readPositionFix } from '../lib/positionFix';
 import { mapPageMayLoad, YANDEX_MARKS_HEIGHT, yandexMapsLang, type LatLon } from '../lib/yandexMaps/shared';
 import { useYandexMapsSetup } from '../lib/yandexMaps/useYandexMapsSetup';
 import type { RootStackParamList } from '../navigation/types';
@@ -73,6 +74,10 @@ type NearbyState =
     | { status: 'done'; position: LatLon; items: NearbyDistance[] };
 
 export const BRANCHES_MAP_QUERY_KEY = ['branches-map'] as const;
+
+/** Among salons a few streets do not matter: where the phone was within five minutes answers at once, as on the website. */
+const KNOWN_POSITION_MS = 300_000;
+const KNOWN_POSITION_METRES = 1000;
 
 function FloatingIconButton({ icon, label, onPress, busy, testID }: {
     icon: keyof typeof Ionicons.glyphMap;
@@ -242,23 +247,28 @@ export default function MapScreen() {
     /**
      * «Рядом со мной» and the map's locate button: the phone's position (never blocking), the dot
      * on the map, then the salons around it from GET /api/branches/nearby for the list order.
-     * On the map a problem is a toast; the list explains it in place.
+     * On the map a problem is a toast (not over another screen the person has gone to); the list explains it in place.
      */
     const findNearby = async (from: ViewMode) => {
         setNearby({ status: 'busy' });
+        const say = (text: string, tone: 'info' | 'warning') => {
+            if (from === 'map' && navigation.isFocused()) showToast(text, tone);
+        };
         let position: LatLon;
         try {
             const permission = await Location.requestForegroundPermissionsAsync();
             if (permission.status !== 'granted') {
                 setNearby({ status: 'denied' });
-                if (from === 'map') showToast(t('booking.map.locationDenied'), 'info');
+                say(t('booking.map.locationDenied'), 'info');
                 return;
             }
-            const current = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-            position = { lat: current.coords.latitude, lon: current.coords.longitude };
+            const known = await Location.getLastKnownPositionAsync({ maxAge: KNOWN_POSITION_MS, requiredAccuracy: KNOWN_POSITION_METRES });
+            const coords = known?.coords ?? await readPositionFix(Location.Accuracy.Balanced);
+            if (!coords) throw new Error('No position in time');
+            position = { lat: coords.latitude, lon: coords.longitude };
         } catch {
             setNearby({ status: 'failed' });
-            if (from === 'map') showToast(t('booking.map.locationFailed'), 'warning');
+            say(t('booking.map.locationFailed'), 'warning');
             return;
         }
         send({ type: 'showUser', lat: position.lat, lon: position.lon });
@@ -267,7 +277,7 @@ export default function MapScreen() {
             setNearby({ status: 'done', position, items });
         } catch {
             setNearby({ status: 'error', position });
-            if (from === 'map') showToast(t('booking.map.nearbyError'), 'warning');
+            say(t('booking.map.nearbyError'), 'warning');
         }
     };
 

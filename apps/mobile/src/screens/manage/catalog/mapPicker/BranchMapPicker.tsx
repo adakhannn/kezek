@@ -17,6 +17,7 @@ import { colors } from '../../../../constants/colors';
 import { elevation, layout, radii, space, typeScale } from '../../../../constants/theme';
 import { useNetworkStatus } from '../../../../hooks/useNetworkStatus';
 import { useLanguage } from '../../../../i18n';
+import { readPositionFix } from '../../../../lib/positionFix';
 import { mapPageMayLoad } from '../../../../lib/yandexMaps/shared';
 import { useYandexMapsSetup } from '../../../../lib/yandexMaps/useYandexMapsSetup';
 import {
@@ -193,8 +194,9 @@ function MapPickerBody({ initialPoint, initialAddress, city, onClose, onConfirm 
                 setNotice(t('catalog.app.locationDenied'));
                 return;
             }
-            const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
-            send({ type: 'setPoint', lat: position.coords.latitude, lon: position.coords.longitude, source: 'locate' });
+            const position = await readPositionFix(Location.Accuracy.High);
+            if (position) send({ type: 'setPoint', lat: position.latitude, lon: position.longitude, source: 'locate' });
+            else setNotice(t('catalog.app.locationFailed'));
         } catch {
             setNotice(t('catalog.app.locationFailed'));
         } finally {

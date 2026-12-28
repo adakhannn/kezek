@@ -186,6 +186,6 @@ export function BusinessProfileForm({ bizId, bizName, initial }: { bizId: string
 const styles = StyleSheet.create({
     block: { gap: space.md },
     photoRow: { flexDirection: 'row', alignItems: 'center', gap: space.lg, marginBottom: space.lg },
-    photoBody: { flex: 1, minWidth: 0, gap: space.xs, alignItems: 'flex-start' },
+    photoBody: { flex: 1, minWidth: 0, gap: space.sm, alignItems: 'flex-start' },
     hint: { ...typeScale.caption, color: colors.text.secondary },
 });

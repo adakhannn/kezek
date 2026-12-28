@@ -157,6 +157,8 @@ export function useCabinetScreenData() {
         },
         getNextPageParam: (lastPage) => lastPage.nextOffset ?? undefined,
         enabled: !!userId,
+        // The saved copy counts as just read; the connection coming back replaces it.
+        refetchOnReconnect: 'always',
     });
 
     const pages = bookingsQuery.data?.pages;

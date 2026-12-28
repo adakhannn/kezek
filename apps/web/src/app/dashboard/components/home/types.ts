@@ -16,7 +16,7 @@ export type DashboardHomeClientProps = {
     hadClients: boolean;
     /** The public booking link to share («Ваша ссылка для клиентов»); null without a slug. */
     bookingLink?: string | null;
-    /** The owner has no active staff card: «Я сам работаю мастером» is offered. */
+    /** The owner has no active staff card: «Я тоже работаю мастером» is offered. */
     canAddSelfAsStaff?: boolean;
     ratingScore: number | null;
     ratingConfigScope: 'biz' | 'global' | null;

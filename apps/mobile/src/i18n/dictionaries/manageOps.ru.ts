@@ -361,7 +361,7 @@ export const manageOpsRu = {
     'ops.home.launch.step.notifications.title': 'Где получать новые записи',
     'ops.home.launch.step.notifications.todo': 'Подключите Telegram или войдите в приложение Kelchi, чтобы сразу узнавать о новых записях.',
     'ops.home.launch.step.notifications.action': 'Подключить',
-    'ops.home.launch.selfStaff.button': 'Я сам работаю мастером',
+    'ops.home.launch.selfStaff.button': 'Я тоже работаю мастером',
     'ops.home.launch.selfStaff.hint': 'Создаст вашу карточку мастера со всеми услугами и часами филиала. Вы останетесь владельцем.',
     'ops.home.launch.selfStaff.created': 'Ваша карточка мастера готова. Вы по-прежнему владелец.',
     'ops.home.launch.selfStaff.failed': 'Не удалось создать карточку мастера. Попробуйте ещё раз.',

@@ -46,7 +46,7 @@ export type DashboardHomeData = {
      * numbers to show: it opens with the launch steps, then with the link to send to clients.
      */
     hadClients: boolean;
-    /** The caller owns the business and has no active staff card: «Я сам работаю мастером» is offered. */
+    /** The caller owns the business and has no active staff card: «Я тоже работаю мастером» is offered. */
     canAddSelfAsStaff: boolean;
     ratingScore: number | null;
     ratingConfigScope: 'biz' | 'global' | null;

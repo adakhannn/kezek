@@ -116,13 +116,15 @@ test('the list was not read: it says so, and «Повторить» asks again',
 test('without a connection: the banner and the same message; the list comes back with the connection', async () => {
     mockIsOffline = true;
     onlineManager.setOnline(false);
+    api.mockRejectedValue(new TypeError('Network request failed'));
     try {
         render(screenOf());
         expect(await screen.findByTestId('home-failed')).toBeTruthy();
         expect(within(screen.getByTestId('home-front')).getByText(/Нет сети|Нет интернета|Нет подключения/)).toBeTruthy();
-        expect(lists()).toEqual([]);
+        expect(lists()).toHaveLength(1);
 
         mockIsOffline = false;
+        serve(api, ANSWERS);
         act(() => onlineManager.setOnline(true));
         expect(await screen.findByTestId('home-salon-biz-a')).toBeTruthy();
     } finally {

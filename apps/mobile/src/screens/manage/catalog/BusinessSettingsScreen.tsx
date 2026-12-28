@@ -153,7 +153,7 @@ type KnownNumber = { phone: string; label: string };
 
 /** One press instead of typing a number Kelchi knows already. */
 function NumberOffer({ known, onTake, testID }: { known: KnownNumber | null; onTake: (phone: string) => void; testID: string }) {
-    return known ? <Button title={known.label} onPress={() => onTake(known.phone)} variant="outline" size="sm" testID={testID} /> : null;
+    return known ? <Button title={known.label} onPress={() => onTake(known.phone)} variant="outline" size="sm" style={styles.offer} testID={testID} /> : null;
 }
 
 /** The phone of the owner's own profile. */
@@ -215,7 +215,7 @@ function ContactsForm({ bizId, initial }: { bizId: string; initial: BusinessSett
             <Section title={t('catalog.business.contactSettings.heading')} caption={t('catalog.business.contactSettings.description')}>
                 <FieldGroup>
                     {FIELDS.map(({ field, label, hint, placeholder, keyboard }) => (keyboard === 'phone-pad' ? (
-                        <View key={field} style={styles.phone}>
+                        <View key={field}>
                             <PhoneField
                                 label={t(label)}
                                 value={form[field]}
@@ -553,7 +553,8 @@ function TimeZoneForm({ bizId, initial }: { bizId: string; initial: string }) {
 
 const styles = StyleSheet.create({
     block: { gap: space.md },
-    phone: { gap: space.sm },
+    // Under its field and apart from the next one: a field keeps the distance below itself.
+    offer: { marginTop: -space.xs, marginBottom: space.lg },
     hint: { ...typeScale.caption, color: colors.text.secondary },
     overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: colors.surface.overlay },
     sheet: {

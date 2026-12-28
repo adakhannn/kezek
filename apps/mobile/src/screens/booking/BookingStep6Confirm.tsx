@@ -168,7 +168,7 @@ export default function BookingStep6Confirm() {
                         maxLength={PERSON_NAME_MAX}
                         autoCapitalize="words"
                         autoComplete="off"
-                        autoFocus
+                        autoFocus={visitor.name === ''}
                         containerStyle={styles.visitor}
                         testID="booking-visitor-name"
                     />

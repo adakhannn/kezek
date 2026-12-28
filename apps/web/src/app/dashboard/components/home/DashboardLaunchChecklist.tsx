@@ -19,7 +19,7 @@ const MARK = 'type-label inline-flex h-7 w-7 shrink-0 items-center justify-cente
  */
 export function DashboardLaunchChecklist({ checklist, selfStaffAction }: {
     checklist: LaunchChecklist;
-    /** «Я сам работаю мастером», under the step about the masters while it is offered. */
+    /** «Я тоже работаю мастером», under the step about the masters while it is offered. */
     selfStaffAction?: React.ReactNode;
 }) {
     const { t } = useLanguage();

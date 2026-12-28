@@ -14,7 +14,7 @@ import { pagesChanged } from '@/lib/pagesChanged';
 import { bizHeaders } from '@/lib/requestedBusinessHeader';
 
 /**
- * «Я сам работаю мастером»: POST /api/staff/self creates or reactivates the owner's own staff card, a new one with every service and
+ * «Я тоже работаю мастером»: POST /api/staff/self creates or reactivates the owner's own staff card, a new one with every service and
  * the hours of the branch; the owner keeps the owner role. Shown only while the owner has no active card (the page decides).
  */
 export function SelfStaffButton({ onCreated }: { onCreated?: (card: NewCard) => void }) {
@@ -71,7 +71,7 @@ export function SelfStaffButton({ onCreated }: { onCreated?: (card: NewCard) => 
     return (
         <div className="space-y-2">
             <Button type="button" variant="outline" onClick={() => void run()} disabled={busy} isLoading={busy} data-testid="self-staff-button">
-                {t('dashboard.launch.selfStaff.button', 'Я сам работаю мастером')}
+                {t('dashboard.launch.selfStaff.button', 'Я тоже работаю мастером')}
             </Button>
             <p className="type-caption [color:var(--text-muted)]">
                 {t('dashboard.launch.selfStaff.hint', 'Создаст вашу карточку мастера. Вы останетесь владельцем.')}

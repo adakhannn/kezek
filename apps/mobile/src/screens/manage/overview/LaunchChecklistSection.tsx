@@ -35,7 +35,7 @@ export function LaunchChecklistSection({
     onChanged,
 }: {
     checklist: LaunchChecklist;
-    /** «Я сам работаю мастером», under the step about the masters while it is offered. */
+    /** «Я тоже работаю мастером», under the step about the masters while it is offered. */
     canAddSelfAsStaff: boolean;
     bizId: string;
     onOpen: (target: LaunchStepTarget) => void;

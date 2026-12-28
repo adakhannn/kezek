@@ -214,7 +214,7 @@ export const dashboardRu = {
     'dashboard.launch.step.notifications.title': 'Где получать новые записи',
     'dashboard.launch.step.notifications.todo': 'Подключите Telegram или войдите в приложение Kelchi, чтобы сразу узнавать о новых записях.',
     'dashboard.launch.step.notifications.action': 'Подключить',
-    'dashboard.launch.selfStaff.button': 'Я сам работаю мастером',
+    'dashboard.launch.selfStaff.button': 'Я тоже работаю мастером',
     'dashboard.launch.selfStaff.hint': 'Создаст вашу карточку мастера со всеми услугами и часами филиала. Вы останетесь владельцем.',
     'dashboard.launch.selfStaff.created': 'Ваша карточка мастера готова. Вы по-прежнему владелец.',
     'dashboard.launch.selfStaff.failed': 'Не удалось создать карточку мастера. Попробуйте ещё раз.',

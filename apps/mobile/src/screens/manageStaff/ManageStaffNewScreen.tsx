@@ -43,7 +43,7 @@ type Navigation = NativeStackNavigationProp<RootStackParamList, 'ManageStaffNew'
 type Params = RouteProp<RootStackParamList, 'ManageStaffNew'>;
 
 /**
- * /dashboard/staff/new: «Я сам работаю мастером», a master by name (no Kelchi account) or an invitation of an existing account (API-06),
+ * /dashboard/staff/new: «Я тоже работаю мастером», a master by name (no Kelchi account) or an invitation of an existing account (API-06),
  * each with the services and the hours clients can book at once. With `staffId` the invitation is for that card without an account
  * («Связать с аккаунтом»); accepting it links the card. A card that was added takes the place of the form.
  */
@@ -153,7 +153,7 @@ function NewStaffForm({ branches, link, onAdded }: { branches: CardBranch[]; lin
     const [hasSearched, setHasSearched] = useState(false);
     const [inTeam, setInTeam] = useState(false);
 
-    // Whether «Я сам работаю мастером» is offered: the same answer as the owner home.
+    // Whether «Я тоже работаю мастером» is offered: the same answer as the owner home.
     const [selfBusy, setSelfBusy] = useState(false);
     const overview = useQuery({
         queryKey: ['manage-overview', bizId],

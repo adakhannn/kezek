@@ -118,7 +118,7 @@ describe('DashboardHomeClient', () => {
             expect(screen.queryByTestId('booking-link-card')).toBeNull();
             expect(screen.queryByRole('link', { name: 'Новая запись' })).toBeNull();
             expect(screen.queryByText('Быстрые действия')).toBeNull();
-            // «Я сам работаю мастером» waits for its step.
+            // «Я тоже работаю мастером» waits for its step.
             expect(screen.queryByTestId('self-staff-button')).toBeNull();
             // The guide of the cabinet goes with the owner from here.
             expect(isLaunching('biz-1')).toBe(true);
@@ -128,11 +128,11 @@ describe('DashboardHomeClient', () => {
             const { rerender } = render(<DashboardHomeClient {...fresh} launchChecklist={launchChecklist('noStaff')} canAddSelfAsStaff />);
             expect(screen.getByText('Сделано 2 из 3')).toBeTruthy();
             const step = screen.getByTestId('launch-step-staff');
-            expect(within(step).getByRole('button', { name: 'Я сам работаю мастером' })).toBeTruthy();
+            expect(within(step).getByRole('button', { name: 'Я тоже работаю мастером' })).toBeTruthy();
             expect(within(step).getByRole('link', { name: 'Добавить мастера' }).getAttribute('href')).toBe('/dashboard/staff/new');
             expect(screen.getByTestId('launch-step-branch').getAttribute('data-done')).toBe('true');
             rerender(<DashboardHomeClient {...fresh} launchChecklist={launchChecklist('noStaff')} canAddSelfAsStaff={false} />);
-            expect(screen.queryByRole('button', { name: 'Я сам работаю мастером' })).toBeNull();
+            expect(screen.queryByRole('button', { name: 'Я тоже работаю мастером' })).toBeNull();
         });
 
         test('clients can book: the link to send them opens the page, what is recommended follows', () => {

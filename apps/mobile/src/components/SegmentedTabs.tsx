@@ -26,6 +26,8 @@ type Props<T extends string> = {
 /** Segment padding inside the track; with it a 38 dp segment is a 44 dp control and touch target. */
 const TRACK_PADDING = 3;
 const SEGMENT_HEIGHT = MIN_TOUCH_TARGET - TRACK_PADDING * 2;
+/** Three equal segments of a phone hold about ten letters; past that the segments share the width by the length of their labels. */
+const LONG_LABEL = 10;
 
 /**
  * Two to four mutually exclusive views of one screen (upcoming / past, today / upcoming).
@@ -34,6 +36,7 @@ const SEGMENT_HEIGHT = MIN_TOUCH_TARGET - TRACK_PADDING * 2;
  */
 export default function SegmentedTabs<T extends string>({ tabs, value, onChange, testID, scrollable, compact = false, tint = null }: Props<T>) {
     const scroll = !compact && (scrollable ?? tabs.length > 3);
+    const uneven = !compact && !scroll && tabs.length > 2 && tabs.some((tab) => tab.label.length > LONG_LABEL);
     const items = tabs.map((tab) => {
         const selected = tab.key === value;
         return (
@@ -44,7 +47,7 @@ export default function SegmentedTabs<T extends string>({ tabs, value, onChange,
                 accessibilityState={{ selected }}
                 accessibilityLabel={tab.label}
                 hitSlop={compact ? { top: 4, bottom: 4 } : { top: TRACK_PADDING, bottom: TRACK_PADDING }}
-                style={[styles.tab, compact ? styles.tabCompact : scroll ? styles.tabScroll : styles.tabFill, selected ? styles.tabSelected : null, selected && tint ? { borderColor: tint.edge } : null]}
+                style={[styles.tab, compact ? styles.tabCompact : scroll ? styles.tabScroll : styles.tabFill, uneven ? { flex: tab.label.length + 3, paddingHorizontal: space.sm } : null, selected ? styles.tabSelected : null, selected && tint ? { borderColor: tint.edge } : null]}
                 testID={testID ? `${testID}-${tab.key}` : undefined}
             >
                 <Text
@@ -100,7 +103,8 @@ const styles = StyleSheet.create({
         backgroundColor: colors.surface.card,
     },
     wrapSpaced: { marginBottom: space.lg },
-    wrapCompact: { alignSelf: 'flex-start', padding: 1, borderRadius: radii.chip },
+    // Three segments with a large font may be wider than a small phone: they shrink instead of leaving the screen.
+    wrapCompact: { alignSelf: 'flex-start', maxWidth: '100%', padding: 1, borderRadius: radii.chip },
     scrollBleed: { flexGrow: 0, marginHorizontal: -layout.gutter, marginBottom: space.lg },
     scrollContent: { paddingHorizontal: layout.gutter },
     tab: {
@@ -113,7 +117,7 @@ const styles = StyleSheet.create({
         paddingHorizontal: space.md,
     },
     tabFill: { flex: 1 },
-    tabCompact: { minHeight: 34, paddingHorizontal: space.lg, borderRadius: radii.chip - 1 },
+    tabCompact: { minHeight: 34, flexShrink: 1, paddingHorizontal: space.md, borderRadius: radii.chip - 1 },
     tabScroll: { paddingHorizontal: space.lg },
     tabSelected: {
         backgroundColor: colors.surface.canvas,

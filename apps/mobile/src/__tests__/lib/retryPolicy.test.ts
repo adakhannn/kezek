@@ -1,6 +1,17 @@
+import { onlineManager } from '@tanstack/react-query';
+
 import { shouldRetryQuery } from '../../lib/retryPolicy';
 
 describe('query retry policy', () => {
+    test('nothing is repeated without a connection', () => {
+        onlineManager.setOnline(false);
+        try {
+            expect(shouldRetryQuery(0, new TypeError('Network request failed'))).toBe(false);
+        } finally {
+            onlineManager.setOnline(true);
+        }
+    });
+
     test.each([
         new TypeError('Network request failed'),
         Object.assign(new Error('HTTP 408'), { status: 408 }),

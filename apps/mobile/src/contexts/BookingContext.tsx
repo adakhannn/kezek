@@ -90,7 +90,12 @@ type BookingData = {
     keepServiceIds: string[];
     /** «Записаться снова» in progress; null otherwise, and again after another branch is chosen. */
     rebook: RebookState | null;
-    /** «Пожелание» as typed on «Проверка»; null = the field is closed. */
+    /**
+     * What was typed on «Проверка»: that step is gone when the client goes back to change the time, and must not lose it.
+     * The name of someone else who comes (null = the client), «Ваш телефон», and «Пожелание» (null = the field is closed).
+     */
+    visitorName: string | null;
+    clientPhone: string | null;
     clientNote: string | null;
 };
 
@@ -125,6 +130,8 @@ type BookingContextType = {
     applyRebookPreset: (preset: RebookPreset) => void;
     /** The nearest free day was found (it becomes the selected date) or not (null). */
     setRebookNearestDay: (day: string | null) => void;
+    setVisitorName: (name: string | null) => void;
+    setClientPhone: (phone: string) => void;
     setClientNote: (note: string | null) => void;
     reset: () => void;
 };
@@ -143,6 +150,8 @@ const initialState: BookingData = {
     selectedSlot: null,
     keepServiceIds: [],
     rebook: null,
+    visitorName: null,
+    clientPhone: null,
     clientNote: null,
 };
 
@@ -265,6 +274,14 @@ export function BookingProvider({ children, ownerId = null }: { children: ReactN
         });
     }, []);
 
+    const setVisitorName = useCallback((name: string | null) => {
+        setBookingData((prev) => ({ ...prev, visitorName: name }));
+    }, []);
+
+    const setClientPhone = useCallback((phone: string) => {
+        setBookingData((prev) => ({ ...prev, clientPhone: phone }));
+    }, []);
+
     const setClientNote = useCallback((note: string | null) => {
         setBookingData((prev) => ({ ...prev, clientNote: note }));
     }, []);
@@ -291,6 +308,8 @@ export function BookingProvider({ children, ownerId = null }: { children: ReactN
                 setSelectedSlot,
                 applyRebookPreset,
                 setRebookNearestDay,
+                setVisitorName,
+                setClientPhone,
                 setClientNote,
                 reset,
             }}

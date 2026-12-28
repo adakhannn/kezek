@@ -15,10 +15,11 @@ import { BRANCH_MAP_SOURCE, type BranchMapCommand } from '../../screens/map/bran
 import { createTestQueryClient } from '../testQueryClient';
 
 const mockNavigate = jest.fn();
+let mockFocused = true;
 jest.mock('@react-navigation/native', () => {
     const React = require('react');
     return {
-        useNavigation: () => ({ navigate: mockNavigate, popTo: mockNavigate, goBack: jest.fn() }),
+        useNavigation: () => ({ navigate: mockNavigate, popTo: mockNavigate, goBack: jest.fn(), isFocused: () => mockFocused }),
         // The screen is focused for the whole test.
         useFocusEffect: (effect: () => void | (() => void)) => React.useEffect(effect, [effect]),
     };
@@ -104,6 +105,7 @@ const ORIGINAL_KEY = process.env.EXPO_PUBLIC_YANDEX_MAPS_API_KEY;
 beforeEach(() => {
     jest.clearAllMocks();
     mockAudience = null;
+    mockFocused = true;
     process.env.EXPO_PUBLIC_YANDEX_MAPS_API_KEY = 'test-key';
     api.mockImplementation(async (endpoint: string) => (endpoint === '/branches/map' ? { ok: true, data: BRANCHES } : { ok: true }));
     jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined as never);
@@ -259,6 +261,30 @@ describe('MapScreen', () => {
         fireEvent.press(screen.getByTestId('map-locate'));
         await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith('Нет доступа к геолокации — карта работает и без неё', 'info'));
         expect(screen.getByTestId('mobile-map-webview')).toBeTruthy();
+    });
+
+    test('my location: where the phone was a moment ago answers without looking for it again', async () => {
+        jest.mocked(Location.getLastKnownPositionAsync).mockResolvedValueOnce({ coords: { latitude: 40.52, longitude: 72.8 } } as never);
+        await readyMap();
+        fireEvent.press(screen.getByTestId('map-locate'));
+        await waitFor(() => expect(sentCommands()).toContainEqual({ type: 'showUser', lat: 40.52, lon: 72.8 }));
+        expect(Location.getCurrentPositionAsync).not.toHaveBeenCalled();
+    });
+
+    test('my location: a failure is said on the map, not over the screen the person has gone to', async () => {
+        await readyMap();
+        jest.mocked(Location.getLastKnownPositionAsync).mockResolvedValueOnce(null).mockResolvedValueOnce(null);
+        jest.mocked(Location.getCurrentPositionAsync).mockRejectedValueOnce(new Error('off'));
+        fireEvent.press(screen.getByTestId('map-locate'));
+        await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith('Не удалось определить ваше местоположение', 'warning'));
+
+        mockShowToast.mockClear();
+        jest.mocked(Location.getCurrentPositionAsync).mockRejectedValueOnce(new Error('off'));
+        mockFocused = false;
+        fireEvent.press(screen.getByTestId('map-locate'));
+        await waitFor(() => expect(Location.getCurrentPositionAsync).toHaveBeenCalledTimes(2));
+        await waitFor(() => expect(screen.getByTestId('map-locate').props.accessibilityState).toEqual(expect.objectContaining({ busy: false })));
+        expect(mockShowToast).not.toHaveBeenCalled();
     });
 
     test('no salons with coordinates: an empty state that leads to the list', async () => {

@@ -144,6 +144,7 @@ export default function ManageStaffListScreen() {
                         subtitle={applications.pending === null
                             ? t('manageStaff.dashboard.applications.unavailable')
                             : waiting > 0 ? t('manageStaff.dashboard.applications.pending') : undefined}
+                        subtitleNumberOfLines={4}
                         trailing={waiting > 0 ? <Badge label={String(waiting)} tone="accent" size="md" /> : undefined}
                         // The app has its own «Заявки в команду» screen (audit U9): no detour to the website.
                         onPress={() => navigation.navigate('ManageRoleApplications', { ...route, tz: params.tz ?? null })}
@@ -154,6 +155,7 @@ export default function ManageStaffListScreen() {
                     icon="time-outline"
                     title={t('teamSchedule.title')}
                     subtitle={t('teamSchedule.entryHint')}
+                    subtitleNumberOfLines={4}
                     onPress={() => navigation.navigate('ManageSchedule', { ...route, tz: params.tz ?? null })}
                     testID="manage-staff-schedule"
                 />

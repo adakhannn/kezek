@@ -34,17 +34,17 @@ type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
  * the sign-in returns to this step with the selection kept.
  */
 export function useBookingStep6Confirm(navigation: NavigationProp) {
-    const { bookingData, setSelectedSlot, setClientNote, reset } = useBooking();
+    const { bookingData, setSelectedSlot, setVisitorName, setClientPhone, setClientNote, reset } = useBooking();
     const queryClient = useQueryClient();
     const focused = useIsFocused();
     const { showToast } = useToast();
     const { isOffline } = useNetworkStatus();
     const { locale, t } = useLanguage();
     const session = useBookingSessionUser();
-    const phone = useClientPhone(session.userId);
-
+    const phone = useClientPhone(session.userId, false, { typed: bookingData.clientPhone, onType: setClientPhone });
+    const [visitorError, setVisitorError] = useState<string | null>(null);
     /** «Кто придёт»: the typed name of someone else; null = the client comes. */
-    const [visitor, setVisitor] = useState<{ name: string; error: string | null } | null>(null);
+    const visitor = bookingData.visitorName == null ? null : { name: bookingData.visitorName, error: visitorError };
 
     const serviceIds = bookingData.serviceIds ?? (bookingData.serviceId ? [bookingData.serviceId] : []);
     const selectedServices = pickSelectedServices(bookingData.services, serviceIds);
@@ -140,8 +140,8 @@ export function useBookingStep6Confirm(navigation: NavigationProp) {
             showToast(t('booking.confirm.incomplete'), 'error');
             return;
         }
-        const visitorName = visitor ? normalizePersonName(visitor.name) : undefined;
-        if (visitorName === null) setVisitor((current) => current && { ...current, error: t('booking.review.visitorInvalid') });
+        const visitorName = visitor === null ? undefined : normalizePersonName(visitor.name);
+        if (visitorName === null) setVisitorError(t('booking.review.visitorInvalid'));
         const clientPhone = phone.read();
         if (visitorName === null || clientPhone === null) {
             errorHaptic();
@@ -174,7 +174,10 @@ export function useBookingStep6Confirm(navigation: NavigationProp) {
         priceIsRange,
         promotionNotes,
         visitor,
-        changeVisitor: (name: string | null) => setVisitor(name === null ? null : { name, error: null }),
+        changeVisitor: (name: string | null) => {
+            setVisitorName(name);
+            setVisitorError(null);
+        },
         /** «Ваш телефон»: only for a client without a number. */
         phone: phone.field,
         phoneInput: phone.input,
