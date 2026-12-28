@@ -68,6 +68,14 @@ describe('BookingLinkCard', () => {
         expect(screen.getByTestId('booking-link-hint').textContent).toBe(dictionary['dashboard.bookingLink.notReady']);
     });
 
+    it('says that a place out of the catalogue opens only by this link', () => {
+        const dictionary = setLanguage('ru');
+        const { rerender } = render(<BookingLinkCard url={URL_VALUE} bizName="Salon One" ready bookable />);
+        expect(screen.queryByTestId('booking-link-only')).toBeNull();
+        rerender(<BookingLinkCard url={URL_VALUE} bizName="Salon One" ready bookable inCatalog={false} />);
+        expect(screen.getByTestId('booking-link-only').textContent).toBe(dictionary['dashboard.bookingLink.linkOnly']);
+    });
+
     it('copies the link', async () => {
         const dictionary = setLanguage('ru');
         const writeText = jest.fn().mockResolvedValue(undefined);

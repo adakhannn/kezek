@@ -7,7 +7,7 @@
  *   node scripts/render-brand-images.mjs og qr    only the pictures whose path contains one of the words
  * The rules of the mark are in docs/brand/README.md. Needs an installed Edge or Chrome (CHANNEL: msedge by default).
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -72,6 +72,8 @@ const PICTURES = [
     [`${WEB}/logo.png`, 1001, 271, svg('0 0 1001 271', `<svg x="98" y="12" width="805" height="247" viewBox="0 0 157 48">${MASTERS['logo-on-light.svg']}</svg>`)],
     [`${WEB}/og.png`, 1200, 630, 'og.html'],
     [`${WEB}/qr-template.png`, 1024, 1536, 'qr-poster.html', 2],
+    // The cover of «Салон «Пример»» (docs/EXAMPLE_PLACE.md): drawn by hand, the mirror and the chair stay in a square crop.
+    [`${WEB}/for-business/example-cover.png`, 1280, 720, readFileSync(path.join(root, 'docs/brand/example-cover.svg'), 'utf8')],
     [`${APP}/icon.png`, 1024, 1024, tile(sign({ line: WHITE }), { scale: 0.94 })],
     [`${APP}/adaptive-icon.png`, 1024, 1024, svg('0 0 512 512', centred(sign({ line: WHITE }), 0.63))],
     [`${APP}/adaptive-icon-mono.png`, 1024, 1024, svg('0 0 512 512', centred(mono(WHITE), 0.63))],

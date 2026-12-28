@@ -204,7 +204,8 @@ export type AdminBusinessListItem = {
     owner_id: string | null;
     created_at: string | null;
     is_approved: boolean | null;
-    categories: string[] | null;
+    in_catalog: boolean;
+    category_names: string[];
     address: string | null;
     owner_name: string | null;
     branches_count: number;
@@ -245,7 +246,7 @@ export async function readAdminBusinessList(
 ): Promise<{ ok: true; items: AdminBusinessListItem[] } | Failure<'list' | 'counts'>> {
     const { data: list, error: listErr } = await reader
         .from('businesses')
-        .select('id,slug,name,owner_id,created_at,is_approved,categories,address')
+        .select('id,slug,name,owner_id,created_at,is_approved,in_catalog,categories,address')
         .order('created_at', { ascending: false });
     if (listErr) return { ok: false, error: 'list', message: listErr.message };
 
@@ -254,9 +255,10 @@ export async function readAdminBusinessList(
     const owners = ownerIds.length ? await readOwnerNames(admin, ownerIds) : new Map<string, string>();
 
     const businessIds = rows.map((b) => b.id);
-    const [branchesData, staffData] = await Promise.all([
+    const [branchesData, staffData, categoriesData] = await Promise.all([
         admin.from('branches').select('biz_id').in('biz_id', businessIds),
         admin.from('staff').select('biz_id').in('biz_id', businessIds),
+        admin.from('categories').select('slug,name_ru'),
     ]);
     // FE-08: failed counts are unknown, not 0.
     if (branchesData.error || staffData.error) {
@@ -269,11 +271,14 @@ export async function readAdminBusinessList(
     };
     const branchesCount = countBy(branchesData.data);
     const staffCount = countBy(staffData.data);
+    // Only a label: a name that could not be read leaves the slug in its place.
+    const categoryNames = new Map((categoriesData.data ?? []).map((category) => [category.slug, category.name_ru]));
 
     return {
         ok: true,
-        items: rows.map((b) => ({
+        items: rows.map(({ categories, ...b }) => ({
             ...b,
+            category_names: (categories ?? []).map((slug) => categoryNames.get(slug) ?? slug),
             owner_name: b.owner_id ? owners.get(b.owner_id) ?? null : null,
             branches_count: branchesCount.get(b.id) ?? 0,
             staff_count: staffCount.get(b.id) ?? 0,
@@ -290,6 +295,7 @@ export type AdminBusinessRow = {
     categories: string[] | null;
     owner_id: string | null;
     is_approved: boolean | null;
+    in_catalog: boolean;
     created_at: string | null;
     address: string | null;
     phones: string[] | null;
@@ -312,7 +318,7 @@ const SALON_ROLES = ['owner', 'admin', 'manager', 'branch_admin', 'master', 'pla
 export async function readAdminBusinessDetail(admin: AdminClient, id: string) {
     const { data: business, error: businessError } = await admin
         .from('businesses')
-        .select('id,name,slug,categories,owner_id,is_approved,created_at,address,phones,contact_phone,contact_whatsapp,contact_email,website_url,branch_limit,audience,booking_cancel_by')
+        .select('id,name,slug,categories,owner_id,is_approved,in_catalog,created_at,address,phones,contact_phone,contact_whatsapp,contact_email,website_url,branch_limit,audience,booking_cancel_by')
         .eq('id', id)
         .maybeSingle<AdminBusinessRow>();
     if (businessError) return { ok: false as const, error: 'load' as const, message: businessError.message };

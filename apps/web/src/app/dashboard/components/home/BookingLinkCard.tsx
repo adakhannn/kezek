@@ -18,6 +18,8 @@ type Props = {
     bookable: boolean;
     /** Clients can book, but nobody has come yet: the card opens the home and says what is left to do. */
     first?: boolean;
+    /** false: the place is not in the catalogue, this link is the only way to it. */
+    inCatalog?: boolean;
 };
 
 type Status = 'copied' | 'copyFailed' | null;
@@ -66,7 +68,7 @@ async function downloadQr(svg: SVGSVGElement, fileName: string) {
  * drawn in the browser, downloadable as an image or as a ready poster. The app shows the same card
  * (BookingLinkSection) and sends for the poster here.
  */
-export function BookingLinkCard({ url, bizName, ready, bookable, first = false }: Props) {
+export function BookingLinkCard({ url, bizName, ready, bookable, first = false, inCatalog = true }: Props) {
     const { t } = useLanguage();
     const [status, setStatus] = useState<Status>(null);
     const [qrOpen, setQrOpen] = useState(false);
@@ -123,6 +125,7 @@ export function BookingLinkCard({ url, bizName, ready, bookable, first = false }
                     ? t('dashboard.bookingLink.description', 'Отправьте её в Instagram или WhatsApp или повесьте QR-код на видном месте — клиенты запишутся сами.')
                     : t(bookable ? 'dashboard.bookingLink.notReady' : 'dashboard.bookingLink.notBookable')}
             </p>
+            {inCatalog ? null : <p className="type-caption mt-1 [color:var(--text-secondary)]" data-testid="booking-link-only">{t('dashboard.bookingLink.linkOnly')}</p>}
 
             <p className="type-body mt-3 select-all break-all rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-emphasis)] px-3 py-2 font-medium [color:var(--text-primary)]" data-testid="booking-link-url">
                 {url}

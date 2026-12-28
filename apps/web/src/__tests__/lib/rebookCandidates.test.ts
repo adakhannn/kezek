@@ -168,12 +168,15 @@ describe('readRebookCatalog', () => {
             staff: { data: [{ id: 'st1', branch_id: 'br1' }, { id: 'st2', branch_id: 'br1' }], error: null },
             service_staff: { data: [{ service_id: 's1', staff_id: 'st1' }], error: null },
         }, {
-            public_bookable_business_ids: { data: ['biz1'], error: null },
+            business_is_bookable: { data: true, error: null },
             online_hidden_staff_ids: { data: ['st2'], error: null },
         });
         const read = await readRebookCatalog(client as never, [visit({ staff: { id: 'st1', full_name: 'A' } }), visit({ bookingId: 'b2', staff: { id: 'st2', full_name: 'B' } })]);
         expect(read.ok).toBe(true);
         if (!read.ok) return;
+        // Asked by itself: a place that opens only by its link is in no list and still books its clients again.
+        expect(client.rpc).toHaveBeenCalledWith('business_is_bookable', { p_biz_id: 'biz1' });
+        expect([...read.catalog.bookableBusinessIds]).toEqual(['biz1']);
         expect([...read.catalog.bookableStaff]).toEqual([['st1', 'br1']]);
         expect(read.catalog.staffServices.has('s1:st1')).toBe(true);
         expect(calls.find((c) => c.table === 'services')?.filters).toContainEqual(['eq', 'active', true]);
@@ -186,7 +189,7 @@ describe('readRebookCatalog', () => {
         const { client } = fakeAnon({
             services: { data: null, error: { message: 'boom' } },
             branches: { data: [], error: null }, staff: { data: [], error: null }, service_staff: { data: [], error: null },
-        }, { public_bookable_business_ids: { data: ['biz1'], error: null }, online_hidden_staff_ids: { data: [], error: null } });
+        }, { business_is_bookable: { data: true, error: null }, online_hidden_staff_ids: { data: [], error: null } });
         expect((await readRebookCatalog(client as never, [visit()])).ok).toBe(false);
     });
 });

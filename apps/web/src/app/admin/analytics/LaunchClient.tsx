@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useState } from 'react';
 
+import { WeeklyBookings } from './WeeklyBookings';
+
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Button } from '@/components/ui/Button';
@@ -155,6 +157,8 @@ export default function LaunchClient() {
                             })}
                         />
                     </section>
+
+                    <WeeklyBookings data={data.weekly} className={sectionClass} />
 
                     <section className={sectionClass}>
                         <SectionHeader title={t('admin.launch.health.title', 'Работа системы')} className="mb-4" />

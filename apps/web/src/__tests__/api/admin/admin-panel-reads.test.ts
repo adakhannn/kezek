@@ -2,6 +2,7 @@ import {
     readAdminBranchDetail,
     readAdminBusinessBranches,
     readAdminBusinessDetail,
+    readAdminBusinessList,
     readAdminHomeSummary,
     readAdminUserStats,
     todayStatusCounts,
@@ -44,6 +45,20 @@ test.each([
 ])('the business card: cancellations by the salon %s', async (_name, events, want) => {
     const admin = adminWith({ businesses: { data: { id: BIZ, name: 'Салон', owner_id: null }, error: null }, booking_events: events });
     expect(await readAdminBusinessDetail(admin as never, BIZ)).toMatchObject({ ok: true, cancellations: want });
+});
+
+test('the list: categories by their names, an unknown one by its slug; counts that could not be read are an error, not 0', async () => {
+    const row = { id: BIZ, slug: 'low-fade', name: 'Low Fade', owner_id: null, created_at: null, is_approved: true, in_catalog: false, categories: ['barbershop', 'new-one'], address: null };
+    const tables = {
+        businesses: { data: [row], error: null },
+        branches: { data: [{ biz_id: BIZ }], error: null },
+        categories: { data: [{ slug: 'barbershop', name_ru: 'Барбершоп' }], error: null },
+    };
+    const list = await readAdminBusinessList(adminWith(tables) as never, adminWith(tables) as never);
+    expect(list).toMatchObject({ ok: true, items: [{ category_names: ['Барбершоп', 'new-one'], in_catalog: false, branches_count: 1, staff_count: 0 }] });
+
+    const failed = adminWith({ ...tables, staff: { data: null, error: { message: 'down' } } });
+    expect(await readAdminBusinessList(adminWith(tables) as never, failed as never)).toMatchObject({ ok: false, error: 'counts' });
 });
 
 test('branches: the business and its branches; a missing business and a failed read are told apart', async () => {

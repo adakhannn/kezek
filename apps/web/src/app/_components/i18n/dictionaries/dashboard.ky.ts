@@ -231,6 +231,7 @@ export const dashboardKy = {
     'dashboard.bookingLink.description': 'Аны Instagram же WhatsApp аркылуу жөнөтүңүз, же QR-кодду көрүнүктүү жерге илип коюңуз — кардарлар өздөрү жазылышат.',
     'dashboard.bookingLink.notReady': 'Ишке киргизүү кадамдары бүтмөйүнчө айрым кызматтарга же чеберлерге жазылууга болбойт.',
     'dashboard.bookingLink.notBookable': 'Бул шилтеме аркылуу жазылуу ишке киргизүү кадамдары бүткөндөн кийин мүмкүн болот.',
+    'dashboard.bookingLink.linkOnly': 'Бизнесиңиз Kelchi каталогунда жок: кардарлар аны ушул шилтеме аркылуу гана ачышат.',
     'dashboard.bookingLink.copy': 'Көчүрүү',
     'dashboard.bookingLink.copied': 'Шилтеме көчүрүлдү',
     'dashboard.bookingLink.copyFailed': 'Көчүрүлгөн жок. Шилтемени белгилеп, өзүңүз көчүрүңүз.',

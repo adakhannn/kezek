@@ -231,6 +231,7 @@ export const dashboardRu = {
     'dashboard.bookingLink.description': 'Отправьте её в Instagram или WhatsApp или повесьте QR-код на видном месте — клиенты запишутся сами.',
     'dashboard.bookingLink.notReady': 'Пока шаги запуска не закончены, часть услуг или мастеров недоступна для записи.',
     'dashboard.bookingLink.notBookable': 'Записаться по этой ссылке можно будет, когда вы закончите шаги запуска.',
+    'dashboard.bookingLink.linkOnly': 'Вашего бизнеса нет в каталоге Kelchi: клиенты открывают его только по этой ссылке.',
     'dashboard.bookingLink.copy': 'Скопировать',
     'dashboard.bookingLink.copied': 'Ссылка скопирована',
     'dashboard.bookingLink.copyFailed': 'Не удалось скопировать. Выделите ссылку и скопируйте её вручную.',

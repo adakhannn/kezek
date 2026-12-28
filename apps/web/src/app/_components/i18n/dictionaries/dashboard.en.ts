@@ -231,6 +231,7 @@ export const dashboardEn = {
     'dashboard.bookingLink.description': 'Share it on Instagram or WhatsApp, or put the QR code up where clients see it, and they book on their own.',
     'dashboard.bookingLink.notReady': 'Until the launch steps are done, some services or masters cannot be booked.',
     'dashboard.bookingLink.notBookable': 'Clients can book with this link once the launch steps are done.',
+    'dashboard.bookingLink.linkOnly': 'Your business is not in the Kelchi catalog: clients open it only with this link.',
     'dashboard.bookingLink.copy': 'Copy',
     'dashboard.bookingLink.copied': 'Link copied',
     'dashboard.bookingLink.copyFailed': 'Could not copy. Select the link and copy it yourself.',

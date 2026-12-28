@@ -12,7 +12,7 @@ import { createSupabaseAnonClient } from '@/lib/supabaseHelpers';
 type AnonClient = ReturnType<typeof createSupabaseAnonClient>;
 
 const BUSINESS_COLUMNS =
-    'id,slug,name,address,phones,contact_phone,contact_whatsapp,contact_email,website_url,review_avg,review_count,tz,description,logo_url,cover_url,audience,walk_in_queue_mode';
+    'id,slug,name,address,phones,contact_phone,contact_whatsapp,contact_email,website_url,review_avg,review_count,tz,description,logo_url,cover_url,audience,walk_in_queue_mode,in_catalog';
 const BRANCH_COLUMNS =
     'id,name,address,review_avg,review_count,directory_links,contact_phone,contact_whatsapp,contact_email,website_url,inherit_business_contacts';
 // The specialty groups the salon page's services (direction C §3.5); specialties are public (20261210090200).
@@ -45,6 +45,8 @@ export type PublicBusiness = {
     cover_url: string | null;
     /** Who the salon is for (docs/AUDIENCE_SPLIT.md). */
     audience?: BusinessAudience;
+    /** false: the place opens only by its link (docs/EXAMPLE_PLACE.md), so its pages are not for search engines. */
+    in_catalog?: boolean;
     /** Clients may join the live queue themselves (docs/WALK_IN_QUEUE.md): the page then asks whether it takes anybody now. */
     walk_in?: boolean;
 };
@@ -228,7 +230,7 @@ export async function readPublicBusinessPage(supabase: AnonClient, slug: string)
 export const PUBLIC_BUSINESS_TTL_S = 60;
 const readPublicBusinessPageKept = keepAnswer(
     (slug: string) => readPublicBusinessPage(createSupabaseAnonClient(), slug),
-    { name: 'public-business-page-v3', seconds: PUBLIC_BUSINESS_TTL_S, tag: 'public-business-page' },
+    { name: 'public-business-page-v4', seconds: PUBLIC_BUSINESS_TTL_S, tag: 'public-business-page' },
 );
 
 /**

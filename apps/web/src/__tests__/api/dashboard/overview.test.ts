@@ -93,6 +93,7 @@ describe('GET /api/dashboard/overview (the /dashboard numbers for the mobile app
         expect(body.data.launchChecklist.steps).toHaveLength(7);
         // Package 3: the link the owner shares, from the site origin (never kezek.kg).
         expect(body.data.bookingLink).toBe('https://kelchi.kg/b/low-fade/booking');
+        expect(body.data.inCatalog).toBe(true);
         expect(bookingCalls).toContainEqual(['eq', 'biz_id', 'biz-1']);
         // As in the day calendar: a cancelled booking is not a booking of today.
         expect(bookingCalls).toContainEqual(['neq', 'status', 'cancelled']);
@@ -106,12 +107,12 @@ describe('GET /api/dashboard/overview (the /dashboard numbers for the mobile app
             supabase: supabaseWith({ bookings: 0 }),
             bizId: 'biz-1',
             userId: 'manager-1',
-            business: { name: 'Low Fade', tz: 'Asia/Bishkek', owner_id: 'owner-1' },
+            business: { name: 'Low Fade', tz: 'Asia/Bishkek', owner_id: 'owner-1', in_catalog: false },
         });
 
         const body = await (await read()).json();
 
-        expect(body.data).toMatchObject({ needOnboarding: true, launchChecklist: { ready: false, bookable: false, next: 'serviceStaff' }, canAddSelfAsStaff: false, bookingLink: null });
+        expect(body.data).toMatchObject({ inCatalog: false, needOnboarding: true, launchChecklist: { ready: false, bookable: false, next: 'serviceStaff' }, canAddSelfAsStaff: false, bookingLink: null });
     });
 
     test('hadClients: whether anybody has ever booked or stood in the queue', async () => {

@@ -79,7 +79,7 @@ export default async function UserPage({ params }: { params: Promise<{ id: strin
                         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                             <div className="flex-1">
                                 <div className="flex items-center gap-3 mb-2">
-                                    <h1 className="text-3xl font-bold bg-gradient-to-r from-indigo-600 to-pink-600 bg-clip-text text-transparent">
+                                    <h1 className="text-3xl font-bold text-[var(--text-primary)]">
                                         {userMeta.full_name || u.email || t('admin.users.user', 'User')}
                                     </h1>
                                     {isSuperUser && (

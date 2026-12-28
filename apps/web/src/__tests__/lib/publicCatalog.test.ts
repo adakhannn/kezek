@@ -1,4 +1,4 @@
-import { isBusinessBookable, loadBookableBusinessIds } from '@/lib/publicCatalog';
+import { isBusinessBookable, loadBookableAmong, loadBookableBusinessIds } from '@/lib/publicCatalog';
 
 jest.mock('@/lib/log', () => ({ logError: jest.fn(), logWarn: jest.fn(), logDebug: jest.fn() }));
 
@@ -30,6 +30,16 @@ describe('publicCatalog', () => {
 
         expect(await isBusinessBookable(supabase as never, 'biz-1')).toBe(expected);
         expect(supabase.rpc).toHaveBeenCalledWith('business_is_bookable', { p_biz_id: 'biz-1' });
+    });
+
+    it('asks about each of the given businesses by itself: a place out of the catalogue answers for its own clients', async () => {
+        const answers: Record<string, unknown> = { 'biz-a': true, 'biz-b': false, 'biz-c': null };
+        const supabase = { rpc: jest.fn(async (_name: string, args: { p_biz_id: string }) => ({ data: answers[args.p_biz_id], error: null })) };
+
+        expect(await loadBookableAmong(supabase as never, ['biz-a', 'biz-b', 'biz-c'])).toEqual({ ok: true, ids: ['biz-a'] });
+        expect(supabase.rpc.mock.calls.map(([name]) => name)).toEqual(['business_is_bookable', 'business_is_bookable', 'business_is_bookable']);
+        const error = { message: 'down' };
+        expect(await loadBookableAmong(client({ data: null, error }) as never, ['biz-a'])).toEqual({ ok: false, error });
     });
 
     it('keeps a working page when the check fails', async () => {

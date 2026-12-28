@@ -94,7 +94,7 @@ type SnapshotRow = {
     clients_count: number | null;
     staff_id: string;
     staff: { full_name: string | null; avatar_url: string | null; branch_id: string | null; is_active: boolean | null; ranking_opt_in: boolean } | null;
-    businesses: { id: string; name: string | null; slug: string | null; is_approved: boolean | null; ranking_opt_out: boolean } | null;
+    businesses: { id: string; name: string | null; slug: string | null; is_approved: boolean | null; in_catalog: boolean; ranking_opt_out: boolean } | null;
 };
 
 /** The published top of one period, city and specialty. */
@@ -141,7 +141,7 @@ export async function readRankingTop(admin: DbTableClient, query: RankingTopQuer
 
     const rows = await admin
         .from('staff_rankings')
-        .select('place,score,reviews_count,returning_share,clients_count,staff_id,staff(full_name,avatar_url,branch_id,is_active,ranking_opt_in),businesses(id,name,slug,is_approved,ranking_opt_out)')
+        .select('place,score,reviews_count,returning_share,clients_count,staff_id,staff(full_name,avatar_url,branch_id,is_active,ranking_opt_in),businesses(id,name,slug,is_approved,in_catalog,ranking_opt_out)')
         .eq('period_kind', query.kind)
         .eq('period_start', start)
         .eq('city', query.city)
@@ -154,8 +154,9 @@ export async function readRankingTop(admin: DbTableClient, query: RankingTopQuer
     for (const row of (rows.data ?? []) as unknown as SnapshotRow[]) {
         const staff = row.staff;
         const business = row.businesses;
-        // Consent can be withdrawn and a business can opt out after the snapshot.
-        if (!staff?.ranking_opt_in || staff.is_active === false || !business || business.ranking_opt_out || business.is_approved === false) continue;
+        // Consent can be withdrawn, a business can opt out or leave the catalogue after the snapshot.
+        if (!staff?.ranking_opt_in || staff.is_active === false || !business || business.ranking_opt_out) continue;
+        if (business.is_approved === false || business.in_catalog === false) continue;
         items.push({
             place: row.place,
             staff_id: row.staff_id,

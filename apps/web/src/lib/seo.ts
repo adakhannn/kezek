@@ -2,6 +2,8 @@
  * Утилиты для SEO: hreflang, метаданные
  */
 
+import type { Metadata } from 'next';
+
 import { getPublicSiteOrigin } from './siteOrigin';
 
 type Locale = 'ky' | 'ru' | 'en';
@@ -29,6 +31,11 @@ export function generateHreflangLinks(path: string): Record<Locale, string> {
         ru: `${baseUrl}${fullPath}`,
         en: `${baseUrl}${fullPath}`,
     };
+}
+
+/** Search engines skip a place that opens only by its link (businesses.in_catalog = false). */
+export function placeRobots(biz: { in_catalog?: boolean }): Metadata['robots'] {
+    return biz.in_catalog === false ? { index: false, follow: false } : undefined;
 }
 
 /**

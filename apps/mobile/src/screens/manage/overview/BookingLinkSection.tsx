@@ -18,7 +18,7 @@ import { useShareBookingLink } from './useShareBookingLink';
  * sheet and a QR code drawn in the app. The system share sheet carries «Копировать», so «Скопировать»
  * opens it with the bare link (a clipboard module would need a new app build).
  */
-export function BookingLinkSection({ url, bizName, ready, bookable, first = false }: {
+export function BookingLinkSection({ url, bizName, ready, bookable, first = false, inCatalog = true }: {
     url: string;
     bizName: string | null;
     ready: boolean;
@@ -26,6 +26,8 @@ export function BookingLinkSection({ url, bizName, ready, bookable, first = fals
     bookable: boolean;
     /** Clients can book, but nobody has come yet: the card opens the home and says what is left to do. */
     first?: boolean;
+    /** false: the place is not in the catalogue, this link is the only way to it. */
+    inCatalog?: boolean;
 }) {
     const { t } = useLanguage();
     const { showToast } = useToast();
@@ -44,6 +46,7 @@ export function BookingLinkSection({ url, bizName, ready, bookable, first = fals
         >
             <Card variant="plain" padding="md" style={styles.card}>
                 <Text selectable style={styles.url} testID="overview-booking-link-url">{url}</Text>
+                {inCatalog ? null : <Text style={styles.note} testID="overview-booking-link-only">{t('ops.home.bookingLink.linkOnly')}</Text>}
                 <ButtonRow columns={2} style={styles.actions}>
                     <Button
                         title={t('ops.home.bookingLink.copy')}
@@ -98,6 +101,7 @@ const styles = StyleSheet.create({
         paddingHorizontal: space.sm,
         paddingVertical: space.xs,
     },
+    note: { ...typeScale.caption, color: colors.text.secondary },
     actions: { gap: space.sm },
     qr: { alignItems: 'center', gap: space.sm, paddingTop: space.xs },
     hint: { ...typeScale.caption, color: colors.text.secondary, textAlign: 'center' },

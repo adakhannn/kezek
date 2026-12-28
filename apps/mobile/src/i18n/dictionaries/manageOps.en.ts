@@ -375,6 +375,7 @@ export const manageOpsEn: Record<keyof typeof manageOpsRu, string> = {
     'ops.home.bookingLink.description': 'Share it on Instagram or WhatsApp, or put the QR code up where clients see it, and they book on their own.',
     'ops.home.bookingLink.notReady': 'Until the launch steps are done, some services or masters cannot be booked.',
     'ops.home.bookingLink.notBookable': 'Clients can book with this link once the launch steps are done.',
+    'ops.home.bookingLink.linkOnly': 'Your business is not in the Kelchi catalog: clients open it only with this link.',
     'ops.home.bookingLink.copy': 'Copy',
     'ops.home.bookingLink.copyHint': 'Opens the share menu, which has Copy',
     'ops.home.bookingLink.share': 'Share',

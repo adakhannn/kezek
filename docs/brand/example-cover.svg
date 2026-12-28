@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900">
+  <!-- The invented place «Пример» (docs/EXAMPLE_PLACE.md): a mirror and a chair in the middle, so a square crop keeps them. -->
+  <rect width="1600" height="900" fill="#6d35d0"/>
+  <g fill="#7a45d8"><rect x="90" width="110" height="710"/><rect x="390" width="110" height="710"/><rect x="1100" width="110" height="710"/><rect x="1400" width="110" height="710"/></g>
+  <rect y="706" width="1600" height="194" fill="#3f1a8f"/>
+  <rect y="694" width="1600" height="16" fill="#9a6fe8"/>
+  <!-- mirror -->
+  <circle cx="800" cy="318" r="246" fill="#ffffff"/>
+  <circle cx="800" cy="318" r="214" fill="#e2d4fb"/>
+  <path d="M664 392L858 178M724 440L942 200" stroke="#ffffff" stroke-width="30" stroke-linecap="round"/>
+  <g fill="#ffb547"><circle cx="800" cy="88" r="13"/><circle cx="915" cy="119" r="13"/><circle cx="999" cy="203" r="13"/><circle cx="1030" cy="318" r="13"/><circle cx="999" cy="433" r="13"/><circle cx="685" cy="119" r="13"/><circle cx="601" cy="203" r="13"/><circle cx="570" cy="318" r="13"/><circle cx="601" cy="433" r="13"/></g>
+  <!-- shelf -->
+  <rect x="452" y="566" width="696" height="26" rx="13" fill="#ffffff"/>
+  <g>
+    <rect x="486" y="476" width="46" height="90" rx="12" fill="#ffb547"/><rect x="498" y="452" width="22" height="30" rx="6" fill="#3f1a8f"/>
+    <rect x="546" y="500" width="54" height="66" rx="12" fill="#c9b3f5"/><rect x="558" y="484" width="30" height="22" rx="6" fill="#ffffff"/>
+    <rect x="1010" y="494" width="58" height="72" rx="12" fill="#c9b3f5"/>
+    <path d="M1026 494V420M1052 494L1064 414" stroke="#ffffff" stroke-width="11" stroke-linecap="round"/>
+    <circle cx="1026" cy="406" r="14" fill="none" stroke="#ffb547" stroke-width="9"/><path d="M1056 384L1076 418" stroke="#ffb547" stroke-width="16" stroke-linecap="round"/>
+    <rect x="1086" y="484" width="34" height="82" rx="10" fill="#ffffff"/><rect x="1094" y="464" width="18" height="24" rx="5" fill="#ffb547"/>
+  </g>
+  <!-- chair -->
+  <ellipse cx="800" cy="846" rx="150" ry="22" fill="#2c1069"/>
+  <rect x="780" y="742" width="40" height="92" fill="#c9b3f5"/>
+  <rect x="690" y="822" width="220" height="24" rx="12" fill="#ffffff"/>
+  <rect x="612" y="620" width="54" height="116" rx="27" fill="#ffffff"/><rect x="934" y="620" width="54" height="116" rx="27" fill="#ffffff"/>
+  <rect x="640" y="700" width="320" height="58" rx="29" fill="#e0952a"/>
+  <rect x="664" y="470" width="272" height="262" rx="56" fill="#ffb547"/>
+  <rect x="722" y="414" width="156" height="74" rx="34" fill="#ffb547"/>
+  <path d="M716 560H884M716 632H884" stroke="#e0952a" stroke-width="12" stroke-linecap="round"/>
+  <!-- the sign on the wall -->
+  <g transform="translate(-30 12) scale(.86)"><path d="M150 214L262 118L374 214" fill="none" stroke="#ffffff" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="262" cy="116" r="15" fill="#ffffff"/>
+  <g transform="rotate(-4 262 300)"><rect x="96" y="204" width="332" height="190" rx="42" fill="#ffb547"/>
+    <text x="262" y="292" text-anchor="middle" font-family="'Golos Text','Segoe UI',Arial,sans-serif" font-weight="700" font-size="66" fill="#3f1a8f">Пример</text>
+    <text x="262" y="354" text-anchor="middle" font-family="'Golos Text','Segoe UI',Arial,sans-serif" font-weight="600" font-size="42" fill="#3f1a8f">Мисал</text></g></g>
+  <!-- plant -->
+  <g fill="#b79af2"><path d="M262 690C206 640 178 560 206 486C262 520 282 610 262 690Z"/><path d="M262 690C318 640 352 566 326 480C268 520 244 610 262 690Z"/><path d="M262 690C238 610 238 520 266 450C300 520 296 616 262 690Z" fill="#d8c6fa"/></g>
+  <path d="M196 676H328L310 806H214Z" fill="#ffffff"/><rect x="186" y="664" width="152" height="34" rx="14" fill="#e6dbfb"/>
+  <!-- lamp and pictures -->
+  <g transform="translate(62 0)"><path d="M1330 0V176" stroke="#ffffff" stroke-width="8"/><path d="M1238 262C1238 206 1280 172 1330 172S1422 206 1422 262Z" fill="#ffb547"/><ellipse cx="1330" cy="264" rx="40" ry="17" fill="#fff4dd"/>
+  <path d="M1238 270H1422L1500 694H1160Z" fill="#ffffff" opacity=".07"/>
+  <rect x="1226" y="556" width="208" height="150" rx="26" fill="#ffffff"/><rect x="1246" y="530" width="168" height="96" rx="30" fill="#d8c6fa"/><rect x="1206" y="600" width="44" height="106" rx="20" fill="#d8c6fa"/><rect x="1410" y="600" width="44" height="106" rx="20" fill="#d8c6fa"/>
+  <path d="M1250 706V740M1410 706V740" stroke="#d8c6fa" stroke-width="16" stroke-linecap="round"/></g>
+</svg>

@@ -8,7 +8,7 @@ import type { DbTableClient } from '@/lib/supabaseTypes';
 /**
  * Audit P2 (docs/AUDIT_2026-12-21.md, decision of 21 December 2026): the public master ranking /top and
  * the team-only «Индекс работы» show only where there is enough data. A ranking city is open when at
- * least this many distinct businesses with reviews (approved, not opted out of the rankings) have an
+ * least this many distinct businesses with reviews (approved, in the catalogue, not opted out of the rankings) have an
  * active branch there. Until then both stay hidden; the threshold opens them by itself.
  */
 export const TOP_MIN_BUSINESSES_WITH_REVIEWS = 10;
@@ -36,6 +36,7 @@ export async function readOpenRankingCitiesUncached(admin: DbTableClient): Promi
         .from('businesses')
         .select('id')
         .eq('is_approved', true)
+        .eq('in_catalog', true)
         .eq('ranking_opt_out', false)
         .gt('review_count', 0);
     if (bizError) throw new Error(`businesses: ${bizError.message}`);
@@ -64,7 +65,7 @@ async function openCitiesReader(): Promise<() => Promise<RankingCity[]>> {
         const { unstable_cache } = await import('next/cache');
         cachedOpenCities = unstable_cache(
             () => readOpenRankingCitiesUncached(getServiceClient()),
-            ['rankings-open-cities-v1'],
+            ['rankings-open-cities-v2'],
             { revalidate: 3600, tags: ['rankings-open-cities'] },
         );
     }

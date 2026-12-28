@@ -8,7 +8,7 @@
 
 ## Руководства и справочники
 
-Документов: 137.
+Документов: 138.
 
 | Документ | Путь |
 | --- | --- |
@@ -73,6 +73,7 @@
 | [Каталог документов](DOCUMENTATION_MAP.md) | `docs/DOCUMENTATION_MAP.md` |
 | [Адрес сайта: потеря kezek.kg и переезд на kelchi.kg](DOMAIN_LOSS_RUNBOOK.md) | `docs/DOMAIN_LOSS_RUNBOOK.md` |
 | [Инженерные проблемы Kezek](ENGINEERING_FINDINGS.md) | `docs/ENGINEERING_FINDINGS.md` |
+| [Страница «Пример»](EXAMPLE_PLACE.md) | `docs/EXAMPLE_PLACE.md` |
 | [Явные расписания сотрудников — состояние реализации](EXPLICIT_STAFF_SCHEDULES.md) | `docs/EXPLICIT_STAFF_SCHEDULES.md` |
 | [Избранное](FAVORITES.md) | `docs/FAVORITES.md` |
 | [Финансовый API: навигация по исходникам](FINANCE_API.md) | `docs/FINANCE_API.md` |

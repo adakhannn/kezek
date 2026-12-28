@@ -17,7 +17,7 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { createHash, randomUUID } = require('node:crypto');
 const { POSTGRES_IMAGE } = require('./lib/isolated-postgres.cjs');
-const { assertLiveFunctions, bookingChatCompletionSql, liveFunctionSql } = require('./lib/live-schema.cjs');
+const { assertLiveFunctions, bookingChatCompletionSql, installInCatalog, liveFunctionSql } = require('./lib/live-schema.cjs');
 const { visitorTriggerSql } = require('./lib/visitor-drafts.cjs');
 
 const migrations = path.join(__dirname, '..', 'supabase', 'migrations');
@@ -195,6 +195,7 @@ const whatsAppAnswers = async (n) => {
 
         await sql(read('20261231150000_telegram_assistant.sql'));
         await sql(read('20261231370000_client_assistant_guests.sql'));
+        await installInCatalog(sql);
         await sql(bookingChatCompletionSql(3));
         await sql(visitorTriggerSql(read, ['assistant_booking_drafts', 'whatsapp_assistant_drafts']));
         // 20261231670000: an account without a number for the business to call is asked for one too.

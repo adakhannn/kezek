@@ -60,6 +60,8 @@ export type DashboardOverview = {
     canAddSelfAsStaff?: boolean;
     /** The public booking link to share (package 3); missing on an older server, null without a slug. */
     bookingLink?: string | null;
+    /** false: the place is not in the catalogue and opens only by its link; missing on an older server. */
+    inCatalog?: boolean;
     /** Review requests of the last 30 days (docs/REVIEW_REQUESTS.md); null when unread, missing on an older server. */
     reviewRequests?: { asked: number; answered: number; days: number } | null;
     /** Distinct clients with any branch in favorites (favorites CONTRACT §3A); null when off or unread, missing on an older server. */

@@ -56,7 +56,7 @@ export default async function NewMemberPage({ params }: { params: Promise<{ id: 
             <div className="bg-white dark:bg-gray-800 rounded-2xl p-6 shadow-lg border border-gray-200 dark:border-gray-700">
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                     <div>
-                        <h1 className="text-3xl font-bold bg-gradient-to-r from-indigo-600 to-pink-600 bg-clip-text text-transparent mb-2">
+                        <h1 className="text-3xl font-bold text-[var(--text-primary)] mb-2">
                             {t('admin.membersPage.addMember', 'Добавить участника')}
                         </h1>
                         {biz && (

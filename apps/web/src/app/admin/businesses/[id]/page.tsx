@@ -30,6 +30,7 @@ type BizRow = {
     categories: string[] | null;
     owner_id: string | null;
     is_approved: boolean | null;
+    in_catalog: boolean;
     created_at: string | null;
     address: string | null;
     phones: string[] | null;
@@ -144,6 +145,7 @@ export default async function BusinessDetailPage({ params }: { params: Promise<R
                                             : t('admin.businesses.status.moderation', 'На модерации')
                                     }
                                 />
+                                {isApproved && !business.in_catalog ? <Badge variant="neutral">{t('admin.businesses.status.linkOnly')}</Badge> : null}
                                 {categories.slice(0, 2).map((category) => (
                                     <Badge key={category} variant="accent" tone="soft">
                                         {categoryOptions.find((option) => option.slug === category)?.name ?? category}
@@ -294,6 +296,7 @@ export default async function BusinessDetailPage({ params }: { params: Promise<R
                         contact_email: business.contact_email,
                         website_url: business.website_url,
                         is_approved: isApproved,
+                        in_catalog: business.in_catalog,
                         created_at: business.created_at,
                         audience: toBusinessAudience(business.audience),
                     }}

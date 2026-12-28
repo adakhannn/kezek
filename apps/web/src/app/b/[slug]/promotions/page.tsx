@@ -1,10 +1,13 @@
 import { businessLocalDate, isClientVisiblePromotion, isPromotionValidOnDay } from '@shared-client/promotions';
+import type { Metadata } from 'next';
 import { JSX } from 'react';
 
 import PromotionsPageClient from './PromotionsPageClient';
 
 import { getT } from '@/app/_components/i18n/server';
 import { logError } from '@/lib/log';
+import { loadPublicBusinessPage } from '@/lib/publicBusinessPageData';
+import { placeRobots } from '@/lib/seo';
 
 async function getData(slug: string) {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
@@ -57,6 +60,12 @@ async function getData(slug: string) {
     // R1/R6/R12: only promotions a client can get today in the business time zone.
     const today = businessLocalDate(biz.tz);
     return { biz, branches, promotions: promotions.filter((promotion) => isClientVisiblePromotion(promotion) && isPromotionValidOnDay(promotion, today)) };
+}
+
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+    // A failed read is told by the page itself.
+    const data = await loadPublicBusinessPage((await params).slug).catch(() => null);
+    return { robots: data ? placeRobots(data.biz) : undefined };
 }
 
 export default async function PromotionsPage({

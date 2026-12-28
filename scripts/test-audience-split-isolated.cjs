@@ -15,7 +15,7 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { randomUUID } = require('node:crypto');
 const { POSTGRES_IMAGE } = require('./lib/isolated-postgres.cjs');
-const { applyOldScheduleRemoval, assertLiveFunctions, withoutOldScheduleTables } = require('./lib/live-schema.cjs');
+const { applyOldScheduleRemoval, assertLiveFunctions, installInCatalog, withoutOldScheduleTables } = require('./lib/live-schema.cjs');
 
 const migrations = path.join(__dirname, '..', 'supabase', 'migrations');
 const read = (file) => withoutOldScheduleTables(fs.readFileSync(path.join(migrations, file), 'utf8').replace(/\r/g, ''));
@@ -178,6 +178,7 @@ let created = false;
         await sql(specialtyMigration);
         // 20261231620000: a schedule is a published week only.
         await applyOldScheduleRemoval(sql);
+        await installInCatalog(sql);
         await sql(Object.entries(CASES).map(([name, c]) => audienceSql(name, c)).join('\n'));
 
         // Existing and new rows default to `all`; profiles to NULL.
@@ -262,6 +263,7 @@ let created = false;
         await sql(sideServiceMigration);
         await sql(specialtyMigration);
         await applyOldScheduleRemoval(sql);
+        await installInCatalog(sql);
         assert.equal(await sql(`select md5(string_agg(concat_ws(':', id, audience), ',' order by id)) from (select id, audience from public.businesses union all select id, audience from public.services) x`), before);
         assert.equal(await asRole('anon', `select array_to_string(public.public_bookable_business_ids_for('men'), ',')`), expectedFor('men'));
 

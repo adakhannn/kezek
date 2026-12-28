@@ -192,7 +192,7 @@ describe('the facts', () => {
         const { tables } = setup({ billing, businesses: { data: [{ id: 'a' }], error: null } });
         await expect(loadHomeFacts()).resolves.toEqual({ queueExists: true, free: isFree });
         // Only an approved business that lets clients join by themselves.
-        expect(tables.businesses.calls).toEqual(expect.arrayContaining([['eq', 'is_approved', true], ['eq', 'walk_in_queue_mode', 'clients']]));
+        expect(tables.businesses.calls).toEqual(expect.arrayContaining([['eq', 'is_approved', true], ['eq', 'in_catalog', true], ['eq', 'walk_in_queue_mode', 'clients']]));
     });
 
     test('nothing is promised when they cannot be read', async () => {

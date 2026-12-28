@@ -162,7 +162,10 @@ export default function ManageOverviewScreen() {
         </Section>
     ) : null;
     const bookingLink = (first: boolean) => (data.bookingLink ? (
-        <BookingLinkSection url={data.bookingLink} bizName={data.bizName} ready={data.launchChecklist.ready} bookable={data.launchChecklist.bookable} first={first} />
+        <BookingLinkSection
+            url={data.bookingLink} bizName={data.bizName} ready={data.launchChecklist.ready} bookable={data.launchChecklist.bookable}
+            first={first} inCatalog={data.inCatalog !== false}
+        />
     ) : null);
     // Audit P2: the work index only where the city's ranking is open, as the website's /dashboard.
     const weights = data.workIndexOpen === true ? data.ratingWeights : null;

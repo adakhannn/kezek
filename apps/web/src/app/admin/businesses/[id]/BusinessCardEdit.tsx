@@ -37,6 +37,8 @@ type Props = {
         contact_email: string | null;
         website_url: string | null;
         is_approved: boolean;
+        /** false: only by the link, in no list (docs/EXAMPLE_PLACE.md). */
+        in_catalog: boolean;
         created_at: string | null;
         /** Who the salon is for (docs/AUDIENCE_SPLIT.md). */
         audience: BusinessAudience;
@@ -62,6 +64,7 @@ export function BusinessCardEdit({ bizId, initial, categoryOptions }: Props) {
     });
     const [phonesText, setPhonesText] = useState((initial.phones ?? []).join('\n'));
     const [isApproved, setIsApproved] = useState(initial.is_approved);
+    const [inCatalog, setInCatalog] = useState(initial.in_catalog);
     const [audience, setAudience] = useState<BusinessAudience>(initial.audience);
 
     function reset() {
@@ -78,6 +81,7 @@ export function BusinessCardEdit({ bizId, initial, categoryOptions }: Props) {
         });
         setPhonesText((initial.phones ?? []).join('\n'));
         setIsApproved(initial.is_approved);
+        setInCatalog(initial.in_catalog);
         setAudience(initial.audience);
         setError(null);
     }
@@ -114,6 +118,7 @@ export function BusinessCardEdit({ bizId, initial, categoryOptions }: Props) {
                     phones: phones.length > 0 ? phones : null,
                     ...contacts,
                     is_approved: isApproved,
+                    in_catalog: inCatalog,
                     audience,
                 }),
             });
@@ -279,25 +284,11 @@ export function BusinessCardEdit({ bizId, initial, categoryOptions }: Props) {
                         ))}
                     </Select>
 
-                    <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-[var(--border-default)] p-4">
-                        <input
-                            type="checkbox"
-                            checked={isApproved}
-                            onChange={(event) => setIsApproved(event.target.checked)}
-                            className="mt-1 h-4 w-4"
-                        />
-                        <span>
-                            <span className="type-label block">
-                                {t('admin.businessDetail.approved', 'Показывать бизнес клиентам')}
-                            </span>
-                            <span className="type-caption mt-1 block text-[var(--text-muted)]">
-                                {t(
-                                    'admin.businessDetail.approved.helper',
-                                    'Отключите, чтобы временно скрыть бизнес из публичного каталога.',
-                                )}
-                            </span>
-                        </span>
-                    </label>
+                    <VisibilitySwitch label={t('admin.businessDetail.approved')} helper={t('admin.businessDetail.approved.helper')} checked={isApproved} onChange={setIsApproved} />
+                    {/* Without a page there is nothing to list. */}
+                    {isApproved ? (
+                        <VisibilitySwitch label={t('admin.businessDetail.inCatalog')} helper={t('admin.businessDetail.inCatalog.helper')} checked={inCatalog} onChange={setInCatalog} />
+                    ) : null}
                 </div>
             ) : (
                 <div className="space-y-5 border-t border-[var(--border-subtle)] pt-5">
@@ -306,6 +297,10 @@ export function BusinessCardEdit({ bizId, initial, categoryOptions }: Props) {
                             label={t('admin.businessDetail.publicUrl', 'Публичная ссылка')}
                             value={`/b/${initial.slug}`}
                             mono
+                        />
+                        <InfoBlock
+                            label={t('admin.businessDetail.visibility')}
+                            value={t(`admin.businessDetail.visibility.${!initial.is_approved ? 'nowhere' : initial.in_catalog ? 'catalog' : 'link'}`)}
                         />
                         <InfoBlock
                             label={t('admin.businessDetail.created', 'Создан')}
@@ -368,6 +363,18 @@ export function BusinessCardEdit({ bizId, initial, categoryOptions }: Props) {
                 </div>
             )}
         </Card>
+    );
+}
+
+function VisibilitySwitch({ label, helper, checked, onChange }: { label: string; helper: string; checked: boolean; onChange: (value: boolean) => void }) {
+    return (
+        <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-[var(--border-default)] p-4">
+            <input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} className="mt-1 h-4 w-4" />
+            <span>
+                <span className="type-label block">{label}</span>
+                <span className="type-caption mt-1 block text-[var(--text-muted)]">{helper}</span>
+            </span>
+        </label>
     );
 }
 

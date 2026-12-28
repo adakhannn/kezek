@@ -10,7 +10,8 @@ import type { DbRpcClient } from '@/lib/supabaseTypes';
  * 20261130090000_public_bookable_businesses): an active branch with hours and an active service
  * performed by an active master with a schedule, or upcoming bookings. Every catalog list (home,
  * search, map, nearby, GET /api/mobile/businesses) narrows its query to these ids on the server;
- * the business page asks the same function for one business.
+ * the business page asks the same function for one business. A place that opens only by its link
+ * (businesses.in_catalog, 20261231840000) can be booked and is in no list.
  *
  * With a client side (docs/AUDIENCE_SPLIT.md) the list is narrowed in SQL to businesses with an active
  * service for that side or for everyone (public_bookable_business_ids_for, 20261209090000).
@@ -78,6 +79,17 @@ export async function loadBookableBusinessIds(
         return { ok: false, error };
     }
     return { ok: true, ids: Array.isArray(data) ? data.map(String) : [] };
+}
+
+/** Which of these businesses can be booked now: each is asked by itself, so a place out of the catalogue answers for its own clients. */
+export async function loadBookableAmong(supabase: DbRpcClient, bizIds: string[]): Promise<BookableIdsResult> {
+    const answers = await Promise.all(bizIds.map((bizId) => supabase.rpc('business_is_bookable', { p_biz_id: bizId })));
+    const failed = answers.find((answer) => answer.error);
+    if (failed) {
+        logError('PublicCatalog', 'Failed to check which businesses are bookable', failed.error);
+        return { ok: false, error: failed.error };
+    }
+    return { ok: true, ids: bizIds.filter((_, index) => answers[index].data === true) };
 }
 
 /**

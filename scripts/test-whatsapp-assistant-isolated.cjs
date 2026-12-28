@@ -27,7 +27,7 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { createHash, randomUUID } = require('node:crypto');
 const { POSTGRES_IMAGE } = require('./lib/isolated-postgres.cjs');
-const { assertLiveFunctions, bookingChatCompletionSql, liveFunctionSql } = require('./lib/live-schema.cjs');
+const { assertLiveFunctions, bookingChatCompletionSql, installInCatalog, liveFunctionSql } = require('./lib/live-schema.cjs');
 const { visitorTriggerSql } = require('./lib/visitor-drafts.cjs');
 
 const migrations = path.join(__dirname, '..', 'supabase', 'migrations');
@@ -165,6 +165,8 @@ const draftRow = async (draft) => JSON.parse(await sql(`select row_to_json(d) fr
         // 20261231670000: Telegram asks an account without a number for one; a WhatsApp draft never waits for it.
         await sql(['private.client_contact_phone(uuid)', 'public.whatsapp_assistant_claim_draft(uuid,text)',
             'public.telegram_assistant_share_contact(text,jsonb,uuid)'].map(liveFunctionSql).join('\n'));
+        // 20261231840000: a place that opens only by its link is not offered to strangers.
+        await installInCatalog(sql);
 
         await sql(`insert into auth.users(id) values ${[...Object.values(owners), manager, platformAdmin, account].map((u) => `('${u}')`).join(', ')};
             insert into public.businesses(id, owner_id, tz, name, slug, is_approved) values
@@ -521,6 +523,11 @@ const draftRow = async (draft) => JSON.parse(await sql(`select row_to_json(d) fr
             assert.deepEqual(names(await choose({ hash: createHash('sha256').update(query).digest('hex'), query })), expected, `search «${query.slice(0, 20)}»`);
         }
         assert.equal((await choose({ hash: phone(22), query: 'мастерская' })).salons.length, 9, 'every match up to ten');
+        await sql(`update public.businesses set in_catalog = false where id in ('${extra[1]}', '${extra[11]}');`);
+        assert.deepEqual(names(await choose({ hash: phone(26), query: 'beautybox' })), [], 'out of the catalogue: a stranger does not find it by name');
+        assert.equal((await choose({ hash: phone(26), query: 'мастерская' })).salons.length, 8, 'nor in the list');
+        assert.deepEqual(names(await choose({ hash: phone(26), client: account, query: 'мастерская 11' })), ['Мастерская 11'], 'its own client does');
+        await sql(`update public.businesses set in_catalog = true where id in ('${extra[1]}', '${extra[11]}');`);
         let twentieth;
         for (let i = 0; i < 20; i += 1) twentieth = await choose({ hash: phone(23), query: 'beauty' });
         assert.deepEqual([twentieth.limited, names(twentieth)], [false, ['Beauty Box']], 'twenty an hour');
@@ -545,7 +552,7 @@ const draftRow = async (draft) => JSON.parse(await sql(`select row_to_json(d) fr
         assert.deepEqual(await receive(oldList), [oldList[5].message_id], 'days later only the tap on the old list is taken');
         await sql(`delete from public.bookings where client_id in ('${account}', '${owners.b}');
             delete from public.businesses where id in (${extra.map((b) => `'${b}'`).join(', ')});`);
-        console.log('PASS another salon: who can answer, own past first, ten rows, search by name, hourly limit, inbox routes while choosing');
+        console.log('PASS another salon: who can answer, own past first, ten rows, search by name, out of the catalogue only for its own client, hourly limit, inbox routes while choosing');
 
         // ---------------------------------------------------------------- forget (account deletion only) and sweep
         await sql(`insert into public.whatsapp_assistant_contacts(phone_hash, biz_id) values ('${phone(1)}', '${biz.a}') on conflict do nothing;

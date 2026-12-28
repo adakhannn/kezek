@@ -1,6 +1,6 @@
 import { GET } from '@/app/admin/api/analytics/launch/route';
 import { checkCurrentUserIsSuperAdmin } from '@/lib/adminAccess';
-import { normalizeAdminLaunchReport } from '@/lib/adminLaunchReportService';
+import { countLiveBusinesses, normalizeAdminLaunchReport, normalizeAdminWeeklyBookings } from '@/lib/adminLaunchReportService';
 import { createSupabaseServerClient } from '@/lib/supabaseHelpers';
 import { getServiceClient } from '@/lib/supabaseService';
 
@@ -23,12 +23,24 @@ const report = {
     health: { outboxStuck: 0, outboxFailed24h: 1, cronFailed24h: 0, api5xx24h: 2 },
 };
 
+const visits = (...totals: number[]) => totals.map((total) => ({ total, online: Math.floor(total / 2) }));
+/** The answer of admin_bookings_by_week: the oldest week first. */
+const weekly = {
+    tz: 'Asia/Bishkek',
+    weeks: ['2026-11-09', '2026-11-16', '2026-11-23', '2026-11-30', '2026-12-07', '2026-12-14'],
+    businesses: [
+        { id: 'a', name: 'А', slug: 'a', inCatalog: true, weeks: visits(0, 0, 0, 0, 10, 2) },
+        { id: 'b', name: 'Б', slug: 'b', inCatalog: true, weeks: visits(1, 12, 11, 10, 15, 0) },
+        { id: 'c', name: 'В', slug: 'c', inCatalog: false, weeks: visits(30, 30, 9, 30, 9, 20) },
+    ],
+};
+
 beforeEach(() => {
     jest.clearAllMocks();
     jest.mocked(createSupabaseServerClient).mockResolvedValue({ auth: { getUser } } as unknown as Awaited<ReturnType<typeof createSupabaseServerClient>>);
     getUser.mockResolvedValue({ data: { user: { id: 'admin-user' } }, error: null });
     jest.mocked(checkCurrentUserIsSuperAdmin).mockResolvedValue({ isSuperAdmin: true, error: null });
-    rpc.mockResolvedValue({ data: report, error: null });
+    rpc.mockImplementation(async (name: string) => ({ data: name === 'admin_bookings_by_week' ? weekly : report, error: null }));
     jest.mocked(getServiceClient).mockReturnValue({ rpc } as unknown as ReturnType<typeof getServiceClient>);
 });
 
@@ -55,7 +67,32 @@ it('reads 7 days by default and 30 on request', async () => {
     expect(body.data.clientAccounts).toBe(5);
     expect(body.data.businesses.quiet).toEqual([{ id: 'b1', name: 'Quiet salon', slug: 'quiet', approvedAt: '2026-11-01T10:00:00Z' }]);
     await call('?days=30');
-    expect(rpc).toHaveBeenLastCalledWith('admin_launch_report', { p_days: 30 });
+    expect(rpc).toHaveBeenCalledWith('admin_launch_report', { p_days: 30 });
+});
+
+it('the visits by week: the current week and the busiest business first', async () => {
+    const body = await (await call()).json();
+    expect(rpc).toHaveBeenCalledWith('admin_bookings_by_week', { p_weeks: 6 });
+    expect(body.data.weekly.weeks[0]).toBe('2026-12-14');
+    expect(body.data.weekly.businesses.map((business: { id: string }) => business.id)).toEqual(['b', 'a', 'c']);
+    expect(body.data.weekly.businesses[1]).toEqual({ id: 'a', name: 'А', inCatalog: true, weeks: visits(2, 10, 0, 0, 0, 0) });
+    expect(body.data.weekly.businesses[2].inCatalog).toBe(false);
+});
+
+it('a failed count by week leaves the other numbers', async () => {
+    rpc.mockImplementation(async (name: string) => (name === 'admin_bookings_by_week' ? { data: null, error: { message: 'down' } } : { data: report, error: null }));
+    const response = await call();
+    expect(response.status).toBe(200);
+    expect((await response.json()).data).toMatchObject({ clientAccounts: 5, weekly: null });
+});
+
+it('a live business has ten visits a week; the current week is not judged', () => {
+    const data = normalizeAdminWeeklyBookings(weekly);
+    // Last week: А 10, Б 15; В had 9. Four full weeks in a row: only Б (12, 11, 10, 15).
+    expect(countLiveBusinesses(data!)).toEqual({ lastWeek: 2, fourWeeks: 1 });
+    expect(normalizeAdminWeeklyBookings({ businesses: weekly.businesses })).toBeNull();
+    expect(normalizeAdminWeeklyBookings({ weeks: ['2026-12-14'], businesses: [{ id: 'x', weeks: [{ total: '3' }] }, { name: 'no id' }] }))
+        .toEqual({ weeks: ['2026-12-14'], businesses: [{ id: 'x', name: '', inCatalog: true, weeks: [{ total: 3, online: 0 }] }] });
 });
 
 it('rejects any other period before the report', async () => {

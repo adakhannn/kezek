@@ -1,5 +1,6 @@
 // Integration fixture for 20261229110000_admin_launch_and_privacy and its report change in
-// 20261229130000_bookings_created_via_backfill. A disposable PostgreSQL with the columns the migrations read
+// 20261229130000_bookings_created_via_backfill, and of «Записи по неделям» (20261231850000_admin_bookings_by_week).
+// A disposable PostgreSQL with the columns the migrations read
 // (analytics_events and funnel_events from the baseline) and the live super-admin helpers: applies the real
 // migrations and checks the «Запуск» report (Bishkek day bounds, online vs staff-made from bookings.created_via as
 // backfilled from the idempotency receipts, the guest form and walk-in entries, team accounts excluded, active / quiet businesses, health counters), the funnel report
@@ -77,7 +78,8 @@ let created = false;
             create table public.business_registration_applications(id uuid primary key, status text not null,
                 created_at timestamptz not null, reviewed_at timestamptz);
             create table public.businesses(id uuid primary key, name text not null, slug text, owner_id uuid,
-                is_approved boolean, created_at timestamptz default now(), source_application_id uuid);
+                is_approved boolean, created_at timestamptz default now(), source_application_id uuid,
+                in_catalog boolean not null default true);
             create table public.bookings(id uuid primary key default gen_random_uuid(), biz_id uuid not null,
                 status public.booking_status not null, created_at timestamptz not null, start_at timestamptz not null,
                 source text default 'web', client_id uuid, created_via text);
@@ -223,6 +225,43 @@ let created = false;
         assert.equal(month.byDay.length, 30);
         assert.equal(month.bookings.created, 7, 'the 30-day period includes the booking of day −7');
 
+        // ---- visits by week: Monday 00:00 to Sunday 24:00 in Bishkek ----
+        await sql(read('20261231850000_admin_bookings_by_week.sql'));
+        for (const role of ['anon', 'authenticated']) {
+            await assert.rejects(sql(`set role ${role}; select public.admin_bookings_by_week();`), /permission denied/);
+        }
+        for (const weeks of ['1', '13', 'null']) {
+            await assert.rejects(sql(`set role service_role; select public.admin_bookings_by_week(${weeks});`), /ADMIN_WEEKS_INVALID_PERIOD/);
+        }
+        const bizWeekly = id();
+        const thisMonday = "date_trunc('week', now() at time zone 'Asia/Bishkek')::date";
+        const visit = (week, day, hhmm, status, via) => `('${bizWeekly}', '${status}', now() - interval '60 days',
+            ((${thisMonday} + ${7 * week + day})::timestamp + time '${hhmm}') at time zone 'Asia/Bishkek', ${via ? `'${via}'` : 'null'})`;
+        await sql(`insert into public.businesses(id, name, slug, is_approved, in_catalog) values ('${bizWeekly}', 'Weekly', 'weekly', true, false);
+            insert into public.bookings(biz_id, status, created_at, start_at, created_via) values ${[
+                visit(-6, 6, '23:59', 'paid', 'online'),       // the week before the first column
+                visit(-5, 0, '00:00', 'paid', 'staff'),
+                visit(-1, 0, '00:00', 'paid', 'online'),
+                visit(-1, 2, '12:00', 'no_show', 'staff'),     // it was in the calendar
+                visit(-1, 2, '13:00', 'cancelled', 'online'),
+                visit(-1, 2, '14:00', 'hold', 'online'),
+                visit(-1, 6, '23:59', 'confirmed', 'staff'),
+                visit(0, 0, '00:00', 'confirmed', 'online'),
+                visit(0, 6, '23:59', 'confirmed', null),       // booked till the end of this week
+                visit(1, 0, '00:00', 'confirmed', 'online'),   // the next week
+            ].join(',\n')};`);
+        const weekly = await asService('select public.admin_bookings_by_week();');
+        assert.equal(weekly.weeks.length, 6);
+        assert.equal(weekly.weeks[5], await sql(`select ${thisMonday}`), 'the last week is the current one');
+        assert.equal(weekly.weeks[0], await sql(`select ${thisMonday} - 35`));
+        assert.deepEqual(weekly.businesses.map((b) => b.name), ['Active', 'Quiet', 'Weekly'], 'approved businesses by name');
+        const counted = weekly.businesses[2];
+        assert.deepEqual([counted.id, counted.slug, counted.inCatalog], [bizWeekly, 'weekly', false]);
+        assert.deepEqual(counted.weeks, [
+            { total: 1, online: 0 }, { total: 0, online: 0 }, { total: 0, online: 0 }, { total: 0, online: 0 },
+            { total: 3, online: 1 }, { total: 2, online: 1 }]);
+        assert.deepEqual((await asService('select public.admin_bookings_by_week(2);')).businesses[2].weeks, [{ total: 3, online: 1 }, { total: 2, online: 1 }]);
+
         // ---- funnel report ----
         const today = await sql(`select ${bishkekToday}`);
         const minus1 = await sql(`select ${bishkekToday} - 1`);
@@ -264,7 +303,7 @@ let created = false;
         assert.equal(Number(await sql('set role service_role; select public.cleanup_old_api_metrics(30);')), 2, 'a shorter keep removes the 35/40-day successes, errors stay until 90 days');
 
         await assertLiveFunctions(sql, { suite: 'test-admin-launch-isolated.cjs' });
-        console.log('PASS admin launch: report periods, Bishkek bounds, online/staff split, team excluded, active/quiet, health; funnel sessions and limits; retention; privacy cleanup; ACL');
+        console.log('PASS admin launch: report periods, Bishkek bounds, online/staff split, team excluded, active/quiet, health; visits by week; funnel sessions and limits; retention; privacy cleanup; ACL');
     } finally {
         if (created) await docker(['rm', '--force', container]);
     }

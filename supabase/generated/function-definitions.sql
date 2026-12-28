@@ -7363,6 +7363,54 @@ end;
 $function$
 ;
 
+-- signature: public.admin_bookings_by_week(integer)
+CREATE OR REPLACE FUNCTION public.admin_bookings_by_week(p_weeks integer DEFAULT 6)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+declare
+    v_tz constant text := 'Asia/Bishkek';
+    v_this_monday date := date_trunc('week', now() at time zone 'Asia/Bishkek')::date;
+    v_from date;
+    v_result jsonb;
+begin
+    if p_weeks is null or p_weeks not between 2 and 12 then
+        raise exception using errcode = '22023', message = 'ADMIN_WEEKS_INVALID_PERIOD';
+    end if;
+    v_from := v_this_monday - 7 * (p_weeks - 1);
+
+    with weeks as (
+        select n, v_from + 7 * n as monday from generate_series(0, p_weeks - 1) as n
+    ),
+    visits as (
+        select b.biz_id,
+               ((b.start_at at time zone v_tz)::date - v_from) / 7 as n,
+               count(*) as total,
+               count(*) filter (where b.created_via = 'online') as online
+          from public.bookings b
+         where b.start_at >= v_from::timestamp at time zone v_tz
+           and b.start_at < (v_this_monday + 7)::timestamp at time zone v_tz
+           and b.status not in ('cancelled', 'hold')
+         group by 1, 2
+    )
+    select jsonb_build_object(
+        'tz', v_tz,
+        'weeks', (select jsonb_agg(w.monday order by w.n) from weeks w),
+        'businesses', coalesce((
+            select jsonb_agg(jsonb_build_object(
+                       'id', p.id, 'name', p.name, 'slug', p.slug, 'inCatalog', p.in_catalog,
+                       'weeks', (select jsonb_agg(jsonb_build_object('total', coalesce(v.total, 0), 'online', coalesce(v.online, 0)) order by w.n)
+                                   from weeks w left join visits v on v.biz_id = p.id and v.n = w.n)) order by p.name, p.id)
+              from public.businesses p
+             where p.is_approved is true), '[]'::jsonb))
+      into v_result;
+    return v_result;
+end;
+$function$
+;
+
 -- signature: public.admin_funnel_report(date,date,uuid,text)
 CREATE OR REPLACE FUNCTION public.admin_funnel_report(p_from date, p_to date, p_biz_id uuid DEFAULT NULL::uuid, p_source text DEFAULT NULL::text)
  RETURNS jsonb
@@ -21617,6 +21665,7 @@ AS $function$
     select coalesce(array_agg(b.id order by b.id), '{}'::uuid[])
     from public.businesses b
     where b.is_approved is true
+      and b.in_catalog
       and public.business_is_bookable(b.id);
 $function$
 ;
@@ -28981,6 +29030,8 @@ begin
          cross join lateral (select private.salon_name_words(b.name) as words) n
          where case p_channel when 'telegram' then b.telegram_assistant_enabled else b.whatsapp_assistant_enabled end and coalesce(b.is_approved, false) and b.id is distinct from p_exclude
            and b.name ~ '[^[:space:]]'
+           -- A place out of the catalogue is offered only to a client who has already been there.
+           and (b.in_catalog or p.last_at is not null)
            and (v_query is null
                 or starts_with(array_to_string(n.words, ''), array_to_string(v_query, ''))
                 or not exists (select 1 from unnest(v_query) q

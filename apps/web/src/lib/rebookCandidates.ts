@@ -1,5 +1,5 @@
 import { reportDatabaseError } from '@/lib/apiErrorHandler';
-import { loadBookableBusinessIds } from '@/lib/publicCatalog';
+import { loadBookableAmong } from '@/lib/publicCatalog';
 import {
     REBOOK_CANDIDATES_DEFAULT_LIMIT,
     REBOOK_CANDIDATES_MAX_LIMIT,
@@ -37,7 +37,7 @@ export async function readRebookCatalog(anon: DbClient, visits: RebookVisit[]): 
 
     const none = Promise.resolve({ data: [] as never[], error: null });
     const [bookable, servicesResult, branchesResult, staffResult, staffServicesResult, ...hiddenResults] = await Promise.all([
-        loadBookableBusinessIds(anon),
+        loadBookableAmong(anon, bizIds),
         serviceIds.length
             ? anon.from('services').select('id, branch_id').in('id', serviceIds).eq('active', true)
             : none,

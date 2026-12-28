@@ -39,6 +39,8 @@ export type DashboardHomeData = {
     launchChecklist: LaunchChecklist;
     /** The public booking link to share (package 3), built from the site origin; null without a slug. */
     bookingLink: string | null;
+    /** false: the place opens only by its link (docs/EXAMPLE_PLACE.md), the card with the link says so. */
+    inCatalog: boolean;
     /** Not launchChecklist.ready: steps 1–5 are unfinished, the home shows «Завершить настройку». */
     needOnboarding: boolean;
     /**
@@ -164,6 +166,7 @@ export async function loadDashboardHomeData(
         branchesCount,
         launchChecklist,
         bookingLink: biz?.slug ? publicBookingUrl(biz.slug) : null,
+        inCatalog: biz?.in_catalog !== false,
         // Setup is missing data, not a quiet day: once a client can really book (steps 1–5) and there
         // are no bookings today, the home shows the "growth" focus instead of «Завершить настройку».
         needOnboarding: !launchChecklist.ready,

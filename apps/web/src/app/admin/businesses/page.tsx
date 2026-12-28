@@ -22,7 +22,8 @@ type Biz = {
     owner_id: string | null;
     created_at: string | null;
     is_approved: boolean | null;
-    categories: string[] | null;
+    in_catalog: boolean;
+    category_names: string[];
     address: string | null;
 };
 
@@ -89,7 +90,7 @@ export default async function Page() {
                         const ownerName = b.owner_id ? ownersMap.get(b.owner_id) ?? '—' : '—';
                         const branches = branchesCount.get(b.id) || 0;
                         const staff = staffCount.get(b.id) || 0;
-                        const categories = b.categories || [];
+                        const categories = b.category_names;
 
                         return (
                             <Card key={b.id} variant="elevated" padding="lg" className="transition-shadow hover:shadow-[var(--shadow-lg)]">
@@ -98,14 +99,17 @@ export default async function Page() {
                                         <h3 className="type-section-title text-gray-900 dark:text-gray-100">{b.name}</h3>
                                         <p className="mt-1 font-mono text-sm text-gray-500 dark:text-gray-400">{b.slug}</p>
                                     </div>
-                                    <StatusChip
-                                        status={b.is_approved ? 'approved' : 'pending'}
-                                        label={
-                                            b.is_approved
-                                                ? t('admin.businesses.status.approved', 'Одобрен')
-                                                : t('admin.businesses.status.moderation', 'На модерации')
-                                        }
-                                    />
+                                    <div className="flex flex-col items-end gap-1.5">
+                                        <StatusChip
+                                            status={b.is_approved ? 'approved' : 'pending'}
+                                            label={
+                                                b.is_approved
+                                                    ? t('admin.businesses.status.approved', 'Одобрен')
+                                                    : t('admin.businesses.status.moderation', 'На модерации')
+                                            }
+                                        />
+                                        {b.is_approved && !b.in_catalog ? <Badge variant="neutral" size="sm">{t('admin.businesses.status.linkOnly')}</Badge> : null}
+                                    </div>
                                 </div>
 
                                 {categories.length > 0 ? (
@@ -138,15 +142,13 @@ export default async function Page() {
                                         <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
                                         </svg>
-                                        <span className="font-medium">{branches}</span>
-                                        <span className="text-xs">{t('admin.businesses.stats.branches', 'филиалов')}</span>
+                                        <span>{t('admin.businesses.stats.branches').replace('{count}', String(branches))}</span>
                                     </div>
                                     <div className="flex items-center gap-1">
                                         <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
                                         </svg>
-                                        <span className="font-medium">{staff}</span>
-                                        <span className="text-xs">{t('admin.businesses.stats.staff', 'сотрудников')}</span>
+                                        <span>{t('admin.businesses.stats.staff').replace('{count}', String(staff))}</span>
                                     </div>
                                 </div>
 

@@ -84,6 +84,18 @@ describe('owner home: «Ваша ссылка для клиентов» (the web
         expect(screen.queryByText(t('ops.home.bookingLink.notReady'))).toBeNull();
     });
 
+    test('a place out of the catalogue: the card says that only this link opens it', async () => {
+        serve(overview({ inCatalog: false }));
+        renderScreen();
+        expect((await screen.findByTestId('overview-booking-link-only', {}, { timeout: 5000 })).props.children).toBe(t('ops.home.bookingLink.linkOnly'));
+        screen.unmount();
+        // In the catalogue, and with a server that does not say: nothing is written.
+        serve(overview());
+        renderScreen();
+        expect(await screen.findByTestId('overview-booking-link', {}, { timeout: 5000 })).toBeTruthy();
+        expect(screen.queryByTestId('overview-booking-link-only')).toBeNull();
+    });
+
     test('«Поделиться» opens the share sheet with the link, «Скопировать» with the bare link', async () => {
         const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction' });
         serve(overview());

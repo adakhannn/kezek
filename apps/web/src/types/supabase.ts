@@ -3113,6 +3113,7 @@ export type Database = {
                     "description": string | null;
                     "email_notify_to": (string)[] | null;
                     "id": string;
+                    "in_catalog": boolean;
                     "is_approved": boolean | null;
                     "last_rating_recalculated_at": string | null;
                     "logo_url": string | null;
@@ -3167,6 +3168,7 @@ export type Database = {
                     "description"?: string | null;
                     "email_notify_to"?: (string)[] | null;
                     "id"?: string;
+                    "in_catalog"?: boolean;
                     "is_approved"?: boolean | null;
                     "last_rating_recalculated_at"?: string | null;
                     "logo_url"?: string | null;
@@ -3220,6 +3222,7 @@ export type Database = {
                     "description"?: string | null;
                     "email_notify_to"?: (string)[] | null;
                     "id"?: string;
+                    "in_catalog"?: boolean;
                     "is_approved"?: boolean | null;
                     "last_rating_recalculated_at"?: string | null;
                     "logo_url"?: string | null;
@@ -10264,6 +10267,12 @@ export type Database = {
                     "p_expected_revision": number;
                     "p_hours_worked": number;
                     "p_shift_id": string;
+                };
+                Returns: Json;
+            };
+            "admin_bookings_by_week": {
+                Args: {
+                    "p_weeks"?: number;
                 };
                 Returns: Json;
             };

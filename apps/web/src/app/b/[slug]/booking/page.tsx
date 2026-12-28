@@ -9,7 +9,7 @@ import { getT, getServerLocale } from '@/app/_components/i18n/server';
 import { resolveViewerAudience } from '@/lib/clientAudience';
 import { loadPublicBusinessPage } from '@/lib/publicBusinessPageData';
 import { viewerManagesBusiness } from '@/lib/publicBusinessViewer';
-import { generateAlternates } from '@/lib/seo';
+import { generateAlternates, placeRobots } from '@/lib/seo';
 
 export async function generateMetadata({
     params,
@@ -41,6 +41,7 @@ export async function generateMetadata({
         title: titleTemplate.replace('{businessName}', businessName),
         description: descTemplate.replace('{businessName}', businessName),
         alternates: generateAlternates(`/b/${slug}/booking`),
+        robots: placeRobots(data.biz),
     };
 }
 

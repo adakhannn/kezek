@@ -5898,6 +5898,26 @@
       "strict": false,
       "volatility": "v"
     },
+    "public.admin_bookings_by_week(integer)": {
+      "arguments": "p_weeks integer DEFAULT 6",
+      "body": "5aeb84116c6765d2f1b1f51af302ef39",
+      "config": [
+        "search_path=pg_catalog, public, pg_temp"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "s"
+    },
     "public.admin_funnel_report(date,date,uuid,text)": {
       "arguments": "p_from date, p_to date, p_biz_id uuid DEFAULT NULL::uuid, p_source text DEFAULT NULL::text",
       "body": "05e21db0e5c0274efeb6490c56ceff29",
@@ -11860,7 +11880,7 @@
     },
     "public.public_bookable_business_ids()": {
       "arguments": "",
-      "body": "d22e231c80d07315fb795d885259f299",
+      "body": "5606d709c3fe765bbe8efa34dba241fc",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -15333,7 +15353,7 @@
     },
     "public.whatsapp_assistant_choose_salons(text,uuid,uuid,text,text)": {
       "arguments": "p_phone_hash text, p_client uuid, p_exclude uuid, p_query text, p_channel text DEFAULT 'whatsapp'::text",
-      "body": "1d8bd24e809c974a1bcfb2ebf9d59bc4",
+      "body": "cb9fc8c7c337efb56d16ecb11d4a8470",
       "config": [
         "search_path=pg_catalog, public",
         "statement_timeout=4s"

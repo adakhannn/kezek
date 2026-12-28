@@ -51,7 +51,7 @@ export function DashboardHomeClient(props: DashboardHomeClientProps) {
                         <Link href="/dashboard/bookings?new=1" className={buttonStyles({ variant: 'outline' })}>{t('bookings.new', 'Новая запись')}</Link>
                     ) : null}
                 </header>
-                {bookable && bookingLink ? <BookingLinkCard url={bookingLink} bizName={props.bizName} ready={launchChecklist.ready} bookable first /> : null}
+                {bookable && bookingLink ? <BookingLinkCard url={bookingLink} bizName={props.bizName} ready={launchChecklist.ready} bookable first inCatalog={props.inCatalog} /> : null}
                 {launchSteps}
                 {quickActions}
             </main>
@@ -91,7 +91,7 @@ export function DashboardHomeClient(props: DashboardHomeClientProps) {
 
             {stage === 'advice' ? launchSteps : null}
 
-            {bookingLink ? <BookingLinkCard url={bookingLink} bizName={props.bizName} ready={launchChecklist.ready} bookable={bookable} /> : null}
+            {bookingLink ? <BookingLinkCard url={bookingLink} bizName={props.bizName} ready={launchChecklist.ready} bookable={bookable} inCatalog={props.inCatalog} /> : null}
 
             {props.reviewRequests ? (
                 <p className="type-caption rounded-xl border border-[var(--border-subtle,#e5e7eb)] px-4 py-3 text-[var(--text-secondary)]" data-testid="review-request-stats">

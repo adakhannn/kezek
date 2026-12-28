@@ -1,20 +1,23 @@
-// Integration fixture for 20261130090000_public_bookable_businesses (salon onboarding, package 3). A
+// Integration fixture for 20261130090000_public_bookable_businesses (salon onboarding, package 3) and
+// 20261231840000_business_in_catalog (a place that opens only by its link). A
 // disposable PostgreSQL shows that business_is_bookable answers true only for an approved business with
 // an active branch with hours and an active service performed by an active master of the business with a
 // published week (20261231620000 dropped the old schedule model; one day set on its own is not a schedule),
 // or with an upcoming booking that is not cancelled or a no-show; that
 // public_bookable_business_ids lists exactly those approved businesses; that anon and authenticated
-// sessions can call both although RLS hides the tables they read; and that a re-run changes nothing.
+// sessions can call both although RLS hides the tables they read; that a re-run changes nothing; and that a
+// business out of the catalogue leaves the list, while the question about it alone still answers true.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { randomUUID } = require('node:crypto');
 const { POSTGRES_IMAGE } = require('./lib/isolated-postgres.cjs');
-const { applyOldScheduleRemoval, assertLiveFunctions, withoutOldScheduleTables } = require('./lib/live-schema.cjs');
+const { applyOldScheduleRemoval, assertLiveFunctions, liveFunctionSql, withoutOldScheduleTables } = require('./lib/live-schema.cjs');
 
 const migrations = path.join(__dirname, '..', 'supabase', 'migrations');
 const migration = withoutOldScheduleTables(fs.readFileSync(path.join(migrations, '20261130090000_public_bookable_businesses.sql'), 'utf8').replace(/\r/g, ''));
+const inCatalogMigration = fs.readFileSync(path.join(migrations, '20261231840000_business_in_catalog.sql'), 'utf8').replace(/\r/g, '');
 
 const container = `kezek-public-bookable-${randomUUID()}`;
 const docker = (args, input = '') => new Promise((resolve, reject) => {
@@ -122,6 +125,8 @@ let created = false;
         await sql(data);
         await sql(migration);
         await applyOldScheduleRemoval(sql);
+        await sql(`create schema private; ${liveFunctionSql('private.guard_server_only_columns()')}`);
+        await sql(inCatalogMigration);
 
         // Each case, from an anonymous visitor's session (the catalog reads with the anon key).
         for (const [name, n] of Object.entries(CASES)) {
@@ -149,18 +154,37 @@ let created = false;
         assert.equal(await asRole('anon', `select public.business_is_bookable('${biz(CASES.READY)}')`), 'f');
         await sql(version(CASES.READY));
 
+        // Out of the catalogue (20261231840000): not in the list for anybody, but its own page still finds it bookable.
+        assert.equal(await sql(`select count(*) from public.businesses where not in_catalog`), '0', 'everybody is in the catalogue by default');
+        await sql(`update public.businesses set in_catalog = false where id = '${biz(CASES.READY)}'`);
+        for (const role of ['anon', 'authenticated', 'service_role']) {
+            assert.equal(await asRole(role, `select array_to_string(public.public_bookable_business_ids(), ',')`), biz(CASES.FUTURE_BOOKING), `${role}: only by the link`);
+        }
+        assert.equal(await asRole('anon', `select public.business_is_bookable('${biz(CASES.READY)}')`), 't', 'the page of the place itself works');
+        // Client sessions read the column (the page tells search engines not to index the place) and never write it.
+        assert.equal(await sql(`select string_agg(r || '=' || has_column_privilege(r, 'public.businesses', 'in_catalog', 'SELECT') || '/' || has_column_privilege(r, 'public.businesses', 'in_catalog', 'UPDATE'), ',' order by r)
+            from unnest(array['anon','authenticated']) r`), 'anon=true/false,authenticated=true/false');
+        await sql(`grant select, insert, update on public.businesses to authenticated; create policy everything on public.businesses for all to authenticated using (true) with check (true);`);
+        await assert.rejects(asRole('authenticated', `update public.businesses set in_catalog = true where id = '${biz(CASES.READY)}'`), /SERVER_ONLY_COLUMN/, 'the guard holds even with a right to update');
+        await asRole('authenticated', `insert into public.businesses(id, name, in_catalog) values ('${id(998)}', 'New', false)`);
+        assert.equal(await sql(`select in_catalog from public.businesses where id = '${id(998)}'`), 't', 'a new business cannot choose it either');
+        await sql(`delete from public.businesses where id = '${id(998)}'; drop policy everything on public.businesses; revoke all on public.businesses from authenticated;
+            grant select (in_catalog) on public.businesses to authenticated;
+            update public.businesses set in_catalog = true where id = '${biz(CASES.READY)}'`);
+
         // EXECUTE: anon, authenticated and service_role; not PUBLIC.
         assert.equal(await sql(`select string_agg(r || '=' || has_function_privilege(r, 'public.business_is_bookable(uuid)', 'EXECUTE'), ',' order by r)
             from unnest(array['anon','authenticated','service_role']) r`), 'anon=true,authenticated=true,service_role=true');
         assert.equal(await sql(`select exists (select 1 from aclexplode((select proacl from pg_proc where proname = 'public_bookable_business_ids')) a where a.grantee = 0)`), 'f');
 
-        // Re-running changes nothing.
+        // Re-running the rule changes nothing.
         await sql(migration);
         await applyOldScheduleRemoval(sql);
         assert.equal(await asRole('anon', `select array_to_string(public.public_bookable_business_ids(), ',')`), expected);
+        await sql(liveFunctionSql('public.public_bookable_business_ids()'));
 
         await assertLiveFunctions(sql, { suite: 'test-public-bookable-businesses-isolated.cjs' });
-        console.log('Public bookable businesses (package 3): only approved businesses a client can book, or with upcoming bookings, are listed; anon can ask, the tables stay closed; re-run is a no-op.');
+        console.log('Public bookable businesses (package 3): only approved businesses a client can book, or with upcoming bookings, are listed, one out of the catalogue only by its link; anon can ask, the tables stay closed; re-run is a no-op.');
     } finally {
         if (created) await docker(['rm', '-f', container]).catch(() => {});
     }

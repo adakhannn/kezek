@@ -50,6 +50,13 @@ describe('salon audience setting', () => {
     });
 });
 
+test('the admin schema: a business in the catalogue or only by its link, a yes or a no', () => {
+    for (const in_catalog of [true, false]) expect(businessUpdateSchema.safeParse({ in_catalog })).toMatchObject({ success: true, data: { in_catalog } });
+    for (const in_catalog of [null, 'false', 0]) expect(businessUpdateSchema.safeParse({ in_catalog }).success).toBe(false);
+    // Not the owner's setting: an owner who could switch it would also switch it back after us.
+    expect(businessSettingsPatchSchema.safeParse({ in_catalog: false }).success).toBe(false);
+});
+
 describe('service create', () => {
     test('writes the audience into every branch copy', async () => {
         const { admin, services } = createAdmin();

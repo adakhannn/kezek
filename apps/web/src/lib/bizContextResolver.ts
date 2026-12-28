@@ -37,6 +37,8 @@ export type ManagerBusinessContext = {
     contact_whatsapp: string | null;
     contact_email: string | null;
     website_url: string | null;
+    /** false: the place opens only by its link (docs/EXAMPLE_PLACE.md). */
+    in_catalog: boolean;
 };
 
 /**
@@ -46,7 +48,7 @@ export type ManagerBusinessContext = {
 async function readBusinessMetadata(serviceClient: SupabaseClient, bizId: string) {
     return serviceClient
         .from('businesses')
-        .select('id,name,slug,rating_score,tz,owner_id,branch_limit,contact_phone,contact_whatsapp,contact_email,website_url')
+        .select('id,name,slug,rating_score,tz,owner_id,branch_limit,contact_phone,contact_whatsapp,contact_email,website_url,in_catalog')
         .eq('id', bizId)
         .maybeSingle<Omit<ManagerBusinessContext, 'city'>>();
 }

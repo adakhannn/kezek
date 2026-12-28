@@ -301,6 +301,17 @@ function installOnlineRules(query) {
 end $has$;`)].join('\n'));
 }
 
+// Whoever makes a list of places leaves out one that opens only by its link (businesses.in_catalog, 20261231840000).
+const ASKS_IN_CATALOG = ['public.public_bookable_business_ids()', 'public.whatsapp_assistant_choose_salons(text,uuid,uuid,text,text)'];
+
+/** The column of 20261231840000 and the live definition of each function of the suite that asks it; its own check runs the whole file. */
+function installInCatalog(query) {
+    return query(['alter table public.businesses add column if not exists in_catalog boolean not null default true;',
+        ...ASKS_IN_CATALOG.map((signature) => `do $has$ begin
+    if to_regprocedure('${signature}') is not null then execute $live$${liveFunctionSql(signature)}$live$; end if;
+end $has$;`)].join('\n'));
+}
+
 /**
  * SQL that runs each statement of a grant-and-config migration (statements like `revoke ... on
  * function f(...) from ...;` or `alter function f(...) set ...;`) and skips the ones whose function,
@@ -456,6 +467,7 @@ module.exports = {
     installCancelBooking,
     installClientBooking,
     installClientNote,
+    installInCatalog,
     installLiveFunction,
     installOnlineRules,
     lastJsonLine,

@@ -64,7 +64,7 @@ const snapshotRow = (place: number, overrides: Record<string, unknown> = {}) => 
     clients_count: 25,
     staff_id: `staff-${place}`,
     staff: { full_name: `Master ${place}`, avatar_url: null, branch_id: 'branch-1', is_active: true, ranking_opt_in: true },
-    businesses: { id: 'biz-1', name: 'Barbershop', slug: 'barbershop', is_approved: true, ranking_opt_out: false },
+    businesses: { id: 'biz-1', name: 'Barbershop', slug: 'barbershop', is_approved: true, in_catalog: true, ranking_opt_out: false },
     ...overrides,
 });
 
@@ -89,7 +89,7 @@ describe('GET /api/rankings', () => {
         expect(admin.from).not.toHaveBeenCalled();
     });
 
-    test('the published top skips masters who withdrew and businesses that opted out; places stay frozen', async () => {
+    test('the published top skips masters who withdrew and businesses that opted out or left the catalogue; places stay frozen', async () => {
         const admin = fakeAdmin({
             staff_ranking_periods: { data: { period_start: '2026-11-01' }, error: null },
             specialties: { data: { id: 'sp-barber' }, error: null },
@@ -98,8 +98,9 @@ describe('GET /api/rankings', () => {
                 data: [
                     snapshotRow(1),
                     snapshotRow(2, { staff: { full_name: 'Gone', avatar_url: null, branch_id: null, is_active: true, ranking_opt_in: false } }),
-                    snapshotRow(3, { businesses: { id: 'biz-2', name: 'Hidden', slug: 'hidden', is_approved: true, ranking_opt_out: true } }),
+                    snapshotRow(3, { businesses: { id: 'biz-2', name: 'Hidden', slug: 'hidden', is_approved: true, in_catalog: true, ranking_opt_out: true } }),
                     snapshotRow(4),
+                    snapshotRow(5, { businesses: { id: 'biz-3', name: 'Link only', slug: 'link-only', is_approved: true, in_catalog: false, ranking_opt_out: false } }),
                 ],
                 error: null,
             },

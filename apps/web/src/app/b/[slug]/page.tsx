@@ -15,7 +15,7 @@ import { loadBranchWeekHours } from '@/lib/publicBranchHours';
 import { loadPublicBusinessPage } from '@/lib/publicBusinessPageData';
 import { viewerManagesBusiness } from '@/lib/publicBusinessViewer';
 import { readClosuresAhead } from '@/lib/scheduling/branchClosuresPublic';
-import { generateAlternates, getBaseUrl } from '@/lib/seo';
+import { generateAlternates, getBaseUrl, placeRobots } from '@/lib/seo';
 import { salonPreviewImage, socialPreview } from '@/lib/socialPreview';
 import { getServiceClient } from '@/lib/supabaseService';
 
@@ -52,6 +52,7 @@ export async function generateMetadata({
         title,
         description,
         alternates: generateAlternates(`/b/${slug}`),
+        robots: placeRobots(data.biz),
         openGraph: socialPreview({ title, description, url: `${getBaseUrl()}/b/${slug}`, image: salonPreviewImage(data.biz) }),
     };
 }

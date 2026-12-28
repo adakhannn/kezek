@@ -375,6 +375,7 @@ export const manageOpsKy: Record<keyof typeof manageOpsRu, string> = {
     'ops.home.bookingLink.description': 'Аны Instagram же WhatsApp аркылуу жөнөтүңүз, же QR-кодду көрүнүктүү жерге илип коюңуз — кардарлар өздөрү жазылышат.',
     'ops.home.bookingLink.notReady': 'Ишке киргизүү кадамдары бүтмөйүнчө айрым кызматтарга же чеберлерге жазылууга болбойт.',
     'ops.home.bookingLink.notBookable': 'Бул шилтеме аркылуу жазылуу ишке киргизүү кадамдары бүткөндөн кийин мүмкүн болот.',
+    'ops.home.bookingLink.linkOnly': 'Бизнесиңиз Kelchi каталогунда жок: кардарлар аны ушул шилтеме аркылуу гана ачышат.',
     'ops.home.bookingLink.copy': 'Көчүрүү',
     'ops.home.bookingLink.copyHint': '«Бөлүшүү» менюсун ачат, анда «Көчүрүү» бар',
     'ops.home.bookingLink.share': 'Бөлүшүү',

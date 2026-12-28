@@ -21,6 +21,7 @@ async function search(request: Request): Promise<Response> {
         .from('businesses')
         .select('id,name,slug')
         .eq('is_approved', true)
+        .eq('in_catalog', true)
         .order('name', { ascending: true })
         .limit(25);
 

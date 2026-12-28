@@ -84,5 +84,7 @@ export const businessUpdateSchema = z.object({
     address: z.string().trim().max(2000).nullable().optional(),
     phones: z.array(z.string().trim().min(1).max(100)).max(100).nullable().optional(),
     is_approved: z.boolean().optional(),
+    /** false: only by the link, in no list (docs/EXAMPLE_PLACE.md). */
+    in_catalog: z.boolean().optional(),
     audience: businessAudienceSchema.optional(),
 }).strict().refine((value) => Object.keys(value).length > 0, 'Укажите поля для изменения');

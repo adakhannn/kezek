@@ -91,7 +91,7 @@ column-level `grant select` для `anon` и `authenticated` (как `descriptio
 
 - Колонки и проверки (`check (audience in ('women','men','all'))`), гранты на `businesses.audience`.
 - `public.public_bookable_business_ids_for(p_audience text)` (SECURITY DEFINER, `anon`/`authenticated`/
-  `service_role`, `search_path` фиксирован): `public_bookable_business_ids()` ∩ бизнесы с услугой для стороны.
+  `service_role`, `search_path` фиксирован): `public_bookable_business_ids()` (бизнесы каталога, в которые можно записаться) ∩ бизнесы с услугой для стороны.
   `null` — все bookable. Каталожные пути вызывают её вместо прежней, когда сторона выбрана.
 - `update_service_group` получает `p_audience text default null` (null — не менять); старая сигнатура удаляется,
   гранты повторяются, каталог функций перегенерируется.

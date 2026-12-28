@@ -108,6 +108,11 @@ export async function PATCH(req: Request, context: unknown) {
             updates.is_approved = !!body.is_approved;
         }
 
+        // Out of the catalogue the business opens only by its link (docs/EXAMPLE_PLACE.md).
+        if (body.in_catalog !== undefined) {
+            updates.in_catalog = body.in_catalog;
+        }
+
         // «Для кого салон» (docs/AUDIENCE_SPLIT.md); the schema accepts only women, men or all.
         if (body.audience !== undefined) {
             updates.audience = body.audience;

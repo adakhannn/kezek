@@ -377,6 +377,7 @@ export const manageOpsRu = {
     'ops.home.bookingLink.description': 'Отправьте её в Instagram или WhatsApp или повесьте QR-код на видном месте — клиенты запишутся сами.',
     'ops.home.bookingLink.notReady': 'Пока шаги запуска не закончены, часть услуг или мастеров недоступна для записи.',
     'ops.home.bookingLink.notBookable': 'Записаться по этой ссылке можно будет, когда вы закончите шаги запуска.',
+    'ops.home.bookingLink.linkOnly': 'Вашего бизнеса нет в каталоге Kelchi: клиенты открывают его только по этой ссылке.',
     'ops.home.bookingLink.copy': 'Скопировать',
     'ops.home.bookingLink.copyHint': 'Открывает меню «Поделиться», в нём есть «Копировать»',
     'ops.home.bookingLink.share': 'Поделиться',

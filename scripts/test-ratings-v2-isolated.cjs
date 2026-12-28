@@ -20,7 +20,7 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { randomUUID } = require('node:crypto');
 const { POSTGRES_IMAGE } = require('./lib/isolated-postgres.cjs');
-const { applyMigrationFunctionsWhereExist, applyMigrationWhereObjectsExist, applyOldScheduleRemoval, assertLiveFunctions, installLiveFunction,
+const { applyMigrationFunctionsWhereExist, applyMigrationWhereObjectsExist, applyOldScheduleRemoval, assertLiveFunctions, installInCatalog, installLiveFunction,
     withoutOldScheduleTables } = require('./lib/live-schema.cjs');
 
 const migrations = path.join(__dirname, '..', 'supabase', 'migrations');
@@ -171,6 +171,8 @@ let created = false;
         await sql(bookableMigration);
         // 20261231620000: a schedule is a published week only.
         await applyOldScheduleRemoval(sql);
+        // 20261231840000: a place out of the catalogue is not ranked (the ranking takes the same list).
+        await installInCatalog(sql);
 
         // ---- 20261210090000: public review rating ----
         await assert.rejects(asRole('anon', 'select review_avg from public.staff'), /does not exist|permission denied/);

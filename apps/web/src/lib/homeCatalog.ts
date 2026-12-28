@@ -128,7 +128,7 @@ export async function readHomeKinds(audience: ClientAudience | null): Promise<Ho
 
 async function readHomeFacts(): Promise<HomeFacts> {
     const [queues, billing] = await Promise.all([
-        createSupabaseAnonClient().from('businesses').select('id').eq('is_approved', true).eq('walk_in_queue_mode', 'clients').limit(1),
+        createSupabaseAnonClient().from('businesses').select('id').eq('is_approved', true).eq('in_catalog', true).eq('walk_in_queue_mode', 'clients').limit(1),
         getServiceClient().from('billing_settings').select('launched_at').eq('id', true).maybeSingle(),
     ]);
     if (queues.error) throw queues.error;
@@ -164,7 +164,7 @@ async function readOpenQueues(ids: string[]): Promise<string[]> {
 const keptPage = keepAnswer(readHomeCatalog, { name: 'home-catalog-v3', seconds: HOME_CATALOG_TTL_S, tag: 'home-catalog' });
 const keptKinds = keepAnswer(readHomeKinds, { name: 'home-kinds-v1', seconds: HOME_CATALOG_TTL_S, tag: 'home-catalog' });
 const keptTimes = keepAnswer(readHomeTimes, { name: 'home-times-v1', seconds: HOME_TIMES_TTL_S, tag: 'home-catalog' });
-const keptFacts = keepAnswer(readHomeFacts, { name: 'home-facts-v1', seconds: HOME_CATALOG_TTL_S, tag: 'home-catalog' });
+const keptFacts = keepAnswer(readHomeFacts, { name: 'home-facts-v2', seconds: HOME_CATALOG_TTL_S, tag: 'home-catalog' });
 const keptQueues = keepAnswer(readOpenQueues, { name: 'home-queues-v1', seconds: HOME_TIMES_TTL_S, tag: 'home-catalog' });
 
 /** Pages 1…`page` of the list as one: «Показать ещё» only adds plates. A failure is an answer too: the front of the page stays. */

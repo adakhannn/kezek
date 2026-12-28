@@ -38,7 +38,7 @@ export default async function CategoryEditPage({params}: { params: Promise<Route
                 <section className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-lg p-6 mb-6">
                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                         <div>
-                            <h1 className="text-3xl font-bold bg-gradient-to-r from-indigo-600 to-pink-600 bg-clip-text text-transparent">
+                            <h1 className="text-3xl font-bold text-[var(--text-primary)]">
                                 {t('admin.categoryPages.editTitle', 'Редактировать категорию')}
                             </h1>
                             <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">

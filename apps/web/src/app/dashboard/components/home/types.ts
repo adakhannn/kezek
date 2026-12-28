@@ -16,6 +16,8 @@ export type DashboardHomeClientProps = {
     hadClients: boolean;
     /** The public booking link to share («Ваша ссылка для клиентов»); null without a slug. */
     bookingLink?: string | null;
+    /** false: the place is not in the catalogue and opens only by its link. */
+    inCatalog?: boolean;
     /** The owner has no active staff card: «Я тоже работаю мастером» is offered. */
     canAddSelfAsStaff?: boolean;
     ratingScore: number | null;

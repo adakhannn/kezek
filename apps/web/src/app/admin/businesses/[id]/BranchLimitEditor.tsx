@@ -61,7 +61,7 @@ export function BranchLimitEditor({
                         {t('admin.businessDetail.branchLimit.description', 'Контролирует, сколько филиалов сможет создать владелец.')}
                     </p>
                 </div>
-                <span className="rounded-full bg-[var(--accent-soft)] px-3 py-1 text-sm font-semibold text-[var(--accent-primary)]">
+                <span className="whitespace-nowrap rounded-full bg-[var(--accent-soft)] px-3 py-1 text-sm font-semibold text-[var(--accent-primary)]">
                     {currentCount} / {initialLimit}
                 </span>
             </div>

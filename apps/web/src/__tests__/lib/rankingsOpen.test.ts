@@ -62,7 +62,7 @@ describe('openCitiesFromBranches', () => {
 });
 
 describe('readOpenRankingCitiesUncached', () => {
-    it('reads approved, not opted-out businesses with reviews, then their active branches with a city', async () => {
+    it('reads approved businesses of the catalogue with reviews, not opted out, then their active branches with a city', async () => {
         const db = fakeDb({
             businesses: { data: ids(12).map((id) => ({ id })), error: null },
             branches: { data: ids(12).map((biz_id) => ({ biz_id, city: 'osh' })), error: null },
@@ -70,6 +70,7 @@ describe('readOpenRankingCitiesUncached', () => {
         await expect(readOpenRankingCitiesUncached(db.client)).resolves.toEqual(['osh']);
         expect(db.calls).toEqual(expect.arrayContaining([
             { table: 'businesses', method: 'eq', args: ['is_approved', true] },
+            { table: 'businesses', method: 'eq', args: ['in_catalog', true] },
             { table: 'businesses', method: 'eq', args: ['ranking_opt_out', false] },
             { table: 'businesses', method: 'gt', args: ['review_count', 0] },
             { table: 'branches', method: 'eq', args: ['is_active', true] },

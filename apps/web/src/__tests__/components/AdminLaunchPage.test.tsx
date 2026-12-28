@@ -1,8 +1,13 @@
 /** @jest-environment jsdom */
 
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
+import { ru } from '@/app/_components/i18n/dictionaries';
 import LaunchClient from '@/app/admin/analytics/LaunchClient';
+
+jest.mock('@/app/_components/i18n/LanguageProvider', () => ({
+    useLanguage: () => ({ locale: 'ru', t: (key: string, fallback?: string) => ru[key as keyof typeof ru] ?? fallback ?? key }),
+}));
 
 const fetchMock = jest.fn();
 const report = (overrides: Record<string, unknown> = {}) => ({
@@ -16,6 +21,7 @@ const report = (overrides: Record<string, unknown> = {}) => ({
         { date: '2026-12-13', applications: 1, clientAccounts: 2, bookingsCreated: 3, online: 1, staffMade: 1, done: 2, noShow: 1 },
     ],
     health: { outboxStuck: 0, outboxFailed24h: 1, cronFailed24h: 0, api5xx24h: 2 },
+    weekly: null,
     ...overrides,
 });
 
@@ -43,6 +49,31 @@ it('shows the 7-day launch numbers, the quiet businesses with an admin link and 
     // newest day first
     const rows = screen.getAllByRole('row');
     expect(rows[1].textContent).toContain('13');
+    // The visits by week were not read: said in their place, the rest is shown.
+    expect(screen.getByText('Не удалось посчитать записи по неделям. Обновите страницу.')).toBeTruthy();
+});
+
+it('the visits by week: who is live, what the clients booked themselves, a place that opens by its link', async () => {
+    const week = (total: number, online = 0) => ({ total, online });
+    fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => ({ ok: true, data: report({ weekly: {
+        weeks: ['2026-12-28', '2026-12-21', '2026-12-14', '2026-12-07', '2026-11-30', '2026-11-23'],
+        businesses: [
+            { id: 'biz-live', name: 'Живой салон', inCatalog: true, weeks: [week(4, 1), week(12, 5), week(10), week(11), week(10), week(0)] },
+            { id: 'biz-example', name: 'Салон «Пример»', inCatalog: false, weeks: [week(1, 1), week(3), week(0), week(0), week(0), week(0)] },
+        ],
+    } }) }) });
+    render(<LaunchClient />);
+
+    const section = await screen.findByTestId('weekly-bookings');
+    expect(within(section).getByTestId('weekly-live').textContent).toBe('Живых на прошлой неделе: 1. Четыре недели подряд: 1.');
+    const [head, live, example] = within(section).getAllByRole('row');
+    expect(head.textContent).toContain('Эта неделя');
+    expect(head.textContent).toContain('21–27 дек.');
+    expect(head.textContent).toContain('28 дек. – 3 янв.');
+    expect(within(live).getByRole('link', { name: 'Живой салон' }).getAttribute('href')).toBe('/admin/businesses/biz-live');
+    expect(within(live).getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['4онлайн 1', '✓ 12онлайн 5', '✓ 10', '✓ 11', '✓ 10', '0']);
+    expect(within(live).queryByText('Только по ссылке')).toBeNull();
+    expect(within(example).getByText('Только по ссылке')).toBeTruthy();
 });
 
 it('switches to 30 days', async () => {
