@@ -1,57 +1,14 @@
-import { isAuthSessionMissingError, type SupabaseClient } from '@supabase/supabase-js';
+import { isAuthSessionMissingError } from '@supabase/supabase-js';
 
 import { BizAccessError } from './authDiagnostics';
-import {
-    type BizContextDiagnostics,
-    readCurrentBusiness,
-    resolveForSuperAdmin,
-    resolveFromCurrentBusiness,
-    resolveFromOwnerId,
-    resolveFromUserRoles,
-} from './bizContextResolutionStrategies';
-import {
-    buildNoBizAccessDiagnostics,
-    checkIsSuperAdmin,
-    createBizServiceClient,
-    getBizResolutionMethod,
-} from './bizContextRuntimeHelpers';
+import { type BizContextDiagnostics, chooseManagerBusiness, readManagerBusinessRows } from './bizContextResolutionStrategies';
+import { buildNoBizAccessDiagnostics, checkIsSuperAdmin, createBizServiceClient } from './bizContextRuntimeHelpers';
+import { getUserAndReadAhead } from './callerAhead';
 import { logDebug, logError, logWarn } from './log';
 import { isInvalidRefreshTokenError } from './supabaseAuthRecovery';
 import { createSupabaseServerClient } from './supabaseHelpers';
 
-export type ManagerBusinessContext = {
-    id: string;
-    name: string | null;
-    /**
-     * Reserved for presentation until city_id is resolved through a canonical
-     * city directory. The businesses table intentionally has no text city
-     * column, so callers must not make a PostgREST selection for `city`.
-     */
-    city: string | null;
-    slug: string | null;
-    rating_score: number | null;
-    tz: string | null;
-    owner_id: string | null;
-    branch_limit: number | null;
-    contact_phone: string | null;
-    contact_whatsapp: string | null;
-    contact_email: string | null;
-    website_url: string | null;
-    /** false: the place opens only by its link (docs/EXAMPLE_PLACE.md). */
-    in_catalog: boolean;
-};
-
-/**
- * Business identity is part of the authorized context: read with the same narrowly scoped client, so pages do not
- * repeat RLS-sensitive identity lookups or receive a service client.
- */
-async function readBusinessMetadata(serviceClient: SupabaseClient, bizId: string) {
-    return serviceClient
-        .from('businesses')
-        .select('id,name,slug,rating_score,tz,owner_id,branch_limit,contact_phone,contact_whatsapp,contact_email,website_url,in_catalog')
-        .eq('id', bizId)
-        .maybeSingle<Omit<ManagerBusinessContext, 'city'>>();
-}
+export type { ManagerAccess, ManagerBusinessContext } from './bizContextResolutionStrategies';
 
 /** Supabase Auth error codes that mean the token or session itself was rejected. */
 const REJECTED_SESSION_CODES = new Set([
@@ -60,9 +17,8 @@ const REJECTED_SESSION_CODES = new Set([
 ]);
 
 /**
- * Выбор текущего бизнеса для кабинета менеджмента.
- * Логика перенесена из getBizContextForManagers (authBiz.ts).
- * Использует подфункции: resolveForSuperAdmin, resolveFromCurrentBusiness, resolveFromUserRoles, resolveFromOwnerId.
+ * Выбор текущего бизнеса для кабинета менеджмента: { supabase, userId, bizId, business, access }.
+ * `access` отвечает на вопрос «это владелец или супер-администратор»: странице не нужно спрашивать об этом базу ещё раз.
  * @see docs/BIZ_CONTEXT_RESOLVER_ADR.md — приоритеты выбора и сценарии.
  */
 export async function resolveBizContextForManagers() {
@@ -70,7 +26,9 @@ export async function resolveBizContextForManagers() {
     const supabase = await createSupabaseServerClient();
 
     logDebug('AuthBiz', 'Starting business context resolution');
-    const { data: userData, error: eUser } = await supabase.auth.getUser();
+    const readRows = async (userId: string) => readManagerBusinessRows(await createBizServiceClient(supabase), userId);
+    // The rows are read for the account that the token names and used only when getUser() has named the same one.
+    const { data: userData, error: eUser, ahead } = await getUserAndReadAhead(supabase, readRows);
     if (eUser) {
         const authStatus = typeof eUser.status === 'number' ? eUser.status : 0;
         const authCode = typeof eUser.code === 'string' ? eUser.code : '';
@@ -100,41 +58,25 @@ export async function resolveBizContextForManagers() {
     const userEmail = userData.user.email;
     logDebug('AuthBiz', 'User authenticated', { userId, email: userEmail });
 
-    const serviceClient: SupabaseClient = await createBizServiceClient(supabase);
-    // Each read is a round trip to Supabase and every cabinet page waits for all of them: what does not depend on
-    // one another is read together.
-    const [isSuper, current] = await Promise.all([
-        checkIsSuperAdmin({ supabase, userId }),
-        readCurrentBusiness(serviceClient, userId),
-    ]);
-    const currentBizId = current.data?.biz_id ? String(current.data.biz_id) : null;
-
     const diagnostics: BizContextDiagnostics = {
-        checkedSuperAdmin: isSuper,
+        checkedSuperAdmin: false,
         checkedUserRoles: false,
         checkedOwnerId: false,
     };
+    const chosen = await chooseManagerBusiness({
+        admin: await createBizServiceClient(supabase),
+        userId,
+        rows: ahead ?? await readRows(userId),
+        isSuperAdmin: () => checkIsSuperAdmin({ supabase, userId }),
+        diagnostics,
+    });
 
-    const resolveBizId = async (): Promise<string | undefined> => {
-        if (isSuper) return resolveForSuperAdmin(serviceClient, userId, current);
-        const chosen = await resolveFromCurrentBusiness(serviceClient, userId, diagnostics, current);
-        if (chosen || diagnostics.hasCurrentBizRecord) return chosen;
-        return (await resolveFromUserRoles(serviceClient, userId, diagnostics))
-            ?? resolveFromOwnerId(serviceClient, userId, diagnostics);
-    };
-    // The chosen business is read while the access to it is checked; it is used only if the check allows that business.
-    const [bizId, currentMetadata] = await Promise.all([
-        resolveBizId(),
-        currentBizId ? readBusinessMetadata(serviceClient, currentBizId) : null,
-    ]);
-
-    if (!bizId) {
+    if (!chosen) {
         const totalTime = Date.now() - startTime;
         const diagnosticsData = buildNoBizAccessDiagnostics(diagnostics);
         // Not an error: a client or a master opened the owner's cabinet and is told so.
         logDebug('AuthBiz', 'NO_BIZ_ACCESS: Business not found for user', {
             userId,
-            isSuperAdmin: isSuper,
             diagnostics: {
                 ...diagnostics,
                 totalResolutionTimeMs: totalTime,
@@ -144,31 +86,17 @@ export async function resolveBizContextForManagers() {
         throw new BizAccessError('NO_BIZ_ACCESS', undefined, diagnosticsData);
     }
 
-    const totalTime = Date.now() - startTime;
+    const { bizId, business, access, via } = chosen;
     logDebug('AuthBiz', 'Business context resolved successfully', {
         userId,
         userEmail,
         bizId,
-        isSuperAdmin: isSuper,
-        resolutionTimeMs: totalTime,
-        resolutionMethod: getBizResolutionMethod({ isSuper, diagnostics }),
+        access,
+        resolutionTimeMs: Date.now() - startTime,
+        resolutionMethod: via,
     });
-    const businessResult = currentMetadata && bizId === currentBizId
-        ? currentMetadata
-        : await readBusinessMetadata(serviceClient, bizId);
-    const business = businessResult.data
-        ? { ...businessResult.data, city: null }
-        : null;
+    if (!business) logWarn('AuthBiz', 'Resolved business metadata is unavailable', { userId, bizId });
 
-    if (!business) {
-        logWarn('AuthBiz', 'Resolved business metadata is unavailable', {
-            userId,
-            bizId,
-            error: businessResult.error?.message,
-            errorCode: businessResult.error?.code,
-        });
-    }
-
-    return { supabase, userId, bizId, business };
+    return { supabase, userId, bizId, business, access };
 }
 

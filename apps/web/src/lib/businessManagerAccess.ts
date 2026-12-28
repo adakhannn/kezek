@@ -18,6 +18,15 @@ type AdminLike = DbTableClient;
  * in it (user_roles, a co-owner); the roles manager (18 December 2026) and admin (21 December 2026) were retired. The setter and the resolver used different rules, so an owner
  * without a role row could select a business that the cabinet then refused.
  */
+export function managesBusiness(
+    userId: string,
+    business: { id: string; owner_id: string | null },
+    roles: ReadonlyArray<{ biz_id: string | null; key: string | null | undefined }>,
+): boolean {
+    return business.owner_id === userId || roles.some((role) => role.biz_id === business.id && MANAGER_ROLE_KEYS.has(role.key ?? ''));
+}
+
+/** managesBusiness() for one business, with the reads it needs. */
 export async function managerAccessToBusiness(
     admin: AdminLike,
     userId: string,
@@ -30,7 +39,7 @@ export async function managerAccessToBusiness(
         .maybeSingle();
     if (businessError) throw new BusinessAccessReadError('businesses', businessError);
     if (!business) return 'missing';
-    if (business.owner_id === userId) return 'manager';
+    if (managesBusiness(userId, business, [])) return 'manager';
 
     const [{ data: roleRows, error: roleError }, { data: roleKeys, error: keyError }] = await Promise.all([
         admin.from('user_roles').select('role_id').eq('user_id', userId).eq('biz_id', bizId),
@@ -40,8 +49,8 @@ export async function managerAccessToBusiness(
     if (keyError) throw new BusinessAccessReadError('roles', keyError);
 
     const keyById = new Map<string, string>((roleKeys ?? []).map((role: { id: string | number; key: string }) => [String(role.id), String(role.key)]));
-    const allowed = (roleRows ?? []).some((row: { role_id: string | number }) => MANAGER_ROLE_KEYS.has(keyById.get(String(row.role_id)) ?? ''));
-    return allowed ? 'manager' : 'none';
+    const roles = (roleRows ?? []).map((row: { role_id: string | number }) => ({ biz_id: business.id, key: keyById.get(String(row.role_id)) }));
+    return managesBusiness(userId, business, roles) ? 'manager' : 'none';
 }
 
 async function managerRoleKeysById(admin: AdminLike): Promise<Map<string, string>> {

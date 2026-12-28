@@ -85,24 +85,3 @@ export function buildNoBizAccessDiagnostics(
         errorsCount: diagnostics.errors?.length ?? 0,
     };
 }
-
-export function getBizResolutionMethod(params: {
-    isSuper: boolean;
-    diagnostics: BizContextDiagnostics;
-}): 'super_admin' | 'current_biz' | 'user_roles' | 'owner_id' {
-    const { isSuper, diagnostics } = params;
-
-    if (isSuper) {
-        return 'super_admin';
-    }
-
-    if (diagnostics.hasCurrentBizRecord && diagnostics.currentBizHasAllowedRole) {
-        return 'current_biz';
-    }
-
-    if (diagnostics.checkedUserRoles && (diagnostics.eligibleRolesCount ?? 0) > 0) {
-        return 'user_roles';
-    }
-
-    return 'owner_id';
-}

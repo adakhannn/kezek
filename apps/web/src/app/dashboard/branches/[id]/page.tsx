@@ -18,23 +18,28 @@ export default async function EditBranchPage({
     const { id } = await params;
     const { supabase, bizId } = await getBizContextForManagers();
 
-    // Проверяем, является ли пользователь суперадмином
-    const { data: isSuper } = await supabase.rpc('is_super_admin');
-    const isSuperAdmin = !!isSuper;
-
-    // Загружаем филиал с рейтингом и конфиг рейтинга
+    // Филиал, его часы, конфиг рейтинга и право удалить филиал (только супер-администратор) спрашиваются сразу вместе.
     const [
+        { data: isSuper },
         { data: branch, error },
+        { data: scheduleData, error: scheduleError },
         { data: ratingConfig },
         { data: business, error: businessError },
         workIndexOpen,
     ] = await Promise.all([
+        supabase.rpc('is_super_admin'),
         supabase
             .from('branches')
             .select('id,name,address,is_active,biz_id,lat,lon,rating_score,city,contact_phone,contact_whatsapp,contact_email,website_url,inherit_business_contacts')
             .eq('id', id)
             .eq('biz_id', bizId)
             .maybeSingle(),
+        supabase
+            .from('branch_working_hours')
+            .select('day_of_week, intervals, breaks')
+            .eq('biz_id', bizId)
+            .eq('branch_id', id)
+            .order('day_of_week'),
         supabase
             .from('rating_global_config')
             .select('staff_reviews_weight, staff_productivity_weight, staff_loyalty_weight, staff_discipline_weight, window_days')
@@ -67,14 +72,6 @@ export default async function EditBranchPage({
     }
     if (!branch || !business) return notFound();
 
-    // Загружаем расписание филиала
-    const { data: scheduleData, error: scheduleError } = await supabase
-        .from('branch_working_hours')
-        .select('day_of_week, intervals, breaks')
-        .eq('biz_id', bizId)
-        .eq('branch_id', branch.id)
-        .order('day_of_week');
-
     // FE-08: an unread schedule must not look like "closed every day" - saving it would erase the real hours.
     if (scheduleError) {
         logError('EditBranchPage', 'Failed to load branch working hours', { branchId: id, bizId, error: scheduleError });
@@ -90,7 +87,7 @@ export default async function EditBranchPage({
     return (
         <EditBranchPageClient 
             branch={{ ...branch, is_active: branch.is_active ?? false }}
-            isSuperAdmin={isSuperAdmin}
+            isSuperAdmin={!!isSuper}
             initialSchedule={initialSchedule}
             bizId={String(bizId)}
             bizSlug={business.slug}

@@ -11,7 +11,7 @@ import { BizAccessError } from '@/lib/authDiagnostics';
 import { isAuthorizedCronRequest } from '@/lib/cronAuthorization';
 import { trackCronExecution } from '@/lib/cronExecutionTracking';
 import { logError } from '@/lib/log';
-import { isBusinessOwner } from '@/lib/staffApplicationApprovalService';
+import { canEditBusiness } from '@/lib/managerAccess';
 import { getServiceClient } from '@/lib/supabaseService';
 import { runWeeklyDigest, toWeeklyDigest, UNSUBSCRIBE_TOKEN, unsubscribeTokenHash } from '@/lib/weeklyDigest/weeklyDigestService';
 import type { WeeklyDigestState } from '@/lib/weeklyDigest/weeklyDigestTypes';
@@ -61,18 +61,7 @@ async function resolveScope(req: Request): Promise<Scope | NextResponse> {
     }
     const mismatch = businessMismatchResponse(req, manager.bizId);
     if (mismatch) return mismatch;
-    const admin = getServiceClient();
-    let canEdit: boolean;
-    try {
-        const [{ data: isSuper }, owner] = await Promise.all([
-            manager.supabase.rpc('is_super_admin'),
-            isBusinessOwner({ admin, userId: manager.userId, bizId: manager.bizId }),
-        ]);
-        canEdit = isSuper === true || owner;
-    } catch {
-        return accessCheckUnavailableResponse();
-    }
-    return { bizId: manager.bizId, userId: manager.userId, canEdit, admin };
+    return { bizId: manager.bizId, userId: manager.userId, canEdit: canEditBusiness(manager), admin: getServiceClient() };
 }
 
 async function readState(scope: Scope): Promise<WeeklyDigestState | NextResponse> {

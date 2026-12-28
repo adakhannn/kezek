@@ -14,8 +14,9 @@ import { BusinessTimeZoneProvider } from '@/components/BusinessTimeZoneContext';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { getBizContextForManagers, BizAccessError } from '@/lib/authBiz';
 import { readInbox } from '@/lib/clientChat/clientChatService';
+import { canEditBusiness } from '@/lib/managerAccess';
 import { loadDeskInMenu } from '@/lib/reception/pageData';
-import { canEditSections, loadSectionStates } from '@/lib/sections/businessSections';
+import { loadSectionStates } from '@/lib/sections/businessSections';
 import { getServiceClient } from '@/lib/supabaseService';
 
 export const dynamic = 'force-dynamic';
@@ -43,12 +44,12 @@ async function DashboardLayoutContent({ children }: { children: React.ReactNode 
         businessTz = context.business?.tz ?? null;
         let inbox;
         [sections, inbox, reception] = await Promise.all([
-            loadSectionStates(bizId), readInbox(getServiceClient(), context.userId, bizId), loadDeskInMenu(bizId, context.userId),
+            loadSectionStates(bizId), readInbox(getServiceClient(), context.userId, bizId), loadDeskInMenu(bizId, context.access),
         ]);
         // «Сообщения» (docs/assistant/ASSISTANT.md §v7): while clients may call a person, or somebody still waits for an answer.
         messages = inbox.ok && (inbox.data.enabled || inbox.data.waiting > 0);
-        // Asked only when there is something to offer («Ещё разделы»).
-        canEdit = hiddenSections(sections).length > 0 && await canEditSections(context).catch(() => false);
+        // Only when there is something to offer («Ещё разделы»).
+        canEdit = hiddenSections(sections).length > 0 && canEditBusiness(context);
     } catch (e: unknown) {
         if (e instanceof BizAccessError) {
             if (e.code === 'NOT_AUTHENTICATED') {

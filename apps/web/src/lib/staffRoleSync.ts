@@ -3,6 +3,7 @@ import { isUuid } from '@shared-client/validation';
 import { cookies, headers } from 'next/headers';
 
 import { BizAccessError, StaffSelectionRequiredError, type StaffOption } from './authDiagnostics';
+import { getUserAndReadAhead } from './callerAhead';
 import { logWarn } from './log';
 import { resolveRequestAuthContext } from './requestAuthContext';
 import { STAFF_SELECTION_COOKIE, STAFF_SELECTION_HEADER } from './staffSelection';
@@ -31,6 +32,19 @@ export type StaffContext = {
     staffOptions: StaffOption[];
 };
 
+type StaffCardsRead = { data: unknown[] | null; error: { message: string } | null };
+
+async function readActiveStaffCards(supabase: Pick<StaffContext['supabase'], 'from'>, userId: string): Promise<StaffCardsRead> {
+    const { data, error } = await supabase
+        .from('staff')
+        .select('id, biz_id, branch_id, full_name, is_active, created_at')
+        .eq('user_id', userId)
+        .eq('is_active', true)
+        .order('created_at', { ascending: true })
+        .order('id', { ascending: true });
+    return { data, error };
+}
+
 /**
  * Active staff cards of a user. A person can be an active master in several businesses (one card
  * per business), so this is a list: a single-row lookup failed for them (ARCH-02).
@@ -39,14 +53,10 @@ export async function listActiveStaffRecords(
     supabase: Pick<StaffContext['supabase'], 'from'>,
     userId: string,
 ): Promise<StaffRecord[]> {
-    const { data, error } = await supabase
-        .from('staff')
-        .select('id, biz_id, branch_id, full_name, is_active, created_at')
-        .eq('user_id', userId)
-        .eq('is_active', true)
-        .order('created_at', { ascending: true })
-        .order('id', { ascending: true });
+    return staffRecords(await readActiveStaffCards(supabase, userId));
+}
 
+function staffRecords({ data, error }: StaffCardsRead): StaffRecord[] {
     if (error) {
         logWarn('AuthBiz', 'Failed to list active staff cards', { message: error.message });
         throw new Error('STAFF_LOOKUP_FAILED');
@@ -105,11 +115,13 @@ async function readRequestStaffSelection(): Promise<{ header: string | null; coo
 async function buildStaffContext(params: {
     supabase: StaffContext['supabase'];
     userId: string;
+    /** The cards of `userId` when they were read together with the check of who this is. */
+    cards: StaffCardsRead | null;
     explicitStaffId: string | null | undefined;
     rememberedStaffId: string | null | undefined;
 }): Promise<StaffContext> {
     const { supabase, userId } = params;
-    const records = await listActiveStaffRecords(supabase, userId);
+    const records = staffRecords(params.cards ?? await readActiveStaffCards(supabase, userId));
     const { record, options } = chooseStaffRecord(records, params.explicitStaffId, params.rememberedStaffId);
     const bizId = String(record.biz_id);
 
@@ -133,7 +145,8 @@ export async function resolveStaffContext(): Promise<StaffContext> {
     const {
         data: userData,
         error: userError,
-    } = await supabase.auth.getUser();
+        ahead,
+    } = await getUserAndReadAhead(supabase, (userId) => readActiveStaffCards(supabase, userId));
 
     if (userError || !userData?.user) {
         throw new BizAccessError('NOT_AUTHENTICATED', 'UNAUTHORIZED');
@@ -143,6 +156,7 @@ export async function resolveStaffContext(): Promise<StaffContext> {
     return buildStaffContext({
         supabase,
         userId: userData.user.id,
+        cards: ahead,
         explicitStaffId: selection.header,
         rememberedStaffId: selection.cookie,
     });
@@ -158,7 +172,7 @@ export async function resolveStaffContextForRequest(
     scope = 'AuthBiz',
     selection: { staffId?: string | null } = {},
 ): Promise<StaffContext> {
-    const authContext = await resolveRequestAuthContext(req, scope);
+    const authContext = await resolveRequestAuthContext(req, scope, readActiveStaffCards);
 
     if (!('user' in authContext)) {
         throw new BizAccessError('NOT_AUTHENTICATED', 'UNAUTHORIZED');
@@ -173,6 +187,7 @@ export async function resolveStaffContextForRequest(
     return buildStaffContext({
         supabase: authContext.supabase as StaffContext['supabase'],
         userId: authContext.user.id,
+        cards: authContext.ahead ?? null,
         explicitStaffId: selection.staffId ?? header,
         rememberedStaffId: remembered,
     });

@@ -6,7 +6,7 @@ import { AlertBanner } from '@/components/ui/AlertBanner';
 import Link from '@/components/ui/IntentLink';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { getBizContextForManagers } from '@/lib/authBiz';
-import { canEditSections } from '@/lib/sections/businessSections';
+import { canEditBusiness } from '@/lib/managerAccess';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -15,7 +15,7 @@ export const runtime = 'nodejs';
 export default async function SectionsSettingsPage() {
     const t = await getT();
     const context = await getBizContextForManagers();
-    if (!await canEditSections(context)) {
+    if (!canEditBusiness(context)) {
         return (
             <main className="mx-auto max-w-4xl p-6">
                 <AlertBanner variant="danger" title={t('business.contactSettings.noAccessTitle')} message={t('business.contactSettings.noAccessDescription')} />

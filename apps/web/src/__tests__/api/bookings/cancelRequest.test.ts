@@ -5,7 +5,6 @@
 jest.mock('@/lib/requestAuthContext', () => ({ resolveRequestAuthContext: jest.fn() }));
 jest.mock('@/lib/authBiz', () => ({ getBizContextForManagers: jest.fn() }));
 jest.mock('@/lib/supabaseService', () => ({ getServiceClient: jest.fn() }));
-jest.mock('@/lib/staffApplicationApprovalService', () => ({ isBusinessOwner: jest.fn() }));
 jest.mock('@/lib/walkInQueue/queueNotifyNow', () => ({ scheduleQueueNotification: jest.fn() }));
 jest.mock('@/lib/rateLimit', () => ({
     withRateLimit: jest.fn((_req: Request, _config: unknown, handler: () => Promise<Response>) => handler()),
@@ -22,7 +21,6 @@ import { getBizContextForManagers } from '@/lib/authBiz';
 import { BizAccessError } from '@/lib/authDiagnostics';
 import { logError } from '@/lib/log';
 import { resolveRequestAuthContext } from '@/lib/requestAuthContext';
-import { isBusinessOwner } from '@/lib/staffApplicationApprovalService';
 import { getServiceClient } from '@/lib/supabaseService';
 import { scheduleQueueNotification } from '@/lib/walkInQueue/queueNotifyNow';
 
@@ -136,16 +134,16 @@ describe('GET /api/bookings/cancel-requests', () => {
 describe('GET/PUT /api/dashboard/booking-cancel-setting', () => {
     const request = (init: RequestInit = {}) => new Request('http://localhost/api/dashboard/booking-cancel-setting', init);
     const put = (body: unknown, headers: Record<string, string> = {}) => PUT(request({ method: 'PUT', body: JSON.stringify(body), headers }));
+    const openedBy = (access: 'owner' | 'super_admin') => jest.mocked(getBizContextForManagers).mockResolvedValue({ userId: 'owner-1', bizId: BIZ, access } as never);
     beforeEach(() => {
-        jest.mocked(getBizContextForManagers).mockResolvedValue({ userId: 'owner-1', bizId: BIZ } as never);
-        jest.mocked(isBusinessOwner).mockResolvedValue(true);
+        openedBy('owner');
         maybeSingle.mockResolvedValue({ data: { booking_cancel_by: 'managers' }, error: null });
         rpc.mockResolvedValue({ data: 'masters', error: null });
     });
 
-    test('a manager reads it, the owner may change it', async () => {
+    test('a platform admin reads it, the owner may change it', async () => {
         expect(await (await READ(request())).json()).toEqual({ ok: true, cancel_by: 'managers', can_edit: true });
-        jest.mocked(isBusinessOwner).mockResolvedValue(false);
+        openedBy('super_admin');
         expect(await (await READ(request())).json()).toEqual({ ok: true, cancel_by: 'managers', can_edit: false });
     });
 
@@ -167,7 +165,7 @@ describe('GET/PUT /api/dashboard/booking-cancel-setting', () => {
 
     test('nobody else does, and nothing but the two values is saved', async () => {
         for (const body of [{ cancel_by: 'all' }, {}, { cancel_by: 'masters', biz_id: BIZ }]) expect((await put(body)).status).toBe(400);
-        jest.mocked(isBusinessOwner).mockResolvedValue(false);
+        openedBy('super_admin');
         expect((await put({ cancel_by: 'masters' })).status).toBe(403);
         jest.mocked(getBizContextForManagers).mockRejectedValue(new BizAccessError('NO_BIZ_ACCESS', 'нет'));
         expect((await put({ cancel_by: 'masters' })).status).toBe(403);

@@ -1,11 +1,9 @@
 const mockContext = jest.fn();
 const mockServiceClient = jest.fn();
-const mockIsOwner = jest.fn();
 jest.mock('@/lib/authBiz', () => ({ getBizContextForManagers: () => mockContext() }));
 jest.mock('@/lib/supabaseService', () => ({ getServiceClient: () => mockServiceClient() }));
 const mockWorkIndexOpen = jest.fn(async () => true);
 jest.mock('@/lib/rankings/rankingsOpen', () => ({ isBusinessInOpenRankingCity: (...args: unknown[]) => mockWorkIndexOpen(...(args as [])) }));
-jest.mock('@/lib/staffApplicationApprovalService', () => ({ isBusinessOwner: (...args: unknown[]) => mockIsOwner(...args) }));
 
 import { runBusinessSettingsReadHttp, runServicesOverviewHttp } from '@/lib/dashboardCatalogReadHttpService';
 import {
@@ -211,14 +209,16 @@ describe('loaders', () => {
 describe('GET /api/dashboard/contact-settings', () => {
     test('only the owner or a super admin reads the settings', async () => {
         const db = database({ businesses: [{ id: 'biz-1', tz: 'Asia/Almaty' }] });
-        mockContext.mockResolvedValue({ supabase: db, userId: 'manager', bizId: 'biz-1' });
+        const openedBy = (access: string) => mockContext.mockResolvedValue({ supabase: db, userId: 'manager', bizId: 'biz-1', access });
         mockServiceClient.mockReturnValue(db);
-        mockIsOwner.mockResolvedValue(false);
+        openedBy('none');
         expect((await runBusinessSettingsReadHttp()).status).toBe(403);
 
-        mockIsOwner.mockResolvedValue(true);
-        const response = await runBusinessSettingsReadHttp();
-        expect(response.status).toBe(200);
-        expect((await response.json()).data.tz).toBe('Asia/Almaty');
+        for (const access of ['owner', 'super_admin']) {
+            openedBy(access);
+            const response = await runBusinessSettingsReadHttp();
+            expect(response.status).toBe(200);
+            expect((await response.json()).data.tz).toBe('Asia/Almaty');
+        }
     });
 });

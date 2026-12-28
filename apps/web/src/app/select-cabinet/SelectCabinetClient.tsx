@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
-import { PREFERRED_CABINET_COOKIE_NAME, pathToPreferredCabinet } from '@/lib/authContext';
+import { PREFERRED_CABINET_COOKIE_NAME, pathToPreferredCabinet } from '@/lib/cabinetAccess';
 
 const COOKIE_MAX_AGE_YEAR = 365 * 24 * 60 * 60;
 

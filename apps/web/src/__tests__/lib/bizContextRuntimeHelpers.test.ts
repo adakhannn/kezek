@@ -3,7 +3,6 @@ import {
     buildNoBizAccessDiagnostics,
     checkIsSuperAdmin,
     createServiceRoleClientWithFallback,
-    getBizResolutionMethod,
 } from '@/lib/bizContextRuntimeHelpers';
 import { createSupabaseAdminClient } from '@/lib/supabaseHelpers';
 
@@ -124,64 +123,6 @@ describe('bizContextRuntimeHelpers', () => {
                 ownedBusinessesFound: 0,
                 errorsCount: 0,
             });
-        });
-    });
-
-    describe('getBizResolutionMethod', () => {
-        it('prefers super_admin resolution', () => {
-            expect(
-                getBizResolutionMethod({
-                    isSuper: true,
-                    diagnostics: {
-                        checkedSuperAdmin: true,
-                        checkedUserRoles: false,
-                        checkedOwnerId: false,
-                    },
-                }),
-            ).toBe('super_admin');
-        });
-
-        it('returns current_biz when current business is valid', () => {
-            expect(
-                getBizResolutionMethod({
-                    isSuper: false,
-                    diagnostics: {
-                        checkedSuperAdmin: false,
-                        checkedUserRoles: false,
-                        checkedOwnerId: false,
-                        hasCurrentBizRecord: true,
-                        currentBizHasAllowedRole: true,
-                    },
-                }),
-            ).toBe('current_biz');
-        });
-
-        it('returns user_roles when eligible manager roles were found', () => {
-            expect(
-                getBizResolutionMethod({
-                    isSuper: false,
-                    diagnostics: {
-                        checkedSuperAdmin: false,
-                        checkedUserRoles: true,
-                        checkedOwnerId: false,
-                        eligibleRolesCount: 2,
-                    },
-                }),
-            ).toBe('user_roles');
-        });
-
-        it('falls back to owner_id when no higher-priority path matched', () => {
-            expect(
-                getBizResolutionMethod({
-                    isSuper: false,
-                    diagnostics: {
-                        checkedSuperAdmin: false,
-                        checkedUserRoles: true,
-                        checkedOwnerId: true,
-                        eligibleRolesCount: 0,
-                    },
-                }),
-            ).toBe('owner_id');
         });
     });
 });

@@ -110,7 +110,7 @@ describe('results', () => {
         expect(result.content).not.toMatch(/example\.test|996/);
         expect(parse(result.content).staff).toEqual([{ id: 's1', name: 'Асель', branchId: BRANCH, active: true }]);
         expect(listDashboardBranches.mock.calls[0][0]).toMatchObject({ bizId: 'biz-own' });
-        expect(loadDashboardStaffList.mock.calls[0][0]).toMatchObject({ bizId: 'biz-own', userId: 'user-1' });
+        expect(loadDashboardStaffList.mock.calls[0][0]).toMatchObject({ bizId: 'biz-own' });
     });
 
     test('report: the business and the user of the context, periods over a year refused', async () => {

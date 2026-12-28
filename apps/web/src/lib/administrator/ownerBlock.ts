@@ -2,18 +2,19 @@ import 'server-only';
 
 import { readAdministrators, type AdministratorsView } from './team';
 
+import type { ManagerAccess } from '@/lib/bizContextResolver';
 import { logError } from '@/lib/log';
-import { isBusinessOwner } from '@/lib/staffApplicationApprovalService';
 import { getServiceClient } from '@/lib/supabaseService';
 
 /**
  * The block «Администраторы» of the staff page: nothing for who is not the owner; `view: null` when it could not be read
  * (also on a database without 20261231300000), and the rest of the page still works.
  */
-export async function loadOwnerAdministrators(bizId: string, userId: string): Promise<{ view: AdministratorsView | null; branches: Array<{ id: string; name: string }> } | null> {
+export async function loadOwnerAdministrators(
+    { bizId, userId, access }: { bizId: string; userId: string; access: ManagerAccess },
+): Promise<{ view: AdministratorsView | null; branches: Array<{ id: string; name: string }> } | null> {
+    if (access !== 'owner') return null;
     const admin = getServiceClient();
-    const owner = await isBusinessOwner({ admin, userId, bizId }).catch(() => false);
-    if (!owner) return null;
     try {
         const [result, branches] = await Promise.all([
             readAdministrators(admin, bizId, userId),

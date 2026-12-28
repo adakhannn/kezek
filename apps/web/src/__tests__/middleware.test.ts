@@ -3,8 +3,8 @@
  */
 import { NextRequest } from 'next/server';
 
-const getClaims = jest.fn();
-const createServerClient = jest.fn(() => ({ auth: { getClaims } }));
+const getSession = jest.fn();
+const createServerClient = jest.fn(() => ({ auth: { getSession } }));
 
 jest.mock('@supabase/ssr', () => ({ createServerClient: (...args: unknown[]) => createServerClient(...(args as [])) }));
 jest.mock('@/lib/env', () => ({ getSupabaseUrl: () => 'https://x.supabase.co', getSupabaseAnonKey: () => 'anon' }));
@@ -21,7 +21,7 @@ function matches(path: string, userAgent = 'Mozilla/5.0'): boolean {
 
 describe('middleware (audit A2: fewer paid runs)', () => {
     beforeEach(() => {
-        getClaims.mockReset().mockResolvedValue({ data: null, error: null });
+        getSession.mockReset().mockResolvedValue({ data: { session: null }, error: null });
         createServerClient.mockClear();
     });
 
@@ -31,13 +31,34 @@ describe('middleware (audit A2: fewer paid runs)', () => {
         expect(response.headers.get('X-Frame-Options')).toBe('DENY');
     });
 
-    test('a signed-in visitor has the session checked with getClaims', async () => {
+    // The client of the test has no other method: getUser() or getClaims() would be a request to Supabase Auth on every page (B-102).
+    test('a signed-in visitor has the session refreshed when it is about to end, and nothing else is asked', async () => {
         const req = new NextRequest('https://kezek.test/dashboard', {
             headers: { cookie: 'sb-abc-auth-token=xyz' },
         });
-        await middleware(req);
+        const response = await middleware(req);
         expect(createServerClient).toHaveBeenCalledTimes(1);
-        expect(getClaims).toHaveBeenCalledTimes(1);
+        expect(getSession).toHaveBeenCalledTimes(1);
+        expect(response.headers.get('set-cookie')).toBeNull();
+    });
+
+    test('a refreshed session reaches both the page and the browser', async () => {
+        const req = new NextRequest('https://kezek.test/dashboard', { headers: { cookie: 'sb-abc-auth-token=old' } });
+        getSession.mockImplementationOnce(async () => {
+            const [, , options] = createServerClient.mock.calls[0] as unknown as [string, string, { cookies: { setAll: (cookies: unknown[]) => void } }];
+            options.cookies.setAll([{ name: 'sb-abc-auth-token', value: 'new', options: { path: '/' } }]);
+            return { data: { session: {} }, error: null };
+        });
+        const response = await middleware(req);
+        expect(response.headers.get('set-cookie')).toContain('sb-abc-auth-token=new');
+        expect(req.cookies.get('sb-abc-auth-token')?.value).toBe('new');
+    });
+
+    test('a refresh token that is no longer accepted: the stale cookies are removed', async () => {
+        getSession.mockResolvedValueOnce({ data: { session: null }, error: { code: 'refresh_token_not_found', message: 'Invalid Refresh Token' } });
+        const response = await middleware(new NextRequest('https://kezek.test/dashboard', { headers: { cookie: 'sb-abc-auth-token=xyz' } }));
+        expect(response.headers.get('set-cookie')).toMatch(/sb-abc-auth-token=;.*Max-Age=0/);
+        expect(response.headers.get('X-Frame-Options')).toBe('DENY');
     });
 
     test('pages run the middleware; API, proxy and static files do not', () => {

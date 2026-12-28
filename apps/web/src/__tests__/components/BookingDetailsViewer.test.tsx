@@ -5,10 +5,12 @@ import BookingPage from '@/app/booking/[id]/page';
 
 const maybeSingle = jest.fn();
 const getUser = jest.fn();
+const getSession = jest.fn();
+jest.mock('next/headers', () => ({ headers: async () => new Headers() }));
 jest.mock('@/lib/supabaseHelpers', () => ({
     createSupabaseServerClient: async () => ({
         from: () => ({ select: () => ({ eq: () => ({ maybeSingle }) }) }),
-        auth: { getUser },
+        auth: { getUser, getSession },
         rpc: jest.fn(),
     }),
 }));
@@ -48,7 +50,15 @@ async function pageProps(): Promise<ComponentProps<typeof BookingLayoutClient>> 
     return element.props;
 }
 
+const ME = '11111111-1111-4111-8111-111111111111';
+/** The browser still holds the session of this account. */
+const holdsSessionOf = (sub: string) => getSession.mockResolvedValue({
+    data: { session: { access_token: `h.${Buffer.from(JSON.stringify({ sub })).toString('base64url')}.s` } }, error: null,
+});
+
 beforeEach(() => {
+    maybeSingle.mockClear();
+    getSession.mockResolvedValue({ data: { session: null }, error: null });
     isBusinessOwner.mockResolvedValue(false);
     ownCards.mockResolvedValue({ data: [], error: null });
     maybeSingle.mockResolvedValue({ data: row, error: null });
@@ -76,6 +86,27 @@ test('the branch\'s own contacts come first, then the business\'s', async () => 
         branch: [{ ...row.branch[0], contact_phone: '+996 700 000 003', contact_whatsapp: null, inherit_business_contacts: true }],
     }, error: null });
     await expect(pageProps()).resolves.toMatchObject({ phone: '+996 700 000 003', whatsapp: '+996 555 000 002' });
+});
+
+test('the booking is read while the person is being checked, and once', async () => {
+    holdsSessionOf(ME);
+    maybeSingle.mockResolvedValue({ data: { ...row, client_id: ME }, error: null });
+    let answer: (value: unknown) => void = () => {};
+    getUser.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+    const props = pageProps();
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(maybeSingle).toHaveBeenCalledTimes(1);
+    answer({ data: { user: { id: ME } }, error: null });
+    await expect(props).resolves.toMatchObject({ viewer: 'client', bookingId: 'b-1' });
+    expect(maybeSingle).toHaveBeenCalledTimes(1);
+});
+
+// «Выйти» on another device ends the session here too, but the database answers its token for up to an hour more.
+test('what an ended session could still read is not shown: the person gets the receipt of the link', async () => {
+    holdsSessionOf(ME);
+    getUser.mockResolvedValue({ data: { user: null }, error: { name: 'AuthSessionMissingError' } });
+    await expect(pageProps()).resolves.toEqual({ id: 'b-1', created: false });
+    expect(maybeSingle).toHaveBeenCalledTimes(1);
 });
 
 test('anyone else who reads it through RLS (a master, a manager) gets the staff view', async () => {

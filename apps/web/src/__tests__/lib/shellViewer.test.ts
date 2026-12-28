@@ -3,7 +3,8 @@ jest.mock('server-only', () => ({}), { virtual: true });
 const mockCreateServerClient = jest.fn();
 const mockGetUserRoleProfile = jest.fn();
 jest.mock('@/lib/supabaseHelpers', () => ({ createSupabaseServerClient: () => mockCreateServerClient() }));
-jest.mock('@/lib/authContext', () => ({ getUserRoleProfile: (client: unknown) => mockGetUserRoleProfile(client) }));
+jest.mock('@/lib/authContext', () => ({ readUserRoleProfile: (client: unknown, userId: string) => mockGetUserRoleProfile(client, userId) }));
+jest.mock('next/headers', () => ({ headers: async () => new Headers() }));
 jest.mock('@/lib/log', () => ({ logWarn: jest.fn() }));
 
 import { logWarn } from '@/lib/log';
@@ -58,6 +59,29 @@ test('one profile query gives the label and the reminder; roles come from the ro
     });
     expect(supabase.from).toHaveBeenCalledTimes(1);
     expect(supabase.select).toHaveBeenCalledWith('full_name, telegram_id, telegram_verified');
+});
+
+test('the name, the reminder and the roles are read while the session is being checked (B-102)', async () => {
+    const id = '11111111-1111-4111-8111-111111111111';
+    const token = `h.${Buffer.from(JSON.stringify({ sub: id })).toString('base64url')}.s`;
+    const supabase = client({ id }, { full_name: 'Aida', telegram_id: 1, telegram_verified: true });
+    let answerAuth: (value: unknown) => void = () => {};
+    Object.assign(supabase.auth, {
+        getSession: jest.fn().mockResolvedValue({ data: { session: { access_token: token } } }),
+        getUser: jest.fn(() => new Promise((resolve) => { answerAuth = resolve; })),
+    });
+    mockCreateServerClient.mockResolvedValueOnce(supabase);
+    mockGetUserRoleProfile.mockResolvedValue(roleProfile({ canDashboard: true }));
+
+    const pending = getShellViewer();
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(mockGetUserRoleProfile).toHaveBeenCalledWith(supabase, id);
+    expect(supabase.from).toHaveBeenCalledWith('profiles');
+    answerAuth({ data: { user: { id } }, error: null });
+
+    await expect(pending).resolves.toMatchObject({ status: 'signed-in', userId: id, accountLabel: 'Aida', roles: { hasDashboard: true } });
+    expect(mockGetUserRoleProfile).toHaveBeenCalledTimes(1);
+    expect(supabase.from).toHaveBeenCalledTimes(1);
 });
 
 test('a missing name wins over Telegram and the label falls back to e-mail, then phone', async () => {

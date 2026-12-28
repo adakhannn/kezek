@@ -5,9 +5,9 @@ import type { DeskDay, DeskOverview } from '@shared-client/reception';
 import { deskSecret, receptionConfigured } from './config';
 import { secretLabel } from './device';
 
+import type { ManagerAccess } from '@/lib/bizContextResolver';
 import { logError } from '@/lib/log';
 import { isMissingFunction } from '@/lib/scheduling/branchClosuresPublic';
-import { isBusinessOwner } from '@/lib/staffApplicationApprovalService';
 import { getServiceClient } from '@/lib/supabaseService';
 import { nullableArg } from '@/lib/supabaseTypes';
 
@@ -18,10 +18,10 @@ import { nullableArg } from '@/lib/supabaseTypes';
 export async function loadDeskOverview(bizId: string, userId: string): Promise<DeskOverview | 'failed' | null> {
     const secret = deskSecret();
     if (!secret) return null;
-    const admin = getServiceClient();
     try {
-        if (!(await isBusinessOwner({ admin, userId, bizId }))) return null;
-        const { data, error } = await admin.rpc('desk_overview', { p_biz: bizId, p_actor: userId, p_label: secretLabel(secret) });
+        const { data, error } = await getServiceClient().rpc('desk_overview', { p_biz: bizId, p_actor: userId, p_label: secretLabel(secret) });
+        // The function itself checks who asks.
+        if (error?.message === 'DESK_OWNER_ONLY') return null;
         if (error) throw error;
         const view = data as unknown as DeskOverview | { enabled: false };
         return view.enabled ? view : null;
@@ -40,14 +40,7 @@ export async function loadDeskDay(bizId: string, branchId: string, day: string |
 }
 
 /** Whether the cabinet's menu has «Ресепшен»: the business has it, and the reader is its owner. */
-export async function loadDeskInMenu(bizId: string, userId: string): Promise<boolean> {
-    try {
-        return (await loadDeskEnabled(bizId)) === true && await isBusinessOwner({ admin: getServiceClient(), userId, bizId });
-    } catch (error) {
-        logError('Reception', 'The owner of the desk could not be checked', { bizId, error });
-        return false;
-    }
-}
+export const loadDeskInMenu = async (bizId: string, access: ManagerAccess): Promise<boolean> => access === 'owner' && (await loadDeskEnabled(bizId)) === true;
 
 /** For the platform admin's page of a business. Null: the desk does not exist on this server. */
 export async function loadDeskEnabled(bizId: string): Promise<boolean | null> {

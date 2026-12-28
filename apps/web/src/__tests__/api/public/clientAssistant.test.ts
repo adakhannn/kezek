@@ -21,7 +21,6 @@ jest.mock('@/lib/supabaseHelpers', () => ({ createSupabaseAnonClient: jest.fn() 
 jest.mock('@/lib/requestAuthContext', () => ({ resolveRequestAuthContext: jest.fn(), resolveOptionalRequestUser: jest.fn() }));
 jest.mock('@/lib/publicBusinessPageData', () => ({ readPublicBusinessPage: jest.fn() }));
 jest.mock('@/lib/publicBranchHours', () => ({ readBranchWeekHours: jest.fn(async () => ({})) }));
-jest.mock('@/lib/staffApplicationApprovalService', () => ({ isBusinessOwner: jest.fn() }));
 jest.mock('@/lib/quickHoldHttpService', () => ({ createSignedInQuickHold: jest.fn() }));
 jest.mock('@/lib/bookingRequestService', () => ({ isFinalBookingFailure: jest.fn(() => false) }));
 jest.mock('@/lib/rateLimit', () => ({
@@ -40,7 +39,6 @@ const { getServiceClient } = jest.requireMock('@/lib/supabaseService');
 const { createSupabaseAnonClient } = jest.requireMock('@/lib/supabaseHelpers');
 const { resolveRequestAuthContext, resolveOptionalRequestUser } = jest.requireMock('@/lib/requestAuthContext');
 const { readPublicBusinessPage } = jest.requireMock('@/lib/publicBusinessPageData');
-const { isBusinessOwner } = jest.requireMock('@/lib/staffApplicationApprovalService');
 const { createSignedInQuickHold } = jest.requireMock('@/lib/quickHoldHttpService');
 const { checkRateLimit, checkVerifiedUserRateLimits } = jest.requireMock('@/lib/rateLimit');
 const { createAssistantClient } = jest.requireMock('@/lib/assistant/assistantClient');
@@ -602,8 +600,7 @@ describe('GET/POST /api/dashboard/client-assistant', () => {
     const settingsRow = { enabled: true, available: true, used: 12, quota: 200, plan_code: 'studio', resets_at: '2026-12-31T18:00:00+00:00', exhausted_reason: null, required_plan: null };
 
     beforeEach(() => {
-        getBizContextForManagers.mockResolvedValue({ supabase: { rpc: jest.fn(async () => ({ data: false, error: null })) }, userId: 'owner-1', bizId: BIZ });
-        isBusinessOwner.mockResolvedValue(true);
+        getBizContextForManagers.mockResolvedValue({ userId: 'owner-1', bizId: BIZ, access: 'owner' });
         rpcAnswers({ client_assistant_settings: { data: settingsRow }, client_assistant_set_enabled: { data: { ...settingsRow, enabled: false } } });
     });
 
@@ -645,9 +642,8 @@ describe('GET/POST /api/dashboard/client-assistant', () => {
     });
 
     test('a manager who is not the owner: 403; invalid body: 400; no session: 401', async () => {
-        isBusinessOwner.mockResolvedValue(false);
+        getBizContextForManagers.mockResolvedValueOnce({ userId: 'owner-1', bizId: BIZ, access: 'none' });
         expect((await settingsGET(settingsRequest())).status).toBe(403);
-        isBusinessOwner.mockResolvedValue(true);
         expect((await settingsPOST(new Request('http://localhost/x', { method: 'POST', body: JSON.stringify({ enabled: 'yes' }) }))).status).toBe(400);
         getBizContextForManagers.mockRejectedValueOnce(new BizAccessError('NOT_AUTHENTICATED'));
         expect((await settingsGET(settingsRequest())).status).toBe(401);
@@ -733,7 +729,6 @@ describe('GET/POST /api/dashboard/client-assistant', () => {
         }));
         expect(write.status).toBe(409);
         expect(rpc).not.toHaveBeenCalled();
-        expect(isBusinessOwner).not.toHaveBeenCalled();
         expect((await settingsGET(settingsRequest({ 'x-kezek-biz-id': BIZ }))).status).toBe(200);
     });
 });

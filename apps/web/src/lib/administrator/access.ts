@@ -39,10 +39,11 @@ export const administratorBookingNotFound = () => createErrorResponse('not_found
 
 /** The signed-in administrator, or the refusal: 401 without an account, 403 without a branch. */
 export async function requireAdministrator(req: Request, scope: string): Promise<Administrator | NextResponse> {
-    const auth = await resolveRequestAuthContext(req, scope);
-    if (auth instanceof Response) return auth as NextResponse;
     const admin = getServiceClient();
-    const branches = await loadAdministratorBranches(admin, auth.user.id);
+    // The branches are read while the session is being checked, and used only for the account that it names (callerAhead.ts).
+    const auth = await resolveRequestAuthContext(req, scope, (_session, userId) => loadAdministratorBranches(admin, userId));
+    if (auth instanceof Response) return auth as NextResponse;
+    const branches = auth.ahead ?? await loadAdministratorBranches(admin, auth.user.id);
     if (branches.length === 0) return administratorForbidden();
     return { userId: auth.user.id, session: auth.supabase, admin, branches };
 }

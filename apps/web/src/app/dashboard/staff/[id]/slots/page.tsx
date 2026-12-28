@@ -24,12 +24,44 @@ export default async function StaffSlotsPage({
     // cannot run here (it made this page fail to render, FE-12).
     const t = await getT();
 
-    // 1) сотрудник
-    const { data: staff, error: staffError } = await supabase
-        .from('staff')
-        .select('id, full_name, is_active, biz_id')
-        .eq('id', id)
-        .maybeSingle();
+    const [{ data: staff, error: staffError }, { data: branches, error: branchesError }, { data: svcJoin, error: svcErr }] = await Promise.all([
+        // 1) сотрудник
+        supabase
+            .from('staff')
+            .select('id, full_name, is_active, biz_id')
+            .eq('id', id)
+            .maybeSingle(),
+        // 2) активные филиалы бизнеса
+        supabase
+            .from('branches')
+            .select('id, name, is_active')
+            .eq('biz_id', bizId)
+            .eq('is_active', true)
+            .order('name'),
+        // 3) услуги, которые этот мастер реально оказывает:
+        // services INNER JOIN service_staff (service_staff.is_active = true, service_staff.staff_id = staff.id)
+        // + услуга активна и принадлежит этому бизнесу
+        supabase
+            .from('services')
+            .select(
+                `
+        id,
+        name_ru,
+        duration_min,
+        branch_id,
+        active,
+        service_staff!inner (
+          staff_id,
+          is_active
+        )
+      `
+            )
+            .eq('biz_id', bizId)
+            .eq('active', true)
+            .eq('service_staff.staff_id', id)
+            .eq('service_staff.is_active', true)
+            .order('name_ru'),
+    ]);
 
     // FE-08: a failed read is an error, not "staff not found".
     if (staffError) {
@@ -45,41 +77,10 @@ export default async function StaffSlotsPage({
         );
     }
 
-    // 2) активные филиалы бизнеса
-    const { data: branches, error: branchesError } = await supabase
-        .from('branches')
-        .select('id, name, is_active')
-        .eq('biz_id', bizId)
-        .eq('is_active', true)
-        .order('name');
     if (branchesError) {
         logError('StaffSlotsPage', 'Failed to load branches', { bizId, error: branchesError });
         return <LoadFailedNotice page />;
     }
-
-    // 3) услуги, которые этот мастер реально оказывает:
-    // services INNER JOIN service_staff (service_staff.is_active = true, service_staff.staff_id = staff.id)
-    // + услуга активна и принадлежит этому бизнесу
-    const { data: svcJoin, error: svcErr } = await supabase
-        .from('services')
-        .select(
-            `
-        id,
-        name_ru,
-        duration_min,
-        branch_id,
-        active,
-        service_staff!inner (
-          staff_id,
-          is_active
-        )
-      `
-        )
-        .eq('biz_id', bizId)
-        .eq('active', true)
-        .eq('service_staff.staff_id', staff.id)
-        .eq('service_staff.is_active', true)
-        .order('name_ru');
 
     if (svcErr) {
         logError('StaffSlotsPage', 'Failed to load services', { staffId: id, bizId, error: svcErr });

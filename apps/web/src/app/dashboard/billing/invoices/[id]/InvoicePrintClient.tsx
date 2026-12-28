@@ -23,7 +23,7 @@ const PRINT_CSS = `@media print {
   .billing-no-print { display: none !important; }
 }`;
 
-export function InvoicePrintClient({ initial, canReport }: { initial: BillingInvoiceDetail; canReport: boolean }) {
+export function InvoicePrintClient({ initial }: { initial: BillingInvoiceDetail }) {
     const { t, locale } = useLanguage();
     const [detail, setDetail] = useState(initial);
     const [done, setDone] = useState(false);
@@ -53,7 +53,7 @@ export function InvoicePrintClient({ initial, canReport }: { initial: BillingInv
             {done ? (
                 <AlertBanner className="billing-no-print" variant="success" message={t('billing.report.done', 'Спасибо! Оплата отправлена на проверку — ожидает подтверждения (до 1 рабочего дня).')} />
             ) : null}
-            {invoice.status === 'issued' && canReport && !pending ? (
+            {invoice.status === 'issued' && !pending ? (
                 <Card className="billing-no-print" variant="elevated" padding="lg">
                     <ReportPaymentForm invoiceId={invoice.id} issuedAt={invoice.issued_at} onReported={() => { setDone(true); void reload(); }} />
                 </Card>

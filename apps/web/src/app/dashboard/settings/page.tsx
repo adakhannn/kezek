@@ -23,7 +23,7 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { getBizContextForManagers } from '@/lib/authBiz';
 import { readWalkInQueueSettings } from '@/lib/dashboardCatalogReadService';
 import { logError } from '@/lib/log';
-import { isBusinessOwner } from '@/lib/staffApplicationApprovalService';
+import { canEditBusiness } from '@/lib/managerAccess';
 import { getServiceClient } from '@/lib/supabaseService';
 import { getBusinessTimezone } from '@/lib/time';
 
@@ -32,14 +32,8 @@ export const runtime = 'nodejs';
 
 export default async function BusinessSettingsPage() {
     const t = getT(await getServerLocale());
-    const { supabase, userId, bizId, business } = await getBizContextForManagers();
-    const admin = getServiceClient();
-    const [{ data: isSuper }, owner] = await Promise.all([
-        supabase.rpc('is_super_admin'),
-        isBusinessOwner({ admin, userId, bizId }),
-    ]);
-
-    if (!isSuper && !owner) {
+    const { userId, bizId, business, access } = await getBizContextForManagers();
+    if (!canEditBusiness({ access })) {
         return (
             <main className="mx-auto max-w-4xl p-6">
                 <AlertBanner
@@ -51,6 +45,7 @@ export default async function BusinessSettingsPage() {
         );
     }
 
+    const admin = getServiceClient();
     const [walkInQueue, { data, error }, me] = await Promise.all([
         // Read apart; null when it failed: the form then says so and offers a retry, never a wrong «Выключена».
         readWalkInQueueSettings(admin, bizId),
@@ -60,7 +55,7 @@ export default async function BusinessSettingsPage() {
             .eq('id', bizId)
             .maybeSingle(),
         // Offered to the owner while the business has no phone: clients see it only after a press and a save.
-        owner ? admin.from('profiles').select('phone').eq('id', userId).maybeSingle().then((profile) => profile.data) : null,
+        access === 'owner' ? admin.from('profiles').select('phone').eq('id', userId).maybeSingle().then((profile) => profile.data) : null,
     ]);
 
     // FE-08: a blank form after a failed read would erase the real contacts on save.

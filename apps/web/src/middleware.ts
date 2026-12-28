@@ -131,9 +131,11 @@ async function handleRequest(req: NextRequest) {
     }
 
     try {
-        // getClaims checks the JWT locally (asymmetric keys) and refreshes an expiring session into the
-        // cookies; pages that need a verified user still call getUser themselves.
-        const { error } = await supabase.auth.getClaims();
+        // Only refreshes an expiring session into the cookies: a page cannot write them. Nothing is decided here, every page and route
+        // checks the person with getUser(). getClaims() asked Supabase Auth on each page as well, because the project signs its tokens
+        // with a shared secret, and nobody used the answer (B-102). A session that was ended on another device is noticed by that check, and
+        // the browser forgets it on the sign-in page.
+        const { error } = await supabase.auth.getSession();
         if (error) {
             if (isInvalidRefreshTokenError(error)) {
                 response = clearInvalidSupabaseSession(req);

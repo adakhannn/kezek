@@ -29,6 +29,7 @@ import { BizAccessError } from '@/lib/authDiagnostics';
 import type { ChatSettings } from '@/lib/bookingChat/settings';
 import { readStaffChatStatus, readStaffChatSwitch, setStaffChatEnabled } from '@/lib/clientChat/clientChatService';
 import { logError } from '@/lib/log';
+import { canEditBusiness } from '@/lib/managerAccess';
 import { readBranchWeekHours } from '@/lib/publicBranchHours';
 import { readPublicBusinessPage, type PublicBusinessPageData } from '@/lib/publicBusinessPageData';
 import { checkRateLimit, checkVerifiedUserRateLimits } from '@/lib/rateLimit';
@@ -37,7 +38,6 @@ import { resolveOptionalRequestUser, resolveRequestAuthContext } from '@/lib/req
 import { getRouteParam } from '@/lib/routeParams';
 import { readClosuresAhead } from '@/lib/scheduling/branchClosuresPublic';
 import { requestLocale } from '@/lib/serverMessages';
-import { isBusinessOwner } from '@/lib/staffApplicationApprovalService';
 import { createSupabaseAnonClient } from '@/lib/supabaseHelpers';
 import { getServiceClient } from '@/lib/supabaseService';
 import { readTelegramBusinessUrl, readTelegramSettings, setTelegramEnabled } from '@/lib/telegramAssistant/settings';
@@ -563,19 +563,8 @@ async function resolveOwner(req?: Request): Promise<OwnerScope | NextResponse> {
     }
     const mismatch = businessMismatchResponse(req, manager.bizId);
     if (mismatch) return mismatch;
-    const admin = getServiceClient();
-    let allowed: boolean;
-    try {
-        const [{ data: isSuper }, owner] = await Promise.all([
-            manager.supabase.rpc('is_super_admin'),
-            isBusinessOwner({ admin, userId: manager.userId, bizId: manager.bizId }),
-        ]);
-        allowed = isSuper === true || owner;
-    } catch {
-        return accessCheckUnavailableResponse();
-    }
-    if (!allowed) return createErrorResponse('forbidden', M['server.clientAssistant.settings.forbidden'], undefined, 403);
-    return { bizId: manager.bizId, userId: manager.userId, admin };
+    if (!canEditBusiness(manager)) return createErrorResponse('forbidden', M['server.clientAssistant.settings.forbidden'], undefined, 403);
+    return { bizId: manager.bizId, userId: manager.userId, admin: getServiceClient() };
 }
 
 /** «Запись через WhatsApp» and «Запись через Telegram» of the settings card; null when one could not be read (no row). */

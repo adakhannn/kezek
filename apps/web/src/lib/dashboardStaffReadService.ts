@@ -4,7 +4,6 @@ import { readWalkInQueueSettings } from '@/lib/dashboardCatalogReadService';
 import { logError, logWarn } from '@/lib/log';
 import { isBusinessInOpenRankingCity } from '@/lib/rankings/rankingsOpen';
 import { readStaffAccount, type StaffAccount } from '@/lib/staffAccount';
-import { loadStaffApplicationSummary, type StaffApplicationSummary } from '@/lib/staffApplicationSummary';
 import { projectStaffDetailReviews } from '@/lib/staffDetailReviews';
 import { readLiveStaffLinks, type LiveStaffLink } from '@/lib/staffInvitationLink';
 import { listPendingInvitationStaffIds } from '@/lib/staffInvitationService';
@@ -55,58 +54,44 @@ export type DashboardStaffList = {
     rows: DashboardStaffRow[];
     /** Cards waiting for the invited person: an account invited (API-06) or a link not used yet. */
     pendingInvitationStaffIds: string[];
-    staffApplications: StaffApplicationSummary;
 };
 
-export async function loadDashboardStaffList(ctx: DashboardStaffContext): Promise<{ ok: true; data: DashboardStaffList } | { ok: false }> {
-    const { supabase, bizId, userId } = ctx;
-    const staffApplications = await loadStaffApplicationSummary(userId, bizId);
+/** Invitations and what a card lacks. A failed read is logged and reads as nothing: the list of the team is shown without it. */
+async function readInvitationsAndReadiness(admin: SupabaseClient, bizId: string, tz: string | null | undefined) {
+    try {
+        const [waiting, readiness] = await Promise.all([readWaitingInvitations(admin, bizId), readStaffReadiness(admin, bizId, { tz })]);
+        return { pendingInvitationStaffIds: [...new Set([...waiting.invited, ...waiting.links.keys()])], readiness };
+    } catch (error) {
+        logWarn('StaffPage', 'Invitations and readiness unavailable', { bizId, error });
+        return { pendingInvitationStaffIds: [], readiness: null };
+    }
+}
 
-    const { data: rows, error } = await supabase
-        .from('staff')
-        .select('id,full_name,is_active,branch_id,avatar_url,user_id,branches(name)')
-        .eq('biz_id', bizId)
-        .order('full_name')
-        .returns<(Pick<DashboardStaffRow, 'id' | 'full_name' | 'is_active' | 'branch_id' | 'avatar_url' | 'branches'> & { user_id: string | null })[]>();
-
+/** Everything the list shows is asked at once: one after another, the page waited for the database nine times (B-102). */
+export async function loadDashboardStaffList(ctx: Omit<DashboardStaffContext, 'userId'>): Promise<{ ok: true; data: DashboardStaffList } | { ok: false }> {
+    const { supabase, bizId } = ctx;
+    // Service role; the manager's business context was resolved by the caller, and every query is limited to that business.
+    const admin = createSupabaseAdminClient();
+    const [staff, contactsRead, { pendingInvitationStaffIds, readiness }] = await Promise.all([
+        supabase
+            .from('staff')
+            .select('id,full_name,is_active,branch_id,avatar_url,user_id,branches(name)')
+            .eq('biz_id', bizId)
+            .order('full_name')
+            .returns<(Pick<DashboardStaffRow, 'id' | 'full_name' | 'is_active' | 'branch_id' | 'avatar_url' | 'branches'> & { user_id: string | null })[]>(),
+        // E-mail and phone are closed to `authenticated` (20261117170000), so the user's client cannot select them.
+        admin.from('staff').select('id,email,phone').eq('biz_id', bizId).returns<{ id: string; email: string | null; phone: string | null }[]>(),
+        readInvitationsAndReadiness(admin, bizId, ctx.tz),
+    ]);
+    const error = staff.error ?? contactsRead.error;
     if (error) {
         logError('DashboardStaffPage', 'Failed to load staff', { bizId, error });
         return { ok: false };
     }
+    const contacts = new Map((contactsRead.data ?? []).map((row) => [row.id, row]));
 
-    // E-mail and phone are closed to `authenticated` (20261117170000), so the user's client cannot
-    // select them. The manager's business context was resolved above; read the contacts of exactly
-    // the cards RLS let this manager see, with the service role, limited to this business.
-    const contacts = new Map<string, { email: string | null; phone: string | null }>();
-    const visibleIds = (rows ?? []).map((row) => row.id);
-    if (visibleIds.length > 0) {
-        const { data: contactRows, error: contactsError } = await createSupabaseAdminClient()
-            .from('staff')
-            .select('id,email,phone')
-            .eq('biz_id', bizId)
-            .in('id', visibleIds)
-            .returns<{ id: string; email: string | null; phone: string | null }[]>();
-        if (contactsError) {
-            logError('DashboardStaffPage', 'Failed to load staff contacts', { bizId, error: contactsError });
-            return { ok: false };
-        }
-        for (const row of contactRows ?? []) contacts.set(row.id, { email: row.email, phone: row.phone });
-    }
-
-    // Service role only; the manager's business context was resolved above, and every query is limited to that business.
-    let pendingInvitationStaffIds: string[] = [];
-    let readiness: Awaited<ReturnType<typeof readStaffReadiness>> = null;
-    try {
-        const admin = createSupabaseAdminClient();
-        const [waiting, ready] = await Promise.all([readWaitingInvitations(admin, bizId), readStaffReadiness(admin, bizId, { tz: ctx.tz })]);
-        pendingInvitationStaffIds = [...new Set([...waiting.invited, ...waiting.links.keys()])];
-        readiness = ready;
-    } catch (error) {
-        logWarn('StaffPage', 'Invitations and readiness unavailable', { bizId, error });
-    }
-
-    // The account id itself stays on the server.
-    const listed: DashboardStaffRow[] = (rows ?? []).map(({ user_id: userIdOfCard, ...row }) => ({
+    // The cards are the ones that RLS shows to this manager; the account id itself stays on the server.
+    const listed: DashboardStaffRow[] = (staff.data ?? []).map(({ user_id: userIdOfCard, ...row }) => ({
         ...row,
         email: contacts.get(row.id)?.email ?? null,
         phone: contacts.get(row.id)?.phone ?? null,
@@ -114,7 +99,7 @@ export async function loadDashboardStaffList(ctx: DashboardStaffContext): Promis
         has_services: readiness && readiness.withServices.has(row.id),
         has_schedule: readiness && readiness.withSchedule.has(row.id),
     }));
-    return { ok: true, data: { rows: listed, pendingInvitationStaffIds, staffApplications } };
+    return { ok: true, data: { rows: listed, pendingInvitationStaffIds } };
 }
 
 export type DashboardStaffDetail = {
@@ -170,12 +155,28 @@ export type DashboardStaffDetailResult =
 export async function loadDashboardStaffDetail(ctx: DashboardStaffContext, id: string): Promise<DashboardStaffDetailResult> {
     const { supabase, bizId, userId } = ctx;
 
-    // Грузим сотрудника, список филиалов и конфиг рейтинга
+    // Service client для обхода RLS при загрузке отзывов (опционально).
+    // В dev окружениях ключ может отсутствовать — тогда работаем через server client с RLS и не падаем.
+    let admin = supabase;
+    try {
+        admin = getServiceClient();
+    } catch (e) {
+        logWarn('StaffDetailPage', 'SUPABASE_SERVICE_ROLE_KEY not set, using server client (RLS) for reviews', {
+            error: e instanceof Error ? e.message : String(e),
+        });
+    }
+
+    // Everything the card shows is asked at once. Whether the card belongs to this business is known only with the answer, so each read with the
+    // service client is limited to the business itself, and nothing of a foreign card leaves this function.
     const [
         { data: staff, error: eStaff },
         { data: branches, error: eBr },
         { data: ratingConfig },
         workIndexOpen,
+        { data: bookingsData, error: bookingsError },
+        queue,
+        card,
+        readiness,
     ] = await Promise.all([
         // Контакты и условия оплаты доступны только руководству бизнеса и самому сотруднику.
         readStaffPrivateFields(supabase, id),
@@ -199,6 +200,26 @@ export async function loadDashboardStaffDetail(ctx: DashboardStaffContext, id: s
             }>(),
         // The caller's own branches: readable with the manager's session.
         isBusinessInOpenRankingCity(supabase, bizId),
+        // Оптимизированный запрос: загружаем bookings с отзывами и услугами в одном запросе (фильтр по biz_id)
+        admin
+            .from('bookings')
+            .select(`
+                id,
+                start_at,
+                end_at,
+                client_name,
+                client_phone,
+                service_id,
+                services:services!bookings_service_id_fkey(name_ru, name_ky, name_en),
+                reviews:reviews!reviews_booking_id_fkey(id, rating, comment, created_at)
+            `)
+            .eq('biz_id', bizId)
+            .eq('staff_id', id)
+            .order('start_at', { ascending: false })
+            .limit(100),
+        readWalkInQueueSettings(admin, bizId),
+        admin.from('staff').select('walk_in_enabled').eq('id', id).eq('biz_id', bizId).maybeSingle<{ walk_in_enabled: boolean | null }>(),
+        readStaffReadiness(admin, bizId, { tz: ctx.tz, staffId: id }),
     ]);
 
     if (eStaff?.code === '42501') {
@@ -216,35 +237,6 @@ export async function loadDashboardStaffDetail(ctx: DashboardStaffContext, id: s
         return { ok: false, reason: 'load_failed' };
     }
 
-    // Service client для обхода RLS при загрузке отзывов (опционально).
-    // В dev окружениях ключ может отсутствовать — тогда работаем через server client с RLS и не падаем.
-    let admin = supabase;
-    try {
-        admin = getServiceClient();
-    } catch (e) {
-        logWarn('StaffDetailPage', 'SUPABASE_SERVICE_ROLE_KEY not set, using server client (RLS) for reviews', {
-            error: e instanceof Error ? e.message : String(e),
-        });
-    }
-
-    // Оптимизированный запрос: загружаем bookings с отзывами и услугами в одном запросе (фильтр по biz_id)
-    const { data: bookingsData, error: bookingsError } = await admin
-        .from('bookings')
-        .select(`
-            id,
-            start_at,
-            end_at,
-            client_name,
-            client_phone,
-            service_id,
-            services:services!bookings_service_id_fkey(name_ru, name_ky, name_en),
-            reviews:reviews!reviews_booking_id_fkey(id, rating, comment, created_at)
-        `)
-        .eq('biz_id', bizId)
-        .eq('staff_id', id)
-        .order('start_at', { ascending: false })
-        .limit(100);
-
     // FE-08: a failed read is an error, not "no reviews yet".
     if (bookingsError) {
         logError('StaffDetailPage', 'Failed to load staff bookings and reviews', { staffId: id, bizId, error: bookingsError });
@@ -252,10 +244,8 @@ export async function loadDashboardStaffDetail(ctx: DashboardStaffContext, id: s
     }
 
     const own = Boolean(staff.user_id) && staff.user_id === userId;
-    const [queue, card, readiness, waiting, account] = await Promise.all([
-        readWalkInQueueSettings(admin, bizId),
-        admin.from('staff').select('walk_in_enabled').eq('id', id).maybeSingle<{ walk_in_enabled: boolean | null }>(),
-        readStaffReadiness(admin, bizId, { tz: ctx.tz, staffId: id }),
+    // Who holds the card decides what is left to ask: nobody (its invitation), or somebody else (that account).
+    const [waiting, account] = await Promise.all([
         staff.user_id ? null : readWaitingInvitations(admin, bizId, id),
         staff.user_id && !own ? readStaffAccount(admin, bizId, staff.user_id) : null,
     ]);
@@ -328,24 +318,13 @@ export type DashboardStaffScheduleContextResult =
 /** What the schedule page of a master reads on the server. */
 export async function loadDashboardStaffScheduleContext(ctx: DashboardStaffContext, id: string): Promise<DashboardStaffScheduleContextResult> {
     const { supabase, bizId } = ctx;
-
-    // сотрудник
-    const { data: staff, error: eStaff } = await supabase
-        .from('staff')
-        .select('id, full_name, branch_id, biz_id')
-        .eq('id', id)
-        .maybeSingle();
+    const [{ data: staff, error: eStaff }, { data: branches, error: eBranches }] = await Promise.all([
+        supabase.from('staff').select('id, full_name, branch_id, biz_id').eq('id', id).maybeSingle(),
+        supabase.from('branches').select('id,name,is_active').eq('biz_id', bizId).order('name'),
+    ]);
 
     if (eStaff) return { ok: false, reason: 'load_failed', stage: 'staff', message: eStaff.message };
     if (!staff || String(staff.biz_id) !== String(bizId)) return { ok: false, reason: 'not_found' };
-
-    // филиалы бизнеса
-    const { data: branches, error: eBranches } = await supabase
-        .from('branches')
-        .select('id,name,is_active')
-        .eq('biz_id', bizId)
-        .order('name');
-
     if (eBranches) return { ok: false, reason: 'load_failed', stage: 'branches', message: eBranches.message };
 
     return {

@@ -64,7 +64,7 @@ describe('GET /api/dashboard/staff (the app\'s /dashboard/staff)', () => {
         };
         const admin = client(tables);
         (createSupabaseAdminClient as jest.Mock).mockReturnValue(admin);
-        const load = () => loadDashboardStaffList({ supabase: supabase as never, bizId, userId: 'u', tz: 'Asia/Bishkek' });
+        const load = () => loadDashboardStaffList({ supabase: supabase as never, bizId, tz: 'Asia/Bishkek' });
         await expect(load()).resolves.toMatchObject({ data: { rows: [{ id: ready, has_services: true, has_schedule: true }, { id: bare, has_services: false, has_schedule: false }] } });
         // Only this business, and only services that are sold.
         const links = admin.from.mock.results[admin.from.mock.calls.findIndex(([table]) => table === 'service_staff')].value as Record<string, jest.Mock>;
@@ -75,10 +75,10 @@ describe('GET /api/dashboard/staff (the app\'s /dashboard/staff)', () => {
         await expect(load()).resolves.toMatchObject({ ok: true, data: { rows: [{ has_services: null, has_schedule: null }, { has_services: null, has_schedule: null }] } });
     });
 
-    test('contacts closed to `authenticated` come from the service role, limited to this business', async () => {
+    test('contacts closed to `authenticated` come from the service role, limited to this business and to the cards the manager sees', async () => {
         const supabase = client({ staff: { data: [{ id: staffId, full_name: 'A', is_active: true, branch_id: 'b', user_id: null, branches: null }], error: null } });
         const admin = client({
-            staff: { data: [{ id: staffId, email: 'a@example.kg', phone: '+996555000111' }], error: null },
+            staff: { data: [{ id: staffId, email: 'a@example.kg', phone: '+996555000111' }, { id: 'hidden-by-rls', email: 'b@example.kg', phone: '+996555000222' }], error: null },
             staff_invitations: { data: [], error: null },
         });
         (getBizContextForManagers as jest.Mock).mockResolvedValue({ supabase, bizId, userId: 'u', business: null });
@@ -92,8 +92,8 @@ describe('GET /api/dashboard/staff (the app\'s /dashboard/staff)', () => {
         expect(userSelect.split(',')).not.toEqual(expect.arrayContaining(['phone']));
         const adminStaff = admin.from.mock.results.find((_, i) => admin.from.mock.calls[i][0] === 'staff')!.value as Record<string, jest.Mock>;
         expect(adminStaff.eq).toHaveBeenCalledWith('biz_id', bizId);
-        expect(adminStaff.in).toHaveBeenCalledWith('id', [staffId]);
         expect(data).toMatchObject({ rows: [{ id: staffId, email: 'a@example.kg', phone: '+996555000111', has_account: false }] });
+        expect(JSON.stringify(data)).not.toContain('b@example.kg');
     });
 
     test('a failed contacts read is a 500 as well', async () => {
@@ -107,6 +107,7 @@ describe('GET /api/dashboard/staff (the app\'s /dashboard/staff)', () => {
     test('a failed staff read is a 500, not an empty team', async () => {
         const supabase = client({ staff: { data: null, error: { message: 'boom' } } });
         (getBizContextForManagers as jest.Mock).mockResolvedValue({ supabase, bizId, userId: 'u', business: null });
+        (createSupabaseAdminClient as jest.Mock).mockReturnValue(client({}));
 
         await expectErrorResponse(await getList(), 500, 'internal');
     });
@@ -119,10 +120,16 @@ describe('GET /api/dashboard/staff (the app\'s /dashboard/staff)', () => {
     });
 
     test('the list loader keeps the team when invitations are unavailable', async () => {
-        const supabase = client({ staff: { data: [], error: null } });
-        (createSupabaseAdminClient as jest.Mock).mockImplementation(() => { throw new Error('no key'); });
-        await expect(loadDashboardStaffList({ supabase: supabase as never, bizId, userId: 'u' }))
-            .resolves.toEqual({ ok: true, data: { rows: [], pendingInvitationStaffIds: [], staffApplications: { pending: 2 } } });
+        const supabase = client({ staff: { data: [{ id: staffId, full_name: 'A', is_active: true, branch_id: 'b', user_id: null, branches: null }], error: null } });
+        const admin = client({ staff: { data: [], error: null } });
+        const from = admin.from.getMockImplementation()!;
+        admin.from.mockImplementation((table: string) => {
+            if (table === 'staff_invitations') throw new Error('connection lost');
+            return from(table);
+        });
+        (createSupabaseAdminClient as jest.Mock).mockReturnValue(admin);
+        await expect(loadDashboardStaffList({ supabase: supabase as never, bizId }))
+            .resolves.toMatchObject({ ok: true, data: { rows: [{ id: staffId, has_services: null, has_schedule: null }], pendingInvitationStaffIds: [] } });
     });
 });
 
@@ -130,6 +137,8 @@ describe('GET /api/dashboard/staff/[id] and /schedule-context', () => {
     const context = { params: Promise.resolve({ id: staffId }) };
 
     test('a card of another business is 404', async () => {
+        const { getServiceClient } = await import('@/lib/supabaseService');
+        (getServiceClient as jest.Mock).mockReturnValue(client({}));
         const { readStaffPrivateFields } = await import('@/lib/staffPrivateFields');
         (readStaffPrivateFields as jest.Mock).mockResolvedValue({ data: { id: staffId, biz_id: 'other' }, error: null });
         const supabase = client({ branches: { data: [], error: null } });

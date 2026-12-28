@@ -31,6 +31,10 @@ export type DefaultDashboardResult =
     | { path: '/staff' }
     | { path: '/cabinet' };
 
+export function hasBusinessDashboardAccess(isSuperAdmin: boolean, hasBusinessAssociation: boolean): boolean {
+    return !isSuperAdmin && hasBusinessAssociation;
+}
+
 export function resolveDefaultDashboard(
     profile: CabinetAccessProfile | null,
 ): DefaultDashboardResult {

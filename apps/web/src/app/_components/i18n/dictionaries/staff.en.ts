@@ -278,7 +278,6 @@ export const staffEn = {
     'staff.rating.scoreLabelPending': 'Rating in progress',
     'staff.rating.subtitle': 'Each working day affects the rating for the last {days} days.',
     'staff.rating.title': 'Staff rating in Kelchi',
-    'staff.schedule.error': 'Error:',
     'staff.schedule.error.branches': 'Error loading branches:',
     'staff.schedule.applyBranch': 'Apply branch hours',
     'staff.schedule.managerTitle': 'Schedule',

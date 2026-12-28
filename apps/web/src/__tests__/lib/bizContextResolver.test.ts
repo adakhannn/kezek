@@ -1,7 +1,6 @@
 import { createSupabaseAdminClient, createSupabaseServerClient } from '@/lib/supabaseHelpers';
 import { resolveBizContextForManagers } from '@/lib/bizContextResolver';
-import { BizAccessError } from '@/lib/authDiagnostics';
-import { MANAGER_ROLE_KEYS } from '@/lib/authContext';
+import { managerAccessToBusiness } from '@/lib/businessManagerAccess';
 import { AuthSessionMissingError } from '@supabase/supabase-js';
 import { logError, logWarn } from '@/lib/log';
 
@@ -16,309 +15,241 @@ jest.mock('@/lib/log', () => ({
     logWarn: jest.fn(),
 }));
 
-/** Thenable для мока запросов без maybeSingle (user_roles, roles). */
-function makeThenable(data: unknown) {
-    const chain: any = {
-        then(resolve: (v: any) => void) {
-            resolve({ data, error: null });
+const requestHeaders = new Map<string, string>();
+jest.mock('next/headers', () => ({ headers: async () => ({ get: (key: string) => requestHeaders.get(key) ?? null }) }));
+
+const ME = '11111111-1111-4111-8111-111111111111';
+const STRANGER = '22222222-2222-4222-8222-222222222222';
+
+type Answer = { data: unknown; error: { message: string } | null };
+type Answers = { current: Answer; roles: Answer; owned: Answer; kezek: Answer };
+
+const found = (data: unknown): Answer => ({ data, error: null });
+const failed: Answer = { data: null, error: { message: 'timeout' } };
+const biz = (id: string, ownerId: string | null = null, name = id) => ({ id, name, slug: id, rating_score: null, tz: 'Asia/Bishkek', owner_id: ownerId, branch_limit: 1 });
+const saved = (id: string, ownerId: string | null = null) => found({ biz_id: id, business: biz(id, ownerId) });
+const role = (id: string, key: string, ownerId: string | null = null) => ({ biz_id: id, role: { key }, business: biz(id, ownerId) });
+
+/** The database of the resolver: an answer per question, and the list of what was asked. */
+function database(answers: Partial<Answers>) {
+    const all: Answers = { current: found(null), roles: found([]), owned: found(null), kezek: found(null), ...answers };
+    const asked: Array<{ table: string; columns: string; filters: string[] }> = [];
+    const client = {
+        from: (table: string) => {
+            const read = { table, columns: '', filters: [] as string[] };
+            asked.push(read);
+            const answer = () => {
+                if (table === 'user_current_business') return all.current;
+                if (table === 'user_roles') return all.roles;
+                if (table === 'businesses') return read.filters.includes('slug=kezek') ? all.kezek : all.owned;
+                throw new Error(`${table} must not be read`);
+            };
+            const chain: any = {
+                select: (columns: string) => { read.columns = columns; return chain; },
+                eq: (column: string, value: string) => { read.filters.push(`${column}=${value}`); return chain; },
+                not: () => chain,
+                order: () => chain,
+                limit: () => chain,
+                maybeSingle: async () => answer(),
+                then: (resolve: (value: Answer) => unknown, reject: (reason: unknown) => unknown) => Promise.resolve().then(answer).then(resolve, reject),
+            };
+            return chain;
         },
-        select: () => chain,
-        eq: () => chain,
     };
-    return chain;
+    return { client, asked };
 }
 
-describe('resolveBizContextForManagers – выбор бизнеса', () => {
-    const mockSupabase: any = {
-        auth: {
-            getUser: jest.fn(),
-        },
-        rpc: jest.fn(),
-    };
+/** A token as Supabase Auth signs it; only the account in it matters here. */
+const tokenOf = (sub: string) => `h.${Buffer.from(JSON.stringify({ sub })).toString('base64url')}.s`;
 
-    const mockAdmin: any = {
-        from: jest.fn(() => mockAdmin),
-        select: jest.fn(() => mockAdmin),
-        eq: jest.fn(() => mockAdmin),
-        not: jest.fn(() => mockAdmin),
-        in: jest.fn(() => mockAdmin),
-        order: jest.fn(() => mockAdmin),
-        limit: jest.fn(() => mockAdmin),
-        maybeSingle: jest.fn(),
+describe('resolveBizContextForManagers – выбор бизнеса', () => {
+    const mockSupabase: any = { auth: { getUser: jest.fn(), getSession: jest.fn() }, rpc: jest.fn() };
+
+    /** The database answers so; returns what the resolver asked of it. */
+    const given = (answers: Partial<Answers>, { superAdmin = false } = {}) => {
+        const { client, asked } = database(answers);
+        (createSupabaseAdminClient as jest.Mock).mockReturnValue(client);
+        mockSupabase.rpc.mockResolvedValue({ data: superAdmin, error: null });
+        return asked;
     };
 
     beforeEach(() => {
         jest.resetAllMocks();
+        requestHeaders.clear();
         (createSupabaseServerClient as jest.Mock).mockResolvedValue(mockSupabase);
-        (createSupabaseAdminClient as jest.Mock).mockReturnValue(mockAdmin);
-
-        (mockSupabase.auth.getUser as jest.Mock).mockResolvedValue({
-            data: { user: { id: 'user-1', email: 'owner@example.com' } },
-            error: null,
-        });
-
-        // по умолчанию не super_admin
-        (mockSupabase.rpc as jest.Mock).mockResolvedValue({ data: false, error: null });
-
-        // цепочка для from().select().eq().maybeSingle() и т.д. (resetAllMocks сбрасывает реализации)
-        (mockAdmin.from as jest.Mock).mockReturnValue(mockAdmin);
-        (mockAdmin.select as jest.Mock).mockReturnValue(mockAdmin);
-        (mockAdmin.eq as jest.Mock).mockReturnValue(mockAdmin);
-        (mockAdmin.order as jest.Mock).mockReturnValue(mockAdmin);
-        (mockAdmin.limit as jest.Mock).mockReturnValue(mockAdmin);
-        // Every successful resolution ends with one canonical business
-        // metadata lookup. Individual tests can override earlier calls with
-        // mockResolvedValueOnce while retaining this safe default.
-        (mockAdmin.maybeSingle as jest.Mock).mockResolvedValue({
-            data: {
-                id: 'resolved-biz',
-                name: 'Resolved Biz',
-                slug: 'resolved-biz',
-                rating_score: null,
-                tz: 'Asia/Bishkek',
-                owner_id: null,
-                branch_limit: 1,
-            },
-            error: null,
-        });
-
-        expect(MANAGER_ROLE_KEYS.size).toBeGreaterThan(0);
+        mockSupabase.auth.getUser.mockResolvedValue({ data: { user: { id: ME, email: 'owner@example.com' } }, error: null });
+        mockSupabase.auth.getSession.mockResolvedValue({ data: { session: null }, error: null });
+        given({});
     });
 
     test('выбирает бизнес по owner_id, если нет current_biz и ролей', async () => {
-        // user_current_business: нет записи
-        (mockAdmin.maybeSingle as jest.Mock)
-            // user_current_business
-            .mockResolvedValueOnce({ data: null, error: null })
-            // owned business via owner_id
-            .mockResolvedValueOnce({
-                data: { id: 'biz-owner-1', slug: 'owner-biz', name: 'Owner Biz' },
-                error: null,
-            })
-            // canonical business metadata returned with the authorized context
-            .mockResolvedValueOnce({
-                data: {
-                    id: 'biz-owner-1',
-                    slug: 'owner-biz',
-                    name: 'Owner Biz',
-                    rating_score: null,
-                    tz: 'Asia/Bishkek',
-                    owner_id: 'user-1',
-                    branch_limit: 2,
-                },
-                error: null,
-            });
+        const asked = given({ owned: found(biz('biz-owner-1', ME, 'Owner Biz')) });
 
-        // user_roles / roles: пусто
-        (mockAdmin.from as jest.Mock)
-            .mockReturnValueOnce(mockAdmin) // user_current_business
-            .mockReturnValueOnce(mockAdmin) // user_roles all
-            .mockReturnValueOnce(mockAdmin) // roles all
-            .mockReturnValueOnce(mockAdmin) // businesses by owner_id (maybeSingle)
-            .mockReturnValueOnce(mockAdmin); // businesses count
-
-        (mockAdmin.select as jest.Mock).mockReturnValue(mockAdmin);
-        (mockAdmin.eq as jest.Mock).mockReturnValue(mockAdmin);
-        (mockAdmin.order as jest.Mock).mockReturnValue(mockAdmin);
-        (mockAdmin.limit as jest.Mock).mockReturnValue(mockAdmin);
-
-        const result = await resolveBizContextForManagers();
-        expect(result.bizId).toBe('biz-owner-1');
-        expect(result.userId).toBe('user-1');
-        expect(result.business).toMatchObject({
-            id: 'biz-owner-1',
-            name: 'Owner Biz',
-            city: null,
-            branch_limit: 2,
+        await expect(resolveBizContextForManagers()).resolves.toMatchObject({
+            bizId: 'biz-owner-1', userId: ME, access: 'owner', business: { id: 'biz-owner-1', name: 'Owner Biz', city: null, branch_limit: 1 },
         });
-        expect(mockAdmin.select).toHaveBeenCalledWith(
-            'id,name,slug,rating_score,tz,owner_id,branch_limit,contact_phone,contact_whatsapp,contact_email,website_url,in_catalog',
-        );
-    });
-
-    test('super_admin без current_biz, но с бизнесом kezek', async () => {
-        (mockSupabase.rpc as jest.Mock).mockResolvedValueOnce({ data: true, error: null });
-
-        // user_current_business → нет
-        (mockAdmin.maybeSingle as jest.Mock)
-            // current biz
-            .mockResolvedValueOnce({ data: null, error: null })
-            // kezek business
-            .mockResolvedValueOnce({
-                data: { id: 'biz-kezek', slug: 'kezek', name: 'Kelchi' },
-                error: null,
-            });
-
-        (mockAdmin.from as jest.Mock)
-            .mockReturnValueOnce(mockAdmin) // user_current_business
-            .mockReturnValueOnce(mockAdmin); // businesses where slug = 'kezek'
-
-        (mockAdmin.select as jest.Mock).mockReturnValue(mockAdmin);
-        (mockAdmin.eq as jest.Mock).mockReturnValue(mockAdmin);
-
-        const result = await resolveBizContextForManagers();
-        expect(result.bizId).toBe('biz-kezek');
-    });
-
-    test('бросает NO_BIZ_ACCESS, если бизнес не найден ни по каким правилам', async () => {
-        // user_current_business: нет
-        (mockAdmin.maybeSingle as jest.Mock).mockResolvedValue({ data: null, error: null });
-
-        (mockAdmin.from as jest.Mock).mockReturnValue(mockAdmin);
-        (mockAdmin.select as jest.Mock).mockReturnValue(mockAdmin);
-        (mockAdmin.eq as jest.Mock).mockReturnValue(mockAdmin);
-        (mockAdmin.in as jest.Mock).mockReturnValue(mockAdmin);
-        (mockAdmin.order as jest.Mock).mockReturnValue(mockAdmin);
-        (mockAdmin.limit as jest.Mock).mockReturnValue(mockAdmin);
-
-        // user_roles / roles → пусто
-        (mockAdmin as any).data = null;
-
-        await expect(resolveBizContextForManagers()).rejects.toBeInstanceOf(BizAccessError);
+        const columns = 'id,name,slug,rating_score,tz,owner_id,branch_limit,contact_phone,contact_whatsapp,contact_email,website_url,in_catalog';
+        expect(asked.map(({ table, columns: read }) => [table, read.includes(columns)])).toEqual([
+            ['user_current_business', true], ['user_roles', true], ['businesses', true],
+        ]);
     });
 
     test('выбирает бизнес только по user_roles (роль owner, без owner_id)', async () => {
-        (mockAdmin.from as jest.Mock).mockImplementation((table: string) => {
-            if (table === 'user_current_business') return mockAdmin;
-            if (table === 'user_roles')
-                return makeThenable([{ biz_id: 'biz-by-role', role_id: 'role-owner' }]);
-            if (table === 'roles')
-                return makeThenable([{ id: 'role-owner', key: 'owner' }]);
-            return mockAdmin;
-        });
-        (mockAdmin.maybeSingle as jest.Mock).mockResolvedValueOnce({ data: null, error: null });
-
-        const result = await resolveBizContextForManagers();
-        expect(result.bizId).toBe('biz-by-role');
-        expect(result.userId).toBe('user-1');
-    });
-
-    test('старая роль admin (снята в 20261231510000) бизнес не открывает', async () => {
-        (mockAdmin.from as jest.Mock).mockImplementation((table: string) => {
-            if (table === 'user_current_business') return mockAdmin;
-            if (table === 'user_roles')
-                return makeThenable([{ biz_id: 'biz-by-role', role_id: 'role-admin' }]);
-            if (table === 'roles')
-                return makeThenable([{ id: 'role-admin', key: 'admin' }]);
-            return mockAdmin;
-        });
-        (mockAdmin.maybeSingle as jest.Mock).mockResolvedValueOnce({ data: { biz_id: 'biz-by-role' }, error: null });
-
-        await expect(resolveBizContextForManagers()).rejects.toMatchObject({ code: 'NO_BIZ_ACCESS' });
-    });
-
-    test('super_admin с current_biz возвращает выбранный бизнес из user_current_business', async () => {
-        (mockSupabase.rpc as jest.Mock).mockResolvedValueOnce({ data: true, error: null });
-        (mockAdmin.maybeSingle as jest.Mock)
-            .mockResolvedValueOnce({ data: { biz_id: 'biz-super-picked' }, error: null })
-            .mockResolvedValueOnce({
-                data: { id: 'biz-super-picked', slug: 'picked', name: 'Picked Biz' },
-                error: null,
-            });
-
-        const result = await resolveBizContextForManagers();
-        expect(result.bizId).toBe('biz-super-picked');
+        given({ roles: found([role('biz-by-role', 'owner')]) });
+        await expect(resolveBizContextForManagers()).resolves.toMatchObject({ bizId: 'biz-by-role', userId: ME, access: 'owner', business: { name: 'biz-by-role', city: null } });
     });
 
     test('несколько бизнесов по user_roles: выбирается детерминированно по biz_id', async () => {
-        (mockAdmin.from as jest.Mock).mockImplementation((table: string) => {
-            if (table === 'user_current_business') return mockAdmin;
-            if (table === 'user_roles')
-                return makeThenable([
-                    { biz_id: 'biz-zzz', role_id: 'r1' },
-                    { biz_id: 'biz-aaa', role_id: 'r1' },
-                ]);
-            if (table === 'roles') return makeThenable([{ id: 'r1', key: 'owner' }]);
-            return mockAdmin;
-        });
-        (mockAdmin.maybeSingle as jest.Mock).mockResolvedValueOnce({ data: null, error: null });
-
-        const result = await resolveBizContextForManagers();
-        expect(result.bizId).toBe('biz-aaa');
+        given({ roles: found([role('biz-zzz', 'owner'), role('biz-000', 'staff'), role('biz-aaa', 'owner')]) });
+        await expect(resolveBizContextForManagers()).resolves.toMatchObject({ bizId: 'biz-aaa' });
     });
 
-    test('отсутствие прав: current_biz без допустимой роли и нет автовыбора → NO_BIZ_ACCESS', async () => {
-        (mockAdmin.from as jest.Mock).mockImplementation((table: string) => {
-            if (table === 'user_current_business') return mockAdmin;
-            if (table === 'user_roles')
-                return makeThenable([{ biz_id: 'biz-lost', role_id: 'role-staff' }]);
-            if (table === 'roles')
-                return makeThenable([{ id: 'role-staff', key: 'staff' }]);
-            return mockAdmin;
-        });
-        (mockAdmin.maybeSingle as jest.Mock).mockResolvedValueOnce({
-            data: { biz_id: 'biz-lost' },
-            error: null,
-        });
-
+    test('бросает NO_BIZ_ACCESS, если бизнес не найден ни по каким правилам', async () => {
         await expect(resolveBizContextForManagers()).rejects.toMatchObject({
-            code: 'NO_BIZ_ACCESS',
+            name: 'BizAccessError', code: 'NO_BIZ_ACCESS',
+            diagnostics: { checkedUserRoles: true, checkedOwnerId: true, hasCurrentBizRecord: false, ownedBusinessesFound: 0 },
         });
+    });
+
+    test('старая роль admin (снята в 20261231510000) бизнес не открывает', async () => {
+        given({ current: saved('biz-by-role'), roles: found([role('biz-by-role', 'admin')]) });
+        await expect(resolveBizContextForManagers()).rejects.toMatchObject({ code: 'NO_BIZ_ACCESS' });
+    });
+
+    test('super_admin без current_biz, но с бизнесом kezek', async () => {
+        given({ kezek: found(biz('biz-kezek', STRANGER, 'Kelchi')) }, { superAdmin: true });
+        await expect(resolveBizContextForManagers()).resolves.toMatchObject({ bizId: 'biz-kezek', access: 'super_admin' });
+    });
+
+    test('super_admin без current_biz со своим бизнесом открывает свой, а не kezek', async () => {
+        given({ roles: found([role('biz-own', 'owner')]), kezek: found(biz('biz-kezek')) }, { superAdmin: true });
+        await expect(resolveBizContextForManagers()).resolves.toMatchObject({ bizId: 'biz-own', access: 'owner' });
+
+        given({ owned: found(biz('biz-mine', ME)), kezek: found(biz('biz-kezek')) }, { superAdmin: true });
+        await expect(resolveBizContextForManagers()).resolves.toMatchObject({ bizId: 'biz-mine', access: 'owner' });
+    });
+
+    test('super_admin с current_biz возвращает выбранный бизнес из user_current_business', async () => {
+        given({ current: saved('biz-super-picked', STRANGER) }, { superAdmin: true });
+        await expect(resolveBizContextForManagers()).resolves.toMatchObject({
+            bizId: 'biz-super-picked', access: 'super_admin', business: { id: 'biz-super-picked', owner_id: STRANGER },
+        });
+    });
+
+    test('super_admin, который владеет выбранным бизнесом, открывает его как владелец', async () => {
+        given({ current: saved('biz-mine', ME) }, { superAdmin: true });
+        await expect(resolveBizContextForManagers()).resolves.toMatchObject({ bizId: 'biz-mine', access: 'owner' });
+    });
+
+    test('отсутствие прав: current_biz без допустимой роли не меняется на другой свой бизнес → NO_BIZ_ACCESS', async () => {
+        const asked = given({ current: saved('biz-lost', STRANGER), roles: found([role('biz-lost', 'staff'), role('biz-other', 'owner')]), owned: found(biz('biz-mine', ME)) });
+        await expect(resolveBizContextForManagers()).rejects.toMatchObject({
+            code: 'NO_BIZ_ACCESS', diagnostics: { currentBizId: 'biz-lost', hasCurrentBizRecord: true, currentBizHasAllowedRole: false },
+        });
+        expect(asked.map(({ table }) => table)).toEqual(['user_current_business', 'user_roles']);
     });
 
     // ARCH-06: the cabinet and the selector use one rule, and a failed read never switches business.
     test('an owner by owner_id keeps the selected business without a role row', async () => {
-        (mockAdmin.from as jest.Mock).mockImplementation((table: string) => {
-            if (table === 'user_roles' || table === 'roles') throw new Error(`${table} must not be read for the owner`);
-            return mockAdmin;
-        });
-        (mockAdmin.maybeSingle as jest.Mock)
-            .mockResolvedValueOnce({ data: { biz_id: 'biz-owned-2' }, error: null }) // user_current_business
-            .mockResolvedValueOnce({ data: { id: 'biz-owned-2', owner_id: 'user-1' }, error: null }); // owner check
-
-        const result = await resolveBizContextForManagers();
-        expect(result.bizId).toBe('biz-owned-2');
-    });
-
-    test('the business read ahead of the access check never leaves the resolver when the access is refused', async () => {
-        (mockAdmin.from as jest.Mock).mockImplementation((table: string) => {
-            if (table === 'user_roles' || table === 'roles') return makeThenable([]);
-            return mockAdmin;
-        });
-        const foreign = { id: 'biz-foreign', owner_id: 'someone-else', name: 'Foreign' };
-        (mockAdmin.maybeSingle as jest.Mock)
-            .mockResolvedValueOnce({ data: { biz_id: 'biz-foreign' }, error: null }) // user_current_business
-            .mockResolvedValue({ data: foreign, error: null }); // owner check and the metadata read with it
-
-        await expect(resolveBizContextForManagers()).rejects.toMatchObject({ code: 'NO_BIZ_ACCESS' });
-    });
-
-    test('the super admin check and the current business are asked for together, the business is read once', async () => {
-        let answerSuper: (value: unknown) => void = () => {};
-        (mockSupabase.rpc as jest.Mock).mockReturnValueOnce(new Promise((resolve) => { answerSuper = resolve; }));
-        (mockAdmin.maybeSingle as jest.Mock)
-            .mockResolvedValueOnce({ data: { biz_id: 'biz-1' }, error: null })
-            .mockResolvedValue({ data: { id: 'biz-1', owner_id: 'user-1', name: 'Mine' }, error: null });
-
-        const pending = resolveBizContextForManagers();
-        await new Promise((resolve) => setImmediate(resolve));
-        expect(mockAdmin.from).toHaveBeenCalledWith('user_current_business');
-        answerSuper({ data: false, error: null });
-
-        await expect(pending).resolves.toMatchObject({ bizId: 'biz-1', business: { name: 'Mine' } });
-        // The current business, the access check and the metadata.
-        expect(mockAdmin.maybeSingle).toHaveBeenCalledTimes(3);
+        given({ current: saved('biz-owned-2', ME) });
+        await expect(resolveBizContextForManagers()).resolves.toMatchObject({ bizId: 'biz-owned-2', access: 'owner' });
     });
 
     test('a failed current-business read is SERVICE_UNAVAILABLE, not an auto-selected other business', async () => {
-        (mockAdmin.maybeSingle as jest.Mock).mockResolvedValueOnce({ data: null, error: { message: 'timeout' } });
-
+        given({ current: failed, roles: found([role('biz-other', 'owner')]) });
         await expect(resolveBizContextForManagers()).rejects.toMatchObject({ code: 'SERVICE_UNAVAILABLE' });
-        expect(mockAdmin.from).not.toHaveBeenCalledWith('user_roles');
     });
 
     test('a failed role read during auto-select is SERVICE_UNAVAILABLE, not the owner_id fallback', async () => {
-        (mockAdmin.from as jest.Mock).mockImplementation((table: string) => {
-            if (table === 'user_roles') {
-                const chain: any = { select: () => chain, eq: () => chain, then: (resolve: (v: unknown) => void) => resolve({ data: null, error: { message: 'timeout' } }) };
-                return chain;
-            }
-            if (table === 'roles') return makeThenable([]);
-            return mockAdmin;
-        });
-        (mockAdmin.maybeSingle as jest.Mock).mockResolvedValueOnce({ data: null, error: null });
-
+        const asked = given({ roles: failed, owned: found(biz('biz-mine', ME)) });
         await expect(resolveBizContextForManagers()).rejects.toMatchObject({ code: 'SERVICE_UNAVAILABLE' });
+        expect(asked.map(({ table }) => table)).not.toContain('businesses');
+    });
+
+    test('a failed role read never says "no access": it opens the business only to whom the roles are not needed', async () => {
+        given({ current: saved('biz-1', STRANGER), roles: failed });
+        await expect(resolveBizContextForManagers()).rejects.toMatchObject({ code: 'SERVICE_UNAVAILABLE' });
+
+        given({ current: saved('biz-1', ME), roles: failed });
+        await expect(resolveBizContextForManagers()).resolves.toMatchObject({ bizId: 'biz-1', access: 'owner' });
+
+        // A super admin may be a co-owner of it: opened as super_admin, the business would refuse them what belongs to its owner.
+        given({ current: saved('biz-1', STRANGER), roles: failed }, { superAdmin: true });
+        await expect(resolveBizContextForManagers()).rejects.toMatchObject({ code: 'SERVICE_UNAVAILABLE' });
+    });
+
+    test('a failed read of the owned businesses is SERVICE_UNAVAILABLE', async () => {
+        given({ owned: failed });
+        await expect(resolveBizContextForManagers()).rejects.toMatchObject({ code: 'SERVICE_UNAVAILABLE' });
+    });
+
+    // The rule is written once (managesBusiness); this holds the two ways to it together.
+    test.each([
+        [ME, 'owner'], [ME, 'staff'], [ME, null], [STRANGER, 'owner'], [STRANGER, 'admin'], [STRANGER, 'manager'], [STRANGER, 'staff'], [STRANGER, null], [null, 'owner'], [null, null],
+    ])('owner_id %s with the role %s: the cabinet opens exactly when the business can be selected', async (ownerId, key) => {
+        const rows: Record<string, unknown> = {
+            businesses: { id: 'biz-1', owner_id: ownerId },
+            user_roles: key ? [{ role_id: 7 }] : [],
+            roles: key ? [{ id: 7, key }] : [],
+        };
+        const setter: any = {
+            from: (table: string) => {
+                const chain: any = {
+                    select: () => chain, eq: () => chain, maybeSingle: async () => found(rows[table]),
+                    then: (resolve: (value: Answer) => unknown) => resolve(found(rows[table])),
+                };
+                return chain;
+            },
+        };
+        const selectable = (await managerAccessToBusiness(setter, ME, 'biz-1')) === 'manager';
+
+        given({ current: saved('biz-1', ownerId), roles: found(key ? [role('biz-1', key, ownerId)] : []) });
+        const opened = await resolveBizContextForManagers().then(({ access }) => access === 'owner', () => false);
+        expect(opened).toBe(selectable);
+    });
+
+    describe('one round trip (B-102)', () => {
+        const signedInAs = (sub: string) => mockSupabase.auth.getSession.mockResolvedValue({ data: { session: { access_token: tokenOf(sub) } }, error: null });
+
+        test('the business is read while the session is being checked, and an owner costs no further question', async () => {
+            signedInAs(ME);
+            const asked = given({ current: saved('biz-1', ME) });
+            let answerAuth: (value: unknown) => void = () => {};
+            mockSupabase.auth.getUser.mockReturnValueOnce(new Promise((resolve) => { answerAuth = resolve; }));
+
+            const pending = resolveBizContextForManagers();
+            await new Promise((resolve) => setImmediate(resolve));
+            expect(asked.map(({ table, filters }) => [table, filters])).toEqual([
+                ['user_current_business', [`user_id=${ME}`]], ['user_roles', [`user_id=${ME}`]],
+            ]);
+            answerAuth({ data: { user: { id: ME } }, error: null });
+
+            await expect(pending).resolves.toMatchObject({ bizId: 'biz-1', access: 'owner' });
+            expect(asked).toHaveLength(2);
+            expect(mockSupabase.rpc).not.toHaveBeenCalled();
+        });
+
+        test('the mobile app: the account comes from the Bearer token of the request', async () => {
+            requestHeaders.set('authorization', `Bearer ${tokenOf(ME)}`);
+            const asked = given({ current: saved('biz-1', ME) });
+            await expect(resolveBizContextForManagers()).resolves.toMatchObject({ bizId: 'biz-1' });
+            expect(asked).toHaveLength(2);
+            expect(mockSupabase.auth.getSession).not.toHaveBeenCalled();
+        });
+
+        test('what was read for the account of the token is thrown away when the session belongs to another one', async () => {
+            signedInAs(STRANGER);
+            const asked = given({ current: saved('biz-stranger', STRANGER) });
+            await expect(resolveBizContextForManagers()).rejects.toMatchObject({ code: 'NO_BIZ_ACCESS' });
+            expect(asked.map(({ filters }) => filters[0])).toEqual([`user_id=${STRANGER}`, `user_id=${STRANGER}`, `user_id=${ME}`, `user_id=${ME}`]);
+        });
+
+        test('a rejected token opens nothing, although its account has a business', async () => {
+            signedInAs(STRANGER);
+            given({ current: saved('biz-stranger', STRANGER) });
+            mockSupabase.auth.getUser.mockResolvedValueOnce({ data: { user: null }, error: { message: 'invalid JWT', status: 403, code: 'bad_jwt' } });
+            await expect(resolveBizContextForManagers()).rejects.toMatchObject({ code: 'NOT_AUTHENTICATED' });
+        });
     });
 
     test('бросает NOT_AUTHENTICATED при отсутствии пользователя', async () => {

@@ -14,7 +14,7 @@ const files = readdirSync(APP, { recursive: true, encoding: 'utf8' })
     .map((name) => ({ name, source: readFileSync(join(APP, name), 'utf8') }));
 
 const ADMIN_CHECK = /refuseUnlessSuperAdmin\(|checkCurrentUserIsSuperAdmin\(|rpc\('is_super_admin'\)|read\w+ForCaller\(/;
-const PERSON_CHECK = /getBizContextForManagers\(|getStaffPageContext\(|getStaffContext\(|auth\.getUser\(/;
+const PERSON_CHECK = /getBizContextForManagers\(|getStaffPageContext\(|getStaffContext\(|getUserAndReadAhead\(|auth\.getUser\(/;
 
 /** These draw a client component and nothing else: what they show comes from /api/admin/*, which checks every request. */
 const ASKS_THE_API = [

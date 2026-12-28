@@ -276,7 +276,6 @@ export const staffRu = {
     'staff.rating.scoreLabelPending': 'Рейтинг считается',
     'staff.rating.subtitle': 'Каждый рабочий день влияет на рейтинг за последние {days} дней.',
     'staff.rating.title': 'Рейтинг сотрудника в Kelchi',
-    'staff.schedule.error': 'Ошибка:',
     'staff.schedule.error.branches': 'Ошибка филиалов:',
     'staff.schedule.applyBranch': 'Применить часы филиала',
     'staff.schedule.managerTitle': 'График',

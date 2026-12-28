@@ -62,6 +62,17 @@ describe('existing-session redirect signals', () => {
         expect(decideAndGo).not.toHaveBeenCalled();
     });
 
+    // «Выйти» on another device ends the session here too, but the cookie stays until its token runs out.
+    it('keeps on the form a person whose session has been ended elsewhere', async () => {
+        jest.mocked(supabase.auth.getUser).mockResolvedValue({ data: { user: null }, error: { name: 'AuthSessionMissingError' } } as UserResult);
+        const decideAndGo = jest.fn().mockResolvedValue(undefined);
+        renderHook(() => useExistingSessionRedirect({ redirectParam: '/', decideAndGo }));
+        await act(async () => { listener('INITIAL_SESSION', session); listener('SIGNED_OUT', null); });
+        expect(decideAndGo).not.toHaveBeenCalled();
+        await act(async () => { listener('SIGNED_IN', session); });
+        expect(decideAndGo).toHaveBeenCalledTimes(1);
+    });
+
     it('«another account» keeps the present account on the form and lets a different one through', async () => {
         const decideAndGo = jest.fn().mockResolvedValue(undefined);
         renderHook(() => useExistingSessionRedirect({ redirectParam: '/admin', decideAndGo, switchAccount: true }));

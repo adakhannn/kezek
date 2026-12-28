@@ -41,7 +41,7 @@ Limiter normal/critical означает вызванный preset; read и publ
 | Доступ/вход | Cookie user через `auth.getUser`; query/body не читаются; limiter отсутствует |
 | Успех | `data: { currentBizId, businesses }`; businesses — `{ id, name, city, slug }`, city всегда null |
 | Ошибки | 401 auth без user; 500 internal, если не прочитался текущий выбор, список бизнесов или ролей (ARCH-06: частичный список больше не отдаётся как 200); прочие исключения — общая обёртка |
-| Ограничения | Список объединяет бизнесы с owner_id пользователя и owner/admin-роли. Отдельного super_admin-допуска здесь нет. Выбранный currentBizId отдельно не подтверждается списком |
+| Ограничения | Список объединяет бизнесы с owner_id пользователя и с его ролью owner. Отдельного super_admin-допуска здесь нет. Выбранный currentBizId отдельно не подтверждается списком |
 
 Записи не изменяются. Используется service client с fallback на пользовательский. Источники: [route](../../apps/web/src/app/api/me/current-business/route.ts), [HTTP](../../apps/web/src/lib/currentBusinessHttpService.ts), [getCurrentBusinessState](../../apps/web/src/lib/currentBusinessService.ts).
 
@@ -54,7 +54,7 @@ Limiter normal/critical означает вызванный preset; read и publ
 | Доступ/вход | Cookie user; JSON `bizId` — непустая строка после trim. Отдельной UUID-schema нет |
 | Limiter | normal, keyPrefix `api/me/current-business`, без числового override |
 | Успех | Только ok; upsert `user_current_business` по user_id |
-| Ошибки | 401 auth; 400 validation при пустом bizId; 404 not_found, если бизнеса нет; 403 forbidden без owner_id либо owner/admin-роли; 500 internal при ошибке чтения бизнеса или ролей и при ошибке upsert |
+| Ошибки | 401 auth; 400 validation при пустом bizId; 404 not_found, если бизнеса нет; 403 forbidden без owner_id либо роли owner; 500 internal при ошибке чтения бизнеса или ролей и при ошибке upsert |
 | Ограничения | Некорректный JSON превращается в `{}` и даёт отсутствие bizId. Внешний catch маршрута также преобразует любое брошенное исключение helper в 400 `Invalid JSON body`, даже если причина иная |
 
 Не выдаёт новую роль, только выбирает разрешённый бизнес. Правило доступа одно с кабинетом владельца ([managerAccessToBusiness](../../apps/web/src/lib/businessManagerAccess.ts), ARCH-06): бизнес, выбранный владельцем без строки роли, кабинет больше не отклоняет, а сбой чтения при разрешении кабинета даёт 503, а не тихое переключение на другой бизнес. Источники: [route](../../apps/web/src/app/api/me/current-business/route.ts), [HTTP](../../apps/web/src/lib/currentBusinessHttpService.ts), [setCurrentBusinessState](../../apps/web/src/lib/currentBusinessService.ts).
@@ -498,8 +498,8 @@ Limiter normal/critical означает вызванный preset; read и publ
 
 | Часть | Контракт |
 | --- | --- |
-| Доступ | `getBizContextForManagers` (cookie сайта или Bearer приложения), текущий бизнес; роль: `owner` (`owner_id` или owner-роль), иначе `super_admin` (открыл бизнес), иначе `manager` (owner/admin бизнеса). Мастер без роли владельца или admin получает 403. Без сессии — 401 |
-| Права (TARIFFS §7) | Смотреть и сообщать об оплате — все три роли. Реквизиты покупателя, акцепт оферты, счёт, понижение — только `owner`. Отмена/возобновление продления — `owner` и `super_admin`. Иначе 403 `forbidden` «Тарифом и оплатой управляет только владелец бизнеса.», `details.role` |
+| Доступ | `getBizContextForManagers` (cookie сайта или Bearer приложения), текущий бизнес; роль — право, с которым открыт кабинет ([`access`](../BIZ_CONTEXT_RESOLVER_ADR.md#1-что-это)): `owner` (`owner_id` или роль owner) либо `super_admin` (администратор платформы открыл чужой бизнес). Остальные, в том числе мастер, получают 403. Без сессии — 401 |
+| Права (TARIFFS §7) | Смотреть и сообщать об оплате — обе роли. Реквизиты покупателя, акцепт оферты, счёт, понижение — только `owner`. Отмена/возобновление продления — `owner` и `super_admin`. Иначе 403 `forbidden` «Тарифом и оплатой управляет только владелец бизнеса.», `details.role` |
 | Limiter | Команды: `authenticatedIngress` по адресу, затем на пользователя и бизнес 20 за 10 минут (`checkVerifiedPrincipalRateLimit`); чтения без limiter |
 | Деньги | Суммы — целые тыйыны (`*_tyiyn`, 1 сом = 100), цены тарифов — целые сомы (`price_*_som`) |
 | Бизнес на экране | Необязательный заголовок `X-Kezek-Biz-Id` у команд и у `GET /api/dashboard/billing`: если он называет не текущий бизнес, ответ 409 `business_mismatch` до проверки роли, limiter и записи. Сайт его отправляет; без заголовка — как раньше |
@@ -541,7 +541,7 @@ Limiter normal/critical означает вызванный preset; read и publ
 
 <!-- api-contract: POST /api/dashboard/billing/invoices/[id]/report-payment -->
 
-Owner, admin или super_admin. JSON или `multipart/form-data`: `method: qr|bank_transfer`, `paid_on: YYYY-MM-DD` (не позже сегодня и не раньше дня выпуска − 1 в календаре бизнеса), `bank_reference ≤100`, `payer_name ≤200`, `payer_inn` (14 цифр), необязательный файл `receipt` (JPEG/PNG/WebP/PDF по первым байтам, ≤5 МБ). Нужен референс или чек. Сумма = сумма счёта (частичных оплат нет). Чек сохраняется в приватный bucket `billing-receipts` как `{biz_id}/{invoice_id}/{время}-{8 hex}.{ext}`; при отказе команды файл удаляется. Не больше 3 сообщений на проверке на счёт (409 `too_many_reports`). `data: { payment }` (`has_receipt` вместо пути).
+Owner или super_admin. JSON или `multipart/form-data`: `method: qr|bank_transfer`, `paid_on: YYYY-MM-DD` (не позже сегодня и не раньше дня выпуска − 1 в календаре бизнеса), `bank_reference ≤100`, `payer_name ≤200`, `payer_inn` (14 цифр), необязательный файл `receipt` (JPEG/PNG/WebP/PDF по первым байтам, ≤5 МБ). Нужен референс или чек. Сумма = сумма счёта (частичных оплат нет). Чек сохраняется в приватный bucket `billing-receipts` как `{biz_id}/{invoice_id}/{время}-{8 hex}.{ext}`; при отказе команды файл удаляется. Не больше 3 сообщений на проверке на счёт (409 `too_many_reports`). `data: { payment }` (`has_receipt` вместо пути).
 
 ### POST `/api/dashboard/billing/cancel-renewal`, `/api/dashboard/billing/resume-renewal`
 

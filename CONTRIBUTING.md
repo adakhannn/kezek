@@ -135,11 +135,30 @@ In a probe (`scripts/sql/probe-*.sql`) compare what an answer holds with `is dis
 Without a local `psql`, pipe `begin;` + the scenarios + `rollback;` into `docker exec -i <db container> psql -v ON_ERROR_STOP=1`.
 
 Links in `apps/web` are `@/components/ui/IntentLink`, not `next/link` (enforced by ESLint in `src/app`): it prefetches
-a page when somebody reaches for the link. A plain `next/link` prefetches every visible link, and each of those is a
+a page when somebody reaches for the link with a mouse, a pen or the keyboard. A finger prefetches nothing: between the
+touch and the press there is no time to gain, only two more requests beside the page itself. A plain `next/link` prefetches every visible link, and each of those is a
 server call here: the home page made 28 of them, the owner's cabinet about 40. While a page is opening, a second press on
 its link asks for nothing more (for 8 seconds), and `OpeningLine` in the root layout shows the line at the top of the
 window; it hears of every navigation from the router, by a link or by `router.push()` (`src/instrumentation-client.ts`),
 so a page adds nothing of its own. In a menu the icon of a link goes into `<LinkIcon>`: a turning ring takes its place.
+
+A page of `apps/web` is as slow as the number of times in a row it waits for the database: one question takes from 50 ms
+to a second or two, however small it is, and questions asked together take as long as one (B-102). So:
+
+- everything a page needs is asked at once, in one `Promise.all()` right after the context. A question waits for another
+  one only when it needs the answer; one that turns out to be needless costs less than a wait;
+- `getBizContextForManagers()` has already found out by what right the cabinet is open: use `canEditBusiness(context)` or
+  `context.access === 'owner'` and do not ask the database again ([ADR](docs/BIZ_CONTEXT_RESOLVER_ADR.md));
+- outside the owner's cabinet the first questions go out together with `auth.getUser()`: `getUserAndReadAhead()` in
+  `src/lib/callerAhead.ts`. Nobody has confirmed that account yet, so it is for reading only, and only what belongs to it;
+- a page that reads with the visitor's own client shows nothing of it before `auth.getUser()` has named them either:
+  «Выйти» on another device ends the session, but the database answers its token for up to an hour more;
+- what is read with the service client before the right to it is known is limited to the caller's own business, and is
+  shown only after the check;
+- a client component takes the rules of access from `src/lib/cabinetAccess.ts`: `authContext.ts` is for the server.
+
+`src/__tests__/lib/pageTrips.test.tsx` counts how many times in a row the main pages wait. When a number there grows, a
+question has begun to wait for another one: ask them together, or write in the test why it has to wait.
 
 The header and whatever else every page loads does not import `@/lib/supabaseClient` directly (62 KB before the page
 works): `onAuthChange()` and `hasSessionCookie()` are in `src/lib/browserSession.ts`, one-off calls use `await import()`.

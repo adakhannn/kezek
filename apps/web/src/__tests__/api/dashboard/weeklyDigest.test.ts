@@ -11,7 +11,6 @@ import { BizAccessError } from '@/lib/authDiagnostics';
 
 jest.mock('@/lib/authBiz', () => ({ getBizContextForManagers: jest.fn() }));
 jest.mock('@/lib/supabaseService', () => ({ getServiceClient: jest.fn() }));
-jest.mock('@/lib/staffApplicationApprovalService', () => ({ isBusinessOwner: jest.fn() }));
 jest.mock('@/lib/rateLimit', () => ({
     withRateLimit: jest.fn((_req: Request, _config: unknown, handler: () => Promise<Response>) => handler()),
     RateLimitConfigs: { normal: {}, read: {} },
@@ -27,7 +26,6 @@ jest.mock('@/lib/log', () => ({ logError: jest.fn(), logWarn: jest.fn(), logDebu
 
 const { getBizContextForManagers } = jest.requireMock('@/lib/authBiz');
 const { getServiceClient } = jest.requireMock('@/lib/supabaseService');
-const { isBusinessOwner } = jest.requireMock('@/lib/staffApplicationApprovalService');
 const { runWeeklyDigest } = jest.requireMock('@/lib/weeklyDigest/weeklyDigestService');
 
 const BIZ = '00000000-0000-4000-8000-00000000b001';
@@ -40,11 +38,12 @@ function answers(map: Record<string, { data?: unknown; error?: unknown }>) {
     rpc.mockImplementation(async (name: string) => ({ data: map[name]?.data ?? null, error: map[name]?.error ?? null }));
 }
 
+const openedBy = (access: string, userId = 'owner-1') => getBizContextForManagers.mockResolvedValue({ userId, bizId: BIZ, access });
+
 beforeEach(() => {
     jest.clearAllMocks();
     getServiceClient.mockReturnValue({ rpc });
-    getBizContextForManagers.mockResolvedValue({ supabase: { rpc: jest.fn(async () => ({ data: false, error: null })) }, userId: 'owner-1', bizId: BIZ });
-    isBusinessOwner.mockResolvedValue(true);
+    openedBy('owner');
     answers({ weekly_digest_latest: { data: latest }, weekly_digest_set_channels: { data: { email_enabled: false, push_enabled: true } }, weekly_digest_unsubscribe: { data: { found: true, business_name: 'Barber X', email_enabled: false } } });
 });
 
@@ -61,7 +60,7 @@ describe('GET/PUT /api/dashboard/weekly-digest', () => {
     });
 
     test('GET for a manager: read-only; no digest yet reads null', async () => {
-        isBusinessOwner.mockResolvedValue(false);
+        openedBy('none');
         answers({ weekly_digest_latest: { data: { email_enabled: false, push_enabled: false, digest: null } } });
         expect(await (await GET(request())).json()).toEqual({ ok: true, email_enabled: false, push_enabled: false, can_edit: false, digest: null });
     });
@@ -77,11 +76,11 @@ describe('GET/PUT /api/dashboard/weekly-digest', () => {
     });
 
     test('PUT: a manager gets 403, a bad body 400; nothing is written', async () => {
-        isBusinessOwner.mockResolvedValue(false);
+        openedBy('none');
         const forbidden = await PUT(request({ method: 'PUT', body: JSON.stringify({ email_enabled: false }) }));
         expect(forbidden.status).toBe(403);
         expect(await forbidden.json()).toMatchObject({ ok: false, error: 'forbidden' });
-        isBusinessOwner.mockResolvedValue(true);
+        openedBy('owner');
         for (const body of ['{"email_enabled":"no"}', '{"email_enabled":true,"x":1}', '{}', '{"push_enabled":null}', 'nope']) {
             expect((await PUT(request({ method: 'PUT', body }))).status).toBe(400);
         }
@@ -89,8 +88,7 @@ describe('GET/PUT /api/dashboard/weekly-digest', () => {
     });
 
     test('a platform admin may switch it; the database refusal is a 403', async () => {
-        isBusinessOwner.mockResolvedValue(false);
-        getBizContextForManagers.mockResolvedValue({ supabase: { rpc: jest.fn(async () => ({ data: true, error: null })) }, userId: 'admin-1', bizId: BIZ });
+        openedBy('super_admin', 'admin-1');
         expect((await PUT(request({ method: 'PUT', body: '{"email_enabled":true}' }))).status).toBe(200);
         answers({ weekly_digest_set_channels: { error: { code: '42501', message: 'WEEKLY_DIGEST_FORBIDDEN' } } });
         expect((await PUT(request({ method: 'PUT', body: '{"email_enabled":true}' }))).status).toBe(403);

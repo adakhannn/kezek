@@ -4,6 +4,8 @@ jest.mock('@/lib/supabaseService', () => ({ getServiceClient:jest.fn() }));
 jest.mock('@/lib/staffPrivateFields', () => ({ readStaffPrivateFields:jest.fn() }));
 jest.mock('next/navigation', () => ({ notFound:jest.fn(() => { throw new Error('not-found'); }) }));
 
+import { createTableMock, expectBusinessScoped } from '../../api/testHelpers';
+
 import Page from '@/app/dashboard/staff/[id]/page';
 import { getBizContextForManagers } from '@/lib/authBiz';
 import { readStaffPrivateFields } from '@/lib/staffPrivateFields';
@@ -59,16 +61,21 @@ test('reads the staff card through the private fields function with the manager 
     expect(readStaffPrivateFields).toHaveBeenCalledWith(supabase, '11111111-1111-4111-8111-111111111111');
 });
 
-test('answers not found when the function refuses a staff member of another business', async () => {
-    jest.mocked(readStaffPrivateFields).mockResolvedValue({ data:null, error:{ code:'42501', message:'STAFF_FORBIDDEN' } });
+// Everything is asked together with the card (B-102), so the service client is asked before the card is known to be of this business.
+test.each([
+    ['the function refuses it', async () => { jest.mocked(readStaffPrivateFields).mockResolvedValue({ data:null, error:{ code:'42501', message:'STAFF_FORBIDDEN' } }); }],
+    ['the card says so itself', async () => { staffBiz = 'another-business'; }],
+])('a master of another business is not found, and the service client was asked about this business only: %s', async (_name, arrange) => {
+    await arrange();
+    const admin = createTableMock({ bookings:{ data:[] }, service_staff:{ data:[] }, staff_schedule_versions:{ data:[] } });
+    jest.mocked(getServiceClient).mockReturnValue(admin as unknown as ReturnType<typeof getServiceClient>);
     await expect(Page({ params:Promise.resolve({ id:'11111111-1111-4111-8111-111111111111' }) })).rejects.toThrow('not-found');
-    expect(getServiceClient).not.toHaveBeenCalled();
-});
-
-test('does not load privileged reviews for a staff member in a different business', async () => {
-    staffBiz = 'another-business';
-    await expect(Page({ params:Promise.resolve({ id:'11111111-1111-4111-8111-111111111111' }) })).rejects.toThrow('not-found');
-    expect(getServiceClient).not.toHaveBeenCalled();
+    for (const table of ['bookings', 'staff', 'staff_schedule_versions']) expectBusinessScoped(admin, table, 'business');
+    expectBusinessScoped(admin, 'businesses', 'business', 'id');
+    expectBusinessScoped(admin, 'service_staff', 'business', 'service.biz_id');
+    // Nothing else is asked: neither the invitation nor the account of whoever holds that card.
+    expect([...new Set(admin.queries.map((query) => query.table))].sort()).toEqual(['bookings', 'businesses', 'service_staff', 'staff', 'staff_schedule_versions']);
+    expect(admin.auth.admin.getUserById).not.toHaveBeenCalled();
 });
 
 test('a staff id that is not a UUID is a 404 before any read (no database error text on the page)', async () => {

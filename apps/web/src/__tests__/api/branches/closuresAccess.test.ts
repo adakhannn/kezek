@@ -23,9 +23,11 @@ const ROLES = ['owner', 'admin', 'manager', 'staff', 'client'].map((key) => ({ i
 let user: string | null;
 let tables: Record<string, Row[]>;
 
-/** Equality and lists are applied, joins of `roles` are filled in; anything the rule asks for and this test does not know stays empty. */
+/** Equality and lists are applied, the joined role and business are filled in; anything the rule asks for and this test does not know stays empty. */
 function from(table: string) {
-    let rows = (tables[table] ?? []).map((row): Row => ({ ...row, roles: ROLES.find(({ id }) => id === row.role_id) }));
+    let rows = (tables[table] ?? []).map((row): Row => ({
+        ...row, role: ROLES.find(({ id }) => id === row.role_id) ?? null, business: tables.businesses.find(({ id }) => id === row.biz_id) ?? null,
+    }));
     const query: Record<string, unknown> = {};
     for (const name of ['select', 'order', 'limit', 'not', 'is']) query[name] = () => query;
     query.eq = (column: string, value: unknown) => { if (!column.includes('.')) rows = rows.filter((row) => row[column] === value); return query; };

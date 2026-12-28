@@ -39,11 +39,13 @@ export function useExistingSessionRedirect({
                 logWarn('SignIn', 'existing-session redirect failed');
             });
         };
+        // Only getUser() answers for the session that this browser has kept: «Выйти» on another device ends it here too, and INITIAL_SESSION
+        // just repeats the cookie. Who followed it was sent away from the form they had come to sign in with.
         supabase.auth.getUser().then(({ data }) => {
             onUser(data.user?.id ?? null);
         });
-        const { data: sub } = supabase.auth.onAuthStateChange((_ev, session) => {
-            onUser(session?.user?.id ?? null);
+        const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
+            if (event !== 'INITIAL_SESSION') onUser(session?.user?.id ?? null);
         });
         return () => {
             active = false;

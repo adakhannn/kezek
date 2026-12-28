@@ -4,7 +4,8 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { unstable_rethrow } from 'next/navigation';
 import { cache } from 'react';
 
-import { getUserRoleProfile } from '@/lib/authContext';
+import { readUserRoleProfile } from '@/lib/authContext';
+import { getUserAndReadAhead } from '@/lib/callerAhead';
 import { logWarn } from '@/lib/log';
 import type { ShellRoles } from '@/lib/shellAccount';
 import { isAuthSessionMissingError } from '@/lib/supabaseAuthRecovery';
@@ -38,24 +39,28 @@ async function loadShellViewer(): Promise<ShellViewer> {
         return { status: 'unavailable' };
     }
 
+    // Every page waits for the header, so what it shows is read together with the check of who this is.
+    const readAccount = (userId: string) => Promise.all([
+        readUserRoleProfile(supabase as SupabaseClient, userId),
+        supabase
+            .from('profiles')
+            .select('full_name, telegram_id, telegram_verified')
+            .eq('id', userId)
+            .maybeSingle<ProfileRow>(),
+    ]);
     let user: { id: string; email?: string | null; phone?: string | null } | null = null;
+    let account: Awaited<ReturnType<typeof readAccount>> | null = null;
     try {
-        const { data, error } = await supabase.auth.getUser();
+        const { data, error, ahead } = await getUserAndReadAhead(supabase, readAccount);
         if (error && !isAuthSessionMissingError(error)) logWarn('ShellViewer', 'Supabase user lookup failed', error);
-        else user = data.user;
+        else ({ user } = data);
+        account = ahead;
     } catch (error) {
         if (!isAuthSessionMissingError(error)) logWarn('ShellViewer', 'Supabase user lookup failed', error);
     }
     if (!user) return { status: 'anonymous' };
 
-    const [roleProfile, profileResult] = await Promise.all([
-        getUserRoleProfile(supabase as SupabaseClient),
-        supabase
-            .from('profiles')
-            .select('full_name, telegram_id, telegram_verified')
-            .eq('id', user.id)
-            .maybeSingle<ProfileRow>(),
-    ]);
+    const [roleProfile, profileResult] = account ?? await readAccount(user.id);
     if (profileResult.error) logWarn('ShellViewer', 'Profile lookup failed', profileResult.error);
 
     const profile = profileResult.error ? null : profileResult.data;

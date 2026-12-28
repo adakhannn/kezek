@@ -6,8 +6,8 @@ import { businessMismatchResponse } from '@/lib/assistant/requestedBusiness';
 import { getBizContextForManagers } from '@/lib/authBiz';
 import { updateBusinessContactSettings } from '@/lib/businessContactSettingsService';
 import { runBusinessSettingsReadHttp } from '@/lib/dashboardCatalogReadHttpService';
+import { canEditBusiness } from '@/lib/managerAccess';
 import { RateLimitConfigs, withRateLimit } from '@/lib/rateLimit';
-import { isBusinessOwner } from '@/lib/staffApplicationApprovalService';
 import { getServiceClient } from '@/lib/supabaseService';
 import { validateRequest } from '@/lib/validation/apiValidation';
 import { businessSettingsPatchSchema } from '@/lib/validation/businessUpdateSchemas';
@@ -20,16 +20,10 @@ export async function GET() {
 export async function POST(req: Request) {
     return withRateLimit(req, RateLimitConfigs.normal, () =>
         withErrorHandler('BusinessContactSettings', async () => {
-            const { supabase, userId, bizId } = await getBizContextForManagers();
+            const { bizId, access } = await getBizContextForManagers();
             const mismatch = businessMismatchResponse(req, bizId);
             if (mismatch) return mismatch;
-            const admin = getServiceClient();
-            const [{ data: isSuper }, owner] = await Promise.all([
-                supabase.rpc('is_super_admin'),
-                isBusinessOwner({ admin, userId, bizId }),
-            ]);
-
-            if (!isSuper && !owner) {
+            if (!canEditBusiness({ access })) {
                 return createErrorResponse(
                     'forbidden',
                     'Только владелец бизнеса может изменять публичные контакты',
@@ -41,7 +35,7 @@ export async function POST(req: Request) {
             const validation = await validateRequest(req, businessSettingsPatchSchema);
             if (!validation.success) return validation.response;
             const result = await updateBusinessContactSettings({
-                admin,
+                admin: getServiceClient(),
                 bizId,
                 input: validation.data,
             });

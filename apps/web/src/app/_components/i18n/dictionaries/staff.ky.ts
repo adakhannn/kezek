@@ -271,7 +271,6 @@ export const staffKy = {
     'staff.new.table.empty.enterQuery': 'Телефонду же e-mailди жазып, «Табуу» баскычын басыңыз.',
     'staff.new.table.empty.noResults': 'Эч ким табылган жок. Телефонду же e-mailди текшериңиз: адам Kelchi\'де катталган болушу керек.',
     'staff.new.title': 'Чебер кошуу',
-    'staff.schedule.error': 'Ката:',
     'staff.schedule.error.branches': 'Филиалдарды жүктөө катасы:',
     'staff.schedule.applyBranch': 'Филиалдын иш убактысын колдонуу',
     'staff.schedule.managerTitle': 'График',

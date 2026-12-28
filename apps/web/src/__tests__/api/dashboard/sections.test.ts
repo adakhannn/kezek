@@ -13,7 +13,6 @@ import { loadSectionStates, readFinanceOffPeriods, readSectionsForAdmin, section
 
 jest.mock('@/lib/authBiz', () => ({ getBizContextForManagers: jest.fn() }));
 jest.mock('@/lib/supabaseService', () => ({ getServiceClient: jest.fn() }));
-jest.mock('@/lib/staffApplicationApprovalService', () => ({ isBusinessOwner: jest.fn() }));
 jest.mock('@/lib/adminHttpAccess', () => ({
     ...jest.requireActual('@/lib/adminHttpAccess'), requireCurrentSuperAdmin: jest.fn(),
 }));
@@ -31,7 +30,6 @@ jest.mock('@/lib/log', () => ({ logError: jest.fn(), logWarn: jest.fn(), logDebu
 
 const { getBizContextForManagers } = jest.requireMock('@/lib/authBiz');
 const { getServiceClient } = jest.requireMock('@/lib/supabaseService');
-const { isBusinessOwner } = jest.requireMock('@/lib/staffApplicationApprovalService');
 const { requireCurrentSuperAdmin } = jest.requireMock('@/lib/adminHttpAccess');
 const { createRequestSupabaseClient } = jest.requireMock('@/lib/requestAuthContext');
 const { readWhatsAppSettings } = jest.requireMock('@/lib/whatsappAssistant/settings');
@@ -69,6 +67,8 @@ const put = (body: unknown, headers: Record<string, string> = {}) =>
 const read = () => GET(new Request('http://localhost/api/dashboard/sections'));
 const off = (...sections: string[]) => ({ data: sections.map((section) => ({ section, is_on: false })) });
 
+const openedBy = (access: string) => getBizContextForManagers.mockResolvedValue({ userId: USER, bizId: BIZ, access });
+
 beforeEach(() => {
     jest.clearAllMocks();
     process.env = { ...ENV, SUPPLIES_ENABLED: 'true', ASSISTANT_ENABLED: 'true', CABINET_ASSISTANT_ENABLED: 'true', ANTHROPIC_API_KEY: 'test-key-not-real', RETURN_REMINDERS_ENABLED: 'true' };
@@ -82,8 +82,7 @@ beforeEach(() => {
         supply_items: { count: 4 },
     };
     getServiceClient.mockReturnValue(admin);
-    getBizContextForManagers.mockResolvedValue({ supabase: { rpc: jest.fn(async () => ({ data: false })) }, userId: USER, bizId: BIZ });
-    isBusinessOwner.mockResolvedValue(true);
+    openedBy('owner');
     rpc.mockImplementation(async (name: string) => ({
         data: name === 'business_section_obligations' ? HELD : name === 'business_finance_obligations' ? OWED : {}, error: null,
     }));
@@ -152,7 +151,7 @@ describe('GET /api/dashboard/sections', () => {
     });
 
     test.each([
-        ['a manager', async () => { isBusinessOwner.mockResolvedValue(false); }, 403],
+        ['a manager', async () => { openedBy('none'); }, 403],
         ['nobody signed in', async () => { getBizContextForManagers.mockRejectedValue(new BizAccessError('NOT_AUTHENTICATED')); }, 401],
     ])('%s is refused', async (_name, arrange, status) => {
         await arrange();
@@ -192,7 +191,7 @@ describe('PUT /api/dashboard/sections', () => {
     });
 
     test('a manager is refused before the command', async () => {
-        isBusinessOwner.mockResolvedValue(false);
+        openedBy('none');
         expect((await put({ section: 'supplies', on: false })).status).toBe(403);
         expect(rpc).not.toHaveBeenCalled();
     });
@@ -334,7 +333,7 @@ describe('POST /api/dashboard/contact-settings from this screen (queue, review r
 
     test.each([[{ walkInQueue: { mode: 'staff' } }], [{ reviewRequests: false }], [{ rankingOptOut: true }]])('%j: another business is current, 409 and nothing is written', async (body) => {
         // Not the owner there: still «another business», not «forbidden».
-        isBusinessOwner.mockResolvedValue(false);
+        openedBy('none');
         const response = await save(body, STAFF);
         expect(response.status).toBe(409);
         expect(await response.json()).toMatchObject({ error: 'business_mismatch', message: 'Открыт другой бизнес. Обновите экран и повторите.' });

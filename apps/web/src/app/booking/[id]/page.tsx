@@ -10,10 +10,11 @@ import { holdsBookingBranch } from '@/lib/administrator/branchHeld';
 import { publicCancellation, publicMove, readBookingCancellation, readBookingHistory, readBookingMove } from '@/lib/bookingHistoryService';
 import { receiptSalon } from '@/lib/bookingReceipt';
 import { visitContacts, type BranchContactFields, type PublicContactFields } from '@/lib/businessContacts';
+import { getUserAndReadAhead } from '@/lib/callerAhead';
 import { logError } from '@/lib/log';
 import { canWaitForDecision, readBookingDayClosed } from '@/lib/scheduling/bookingDayClosed';
 import { isBusinessOwner } from '@/lib/staffApplicationApprovalService';
-import { createSupabaseServerClient } from '@/lib/supabaseHelpers';
+import { createSupabaseAnonClient, createSupabaseServerClient } from '@/lib/supabaseHelpers';
 import { getServiceClient } from '@/lib/supabaseService';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -66,21 +67,9 @@ async function bookingListOf(userId: string, bizId: string): Promise<string | nu
     return data?.length ? '/staff/bookings' : null;
 }
 
-export default async function BookingPage({
-                                              params,
-                                              searchParams,
-                                          }: {
-    params: Promise<{ id: string }>;
-    searchParams?: Promise<{ created?: string | string[] }>;
-}) {
-    const {id} = await params;
-    // The booking flow lands here with ?created=1: «Вы записаны» above the details.
-    const created = (await searchParams)?.created === '1';
-
-    const supabase = await createSupabaseServerClient();
-
-    // Пытаемся читать по RLS (клиент своей брони, сотрудник бизнеса, или супер-админ)
-    const {data, error} = await supabase
+/** RLS shows a booking to its client, to the team of the business and to a super admin. */
+async function readBooking(supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>, id: string) {
+    return supabase
         .from('bookings')
         .select(`
       id,status,source,start_at,end_at,promotion_applied,subscription_applied,client_id,client_name,for_other,client_phone,client_note,biz_id,branch_id,staff_id,service_id,
@@ -98,6 +87,26 @@ export default async function BookingPage({
     `)
         .eq('id', id)
         .maybeSingle();
+}
+
+export default async function BookingPage({
+                                              params,
+                                              searchParams,
+                                          }: {
+    params: Promise<{ id: string }>;
+    searchParams?: Promise<{ created?: string | string[] }>;
+}) {
+    const {id} = await params;
+    // The booking flow lands here with ?created=1: «Вы записаны» above the details.
+    const created = (await searchParams)?.created === '1';
+
+    const supabase = await createSupabaseServerClient();
+    const { data: { user }, ahead } = await getUserAndReadAhead(supabase, () => readBooking(supabase, id));
+
+    // Guests use a narrow UUID-based receipt RPC, never a privileged table client. So does a session that was ended on another device: the
+    // database answers its token for up to an hour more, and what it has answered is not shown.
+    if (!user) return <FallbackBooking id={id} created={created}/>;
+    const { data, error } = ahead ?? await readBooking(supabase, id);
 
     // FE-08: a failed read is an error, not "booking not found".
     if (error) {
@@ -105,11 +114,9 @@ export default async function BookingPage({
         return <LoadFailedNotice page />;
     }
 
-    // Guests use a narrow UUID-based receipt RPC, never a privileged table client.
     if (!data) {
         // The links of team messages land here: an administrator of the branch works in their own card, without sums.
-        const { data: { user } } = await supabase.auth.getUser();
-        if (user && await optional('Failed to check the administrator', id, () => holdsBookingBranch(getServiceClient(), user.id, id))) {
+        if (await optional('Failed to check the administrator', id, () => holdsBookingBranch(getServiceClient(), user.id, id))) {
             redirect(`/administrator/booking/${id}`);
         }
         return <FallbackBooking id={id} created={created}/>;
@@ -152,14 +159,13 @@ export default async function BookingPage({
     const contacts = visitContacts(biz, branch);
     const review = single(data.reviews as { id: string; rating: number; comment: string | null } | null);
     // RLS also lets the business's staff read the booking; only its client gets the client's actions.
-    const { data: auth } = await supabase.auth.getUser();
-    const viewer = auth?.user?.id && auth.user.id === data.client_id ? 'client' : 'staff';
+    const viewer = user.id === data.client_id ? 'client' : 'staff';
     const [cancellation, history, move, dayClosed, teamList] = await Promise.all([
         viewer === 'client' && data.status === 'cancelled'
             ? optional('Failed to load the cancellation', id, async () => publicCancellation(await readBookingCancellation(getServiceClient(), id)))
             : null,
-        viewer === 'staff' && auth?.user?.id
-            ? optional('Failed to load the history', id, () => readBookingHistory(getServiceClient(), id, auth.user!.id))
+        viewer === 'staff'
+            ? optional('Failed to load the history', id, () => readBookingHistory(getServiceClient(), id, user.id))
             : null,
         viewer === 'client' && data.status === 'confirmed'
             ? optional('Failed to load the move', id, async () => publicMove(await readBookingMove(getServiceClient(), id)))
@@ -168,8 +174,8 @@ export default async function BookingPage({
         viewer === 'client' && canWaitForDecision(data.status, data.start_at)
             ? optional('Failed to check the closed day', id, () => readBookingDayClosed(getServiceClient(), id))
             : null,
-        viewer === 'staff' && auth?.user?.id && data.biz_id
-            ? optional('Failed to find the list of the reader', id, () => bookingListOf(auth.user!.id, String(data.biz_id)))
+        viewer === 'staff' && data.biz_id
+            ? optional('Failed to find the list of the reader', id, () => bookingListOf(user.id, String(data.biz_id)))
             : null,
     ]);
 
@@ -209,10 +215,9 @@ export default async function BookingPage({
     );
 }
 
+/** The receipt for whoever has the link and may not read the booking itself. */
 async function FallbackBooking({ id, created }: { id: string; created: boolean }) {
-    const supabase = await createSupabaseServerClient();
-
-    const { data, error } = await supabase.rpc('booking_receipt_public', { p_id: id });
+    const { data, error } = await createSupabaseAnonClient().rpc('booking_receipt_public', { p_id: id });
     if (error) {
         logError('BookingPage', 'Failed to load booking receipt', { bookingId: id, error });
         return <LoadFailedNotice page />;
@@ -226,22 +231,17 @@ async function FallbackBooking({ id, created }: { id: string; created: boolean }
     }
 
     const row = data[0];
-    // Загружаем promotion_applied отдельно, так как RPC может не возвращать его
-    const { data: bookingData } = await supabase
-        .from('bookings')
-        .select('promotion_applied')
-        .eq('id', id)
-        .maybeSingle();
-
-    const cancelled = row.status === 'cancelled'
-        ? await optional('Failed to load the cancellation', id, () => readBookingCancellation(getServiceClient(), id))
-        : null;
-    const move = row.status === 'confirmed'
-        ? await optional('Failed to load the move', id, async () => publicMove(await readBookingMove(getServiceClient(), id)))
-        : null;
-    const dayClosed = canWaitForDecision(row.status, row.start_at)
-        ? await optional('Failed to check the closed day', id, () => readBookingDayClosed(getServiceClient(), id))
-        : null;
+    const [cancelled, move, dayClosed] = await Promise.all([
+        row.status === 'cancelled'
+            ? optional('Failed to load the cancellation', id, () => readBookingCancellation(getServiceClient(), id))
+            : null,
+        row.status === 'confirmed'
+            ? optional('Failed to load the move', id, async () => publicMove(await readBookingMove(getServiceClient(), id)))
+            : null,
+        canWaitForDecision(row.status, row.start_at)
+            ? optional('Failed to check the closed day', id, () => readBookingDayClosed(getServiceClient(), id))
+            : null,
+    ]);
     // A guest has only this page: it names the salon, the address and the phone, as the salon's own page does.
     const salon = receiptSalon(row);
     const branch = salon?.branch ?? null;
@@ -256,7 +256,6 @@ async function FallbackBooking({ id, created }: { id: string; created: boolean }
                 endAt={row.end_at ? new Date(row.end_at) : null}
                 status={row.status}
                 branch={branch ? { name: branch.name ?? null, address: branch.address ?? null, lat: finiteOrNull(branch.lat), lon: finiteOrNull(branch.lon) } : null}
-                promotionApplied={(bookingData?.promotion_applied as Record<string, unknown> | null | undefined) || null}
                 timeZone={row.tz ?? null}
                 viewer="guest"
                 created={created}

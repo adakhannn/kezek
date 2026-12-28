@@ -110,7 +110,7 @@
 | [Telegram bot login с привязкой к браузеру](TELEGRAM_WEB_LOGIN.md) | `docs/TELEGRAM_WEB_LOGIN.md` |
 | [UI Definition Of Done](UI_DEFINITION_OF_DONE.md) | `docs/UI_DEFINITION_OF_DONE.md` |
 | [UI System Foundation](UI_SYSTEM_FOUNDATION.md) | `docs/UI_SYSTEM_FOUNDATION.md` |
-| [user_current_business — модель выбора и границы инвариантов](USER_CURRENT_BUSINESS_INVARIANTS.md) | `docs/USER_CURRENT_BUSINESS_INVARIANTS.md` |
+| [Сохранённый выбор бизнеса: user_current_business](USER_CURRENT_BUSINESS_INVARIANTS.md) | `docs/USER_CURRENT_BUSINESS_INVARIANTS.md` |
 | [Живая очередь и запись на время](WALK_IN_QUEUE.md) | `docs/WALK_IN_QUEUE.md` |
 | [WhatsApp mobile auth: события, SQL и предлагаемые alerts](WHATSAPP_MOBILE_ALERTS_DASHBOARD.md) | `docs/WHATSAPP_MOBILE_ALERTS_DASHBOARD.md` |
 | [Аналитика платформы для суперадмина: «Запуск» и «Воронка»](analytics/ADMIN_LAUNCH.md) | `docs/analytics/ADMIN_LAUNCH.md` |
@@ -157,7 +157,7 @@
 
 | Документ | Путь |
 | --- | --- |
-| [ADR: resolveBizContextForManagers — выбор бизнеса для кабинета менеджмента](BIZ_CONTEXT_RESOLVER_ADR.md) | `docs/BIZ_CONTEXT_RESOLVER_ADR.md` |
+| [ADR: какой бизнес открыт в кабинете](BIZ_CONTEXT_RESOLVER_ADR.md) | `docs/BIZ_CONTEXT_RESOLVER_ADR.md` |
 | [ADR: Mobile Google Auth Without Web Callback](MOBILE_GOOGLE_AUTH_ADR.md) | `docs/MOBILE_GOOGLE_AUTH_ADR.md` |
 | [MOBILE_WHATSAPP_AUTH_ADR](MOBILE_WHATSAPP_AUTH_ADR.md) | `docs/MOBILE_WHATSAPP_AUTH_ADR.md` |
 | [Mobile WhatsApp: проверка замены OTP-шаблона](MOBILE_WHATSAPP_AUTH_TEMPLATE_MIGRATION_CHECKLIST.md) | `docs/MOBILE_WHATSAPP_AUTH_TEMPLATE_MIGRATION_CHECKLIST.md` |

@@ -24,6 +24,7 @@ export default async function Page({ searchParams }: { searchParams?: Promise<{ 
             { data: services, error: servicesError },
             { data: staff, error: staffError },
             { data: branches, error: branchesError },
+            queueEnabled,
         ] = await Promise.all([
             supabase
                 .from('services')
@@ -45,6 +46,8 @@ export default async function Page({ searchParams }: { searchParams?: Promise<{ 
                 .eq('biz_id', bizId)
                 .eq('is_active', true)
                 .order('name'),
+
+            queueInUse(getServiceClient(), bizId),
         ]);
 
         // FE-08: failed option lists are an error, not "no masters" / "no services".
@@ -52,8 +55,6 @@ export default async function Page({ searchParams }: { searchParams?: Promise<{ 
             logError('DashboardBookingsPage', 'Failed to load booking options', { bizId, servicesError, staffError, branchesError });
             return <LoadFailedNotice page />;
         }
-
-        const queueEnabled = await queueInUse(getServiceClient(), bizId);
 
         // Вкладка «Список» сама загружает страницы через dashboard_bookings_page (FE-03): прежняя
         // SSR-страница без фильтра (с отменёнными, без имён клиентов) только мелькала под «Загрузка...».

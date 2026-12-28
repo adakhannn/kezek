@@ -7,13 +7,11 @@ import { BusinessContactSettingsForm } from '@/app/dashboard/settings/BusinessCo
 import BusinessSettingsPage from '@/app/dashboard/settings/page';
 import { getBizContextForManagers } from '@/lib/authBiz';
 import { getLocaleFromCookieServer } from '@/lib/cookies';
-import { isBusinessOwner } from '@/lib/staffApplicationApprovalService';
 import { getServiceClient } from '@/lib/supabaseService';
 
 jest.mock('@/app/_components/i18n/LanguageProvider', () => ({ useLanguage: jest.fn() }));
 jest.mock('@/lib/authBiz', () => ({ getBizContextForManagers: jest.fn() }));
 jest.mock('@/lib/cookies', () => ({ getLocaleFromCookieServer: jest.fn() }));
-jest.mock('@/lib/staffApplicationApprovalService', () => ({ isBusinessOwner: jest.fn() }));
 jest.mock('@/lib/supabaseService', () => ({ getServiceClient: jest.fn() }));
 
 const initial = { contact_phone: '+996500574029', contact_whatsapp: '', contact_email: '', website_url: '' };
@@ -29,7 +27,8 @@ const copy = {
 };
 const originalFetch = global.fetch;
 let from: jest.Mock;
-let rpc: jest.Mock;
+const openedBy = (access: string) => jest.mocked(getBizContextForManagers).mockResolvedValue(
+    { userId: 'owner', bizId: 'business-2', business: { name: 'Тестовый бизнес 2' }, access } as unknown as Awaited<ReturnType<typeof getBizContextForManagers>>);
 function setLocale(locale: 'ru' | 'en' | 'ky') {
     jest.mocked(useLanguage).mockReturnValue({ locale, t: getT(locale) } as ReturnType<typeof useLanguage>);
     jest.mocked(getLocaleFromCookieServer).mockResolvedValue(locale);
@@ -39,10 +38,8 @@ beforeEach(() => {
     global.fetch = jest.fn();
     const query = { select: jest.fn().mockReturnThis(), eq: jest.fn().mockReturnThis(), maybeSingle: jest.fn().mockResolvedValue({ data: initial }) };
     from = jest.fn().mockReturnValue(query);
-    rpc = jest.fn().mockResolvedValue({ data: false });
     jest.mocked(getServiceClient).mockReturnValue({ from } as unknown as ReturnType<typeof getServiceClient>);
-    jest.mocked(getBizContextForManagers).mockResolvedValue({ supabase: { rpc }, userId: 'owner', bizId: 'business-2', business: { name: 'Тестовый бизнес 2' } } as unknown as Awaited<ReturnType<typeof getBizContextForManagers>>);
-    jest.mocked(isBusinessOwner).mockResolvedValue(true);
+    openedBy('owner');
     setLocale('ru');
 });
 afterAll(() => { global.fetch = originalFetch; });
@@ -64,8 +61,6 @@ test.each(cases)('server page uses %s without translating authored business name
     expect(screen.getByRole('heading', { name: title })).toBeTruthy();
     expect(screen.getByText(/Тестовый бизнес 2/)).toBeTruthy();
     expect(from).toHaveBeenCalledWith('businesses');
-    expect(rpc).toHaveBeenCalledWith('is_super_admin');
-    expect(isBusinessOwner).toHaveBeenCalledWith(expect.objectContaining({ userId: 'owner', bizId: 'business-2' }));
     // Only who may cancel bookings, the chat booking card (AI v3) and «Итоги недели на почту» read their own settings; nothing is submitted.
     expect((global.fetch as jest.Mock).mock.calls.map(([url]) => url)).toEqual(['/api/dashboard/booking-cancel-setting', '/api/dashboard/client-assistant', '/api/dashboard/weekly-digest']);
 });
@@ -92,7 +87,7 @@ test('the owner of a business without a phone is offered the number of their own
 });
 
 test('denied caller still cannot read contacts (isolated page control, not live security)', async () => {
-    jest.mocked(isBusinessOwner).mockResolvedValue(false);
+    openedBy('none');
     setLocale('en');
     render(await BusinessSettingsPage());
     expect(screen.getByText('Access denied')).toBeTruthy();
@@ -102,8 +97,7 @@ test('denied caller still cannot read contacts (isolated page control, not live 
 });
 
 test('existing superadmin page control remains allowed', async () => {
-    jest.mocked(isBusinessOwner).mockResolvedValue(false);
-    rpc.mockResolvedValue({ data: true });
+    openedBy('super_admin');
     render(await BusinessSettingsPage());
     expect(screen.getByRole('heading', { name: 'Настройки бизнеса' })).toBeTruthy();
     // The business row and, read apart so a database without them still renders, the walk-in queue settings.

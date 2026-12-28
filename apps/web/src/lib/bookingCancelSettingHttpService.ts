@@ -9,7 +9,6 @@ import { createErrorResponse, createSuccessResponse, reportDatabaseError } from 
 import { businessMismatchResponse } from '@/lib/assistant/requestedBusiness';
 import { getBizContextForManagers } from '@/lib/authBiz';
 import { BizAccessError } from '@/lib/authDiagnostics';
-import { isBusinessOwner } from '@/lib/staffApplicationApprovalService';
 import { getServiceClient } from '@/lib/supabaseService';
 
 /**
@@ -34,12 +33,7 @@ async function resolveScope(req: Request): Promise<Scope | NextResponse> {
     }
     const mismatch = businessMismatchResponse(req, manager.bizId);
     if (mismatch) return mismatch;
-    const admin = getServiceClient();
-    try {
-        return { bizId: manager.bizId, userId: manager.userId, admin, canEdit: await isBusinessOwner({ admin, userId: manager.userId, bizId: manager.bizId }) };
-    } catch {
-        return accessCheckUnavailableResponse();
-    }
+    return { bizId: manager.bizId, userId: manager.userId, admin: getServiceClient(), canEdit: manager.access === 'owner' };
 }
 
 const answer = (cancelBy: unknown, canEdit: boolean) => createSuccessResponse(undefined, {

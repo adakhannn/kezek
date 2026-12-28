@@ -1,6 +1,4 @@
 // apps/web/src/app/staff/schedule/page.tsx
-import { notFound } from 'next/navigation';
-
 import ExplicitStaffSchedule from './ExplicitStaffSchedule';
 
 import { getT } from '@/app/_components/i18n/server';
@@ -16,20 +14,7 @@ export default async function StaffSchedulePage() {
     // The layout shows sign-in, the business chooser or the error; the page renders nothing then.
     const context = await getStaffPageContext();
     if (!context) return null;
-    const { supabase, staffId, bizId } = context;
-
-    // Информация о сотруднике
-    const { data: staff, error: eStaff } = await supabase
-        .from('staff')
-        .select('id, biz_id')
-        .eq('id', staffId)
-        .maybeSingle();
-
-    if (eStaff) {
-        const t = await getT();
-        return <main className="p-6 text-[var(--status-danger-text)]">{t('staff.schedule.error', 'Ошибка:')} {eStaff.message}</main>;
-    }
-    if (!staff || String(staff.biz_id) !== String(bizId)) return notFound();
+    const { supabase, bizId } = context;
 
     // Филиалы бизнеса
     const { data: branches, error: eBranches } = await supabase

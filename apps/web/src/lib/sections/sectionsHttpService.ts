@@ -5,7 +5,7 @@ import type { NextResponse } from 'next/server';
 import { z } from 'zod';
 
 import {
-    canEditSections, deploymentSections, readFinanceObligations, readFinanceOffPeriods, readFinanceOffSince, readSectionObligations, readSectionRows, sectionObligations, sectionStates,
+    deploymentSections, readFinanceObligations, readFinanceOffPeriods, readFinanceOffSince, readSectionObligations, readSectionRows, sectionObligations, sectionStates,
 } from './businessSections';
 
 import { serverCommonRu } from '@/app/_components/i18n/dictionaries/serverCommon.ru';
@@ -22,6 +22,7 @@ import { readWalkInQueueSettings } from '@/lib/dashboardCatalogReadService';
 import { dayOffPicksEnabled } from '@/lib/dayOff/dayOffConfig';
 import { readDayOffSettingsRow, type DayOffDb } from '@/lib/dayOff/dayOffService';
 import { logError } from '@/lib/log';
+import { canEditBusiness } from '@/lib/managerAccess';
 import { createRequestSupabaseClient } from '@/lib/requestAuthContext';
 import { returnRemindersEnabled } from '@/lib/returnReminders/returnRemindersConfig';
 import { getServiceClient } from '@/lib/supabaseService';
@@ -59,13 +60,9 @@ async function resolveOwner(req: Request): Promise<Scope | NextResponse> {
     }
     const mismatch = businessMismatchResponse(req, manager.bizId);
     if (mismatch) return mismatch;
-    const admin = getServiceClient();
-    try {
-        if (!await canEditSections(manager)) return ownerOnly();
-    } catch {
-        return accessCheckUnavailableResponse();
-    }
-    return { bizId: manager.bizId, userId: manager.userId, admin };
+    // set_business_section checks it again.
+    if (!canEditBusiness(manager)) return ownerOnly();
+    return { bizId: manager.bizId, userId: manager.userId, admin: getServiceClient() };
 }
 
 const messengerBlock = (settings: ChatSettings): FeatureBlock | undefined =>

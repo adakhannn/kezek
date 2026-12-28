@@ -29,7 +29,6 @@ import {
 import type { BillingFailure } from '@/lib/billing/billingErrors';
 import { checkVerifiedPrincipalRateLimit, getRateLimitIdentifier, getTrustedRateLimitIdentifier, rateLimitDeniedResponse } from '@/lib/rateLimit';
 import { getRouteParamUuid } from '@/lib/routeParams';
-import { isBusinessOwner } from '@/lib/staffApplicationApprovalService';
 import { getServiceClient } from '@/lib/supabaseService';
 
 /**
@@ -58,26 +57,8 @@ async function resolveContext(): Promise<Context | NextResponse> {
         }
         throw error;
     }
-    const admin = getServiceClient();
-    const role = await resolveBillingRole({ supabase: ctx.supabase, admin, userId: ctx.userId, bizId: ctx.bizId });
-    return { admin, bizId: ctx.bizId, userId: ctx.userId, role };
-}
-
-/**
- * The billing role of a manager context: owner (owner_id or owner role), else a super admin who
- * opened the business, else manager. The dashboard page resolves it the same way as the API.
- */
-export async function resolveBillingRole(params: {
-    supabase: Pick<Awaited<ReturnType<typeof getBizContextForManagers>>['supabase'], 'rpc'>;
-    admin: ReturnType<typeof getServiceClient>;
-    userId: string;
-    bizId: string;
-}): Promise<BillingRole> {
-    const [{ data: isSuper }, owner] = await Promise.all([
-        params.supabase.rpc('is_super_admin'),
-        isBusinessOwner({ admin: params.admin, userId: params.userId, bizId: params.bizId }),
-    ]);
-    return owner ? 'owner' : isSuper ? 'super_admin' : 'manager';
+    // The billing role is the right by which the cabinet is open: the owner (or a co-owner), or a super admin who opened the business.
+    return { admin: getServiceClient(), bizId: ctx.bizId, userId: ctx.userId, role: ctx.access };
 }
 
 const isResponse = (value: unknown): value is NextResponse => value instanceof Response;

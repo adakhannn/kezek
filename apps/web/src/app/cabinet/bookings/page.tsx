@@ -10,10 +10,12 @@ import BookingsPageClient from './BookingsPageClient';
 
 import { getT } from '@/app/_components/i18n/server';
 import { LoadFailedNotice } from '@/components/LoadFailedNotice';
+import { getUserAndReadAhead } from '@/lib/callerAhead';
 import { loadGuestVisit } from '@/lib/homeViewer';
 import { logError } from '@/lib/log';
 import { pickRebookCandidates, resolveRebookPresets, toRebookVisits, type RebookCandidate, type RebookVisitRow } from '@/lib/rebookCandidates';
 import { createSupabaseAnonClient, createSupabaseServerClient } from '@/lib/supabaseHelpers';
+import type { DbClient } from '@/lib/supabaseTypes';
 import { TZ } from '@/lib/time';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -24,22 +26,14 @@ export async function generateMetadata(): Promise<Metadata> {
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
-export default async function BookingsPage() {
-    const supabase = await createSupabaseServerClient();
-
-    const { data: auth } = await supabase.auth.getUser();
-    const userId = auth.user?.id;
-    if (!userId) {
-        return <BookingsPageClient visit={await loadGuestVisit()} now={new Date().toISOString()} />;
-    }
-
+/** Берём только свои брони (client_id = текущий пользователь): предстоящие и прошедшие сразу. */
+function readOwnBookings(supabase: DbClient, userId: string) {
     // Текущее время в нужной TZ как ISO (с оффсетом)
     const nowISO = formatInTimeZone(new Date(), TZ, "yyyy-MM-dd'T'HH:mm:ssXXX");
 
-    // Берём только свои брони (client_id = текущий пользователь)
     // Исключаем отменённые из предстоящих
     // Предстоящие брони - записи, которые еще не закончились (end_at >= now)
-    const { data: upcoming, error: upcomingError } = await supabase
+    const upcoming = supabase
         .from('bookings')
         .select(`
       id, status, source, start_at, end_at, promotion_applied, subscription_applied,
@@ -57,7 +51,7 @@ export default async function BookingsPage() {
         .order('start_at', { ascending: true });
 
     // Terminal visits belong in own history even before their scheduled end.
-    const { data: past, error: pastError } = await supabase
+    const past = supabase
         .from('bookings')
         .select(`
       id, status, source, start_at, end_at, promotion_applied, subscription_applied,
@@ -72,6 +66,18 @@ export default async function BookingsPage() {
         .eq('client_id', userId)
         .or(`end_at.lt.${nowISO},status.in.(paid,cancelled,no_show)`)
         .order('start_at', { ascending: false });
+    return Promise.all([upcoming, past]);
+}
+
+export default async function BookingsPage() {
+    const supabase = await createSupabaseServerClient();
+
+    const { data: auth, ahead: readAhead } = await getUserAndReadAhead(supabase, (id) => readOwnBookings(supabase, id));
+    const userId = auth.user?.id;
+    if (!userId) {
+        return <BookingsPageClient visit={await loadGuestVisit()} now={new Date().toISOString()} />;
+    }
+    const [{ data: upcoming, error: upcomingError }, { data: past, error: pastError }] = readAhead ?? await readOwnBookings(supabase, userId);
 
     // FE-08: "no upcoming bookings" after a failed read would invite a duplicate booking.
     if (upcomingError || pastError) {

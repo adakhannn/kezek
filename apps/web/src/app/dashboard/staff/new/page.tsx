@@ -29,25 +29,20 @@ export default async function NewStaffPage({ searchParams }: { searchParams?: Se
         const { supabase, bizId, business, userId } = await getBizContextForManagers();
         bizName = business?.name ?? null;
 
+        const admin = getServiceClient();
+        const [read, card, ownCard] = await Promise.all([
+            readCardBranches(supabase, bizId),
+            linkId
+                ? admin.from('staff').select('id, full_name, user_id').eq('id', linkId).eq('biz_id', bizId)
+                    .maybeSingle<{ id: string; full_name: string; user_id: string | null }>().then(({ data }) => data)
+                : null,
+            business?.owner_id === userId ? readOwnStaffCard(admin, bizId, userId) : null,
+        ]);
         // FE-08: a failed read is an error, not "no branches".
-        const read = await readCardBranches(supabase, bizId);
         loadFailed = read === null;
         branches = read ?? [];
-
-        const admin = getServiceClient();
-        if (linkId) {
-            const { data: card } = await admin
-                .from('staff')
-                .select('id, full_name, user_id')
-                .eq('id', linkId)
-                .eq('biz_id', bizId)
-                .maybeSingle();
-            const row = card as { id: string; full_name: string; user_id: string | null } | null;
-            if (row && !row.user_id) linkStaff = { id: row.id, name: row.full_name };
-        }
-        if (!linkStaff && business?.owner_id === userId) {
-            canAddSelfAsStaff = (await readOwnStaffCard(admin, bizId, userId)) !== 'active';
-        }
+        if (card && !card.user_id) linkStaff = { id: card.id, name: card.full_name };
+        canAddSelfAsStaff = !linkStaff && ownCard !== null && ownCard !== 'active';
     } catch (e: unknown) {
         const t = await getT();
         errorMessage = e instanceof Error ? e.message : t('staff.new.errors.noAccess', 'Нет доступа');

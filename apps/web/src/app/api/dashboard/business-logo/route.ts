@@ -6,21 +6,16 @@ import { createErrorResponse, createSuccessResponse, withErrorHandler } from '@/
 import { businessMismatchResponse } from '@/lib/assistant/requestedBusiness';
 import { getBizContextForManagers } from '@/lib/authBiz';
 import { removeBusinessLogo, uploadBusinessLogo, type BusinessLogoResult } from '@/lib/businessLogoService';
+import { canEditBusiness } from '@/lib/managerAccess';
 import { checkVerifiedPrincipalRateLimit, rateLimitDeniedResponse, RateLimitConfigs, withRateLimit } from '@/lib/rateLimit';
-import { isBusinessOwner } from '@/lib/staffApplicationApprovalService';
 import { getServiceClient } from '@/lib/supabaseService';
 
 /** The owner (or a super admin) of the current business; the same rule as the public contacts. */
 async function ownerContext(req: Request) {
-    const { supabase, userId, bizId } = await getBizContextForManagers();
+    const { userId, bizId, access } = await getBizContextForManagers();
     // The page may belong to another business than the current one (another tab switched it): nothing is changed then.
     const mismatch = businessMismatchResponse(req, bizId);
-    const admin = getServiceClient();
-    const [{ data: isSuper }, owner] = await Promise.all([
-        supabase.rpc('is_super_admin'),
-        isBusinessOwner({ admin, userId, bizId }),
-    ]);
-    return { admin, bizId, userId, mismatch, allowed: Boolean(isSuper) || owner };
+    return { admin: getServiceClient(), bizId, userId, mismatch, allowed: canEditBusiness({ access }) };
 }
 
 function respond(result: BusinessLogoResult) {

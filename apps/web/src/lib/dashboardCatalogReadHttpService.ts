@@ -10,8 +10,8 @@ import {
     loadServiceForEdit,
     loadServicesOverview,
 } from '@/lib/dashboardCatalogReadService';
+import { canEditBusiness } from '@/lib/managerAccess';
 import { getRouteParamRequired, getRouteParamUuid } from '@/lib/routeParams';
-import { isBusinessOwner } from '@/lib/staffApplicationApprovalService';
 import { getServiceClient } from '@/lib/supabaseService';
 
 /**
@@ -43,9 +43,9 @@ export async function runServiceForEditHttp(context: unknown): Promise<NextRespo
 /** GET /api/dashboard/branches (with planLimits: the tariff limits, null when they cannot be read) */
 export async function runBranchesOverviewHttp(): Promise<NextResponse> {
     const { supabase, userId, bizId, business } = await getBizContextForManagers();
-    const access = await readPlanAccess(getServiceClient(), bizId);
-    const result = await loadBranchesOverview({ supabase, userId, bizId, business, branchLimit: access?.limits.branches ?? null });
-    return respond(result.ok ? { ok: true, data: { ...result.data, planLimits: planLimitsPayload(access) } } : result);
+    const plan = readPlanAccess(getServiceClient(), bizId);
+    const result = await loadBranchesOverview({ supabase, userId, bizId, business, branchLimit: plan.then((access) => access?.limits.branches ?? null) });
+    return respond(result.ok ? { ok: true, data: { ...result.data, planLimits: planLimitsPayload(await plan) } } : result);
 }
 
 /** GET /api/dashboard/branches/[branchId] */
@@ -57,14 +57,9 @@ export async function runBranchForEditHttp(context: unknown): Promise<NextRespon
 
 /** GET /api/dashboard/contact-settings: owner or super admin, as the settings page. */
 export async function runBusinessSettingsReadHttp(): Promise<NextResponse> {
-    const { supabase, userId, bizId } = await getBizContextForManagers();
-    const admin = getServiceClient();
-    const [{ data: isSuper }, owner] = await Promise.all([
-        supabase.rpc('is_super_admin'),
-        isBusinessOwner({ admin, userId, bizId }),
-    ]);
-    if (!isSuper && !owner) {
+    const { bizId, access } = await getBizContextForManagers();
+    if (!canEditBusiness({ access })) {
         return createErrorResponse('forbidden', 'Только владелец бизнеса может изменять публичные контакты', undefined, 403);
     }
-    return respond(await loadBusinessSettings({ admin, bizId }));
+    return respond(await loadBusinessSettings({ admin: getServiceClient(), bizId }));
 }

@@ -217,7 +217,7 @@ export async function loadBranchesOverview(params: {
     bizId: string;
     business: Pick<ManagerBusinessContext, 'name' | 'slug' | 'owner_id' | 'branch_limit'> & Partial<ContactFields> | null;
     /** The effective limit (manual limit or the plan's, private.business_branch_limit); falls back to the manual one. */
-    branchLimit?: number | null;
+    branchLimit?: number | null | Promise<number | null>;
 }): Promise<Result<{
     branches: Array<{ id: string; name: string; address: string | null; is_active: boolean | null }>;
     branchLimit: number;
@@ -229,12 +229,13 @@ export async function loadBranchesOverview(params: {
     businessContacts: ContactFields;
 }>> {
     const { supabase, userId, bizId, business } = params;
-    const [{ data: isSuper }, { data: branches, error }] = await Promise.all([
+    const [{ data: isSuper }, { data: branches, error }, effectiveLimit] = await Promise.all([
         supabase.rpc('is_super_admin'),
         supabase.from('branches').select('id,name,address,is_active').eq('biz_id', bizId).order('name'),
+        params.branchLimit,
     ]);
     if (error) return dbFailure('Не удалось загрузить филиалы', error);
-    const branchLimit = params.branchLimit ?? business?.branch_limit ?? 1;
+    const branchLimit = effectiveLimit ?? business?.branch_limit ?? 1;
     // Creating a branch: the business's primary owner or a super admin (as /dashboard/branches/new).
     const canManageBranches = !!isSuper || business?.owner_id === userId;
     return {
@@ -288,7 +289,9 @@ export async function loadBranchForEdit(params: {
     businessContacts: ContactFields;
 }>> {
     const { supabase, bizId, branchId } = params;
-    const [{ data: isSuper }, { data: branch, error }, { data: ratingConfig }, { data: business, error: businessError }, workIndexOpen] = await Promise.all([
+    const [
+        { data: isSuper }, { data: branch, error }, { data: schedule, error: scheduleError }, { data: ratingConfig }, { data: business, error: businessError }, workIndexOpen,
+    ] = await Promise.all([
         supabase.rpc('is_super_admin'),
         supabase
             .from('branches')
@@ -296,6 +299,12 @@ export async function loadBranchForEdit(params: {
             .eq('id', branchId)
             .eq('biz_id', bizId)
             .maybeSingle(),
+        supabase
+            .from('branch_working_hours')
+            .select('day_of_week, intervals, breaks')
+            .eq('biz_id', bizId)
+            .eq('branch_id', branchId)
+            .order('day_of_week'),
         supabase
             .from('rating_global_config')
             .select('staff_reviews_weight, staff_productivity_weight, staff_loyalty_weight, staff_discipline_weight, window_days')
@@ -315,12 +324,6 @@ export async function loadBranchForEdit(params: {
     if (!branch || !business) return { ok: false, error: 'not_found', message: 'Филиал не найден', status: 404 };
 
     // FE-08: an unread schedule must not look like "closed every day".
-    const { data: schedule, error: scheduleError } = await supabase
-        .from('branch_working_hours')
-        .select('day_of_week, intervals, breaks')
-        .eq('biz_id', bizId)
-        .eq('branch_id', branch.id)
-        .order('day_of_week');
     if (scheduleError) return dbFailure('Не удалось открыть филиал', scheduleError);
 
     const config = ratingConfig as {
@@ -401,11 +404,14 @@ export async function loadBusinessSettings(params: {
     admin: DbClient;
     bizId: string;
 }): Promise<Result<ContactFields & { tz: string; description: string | null; logo_url: string | null; cover_url: string | null; shift_open_radius_m: number | null; audience: BusinessAudience; ranking_opt_out: boolean; review_requests_enabled: boolean; walk_in_queue: WalkInQueueSettings | null }>> {
-    const { data, error } = await params.admin
-        .from('businesses')
-        .select('contact_phone,contact_whatsapp,contact_email,website_url,tz,description,logo_url,cover_url,shift_open_radius_m,audience,ranking_opt_out,review_requests_enabled')
-        .eq('id', params.bizId)
-        .maybeSingle();
+    const [{ data, error }, walkInQueue] = await Promise.all([
+        params.admin
+            .from('businesses')
+            .select('contact_phone,contact_whatsapp,contact_email,website_url,tz,description,logo_url,cover_url,shift_open_radius_m,audience,ranking_opt_out,review_requests_enabled')
+            .eq('id', params.bizId)
+            .maybeSingle(),
+        readWalkInQueueSettings(params.admin, params.bizId),
+    ]);
     // FE-08: a blank form after a failed read would erase the real contacts on save.
     if (error) return dbFailure('Не удалось загрузить настройки бизнеса', error);
     if (!data) return { ok: false, error: 'not_found', message: 'Бизнес не найден', status: 404 };
@@ -427,7 +433,7 @@ export async function loadBusinessSettings(params: {
             // Review requests after a visit (docs/REVIEW_REQUESTS.md); on unless the owner turned them off.
             review_requests_enabled: data.review_requests_enabled !== false,
             // The live queue (docs/WALK_IN_QUEUE.md §6); null: could not be read.
-            walk_in_queue: await readWalkInQueueSettings(params.admin, params.bizId),
+            walk_in_queue: walkInQueue,
         },
     };
 }

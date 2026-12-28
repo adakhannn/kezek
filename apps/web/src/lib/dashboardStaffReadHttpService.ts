@@ -9,6 +9,7 @@ import {
     loadDashboardStaffScheduleContext,
 } from '@/lib/dashboardStaffReadService';
 import { getRouteParamUuid } from '@/lib/routeParams';
+import { loadStaffApplicationSummary } from '@/lib/staffApplicationSummary';
 import { getServiceClient } from '@/lib/supabaseService';
 
 // Texts of the server dictionaries (serverStaff.*.ts): the app gets them in its language (FE-10).
@@ -17,17 +18,19 @@ const NOT_FOUND = 'Сотрудник не найден или доступ за
 
 /** GET /api/dashboard/staff: what /dashboard/staff shows, for the mobile app. */
 export async function runDashboardStaffListHttp(): Promise<NextResponse> {
-    const { supabase, bizId, userId, business } = await getBizContextForManagers();
-    const [result, access] = await Promise.all([
-        loadDashboardStaffList({ supabase, bizId, userId, tz: business?.tz }),
+    const { supabase, bizId, business, access } = await getBizContextForManagers();
+    const [result, staffApplications, plan] = await Promise.all([
+        loadDashboardStaffList({ supabase, bizId, tz: business?.tz }),
+        loadStaffApplicationSummary(bizId, access),
         readPlanAccess(getServiceClient(), bizId),
     ]);
     if (!result.ok) return createErrorResponse('internal', LOAD_FAILED, undefined, 500);
     return createSuccessResponse({
         ...result.data,
+        staffApplications,
         business: { name: business?.name ?? null, city: business?.city ?? null },
         // Tariff limits for «лимит N» in the app (null when they cannot be read).
-        planLimits: planLimitsPayload(access),
+        planLimits: planLimitsPayload(plan),
     });
 }
 

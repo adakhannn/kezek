@@ -16,7 +16,6 @@ jest.mock('@/lib/authBiz', () => ({ getBizContextForManagers: jest.fn() }));
 jest.mock('@/lib/adminHttpAccess', () => ({ requireCurrentSuperAdmin: jest.fn() }));
 jest.mock('@/lib/dbHelpers', () => ({ checkResourceBelongsToBiz: jest.fn() }));
 jest.mock('@/lib/supabaseService', () => ({ getServiceClient: jest.fn() }));
-jest.mock('@/lib/staffApplicationApprovalService', () => ({ isBusinessOwner: jest.fn(async () => true) }));
 jest.mock('@/lib/rateLimit', () => ({ RateLimitConfigs: { normal: {} }, withRateLimit: (_req: Request, _config: unknown, next: () => unknown) => next() }));
 
 const actions = [
@@ -38,7 +37,7 @@ describe.each(actions)('$name update boundary', ({ handler, path }) => {
         (createServerClient as jest.Mock).mockReturnValue(supabase);
         (createClient as jest.Mock).mockReturnValue(admin);
         (getServiceClient as jest.Mock).mockReturnValue(admin);
-        (getBizContextForManagers as jest.Mock).mockResolvedValue({ supabase, userId: 'actor', bizId: 'biz-1' });
+        (getBizContextForManagers as jest.Mock).mockResolvedValue({ supabase, userId: 'actor', bizId: 'biz-1', access: 'owner' });
         (requireCurrentSuperAdmin as jest.Mock).mockResolvedValue({ ok: true, user: { id: 'actor' } });
         (checkResourceBelongsToBiz as jest.Mock).mockResolvedValue({ data: { id: 'branch-1', biz_id: 'biz-1' }, error: null });
         const result = { data: { id: 'biz-1', slug: 'business', contact_email: 'new@example.com' }, error: null };

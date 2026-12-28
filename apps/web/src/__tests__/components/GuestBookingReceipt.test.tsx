@@ -9,10 +9,12 @@ const mockRedirect=jest.fn((url:string)=>{throw new Error(`redirect ${url}`);});
 jest.mock('@/lib/supabaseService',()=>({getServiceClient:()=>({})}));
 jest.mock('@/lib/staffApplicationApprovalService',()=>({isBusinessOwner:async()=>false}));
 jest.mock('@/lib/administrator/branchHeld',()=>({holdsBookingBranch:(...args:unknown[])=>mockHolds(...args)}));
-jest.mock('@supabase/ssr',()=>({createServerClient:()=>({
-    from:()=>({select:()=>({eq:()=>({maybeSingle})})}),rpc,auth:{getUser:()=>getUser()},
-})}));
-jest.mock('next/headers',()=>({cookies:async()=>({get:()=>undefined})}));
+// The receipt is asked for without any session: whoever has the link gets the same one.
+jest.mock('@/lib/supabaseHelpers',()=>({
+    createSupabaseServerClient:async()=>({from:()=>({select:()=>({eq:()=>({maybeSingle})})}),auth:{getUser:()=>getUser()}}),
+    createSupabaseAnonClient:()=>({rpc}),
+}));
+jest.mock('next/headers',()=>({headers:async()=>new Headers()}));
 const mockLanguage={locale:'ru',t:(_key:string,fallback?:string)=>fallback??_key};
 jest.mock('@/app/_components/i18n/LanguageProvider',()=>({LanguageProvider:({children}:{children:React.ReactNode})=>children,useLanguage:()=>mockLanguage}));
 jest.mock('next/navigation',()=>({redirect:(url:string)=>mockRedirect(url),useRouter:()=>({refresh:jest.fn()})}));

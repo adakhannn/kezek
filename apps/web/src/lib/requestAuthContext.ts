@@ -3,25 +3,36 @@ import type { NextResponse } from 'next/server';
 
 import { serverAuthRu } from '@/app/_components/i18n/dictionaries/serverAuth.ru';
 import { createErrorResponse } from '@/lib/apiErrorHandler';
+import { getUserAndReadAhead } from '@/lib/callerAhead';
 import { getSupabaseAnonKey, getSupabaseUrl } from '@/lib/env';
 import { logDebug, logError } from '@/lib/log';
 import { createSupabaseServerClient } from '@/lib/supabaseHelpers';
 import type { DbClient } from '@/lib/supabaseTypes';
 import type { Database } from '@/types/supabase';
 
-export type RequestAuthContext = {
+export type RequestAuthContext<T = never> = {
     supabase: SupabaseClient;
     user: User;
     authSource: 'bearer' | 'cookie';
+    /** What `readAhead` has read for this user; null or absent: read it the ordinary way. */
+    ahead?: T | null;
 };
 
 /** The session has ended: the words the person reads, in their language (serverMessages.ts). */
 const signInAgain = () => createErrorResponse('auth', serverAuthRu['server.auth.signInAgain'], undefined, 401);
 
-export async function resolveRequestAuthContext(
+/**
+ * The signed-in caller of a request (cookie session or mobile Bearer), or the 401 answer. `readAhead` reads what the request needs first while the
+ * token is being checked (callerAhead.ts): with the caller's own client, and only reads.
+ */
+export async function resolveRequestAuthContext<T = never>(
     req: Request,
     scope: string,
-): Promise<RequestAuthContext | NextResponse> {
+    readAhead?: (supabase: SupabaseClient, userId: string) => Promise<T>,
+): Promise<RequestAuthContext<T> | NextResponse> {
+    const checkUser = async (supabase: SupabaseClient) => readAhead
+        ? getUserAndReadAhead(supabase, (userId) => readAhead(supabase, userId))
+        : { ...await supabase.auth.getUser(), ahead: undefined };
     const authHeader = req.headers.get('Authorization');
     const bearerToken = authHeader?.startsWith('Bearer ')
         ? authHeader.substring(7)
@@ -43,7 +54,8 @@ export async function resolveRequestAuthContext(
         const {
             data: { user },
             error,
-        } = await supabase.auth.getUser();
+            ahead,
+        } = await checkUser(supabase);
 
         if (error || !user) {
             logError(scope, 'Bearer token auth failed', {
@@ -55,18 +67,19 @@ export async function resolveRequestAuthContext(
         }
 
         logDebug(scope, 'Bearer token auth successful', { userId: user.id });
-        return { supabase, user, authSource: 'bearer' };
+        return { supabase, user, authSource: 'bearer', ahead };
     }
 
     const supabase = await createSupabaseServerClient();
     const {
         data: { user },
         error,
-    } = await supabase.auth.getUser();
+        ahead,
+    } = await checkUser(supabase);
 
     if (error || !user) return signInAgain();
 
-    return { supabase, user, authSource: 'cookie' };
+    return { supabase, user, authSource: 'cookie', ahead };
 }
 
 /**

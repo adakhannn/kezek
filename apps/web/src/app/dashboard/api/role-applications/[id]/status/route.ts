@@ -13,10 +13,7 @@ import {
 } from '@/lib/businessRoleApplicationService';
 import { logError } from '@/lib/log';
 import { getRouteParamRequired } from '@/lib/routeParams';
-import {
-    approveStaffApplication,
-    isBusinessOwner,
-} from '@/lib/staffApplicationApprovalService';
+import { approveStaffApplication } from '@/lib/staffApplicationApprovalService';
 import { createSupabaseAdminClient } from '@/lib/supabaseHelpers';
 
 type Body = {
@@ -34,7 +31,7 @@ export async function POST(request: Request, context: unknown) {
 
 async function updateRoleApplicationStatus(request: Request, context: unknown): Promise<NextResponse> {
     const applicationId = await getRouteParamRequired(context, 'id');
-    const { bizId, userId } = await getBizContextForManagers();
+    const { bizId, userId, access } = await getBizContextForManagers();
     const admin = createSupabaseAdminClient();
 
     let body: Body;
@@ -48,8 +45,7 @@ async function updateRoleApplicationStatus(request: Request, context: unknown): 
         return NextResponse.json({ ok: false, message: 'Неизвестное действие.' }, { status: 400 });
     }
 
-    const reviewerIsOwner = await isBusinessOwner({ admin, userId, bizId });
-    if (!reviewerIsOwner) {
+    if (access !== 'owner') {
         return NextResponse.json({
             ok: false,
             message: 'Принимать и отклонять заявки сотрудников может только владелец бизнеса.',

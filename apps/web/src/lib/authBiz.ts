@@ -13,12 +13,12 @@ const resolveManagerContextOnce = cache(() => resolveBizContextForManagers());
 const resolveStaffContextOnce = cache(() => resolveStaffContext());
 
 /**
- * Возвращает { supabase, userId, bizId } для кабинета менеджмента.
- * Новый порядок определения:
- * 1) super_admin → current_biz_id (таблица user_current_business), без автоподбора чужих бизнесов
- * 2) current_biz_id (таблица user_current_business) с проверкой прав
- * 3) роли user_roles (owner|admin|manager) с детерминированным выбором
- * 4) Фоллбек: businesses.owner_id = user.id
+ * Возвращает { supabase, userId, bizId, business, access } для кабинета менеджмента.
+ * Порядок определения:
+ * 1) сохранённый выбор (user_current_business), если человек управляет этим бизнесом или он супер-администратор; другой бизнес вместо него не берётся
+ * 2) первый бизнес, где у человека роль owner (user_roles)
+ * 3) первый бизнес с businesses.owner_id = user.id
+ * `access`: 'owner' (владелец или совладелец) либо 'super_admin'. Кто владелец, странице известно без вопроса к базе.
  */
 export async function getBizContextForManagers() {
     return resolveManagerContextOnce();

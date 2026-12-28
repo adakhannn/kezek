@@ -31,35 +31,20 @@ describe('authContext', () => {
         function createSupabaseMock(overrides: Partial<{
             userId: string | null;
             isSuperAdmin: boolean;
-            roleKeys: string[];
-            ownedCount: number;
             staffCount: number;
             administeredCount: number;
             ownedBusinesses: Array<{ id: string }>;
-            userRolesRows: Array<{ biz_id: string; role_id: string }>;
-            roles: Array<{ id: string; key: string }>;
+            userRolesRows: Array<{ biz_id: string | null; role: { key: string } }>;
         }> = {}) {
             const config = {
                 userId: 'user-1',
                 isSuperAdmin: false,
-                roleKeys: [] as string[],
-                ownedCount: 0,
                 staffCount: 0,
                 administeredCount: 0,
                 ownedBusinesses: [] as Array<{ id: string }>,
-                userRolesRows: [] as Array<{ biz_id: string; role_id: string }>,
-                roles: [] as Array<{ id: string; key: string }>,
+                userRolesRows: [] as Array<{ biz_id: string | null; role: { key: string } }>,
                 ...overrides,
             };
-
-            const businessesCountQuery = {
-                select: jest.fn(),
-                eq: jest.fn(),
-            };
-            businessesCountQuery.select.mockReturnValue(businessesCountQuery);
-            businessesCountQuery.eq.mockResolvedValue({
-                count: config.ownedCount,
-            });
 
             // A count of active cards (ARCH-02): a master of several businesses has one per business.
             const staffQuery = {
@@ -82,27 +67,15 @@ describe('authContext', () => {
             const userRolesQuery = {
                 select: jest.fn(),
                 eq: jest.fn(),
-                not: jest.fn(),
             };
             userRolesQuery.select.mockReturnValue(userRolesQuery);
-            userRolesQuery.eq.mockReturnValue(userRolesQuery);
-            userRolesQuery.not.mockResolvedValue({
+            userRolesQuery.eq.mockResolvedValue({
                 data: config.userRolesRows,
-            });
-
-            const rolesQuery = {
-                select: jest.fn(),
-                in: jest.fn(),
-            };
-            rolesQuery.select.mockReturnValue(rolesQuery);
-            rolesQuery.in.mockResolvedValue({
-                data: config.roles,
             });
 
             const from = jest.fn((table: string) => {
                 if (table === 'businesses') {
-                    const next = from.mock.calls.filter(([name]) => name === 'businesses').length;
-                    return next === 1 ? businessesCountQuery : ownedBusinessesQuery;
+                    return ownedBusinessesQuery;
                 }
                 if (table === 'staff') {
                     return staffQuery;
@@ -113,18 +86,12 @@ describe('authContext', () => {
                 if (table === 'user_roles') {
                     return userRolesQuery;
                 }
-                if (table === 'roles') {
-                    return rolesQuery;
-                }
                 throw new Error(`Unexpected table ${table}`);
             });
 
             const rpc = jest.fn((name: string) => {
                 if (name === 'is_super_admin') {
                     return Promise.resolve({ data: config.isSuperAdmin });
-                }
-                if (name === 'my_role_keys') {
-                    return Promise.resolve({ data: config.roleKeys });
                 }
                 throw new Error(`Unexpected rpc ${name}`);
             });
@@ -150,9 +117,8 @@ describe('authContext', () => {
 
         it('builds owner-manager profile with owned businesses', async () => {
             const supabase = createSupabaseMock({
-                ownedCount: 2,
                 ownedBusinesses: [{ id: 'biz-1' }, { id: 'biz-2' }],
-                roleKeys: ['owner'],
+                userRolesRows: [{ biz_id: 'biz-1', role: { key: 'owner' } }],
             });
 
             const profile = await getUserRoleProfile(supabase as never);
@@ -169,21 +135,18 @@ describe('authContext', () => {
                 { id: 'biz-1', role: 'owner' },
                 { id: 'biz-2', role: 'owner' },
             ]);
+            // The header of every page waits for this: nothing may be asked after the first five answers (B-102).
+            expect(supabase.from.mock.calls.map(([table]) => table)).toEqual(['staff', 'businesses', 'user_roles', 'branch_admins']);
+            expect(supabase.rpc).toHaveBeenCalledTimes(1);
         });
 
-        it('includes co-owned businesses from user_roles and roles lookup; the retired role admin counts for nothing', async () => {
+        it('includes co-owned businesses from user_roles; the retired role admin counts for nothing', async () => {
             const supabase = createSupabaseMock({
-                roleKeys: ['owner', 'admin'],
                 userRolesRows: [
-                    { biz_id: 'biz-3', role_id: 'role-owner' },
-                    { biz_id: 'biz-4', role_id: 'role-staff' },
-                    { biz_id: 'biz-3', role_id: 'role-owner' },
-                    { biz_id: 'biz-6', role_id: 'role-admin' },
-                ],
-                roles: [
-                    { id: 'role-owner', key: 'owner' },
-                    { id: 'role-admin', key: 'admin' },
-                    { id: 'role-staff', key: 'staff' },
+                    { biz_id: 'biz-3', role: { key: 'owner' } },
+                    { biz_id: 'biz-4', role: { key: 'staff' } },
+                    { biz_id: 'biz-3', role: { key: 'owner' } },
+                    { biz_id: 'biz-6', role: { key: 'admin' } },
                 ],
             });
 
@@ -195,9 +158,7 @@ describe('authContext', () => {
 
         it('a leftover row of the retired role admin (20261231510000) opens no business', async () => {
             const profile = await getUserRoleProfile(createSupabaseMock({
-                roleKeys: ['admin'],
-                userRolesRows: [{ biz_id: 'biz-3', role_id: 'role-admin' }],
-                roles: [{ id: 'role-admin', key: 'admin' }],
+                userRolesRows: [{ biz_id: 'biz-3', role: { key: 'admin' } }],
             }) as never);
 
             expect(profile?.hasManagerRoles).toBe(false);
@@ -223,7 +184,7 @@ describe('authContext', () => {
             );
             const fromRole = await getUserRoleProfile(
                 createSupabaseMock({
-                    roleKeys: ['staff'],
+                    userRolesRows: [{ biz_id: null, role: { key: 'staff' } }],
                 }) as never,
             );
 
@@ -240,9 +201,7 @@ describe('authContext', () => {
         it('does not grant the business dashboard to a super admin', async () => {
             const supabase = createSupabaseMock({
                 isSuperAdmin: true,
-                roleKeys: ['admin'],
-                userRolesRows: [{ biz_id: 'biz-5', role_id: 'role-admin' }],
-                roles: [{ id: 'role-admin', key: 'admin' }],
+                userRolesRows: [{ biz_id: 'biz-5', role: { key: 'owner' } }, { biz_id: null, role: { key: 'super_admin' } }],
             });
 
             const profile = await getUserRoleProfile(supabase as never);

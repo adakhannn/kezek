@@ -7,8 +7,9 @@
 
 import { createServerClient } from '@supabase/ssr';
 import { createClient } from '@supabase/supabase-js';
-import { cookies, headers } from 'next/headers';
+import { cookies } from 'next/headers';
 
+import { readBearerToken } from './callerAhead';
 import { 
     getSupabaseUrl, 
     getSupabaseAnonKey, 
@@ -38,19 +39,6 @@ export async function createSupabaseServerClient() {
             remove: () => {},
         },
     });
-}
-
-/** The `Authorization: Bearer` token of the current request (the mobile app), or null. */
-async function readBearerToken(): Promise<string | null> {
-    let header = '';
-    try {
-        header = (await headers()).get('authorization') ?? '';
-    } catch {
-        // Outside a request scope (scripts, some tests): only the cookie session applies.
-        return null;
-    }
-    const token = header.startsWith('Bearer ') ? header.slice('Bearer '.length).trim() : '';
-    return token || null;
 }
 
 /**

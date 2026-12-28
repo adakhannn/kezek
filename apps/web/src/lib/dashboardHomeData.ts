@@ -84,11 +84,11 @@ type RatingConfigRow = {
  * `null` when a count failed (FE-08): the caller shows a load error, never zeros.
  */
 export async function loadDashboardHomeData(
-    ctx: Pick<BizContext, 'supabase' | 'bizId' | 'business' | 'userId'>,
+    ctx: Pick<BizContext, 'supabase' | 'bizId' | 'business' | 'userId' | 'access'>,
     admin: DbTableClient & DbRpcClient,
     now: Date = new Date(),
 ): Promise<DashboardHomeData | null> {
-    const { supabase, bizId, business, userId } = ctx;
+    const { supabase, bizId, business, userId, access } = ctx;
     const biz = business as (typeof business & { city?: string | null }) | null;
 
     // "Today" is the business day in the business time zone.
@@ -133,7 +133,7 @@ export async function loadDashboardHomeData(
             .order('valid_from', { ascending: false })
             .limit(1)
             .maybeSingle<RatingConfigRow>(),
-        loadStaffApplicationSummary(userId, bizId),
+        loadStaffApplicationSummary(bizId, access),
         loadLaunchState(admin, bizId, business, now),
         readOwnStaffCard(admin, bizId, userId),
         readHomeReviewRequestStats(admin, bizId),
@@ -192,16 +192,14 @@ export async function loadDashboardHomeData(
 
 /** Whether anybody has ever booked here or stood in the live queue. A failed read says yes: the home then looks as it always does. */
 async function readHadClients(admin: DbTableClient, bizId: string): Promise<boolean> {
-    // The queue is asked only where there is no booking: a working business answers with the first read.
-    for (const table of ['bookings', 'walk_in_queue_entries'] as const) {
-        const { data, error } = await admin.from(table).select('id').eq('biz_id', bizId).limit(1);
-        if (error) {
-            logError('DashboardHome', 'Failed to read whether the business had clients', { bizId, table, error });
-            return true;
-        }
-        if ((data ?? []).length > 0) return true;
+    const [bookings, queue] = await Promise.all((['bookings', 'walk_in_queue_entries'] as const)
+        .map((table) => admin.from(table).select('id').eq('biz_id', bizId).limit(1)));
+    const error = bookings.error ?? queue.error;
+    if (error) {
+        logError('DashboardHome', 'Failed to read whether the business had clients', { bizId, error });
+        return true;
     }
-    return false;
+    return (bookings.data ?? []).length > 0 || (queue.data ?? []).length > 0;
 }
 
 /** The review-request numbers are secondary: a failed read hides the line instead of failing the home. */

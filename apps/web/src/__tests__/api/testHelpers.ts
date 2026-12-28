@@ -185,7 +185,10 @@ const BUILDER_METHODS = [
  * function of the recorded query when the answer depends on its filters. Every query is recorded, so a
  * test can check that it is limited to the business (expectBusinessScoped). rpc() and auth are jest.fn.
  */
-export function createTableMock(results: Record<string, QueryResult | ((query: RecordedQuery) => QueryResult)> = {}) {
+export function createTableMock(
+    results: Record<string, QueryResult | ((query: RecordedQuery) => QueryResult)> = {},
+    deliver: <T>(table: string, value: T) => Promise<T> = (_table, value) => Promise.resolve(value),
+) {
     const queries: RecordedQuery[] = [];
     const answer = (query: RecordedQuery) => {
         const result = results[query.table];
@@ -202,14 +205,14 @@ export function createTableMock(results: Record<string, QueryResult | ((query: R
         }
         builder.single = jest.fn(() => {
             query.calls.push(['single']);
-            return Promise.resolve(answer(query));
+            return deliver(query.table, answer(query));
         });
         builder.maybeSingle = jest.fn(() => {
             query.calls.push(['maybeSingle']);
-            return Promise.resolve(answer(query));
+            return deliver(query.table, answer(query));
         });
         builder.then = (resolve: (value: unknown) => unknown, reject?: (reason: unknown) => unknown) =>
-            Promise.resolve(answer(query)).then(resolve, reject);
+            deliver(query.table, answer(query)).then(resolve, reject);
         return builder;
     };
     return {
@@ -225,6 +228,38 @@ export function createTableMock(results: Record<string, QueryResult | ((query: R
             admin: { getUserById: jest.fn(), listUsers: jest.fn(), updateUserById: jest.fn(), createUser: jest.fn(), generateLink: jest.fn() },
         },
     };
+}
+
+/**
+ * The same client over a network (B-102): what is asked before an answer has come back travels together, as one trip, and the answers of a trip
+ * arrive together. `trips` names the questions of each trip: their number is how many times in a row the code under test waited.
+ * `user` is signed in: getUser() is a question, the session is read from the cookie. rpc() answers with `rpcs[name]`.
+ */
+export function createTripMock(
+    results: Parameters<typeof createTableMock>[0] = {},
+    { user = null, rpcs = {} }: { user?: { id: string } | null; rpcs?: Record<string, unknown> } = {},
+) {
+    const trips: string[][] = [];
+    let onTheWay: Promise<void> | null = null;
+    const ask = async <T>(name: string, value: T): Promise<T> => {
+        if (!onTheWay) {
+            trips.push([]);
+            onTheWay = new Promise((arrived) => { setTimeout(() => { onTheWay = null; arrived(); }, 5); });
+        }
+        trips[trips.length - 1].push(name);
+        await onTheWay;
+        return value;
+    };
+    const client = createTableMock(results, ask);
+    client.rpc.mockImplementation((name: string) => {
+        const answer = { data: rpcs[name] ?? null, error: null };
+        return { then: (resolve: (value: unknown) => unknown, reject?: (reason: unknown) => unknown) => ask(name, answer).then(resolve, reject), maybeSingle: () => ask(name, answer) };
+    });
+    client.auth.getUser.mockImplementation(() => ask('auth.getUser', { data: { user }, error: null }));
+    client.auth.admin.getUserById.mockImplementation((id: string) => ask('auth.getUserById', { data: { user: { id, email: null, phone: null, user_metadata: {} } }, error: null }));
+    const token = user && `e30.${Buffer.from(JSON.stringify({ sub: user.id })).toString('base64url')}.unsigned`;
+    const getSession = jest.fn(async () => ({ data: { session: token ? { access_token: token } : null }, error: null }));
+    return { ...client, auth: { ...client.auth, getSession }, trips };
 }
 
 /**

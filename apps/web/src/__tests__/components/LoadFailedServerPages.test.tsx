@@ -15,7 +15,6 @@ jest.mock('@/lib/log', () => ({ logError: jest.fn(), logWarn: jest.fn(), logDebu
 jest.mock('@/lib/authBiz', () => ({ getBizContextForManagers: jest.fn() }));
 jest.mock('@/lib/supabaseHelpers', () => ({ createSupabaseServerClient: jest.fn() }));
 jest.mock('@/lib/supabaseService', () => ({ getServiceClient: jest.fn() }));
-jest.mock('@/lib/staffApplicationApprovalService', () => ({ isBusinessOwner: jest.fn(async () => true) }));
 jest.mock('@/lib/staffApplicationSummary', () => ({ loadStaffApplicationSummary: jest.fn(async () => ({ pending: 0 })) }));
 
 const { getBizContextForManagers } = jest.requireMock('@/lib/authBiz');
@@ -44,8 +43,7 @@ describe('server pages answer a failed load with an error and a retry', () => {
     beforeEach(() => jest.clearAllMocks());
 
     test('business contacts: no blank form after a failed read', async () => {
-        const supabase = { rpc: jest.fn(async () => ({ data: false, error: null })) };
-        getBizContextForManagers.mockResolvedValue({ supabase, userId: 'u1', bizId: 'b1', business: { name: 'Салон' } });
+        getBizContextForManagers.mockResolvedValue({ userId: 'u1', bizId: 'b1', business: { name: 'Салон' }, access: 'owner' });
         getServiceClient.mockReturnValue({ from: jest.fn(() => query({ error: dbError })) });
 
         const element = await BusinessSettingsPage();
@@ -74,7 +72,7 @@ describe('server pages answer a failed load with an error and a retry', () => {
             from: jest.fn((table: string) => (table === 'services' ? query({ error: dbError }) : query({ data: [] }))),
         });
         const supabase = { from: jest.fn(() => query({ count: 3 })) };
-        getBizContextForManagers.mockResolvedValue({ supabase, bizId: 'b1', userId: 'u1', business: { tz: 'Asia/Bishkek', name: 'Салон' } });
+        getBizContextForManagers.mockResolvedValue({ supabase, bizId: 'b1', userId: 'u1', business: { tz: 'Asia/Bishkek', name: 'Салон' }, access: 'owner' });
 
         const element = await DashboardHome();
 

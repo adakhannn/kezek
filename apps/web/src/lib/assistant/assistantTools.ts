@@ -421,7 +421,7 @@ export function fitReport(report: Record<string, unknown>, requested: readonly s
 async function listBranchesAndStaff(ctx: ToolContext): Promise<ToolResult> {
     const [branches, staff] = await Promise.all([
         listDashboardBranches({ supabase: ctx.admin as unknown as SupabaseClient, bizId: ctx.bizId }),
-        loadDashboardStaffList({ supabase: ctx.supabase, bizId: ctx.bizId, userId: ctx.userId }),
+        loadDashboardStaffList({ supabase: ctx.supabase, bizId: ctx.bizId }),
     ]);
     if (!branches.ok || !staff.ok) return fail('list_failed', 'Branches and masters could not be read right now.');
     // Only ids, names, branch and the active flag: the staff list also holds contacts, which never leave the server.

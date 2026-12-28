@@ -16,7 +16,6 @@ import { BizAccessError } from '@/lib/authDiagnostics';
 jest.mock('@/lib/log', () => ({ logError: jest.fn(), logWarn: jest.fn(), logDebug: jest.fn() }));
 jest.mock('@/lib/authBiz', () => ({ getBizContextForManagers: jest.fn() }));
 jest.mock('@/lib/supabaseService', () => ({ getServiceClient: jest.fn() }));
-jest.mock('@/lib/staffApplicationApprovalService', () => ({ isBusinessOwner: jest.fn() }));
 jest.mock('@/lib/rateLimit', () => ({
     RateLimitConfigs: { normal: {}, authenticatedIngress: {} },
     checkVerifiedPrincipalRateLimit: jest.fn(async () => ({ success: true, limit: 20, remaining: 19, reset: 0 })),
@@ -28,7 +27,6 @@ jest.mock('@/lib/rateLimit', () => ({
 
 const { getBizContextForManagers } = jest.requireMock('@/lib/authBiz');
 const { getServiceClient } = jest.requireMock('@/lib/supabaseService');
-const { isBusinessOwner } = jest.requireMock('@/lib/staffApplicationApprovalService');
 const { checkVerifiedPrincipalRateLimit } = jest.requireMock('@/lib/rateLimit');
 
 const INVOICE_ID = '11111111-1111-4111-8111-111111111111';
@@ -46,12 +44,7 @@ let admin: { rpc: jest.Mock; from: jest.Mock; storage: { from: jest.Mock } };
 let storage: { upload: jest.Mock; remove: jest.Mock };
 
 function as(role: 'owner' | 'manager' | 'super_admin') {
-    getBizContextForManagers.mockResolvedValue({
-        supabase: { rpc: jest.fn().mockResolvedValue({ data: role === 'super_admin', error: null }) },
-        userId: 'user-1',
-        bizId: 'biz-1',
-    });
-    isBusinessOwner.mockResolvedValue(role === 'owner');
+    getBizContextForManagers.mockResolvedValue({ userId: 'user-1', bizId: 'biz-1', access: role });
 }
 
 const json = (url: string, body: unknown, headers: Record<string, string> = {}) =>
@@ -297,10 +290,7 @@ describe('X-Kezek-Biz-Id: the page was opened for another business (B-018)', () 
     ];
     const send = (path: string, run: (req: Request) => Promise<Response>, body: unknown, biz?: string) =>
         run(json(`/api/dashboard/billing/${path}`, body, biz ? { 'x-kezek-biz-id': biz } : {}));
-    const current = (role: 'owner' | 'manager') => {
-        as(role);
-        getBizContextForManagers.mockResolvedValue({ supabase: { rpc: jest.fn().mockResolvedValue({ data: false, error: null }) }, userId: 'user-1', bizId: CURRENT });
-    };
+    const current = (role: 'owner' | 'manager') => getBizContextForManagers.mockResolvedValue({ userId: 'user-1', bizId: CURRENT, access: role });
 
     it.each(COMMANDS)('%s: 409, nothing written and no attempt spent, even for a person who is not the owner there', async (path, run, body) => {
         for (const role of ['owner', 'manager'] as const) {

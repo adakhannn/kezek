@@ -6,7 +6,6 @@ jest.mock('server-only', () => ({}), { virtual: true });
 jest.mock('@/lib/supabaseService', () => ({ getServiceClient: jest.fn() }));
 jest.mock('@/lib/requestAuthContext', () => ({ resolveRequestAuthContext: jest.fn(), resolveOptionalRequestUser: jest.fn(), hasBearerAuthorization: jest.fn(() => false) }));
 jest.mock('@/lib/authBiz', () => ({ getBizContextForManagers: jest.fn(async () => ({ bizId: mockBiz, userId: 'owner' })) }));
-jest.mock('@/lib/staffApplicationApprovalService', () => ({ isBusinessOwner: jest.fn(async () => true) }));
 jest.mock('@/lib/businessManagerAccess', () => ({ managerAccessToBusiness: jest.fn() }));
 jest.mock('@/lib/walkInQueue/queueNotifyNow', () => ({ scheduleQueueNotification: jest.fn() }));
 jest.mock('@/lib/serverMessages', () => ({ ...jest.requireActual('@/lib/serverMessages'), requestLocale: jest.fn(async () => 'ky') }));
@@ -29,7 +28,6 @@ import { managerAccessToBusiness } from '@/lib/businessManagerAccess';
 import { checkMemoryRateLimits, checkRateLimit, withRateLimit } from '@/lib/rateLimit';
 import { hashDoorCode, newDoorCode } from '@/lib/reception/device';
 import { hasBearerAuthorization, resolveOptionalRequestUser, resolveRequestAuthContext } from '@/lib/requestAuthContext';
-import { isBusinessOwner } from '@/lib/staffApplicationApprovalService';
 import { getServiceClient } from '@/lib/supabaseService';
 import { scheduleQueueNotification } from '@/lib/walkInQueue/queueNotifyNow';
 
@@ -177,7 +175,6 @@ describe('the tablets and the people for the app of the owner', () => {
     it('come with the time zone of the business that is asked about, whatever business is the current one', async () => {
         answers.desk_overview = () => ({ data: DESK });
         expect(await read()).toEqual([200, { ok: true, data: { ...DESK, time_zone: 'Asia/Almaty' } }]);
-        expect(isBusinessOwner).toHaveBeenCalledWith(expect.objectContaining({ userId: 'person', bizId: mockBiz }));
         expect(calls).toEqual([{ name: 'desk_overview', args: { p_biz: mockBiz, p_actor: 'person', p_label: expect.any(String) } }]);
         expect((await read(''))[0]).toBe(400);
     });
@@ -199,11 +196,13 @@ describe('the tablets and the people for the app of the owner', () => {
         const nothing = [200, { ok: true, data: { enabled: false } }];
         answers.desk_overview = () => ({ data: { enabled: false } });
         expect(await read()).toEqual(nothing);
-        jest.mocked(isBusinessOwner).mockResolvedValueOnce(false);
+        // Who owns the business is the first thing the function itself asks: nobody is asked before it.
+        answers.desk_overview = () => ({ error: { message: 'DESK_OWNER_ONLY', code: '42501' } });
         expect(await read()).toEqual(nothing);
+        expect(calls).toHaveLength(2);
         delete process.env.DESK_PIN_SECRET;
         expect(await read()).toEqual(nothing);
-        expect(calls).toHaveLength(1);
+        expect(calls).toHaveLength(2);
     });
 
     it('a failure is not «no reception»', async () => {

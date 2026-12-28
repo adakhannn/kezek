@@ -20,7 +20,7 @@ export default async function StaffBookingsPage() {
     const nowISO = formatInTimeZone(new Date(), TZ, "yyyy-MM-dd'T'HH:mm:ssXXX");
 
     // Параллельные запросы для предстоящих и прошедших броней, а также данных для создания бронирований
-    const [upcomingResult, pastResult, servicesResult, staffResult, branchesResult] = await Promise.all([
+    const [upcomingResult, pastResult, servicesResult, staffResult, branchesResult, sections] = await Promise.all([
         // Предстоящие брони (исключаем отменённые) - записи, которые еще не закончились (end_at >= now)
         supabase
             .from('bookings')
@@ -67,6 +67,7 @@ export default async function StaffBookingsPage() {
             .eq('biz_id', bizId)
             .eq('is_active', true)
             .order('name'),
+        loadSectionStates(bizId),
     ]);
 
     // FE-08: a failed read is an error, not "no bookings" or "no services in this branch".
@@ -77,7 +78,7 @@ export default async function StaffBookingsPage() {
     }
 
     // The master marks «Пришёл» himself only while «Финансы» are off, and only from the day of the switch.
-    const financeOffSince = (await loadSectionStates(bizId)).finance === 'off' ? await readFinanceOffSince(getServiceClient(), bizId) : null;
+    const financeOffSince = sections.finance === 'off' ? await readFinanceOffSince(getServiceClient(), bizId) : null;
 
     const upcoming = upcomingResult.data ?? [];
     const past = pastResult.data ?? [];

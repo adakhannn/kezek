@@ -10,7 +10,6 @@ import { SECTION_OFF_MESSAGES } from './sectionOff';
 import { createErrorResponse } from '@/lib/apiErrorHandler';
 import { cabinetAssistantEnabled } from '@/lib/assistant/assistantConfig';
 import { logError, logWarn } from '@/lib/log';
-import { isBusinessOwner } from '@/lib/staffApplicationApprovalService';
 import { getServiceClient } from '@/lib/supabaseService';
 import type { DbClient, DbQueryClient, DbRpcClient, DbTableClient } from '@/lib/supabaseTypes';
 import { suppliesEnabled } from '@/lib/supplies/suppliesConfig';
@@ -182,15 +181,6 @@ export async function readSectionsForAdmin(admin: Pick<DbClient, 'from' | 'auth'
             changed: row ? { by: row.changed_by ? names.get(row.changed_by) ?? null : null, at: row.changed_at, atCreation: !row.changed_by && !row.is_on && nearCreation(row.changed_at) } : null,
         };
     });
-}
-
-/** Only the owner switches sections, and a platform admin for support; set_business_section checks it again. */
-export async function canEditSections(manager: { supabase: DbRpcClient; userId: string; bizId: string }): Promise<boolean> {
-    const [{ data: isSuper }, owner] = await Promise.all([
-        manager.supabase.rpc('is_super_admin'),
-        isBusinessOwner({ admin: getServiceClient(), userId: manager.userId, bizId: manager.bizId }),
-    ]);
-    return isSuper === true || owner;
 }
 
 /**
