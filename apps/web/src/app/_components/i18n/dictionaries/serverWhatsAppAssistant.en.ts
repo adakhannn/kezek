@@ -3,7 +3,7 @@ import type { serverWhatsAppAssistantRu } from './serverWhatsAppAssistant.ru';
 // English messages of «Запись через WhatsApp»; see serverWhatsAppAssistant.ru.ts. Button titles at most 20 characters.
 export const serverWhatsAppAssistantEn: Record<keyof typeof serverWhatsAppAssistantRu, string> = {
     'server.whatsAppAssistant.prefill': 'Booking at “{salon}” #k-{code}',
-    'server.whatsAppAssistant.welcome': 'Hello! This is booking at “{salon}” through Kelchi. Tell me which service you need and when suits you, and I will find a free time.\n\nTo choose another business, write “another business”. To stop my messages: “stop”.',
+    'server.whatsAppAssistant.welcome': 'Hello! This is booking at “{salon}” through Kelchi. You are chatting with AI. Tell me which service you need and when suits you, and I will find a free time.\n\nTo choose another business, write “another business”. To stop my messages: “stop”.',
     'server.whatsAppAssistant.otherSalon': 'To book with another business, open its page on Kelchi and tap “Book via WhatsApp”.',
     'server.whatsAppAssistant.choose.button': 'Choose a business',
     'server.whatsAppAssistant.choose.past': 'You have booked here',
@@ -46,5 +46,5 @@ export const serverWhatsAppAssistantEn: Record<keyof typeof serverWhatsAppAssist
     'server.whatsAppAssistant.bookingFailed': 'The booking could not be made this way. Please book on the page: {link}',
     'server.whatsAppAssistant.bookingRetry': 'No answer about the booking came. Tap “Book” again in a minute: there will be no second booking.',
     'server.whatsAppAssistant.staleButton': 'This button no longer works. Tell me what you need and I will help.',
-    'server.whatsAppAssistant.askIntro': 'Hello! I can help you book.',
+    'server.whatsAppAssistant.askIntro': 'Hello! I am the AI assistant of Kelchi and can help you book.',
 };

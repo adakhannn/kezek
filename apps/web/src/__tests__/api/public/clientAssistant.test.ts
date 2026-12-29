@@ -105,7 +105,7 @@ function replies(list: Array<{ text?: string[]; tool?: string; input?: unknown; 
                 for (const t of reply.text ?? []) handlers.forEach((h) => h(t));
                 if (reply.error) throw reply.error;
                 return {
-                    model: 'claude-opus-5-5',
+                    model: 'claude-haiku-5-5',
                     stop_reason: reply.stop ?? (reply.tool ? 'tool_use' : 'end_turn'),
                     content: [
                         ...(reply.text ?? []).map((t) => ({ type: 'text', text: t })),
@@ -262,8 +262,8 @@ describe('POST /api/public/salons/[slug]/assistant/chat', () => {
         expect(sent[0].tools?.map((tool) => tool.name)).toEqual(['get_salon_info', 'list_services', 'list_masters', 'find_free_slots', 'my_bookings', 'propose_booking']);
         expect(JSON.stringify(sent[0].tools)).not.toContain('biz_id');
         expect(JSON.stringify(sent[0].system)).toContain('чат записи одного заведения');
-        // The client chat's own bounds: max_tokens 4096, effort low, the default model.
-        expect(sent[0]).toMatchObject({ max_tokens: 4096, output_config: { effort: 'low' }, model: 'claude-opus-5-5' });
+        // The client chat's own model and bounds.
+        expect(sent[0]).toMatchObject({ max_tokens: 8192, output_config: { effort: 'medium' }, model: 'claude-haiku-5-5' });
     });
 
     test('my_bookings: the own bookings go to the page as buttons and the model is told so', async () => {
@@ -299,7 +299,7 @@ describe('POST /api/public/salons/[slug]/assistant/chat', () => {
         sent.length = 0;
         process.env.CLIENT_ASSISTANT_MODEL = 'bad model!';
         await events(await chat());
-        expect(sent[0]).toMatchObject({ model: 'claude-opus-5-5' });
+        expect(sent[0]).toMatchObject({ model: 'claude-haiku-5-5' });
     });
 
     test('at most 4 tool rounds: after the fourth the model must answer without tools', async () => {

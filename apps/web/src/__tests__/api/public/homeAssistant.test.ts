@@ -33,7 +33,7 @@ const BUSINESSES = [
     { id: 'c', slug: 'full', name: 'Без сообщений', address: null },
 ];
 const create = jest.fn();
-const answer = (text: string, stop_reason = 'end_turn') => ({ model: 'claude-opus-5-5', stop_reason, content: [{ type: 'text', text }], usage: {} });
+const answer = (text: string, stop_reason = 'end_turn') => ({ model: 'claude-haiku-5-5', stop_reason, content: [{ type: 'text', text }], usage: {} });
 
 function database(businesses: unknown[] = BUSINESSES, error: unknown = null, bookings: unknown[] = []) {
     const filters: unknown[][] = [];
@@ -92,7 +92,7 @@ test('the model sees only open businesses and its numbers become places, in its 
     expect(request.messages[0].content).toContain('"хочу подстричься завтра"');
     expect(request.messages[0].content).toContain('Стрижка');
     expect(request.messages[0].content).not.toContain('Без сообщений');
-    expect(request.max_tokens).toBe(HOME_ASSISTANT_LIMITS.maxTokens);
+    expect(request).toMatchObject({ model: 'claude-haiku-5-5', max_tokens: HOME_ASSISTANT_LIMITS.maxTokens, output_config: { effort: 'medium' } });
 });
 
 test('nothing fits and a refused message are an empty list; a broken answer is an error', async () => {

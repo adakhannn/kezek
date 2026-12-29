@@ -2,9 +2,9 @@ import type { serverTelegramAssistantRu } from './serverTelegramAssistant.ru';
 
 // Kyrgyz messages of «Запись через Telegram»; see serverTelegramAssistant.ru.ts.
 export const serverTelegramAssistantKy: Record<keyof typeof serverTelegramAssistantRu, string> = {
-    'server.telegramAssistant.welcome': 'Саламатсызбы! Бул Kelchi аркылуу жазылуу: «{salon}». Ылдыйдагы баскычтар менен кызматты тандаңыз же эмне керек жана качан ыңгайлуу экенин өз сөзүңүз менен жазыңыз.\n\nМындан ары жооп бербешим үчүн: /stop.',
-    'server.telegramAssistant.intro': 'Саламатсызбы! Бул Kelchi боту. Бул жерден кызматка жазылса болот: тейлөө жайын тандаңыз, мен бош убакыт таап берем.',
-    'server.telegramAssistant.help': 'Мен кызматка жазылууга жардам берем жана Kelchi билдирмелерин жөнөтөм.\n\n/book: тейлөө жайын тандоо\n/start: жазылууну баштоо\n/stop: билдирүүлөргө мындан ары жооп бербөө\n\nKelchi\'ге Telegram аркылуу кирүү үчүн сайттан же тиркемеден кирүү барагын ачып, ошол жердеги шилтемеге өтүңүз.',
+    'server.telegramAssistant.welcome': 'Саламатсызбы! Бул Kelchi аркылуу жазылуу: «{salon}». ЖИ жооп берет. Ылдыйдагы баскычтар менен кызматты тандаңыз же эмне керек жана качан ыңгайлуу экенин өз сөзүңүз менен жазыңыз.\n\nМындан ары жооп бербешим үчүн: /stop.',
+    'server.telegramAssistant.intro': 'Саламатсызбы! Бул Kelchi боту, билдирүүлөргө ЖИ жооп берет. Бул жерден кызматка жазылса болот: тейлөө жайын тандаңыз, мен бош убакыт таап берем.',
+    'server.telegramAssistant.help': 'Мен Kelchi ботумун: кызматка жазылууга жардам берем жана билдирмелерди жөнөтөм. Билдирүүлөргө ЖИ жооп берет.\n\n/book: тейлөө жайын тандоо\n/start: жазылууну баштоо\n/stop: билдирүүлөргө мындан ары жооп бербөө\n\nKelchi\'ге Telegram аркылуу кирүү үчүн сайттан же тиркемеден кирүү барагын ачып, ошол жердеги шилтемеге өтүңүз.',
     'server.telegramAssistant.noBusinesses': 'Азыр Telegram аркылуу жазылса боло турган жер жок. Kelchi\'деги тейлөө жайынын барагынан жазылыңыз.',
     'server.telegramAssistant.resume': 'Көптөн бери жазышкан жокпуз. «{salon}» менен улантасызбы же башка жерге жазыласызбы?',
     'server.telegramAssistant.button.resume': 'Улантуу: {salon}',

@@ -30,7 +30,7 @@ const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
 
 export const HOME_ASSISTANT_LIMITS = {
-    /** Messages of all visitors together in 24 hours: the ceiling of what Kelchi pays (a message costs about $0.005–0.05). */
+    /** Messages of all visitors together in 24 hours: the ceiling of what Kelchi pays (a message costs up to about $0.003). */
     messagesPerDay: 200,
     /** Per address: a mobile operator puts many people behind one. */
     perAddressPerMinute: 5,
@@ -39,7 +39,8 @@ export const HOME_ASSISTANT_LIMITS = {
     maxBusinesses: 40,
     maxServicesPerBusiness: 15,
     maxResults: 5,
-    maxTokens: 1024,
+    /** What the model thinks before the short answer counts too. */
+    maxTokens: 4096,
     timeoutMs: 25_000,
 } as const;
 
@@ -118,7 +119,7 @@ export async function matchHomeBusinesses(client: Pick<Anthropic, 'beta'>, busin
         system: [{ type: 'text', text: HOME_ASSISTANT_SYSTEM_PROMPT, cache_control: { type: 'ephemeral' } }],
         thinking: { type: 'adaptive' },
         output_config: {
-            effort: 'low',
+            effort: CLIENT_ASSISTANT_LIMITS.effort,
             format: {
                 type: 'json_schema',
                 schema: { type: 'object', properties: { previous: { type: 'boolean' }, businesses: { type: 'array', items: { type: 'integer' } } }, required: ['previous', 'businesses'], additionalProperties: false },

@@ -5,7 +5,7 @@
 // outside a live conversation it changes a real booking.
 export const serverWhatsAppAssistantRu = {
     'server.whatsAppAssistant.prefill': 'Запись в «{salon}» #k-{code}',
-    'server.whatsAppAssistant.welcome': 'Здравствуйте! Это запись в «{salon}» через Kelchi. Напишите, какая услуга нужна и когда удобно, и я подберу свободное время.\n\nЧтобы сменить заведение, напишите «другое заведение». Чтобы я больше не писал: «стоп».',
+    'server.whatsAppAssistant.welcome': 'Здравствуйте! Это запись в «{salon}» через Kelchi, отвечает ИИ. Напишите, какая услуга нужна и когда удобно, и я подберу свободное время.\n\nЧтобы сменить заведение, напишите «другое заведение». Чтобы я больше не писал: «стоп».',
     'server.whatsAppAssistant.otherSalon': 'Чтобы записаться в другое заведение, откройте его страницу в Kelchi и нажмите «Записаться через WhatsApp».',
     'server.whatsAppAssistant.choose.button': 'Выбрать заведение',
     'server.whatsAppAssistant.choose.past': 'Вы здесь записывались',
@@ -48,5 +48,5 @@ export const serverWhatsAppAssistantRu = {
     'server.whatsAppAssistant.bookingFailed': 'Не получилось записаться этим способом. Запишитесь на странице: {link}',
     'server.whatsAppAssistant.bookingRetry': 'Ответ о записи не пришёл. Нажмите «Записаться» ещё раз через минуту: второй записи не будет.',
     'server.whatsAppAssistant.staleButton': 'Эта кнопка больше не действует. Напишите, что хотите, и я помогу.',
-    'server.whatsAppAssistant.askIntro': 'Здравствуйте! Помогу записаться.',
+    'server.whatsAppAssistant.askIntro': 'Здравствуйте! Я ИИ-помощник Kelchi, помогу записаться.',
 } as const;

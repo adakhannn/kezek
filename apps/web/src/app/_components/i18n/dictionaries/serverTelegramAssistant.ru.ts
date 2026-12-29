@@ -2,9 +2,9 @@
 // en translate it. Only what differs from WhatsApp; the rest is serverWhatsAppAssistant.*.ts (the texts there that name no
 // messenger). Plain text: Telegram gets no parse_mode. Never ask the client to type «отмена», «cancel» or «да».
 export const serverTelegramAssistantRu = {
-    'server.telegramAssistant.welcome': 'Здравствуйте! Это запись в «{salon}» через Kelchi. Выберите услугу кнопками ниже или напишите своими словами, что нужно и когда удобно.\n\nНе отвечать мне больше: /stop.',
-    'server.telegramAssistant.intro': 'Здравствуйте! Это бот Kelchi. Здесь можно записаться на услугу: выберите заведение, и я подберу свободное время.',
-    'server.telegramAssistant.help': 'Я помогаю записаться на услугу и присылаю уведомления Kelchi.\n\n/book: выбрать заведение\n/start: начать запись\n/stop: больше не отвечать на сообщения\n\nЧтобы войти в Kelchi через Telegram, откройте страницу входа на сайте или в приложении и перейдите по ссылке оттуда.',
+    'server.telegramAssistant.welcome': 'Здравствуйте! Это запись в «{salon}» через Kelchi, отвечает ИИ. Выберите услугу кнопками ниже или напишите своими словами, что нужно и когда удобно.\n\nНе отвечать мне больше: /stop.',
+    'server.telegramAssistant.intro': 'Здравствуйте! Это бот Kelchi, на сообщения отвечает ИИ. Здесь можно записаться на услугу: выберите заведение, и я подберу свободное время.',
+    'server.telegramAssistant.help': 'Я бот Kelchi: помогаю записаться на услугу и присылаю уведомления. На сообщения отвечает ИИ.\n\n/book: выбрать заведение\n/start: начать запись\n/stop: больше не отвечать на сообщения\n\nЧтобы войти в Kelchi через Telegram, откройте страницу входа на сайте или в приложении и перейдите по ссылке оттуда.',
     'server.telegramAssistant.noBusinesses': 'Сейчас ни одно заведение не принимает запись через Telegram. Запишитесь на странице заведения в Kelchi.',
     'server.telegramAssistant.resume': 'Мы давно не переписывались. Хотите записаться в «{salon}» или в другое место?',
     'server.telegramAssistant.button.resume': 'Продолжить: {salon}',

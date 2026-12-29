@@ -1,4 +1,4 @@
-import { ASSISTANT_DEFAULT_MODEL, assistantEnabled } from '@/lib/assistant/assistantConfig';
+import { assistantEnabled } from '@/lib/assistant/assistantConfig';
 
 /**
  * The client booking chat «Записаться в чате» (AI assistant v3, docs/assistant/ASSISTANT.md §v3). The deployment gate is
@@ -9,19 +9,27 @@ export function clientAssistantEnabled(): boolean {
     return assistantEnabled();
 }
 
+/**
+ * The model of the booking chats (site, app, WhatsApp, Telegram) and of the search on the home page. Forty times cheaper
+ * than the one of the cabinet: every place gets these messages for free, they are short, and a booking is made only by a
+ * press of the client. The effort and max_tokens below are chosen for it and change together with it: a dear model with
+ * them may cost more than inFlightEstimateMicroUsd a message.
+ */
+export const CLIENT_ASSISTANT_DEFAULT_MODEL = 'claude-haiku-5-5';
+
 /** The model unless CLIENT_ASSISTANT_MODEL names another one (the same check as ASSISTANT_MODEL). */
 export function clientAssistantModel(): string {
     const configured = process.env.CLIENT_ASSISTANT_MODEL?.trim();
-    return configured && /^[a-z0-9][a-z0-9.-]{2,79}$/.test(configured) ? configured : ASSISTANT_DEFAULT_MODEL;
+    return configured && /^[a-z0-9][a-z0-9.-]{2,79}$/.test(configured) ? configured : CLIENT_ASSISTANT_DEFAULT_MODEL;
 }
 
 export const CLIENT_ASSISTANT_LIMITS = {
     /** Rounds in which the model may call tools; after the last one it answers with what it has. */
     maxToolRounds: 4,
-    /** max_tokens of every model call. */
-    maxTokens: 4096,
-    /** Effort of every model call (salon questions are short). */
-    effort: 'low',
+    /** max_tokens of every model call; what the model thinks before the answer counts too. */
+    maxTokens: 8192,
+    /** Effort of every model call: at 'low' this model skips a tool call it needs more often. */
+    effort: 'medium',
     /** Earlier messages the client may send (older ones are dropped). */
     maxHistoryMessages: 8,
     /** Characters of one earlier message. */

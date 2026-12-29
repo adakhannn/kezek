@@ -1068,7 +1068,7 @@ exports[`golden WhatsApp answers, en greeting by the link 1`] = `
         "messaging_product": "whatsapp",
         "recipient_type": "individual",
         "text": {
-          "body": "Hello! This is booking at “Тестовый бизнес 1” through Kelchi. Tell me which service you need and when suits you, and I will find a free time.
+          "body": "Hello! This is booking at “Тестовый бизнес 1” through Kelchi. You are chatting with AI. Tell me which service you need and when suits you, and I will find a free time.
 
 To choose another business, write “another business”. To stop my messages: “stop”.",
           "preview_url": false,
@@ -2471,7 +2471,7 @@ exports[`golden WhatsApp answers, en start, bound 1`] = `
         "messaging_product": "whatsapp",
         "recipient_type": "individual",
         "text": {
-          "body": "Hello! This is booking at “Тестовый бизнес 1” through Kelchi. Tell me which service you need and when suits you, and I will find a free time.
+          "body": "Hello! This is booking at “Тестовый бизнес 1” through Kelchi. You are chatting with AI. Tell me which service you need and when suits you, and I will find a free time.
 
 To choose another business, write “another business”. To stop my messages: “stop”.",
           "preview_url": false,
@@ -2566,7 +2566,7 @@ exports[`golden WhatsApp answers, en tap on a row 1`] = `
         "messaging_product": "whatsapp",
         "recipient_type": "individual",
         "text": {
-          "body": "Hello! This is booking at “Тестовый бизнес 1” through Kelchi. Tell me which service you need and when suits you, and I will find a free time.
+          "body": "Hello! This is booking at “Тестовый бизнес 1” through Kelchi. You are chatting with AI. Tell me which service you need and when suits you, and I will find a free time.
 
 To choose another business, write “another business”. To stop my messages: “stop”.",
           "preview_url": false,
@@ -3731,7 +3731,7 @@ exports[`golden WhatsApp answers, ky greeting by the link 1`] = `
         "messaging_product": "whatsapp",
         "recipient_type": "individual",
         "text": {
-          "body": "Саламатсызбы! Бул Kelchi аркылуу жазылуу: «Тестовый бизнес 1». Кайсы кызмат керек жана качан ыңгайлуу экенин жазыңыз, мен бош убакыт таап берем.
+          "body": "Саламатсызбы! Бул Kelchi аркылуу жазылуу: «Тестовый бизнес 1». ЖИ жооп берет. Кайсы кызмат керек жана качан ыңгайлуу экенин жазыңыз, мен бош убакыт таап берем.
 
 Башка жерге жазылуу үчүн «башка жер» деп жазыңыз. Мындан ары жазбашым үчүн: «стоп».",
           "preview_url": false,
@@ -5134,7 +5134,7 @@ exports[`golden WhatsApp answers, ky start, bound 1`] = `
         "messaging_product": "whatsapp",
         "recipient_type": "individual",
         "text": {
-          "body": "Саламатсызбы! Бул Kelchi аркылуу жазылуу: «Тестовый бизнес 1». Кайсы кызмат керек жана качан ыңгайлуу экенин жазыңыз, мен бош убакыт таап берем.
+          "body": "Саламатсызбы! Бул Kelchi аркылуу жазылуу: «Тестовый бизнес 1». ЖИ жооп берет. Кайсы кызмат керек жана качан ыңгайлуу экенин жазыңыз, мен бош убакыт таап берем.
 
 Башка жерге жазылуу үчүн «башка жер» деп жазыңыз. Мындан ары жазбашым үчүн: «стоп».",
           "preview_url": false,
@@ -5229,7 +5229,7 @@ exports[`golden WhatsApp answers, ky tap on a row 1`] = `
         "messaging_product": "whatsapp",
         "recipient_type": "individual",
         "text": {
-          "body": "Саламатсызбы! Бул Kelchi аркылуу жазылуу: «Тестовый бизнес 1». Кайсы кызмат керек жана качан ыңгайлуу экенин жазыңыз, мен бош убакыт таап берем.
+          "body": "Саламатсызбы! Бул Kelchi аркылуу жазылуу: «Тестовый бизнес 1». ЖИ жооп берет. Кайсы кызмат керек жана качан ыңгайлуу экенин жазыңыз, мен бош убакыт таап берем.
 
 Башка жерге жазылуу үчүн «башка жер» деп жазыңыз. Мындан ары жазбашым үчүн: «стоп».",
           "preview_url": false,
@@ -6394,7 +6394,7 @@ exports[`golden WhatsApp answers, ru greeting by the link 1`] = `
         "messaging_product": "whatsapp",
         "recipient_type": "individual",
         "text": {
-          "body": "Здравствуйте! Это запись в «Тестовый бизнес 1» через Kelchi. Напишите, какая услуга нужна и когда удобно, и я подберу свободное время.
+          "body": "Здравствуйте! Это запись в «Тестовый бизнес 1» через Kelchi, отвечает ИИ. Напишите, какая услуга нужна и когда удобно, и я подберу свободное время.
 
 Чтобы сменить заведение, напишите «другое заведение». Чтобы я больше не писал: «стоп».",
           "preview_url": false,
@@ -7797,7 +7797,7 @@ exports[`golden WhatsApp answers, ru start, bound 1`] = `
         "messaging_product": "whatsapp",
         "recipient_type": "individual",
         "text": {
-          "body": "Здравствуйте! Это запись в «Тестовый бизнес 1» через Kelchi. Напишите, какая услуга нужна и когда удобно, и я подберу свободное время.
+          "body": "Здравствуйте! Это запись в «Тестовый бизнес 1» через Kelchi, отвечает ИИ. Напишите, какая услуга нужна и когда удобно, и я подберу свободное время.
 
 Чтобы сменить заведение, напишите «другое заведение». Чтобы я больше не писал: «стоп».",
           "preview_url": false,
@@ -7892,7 +7892,7 @@ exports[`golden WhatsApp answers, ru tap on a row 1`] = `
         "messaging_product": "whatsapp",
         "recipient_type": "individual",
         "text": {
-          "body": "Здравствуйте! Это запись в «Тестовый бизнес 1» через Kelchi. Напишите, какая услуга нужна и когда удобно, и я подберу свободное время.
+          "body": "Здравствуйте! Это запись в «Тестовый бизнес 1» через Kelchi, отвечает ИИ. Напишите, какая услуга нужна и когда удобно, и я подберу свободное время.
 
 Чтобы сменить заведение, напишите «другое заведение». Чтобы я больше не писал: «стоп».",
           "preview_url": false,

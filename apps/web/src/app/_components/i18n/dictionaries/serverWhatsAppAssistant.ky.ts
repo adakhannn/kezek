@@ -3,7 +3,7 @@ import type { serverWhatsAppAssistantRu } from './serverWhatsAppAssistant.ru';
 // Kyrgyz messages of «Запись через WhatsApp»; see serverWhatsAppAssistant.ru.ts. Button titles at most 20 characters.
 export const serverWhatsAppAssistantKy: Record<keyof typeof serverWhatsAppAssistantRu, string> = {
     'server.whatsAppAssistant.prefill': 'Жазылуу: «{salon}» #k-{code}',
-    'server.whatsAppAssistant.welcome': 'Саламатсызбы! Бул Kelchi аркылуу жазылуу: «{salon}». Кайсы кызмат керек жана качан ыңгайлуу экенин жазыңыз, мен бош убакыт таап берем.\n\nБашка жерге жазылуу үчүн «башка жер» деп жазыңыз. Мындан ары жазбашым үчүн: «стоп».',
+    'server.whatsAppAssistant.welcome': 'Саламатсызбы! Бул Kelchi аркылуу жазылуу: «{salon}». ЖИ жооп берет. Кайсы кызмат керек жана качан ыңгайлуу экенин жазыңыз, мен бош убакыт таап берем.\n\nБашка жерге жазылуу үчүн «башка жер» деп жазыңыз. Мындан ары жазбашым үчүн: «стоп».',
     'server.whatsAppAssistant.otherSalon': 'Башка жерге жазылуу үчүн Kelchi\'деги анын барагын ачып, «WhatsApp аркылуу жазылуу» баскычын басыңыз.',
     'server.whatsAppAssistant.choose.button': 'Тизмени ачуу',
     'server.whatsAppAssistant.choose.past': 'Мурда жазылгансыз',
@@ -46,5 +46,5 @@ export const serverWhatsAppAssistantKy: Record<keyof typeof serverWhatsAppAssist
     'server.whatsAppAssistant.bookingFailed': 'Бул жол менен жазыла алган жоксуз. Барактан жазылыңыз: {link}',
     'server.whatsAppAssistant.bookingRetry': 'Жазуу тууралуу жооп келген жок. Бир мүнөттөн кийин «Жазылуу» баскычын кайра басыңыз: экинчи жазуу түзүлбөйт.',
     'server.whatsAppAssistant.staleButton': 'Бул баскыч мындан ары иштебейт. Эмне керек экенин жазыңыз, мен жардам берем.',
-    'server.whatsAppAssistant.askIntro': 'Саламатсызбы! Жазылууга жардам берем.',
+    'server.whatsAppAssistant.askIntro': 'Саламатсызбы! Мен Kelchi\'нин ЖИ жардамчысымын, жазылууга жардам берем.',
 };

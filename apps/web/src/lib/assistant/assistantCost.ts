@@ -8,6 +8,7 @@ export type AssistantPrice = { input: number; output: number; cacheRead: number 
 export const ASSISTANT_PRICES: Record<string, AssistantPrice> = {
     'claude-opus-5-5': { input: 4, output: 20, cacheRead: 0.2 },
     'claude-sonnet-5-5': { input: 2, output: 10, cacheRead: 0.1 },
+    // Up to 100 000 tokens in a request, five times more above; ours are bounded far below (maxToolResultCharsTotal).
     'claude-haiku-5-5': { input: 0.1, output: 0.5, cacheRead: 0.01 },
     // Server-side refusal fallbacks may answer on these.
     'claude-opus-5': { input: 5, output: 25, cacheRead: 0.5 },

@@ -2,9 +2,9 @@ import type { serverTelegramAssistantRu } from './serverTelegramAssistant.ru';
 
 // English messages of «Запись через Telegram»; see serverTelegramAssistant.ru.ts.
 export const serverTelegramAssistantEn: Record<keyof typeof serverTelegramAssistantRu, string> = {
-    'server.telegramAssistant.welcome': 'Hello! This is booking at “{salon}” through Kelchi. Choose a service with the buttons below, or tell me in your own words what you need and when suits you.\n\nStop my replies: /stop.',
-    'server.telegramAssistant.intro': 'Hello! This is the Kelchi bot. You can book a service here: choose a business and I will find a free time.',
-    'server.telegramAssistant.help': 'I help you book a service and send Kelchi notifications.\n\n/book: choose a business\n/start: start booking\n/stop: stop replying to messages\n\nTo sign in to Kelchi with Telegram, open the sign-in page on the website or in the app and follow the link there.',
+    'server.telegramAssistant.welcome': 'Hello! This is booking at “{salon}” through Kelchi. You are chatting with AI. Choose a service with the buttons below, or tell me in your own words what you need and when suits you.\n\nStop my replies: /stop.',
+    'server.telegramAssistant.intro': 'Hello! This is the Kelchi bot, you are chatting with AI. You can book a service here: choose a business and I will find a free time.',
+    'server.telegramAssistant.help': 'I am the Kelchi bot: I help you book a service and send notifications. AI answers your messages.\n\n/book: choose a business\n/start: start booking\n/stop: stop replying to messages\n\nTo sign in to Kelchi with Telegram, open the sign-in page on the website or in the app and follow the link there.',
     'server.telegramAssistant.noBusinesses': 'No business takes bookings in Telegram right now. Book on the page of the business in Kelchi.',
     'server.telegramAssistant.resume': 'It has been a while. Would you like to book at “{salon}” or somewhere else?',
     'server.telegramAssistant.button.resume': 'Continue: {salon}',
