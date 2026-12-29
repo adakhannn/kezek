@@ -45,7 +45,7 @@ GET и POST каждого пути вызывают одинаковую цеп
 
 `GET /api/cron/data-retention`: [route](../../apps/web/src/app/api/cron/data-retention/route.ts), [HTTP](../../apps/web/src/lib/dataRetentionCronHttpService.ts), [service](../../apps/web/src/lib/dataRetentionCronService.ts).
 
-Та же cron-аутентификация; query/body не задают правила retention, limiter отсутствует. Последовательно вызываются девять RPC очистки, анонимизации и завершения удаления аккаунтов, включая bounded inbox/outbox pruning независимо от enabled flags отправляющих worker. Сроки и состав операций — [DATA_RETENTION](../../DATA_RETENTION.md).
+Та же cron-аутентификация; query/body не задают правила retention, limiter отсутствует. По очереди вызываются одиннадцать RPC очистки, анонимизации и завершения удаления аккаунтов, включая bounded inbox/outbox pruning независимо от enabled flags отправляющих worker, затем пять задач на сервере. Сроки и состав операций — [DATA_RETENTION](../../DATA_RETENTION.md).
 
 Успех возвращает `data.message` и подтверждённые целые неотрицательные счётчики. Ошибка отдельного RPC либо неверный счётчик даёт internal/500, `details` сохраняет успешные счётчики и `*_error`. Транспортное исключение останавливает обработку с неподтверждённым исходом; повтор шага внутри запроса не выполняется. Предшествующие изменения не откатываются общей транзакцией. Tracking сохраняет неуспех; недоступный tracking даёт503. Это изменяющая данные операция, несмотря на GET.
 

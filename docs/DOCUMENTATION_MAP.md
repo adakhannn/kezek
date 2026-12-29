@@ -8,7 +8,7 @@
 
 ## Руководства и справочники
 
-Документов: 138.
+Документов: 141.
 
 | Документ | Путь |
 | --- | --- |
@@ -139,7 +139,10 @@
 | [График работы в Kelchi: разбор и предложение](design/SCHEDULE_SIMPLIFICATION.md) | `docs/design/SCHEDULE_SIMPLIFICATION.md` |
 | [«Итоги недели» — еженедельная сводка владельцу (31 декабря 2026)](digest/WEEKLY_DIGEST.md) | `docs/digest/WEEKLY_DIGEST.md` |
 | [Публичная оферта для бизнесов (тарифы Kelchi) — черновик](legal/BUSINESS_OFFER_DRAFT.md) | `docs/legal/BUSINESS_OFFER_DRAFT.md` |
+| [Тексты согласий Kelchi — черновик](legal/CONSENT_DRAFT.md) | `docs/legal/CONSENT_DRAFT.md` |
+| [Политика конфиденциальности Kelchi — черновик](legal/PRIVACY_DRAFT.md) | `docs/legal/PRIVACY_DRAFT.md` |
 | [Правила тарифов и оплаты Kelchi — черновик](legal/TARIFF_RULES_DRAFT.md) | `docs/legal/TARIFF_RULES_DRAFT.md` |
+| [Условия использования Kelchi — черновик](legal/TERMS_DRAFT.md) | `docs/legal/TERMS_DRAFT.md` |
 | [Kelchi: store listings and launch copy](marketing/STORE_LISTINGS.md) | `docs/marketing/STORE_LISTINGS.md` |
 | [Mobile UI guide](mobile/UI_GUIDE.md) | `docs/mobile/UI_GUIDE.md` |
 | [@core-domain](../packages/core-domain/README.md) | `packages/core-domain/README.md` |
@@ -153,7 +156,7 @@
 
 ## Архитектурные решения и сценарии
 
-Документов: 13.
+Документов: 11.
 
 | Документ | Путь |
 | --- | --- |
@@ -167,8 +170,6 @@
 | [TELEGRAM_LINKING_ADR](TELEGRAM_LINKING_ADR.md) | `docs/TELEGRAM_LINKING_ADR.md` |
 | [UI Acceptance Checklist](UI_ACCEPTANCE_CHECKLIST.md) | `docs/UI_ACCEPTANCE_CHECKLIST.md` |
 | [Design: (A) cancelling a client's booking, (B) switching sections off](design/CANCELLATION_AND_SECTIONS_DESIGN.md) | `docs/design/CANCELLATION_AND_SECTIONS_DESIGN.md` |
-| [Политика конфиденциальности Kelchi — черновик](legal/PRIVACY_DRAFT.md) | `docs/legal/PRIVACY_DRAFT.md` |
-| [Условия использования Kelchi — черновик](legal/TERMS_DRAFT.md) | `docs/legal/TERMS_DRAFT.md` |
 | [Проверка финальной сборки приложения](mobile/BUILD_CHECKLIST.md) | `docs/mobile/BUILD_CHECKLIST.md` |
 
 ## Исторические планы и отчёты

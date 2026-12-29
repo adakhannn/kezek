@@ -662,10 +662,10 @@ Limiter: `public/shared` = 10 / 60 секунд, `publicRead` = 300 / 60 сек�
 
 | Аспект | Контракт |
 | --- | --- |
-| Auth / input | Management cookie context. Строгий JSON: обязательный trim/nonempty `q`; необязательные целые `page` default1, `perPage` default50; service ограничивает оба 1..100, q lowercase/max100 |
+| Auth / input | Management cookie context. Строгий JSON: обязательный trim/nonempty `q`; необязательные целые `page` default1, `perPage` default50; service ограничивает оба 1..100, а `q` обрезает до 100 символов |
 | Success | Корневой `{ok:true,items,page,perPage}`, item `{id,email,phone,full_name}`; email/phone nullable. Нет data, total или hasMore |
-| Errors | 400 validation JSON/schema; ошибки management context по общему mapper; ошибки Auth list/profile lookup также бросаются в mapper; 429 |
-| Limiter / effects | `normal/shared`. Сначала загружает страницу платформенных Auth users, затем обогащает display name, исключает уже назначенных staff текущего бизнеса и фильтрует q **внутри этой страницы**. Это не глобальный поиск совпадений с корректной search-pagination. Возвращает контактные поля найденных аккаунтов; scope не ограничен прежними клиентами бизнеса. Ничего не изменяет |
+| Errors | 400 validation JSON/schema; ошибки management context по общему mapper; ошибки поиска по контакту, чтения записей и профилей также бросаются в mapper; 429 |
+| Limiter / effects | `normal/shared`. Не справочник аккаунтов платформы: целый e-mail или телефон (от 9 цифр, `0555…` = `+996555…`) находит аккаунт с таким **подтверждённым** контактом (`find_accounts_by_contact`), в том числе человека, который в этом бизнесе ни разу не был (B-106); любой другой текст от двух символов ищется по имени, e-mail и телефону только среди тех, кто записывался в этот бизнес (последние 2000 записей). Мастера и сотрудники этого бизнеса из ответа убраны, имя берётся из профиля. Страница режется из найденного. Ничего не изменяет |
 
 ## Прокси Supabase (R25-31)
 
