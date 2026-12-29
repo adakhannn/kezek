@@ -10,7 +10,7 @@ import { takeEarlyLanguageTap } from './earlyLanguageTap';
 type Locale = 'ky' | 'ru' | 'en';
 
 /** Each language in its own words, the same in every locale; the order matches the app's. */
-const LANGUAGES: ReadonlyArray<{ code: Locale; name: string }> = [
+export const LANGUAGES: ReadonlyArray<{ code: Locale; name: string }> = [
     { code: 'ky', name: 'Кыргызча' },
     { code: 'ru', name: 'Русский' },
     { code: 'en', name: 'English' },

@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { QueryClientProvider } from '@tanstack/react-query';
 
 import { apiRequest } from '../../../lib/api';
+import { openWebAsCurrentUser } from '../../../lib/webLinks';
 import { MANAGE_MENU, manageMenuFor } from '../../../screens/manage/manageMenu';
 import ManageStaffDetailScreen from '../../../screens/manageStaff/ManageStaffDetailScreen';
 import ManageStaffFinanceScreen from '../../../screens/manageStaff/ManageStaffFinanceScreen';
@@ -189,12 +190,17 @@ describe('ManageStaffDetailScreen (/dashboard/staff/[id])', () => {
         fireEvent.press(await screen.findByText('Финансы'));
         expect(mockNavigate).toHaveBeenCalledWith('ManageStaffFinance', expect.objectContaining({ staffId: 'staff-1', bizId: 'biz-1' }));
         expect(screen.queryByText(/Перевод/)).toBeNull();
+        // The link that brings clients straight to this master, with a poster: the page of the website with the master chosen.
+        fireEvent.press(screen.getByTestId('manage-staff-share'));
+        expect(openWebAsCurrentUser).toHaveBeenCalledWith('/dashboard/share?for=staff-1');
     });
 
     test('a master without a schedule: the card says so and leads to it', async () => {
         serveCard({ hasSchedule: false, access: NO_ACCESS });
         renderWithClient(<ManageStaffDetailScreen />);
         expect(await screen.findByText('Нет графика работы')).toBeTruthy();
+        // Nobody can book by a link yet, so it is not offered.
+        expect(screen.queryByTestId('manage-staff-share')).toBeNull();
         fireEvent.press(screen.getByTestId('staff-set-schedule'));
         expect(mockNavigate).toHaveBeenCalledWith('ManageStaffSchedule', expect.objectContaining({ staffId: 'staff-1' }));
         // How the master gets in, with the search of an account for this very card.

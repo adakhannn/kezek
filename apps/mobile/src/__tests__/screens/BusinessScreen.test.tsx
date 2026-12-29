@@ -531,6 +531,31 @@ describe('BusinessPageContent', () => {
         await waitFor(() => expect(availabilityCalls()[0][0]).toBe(`/public/availability?day=${TOMORROW}&slug=salon&branch=br-2&service=s-22&staff=st-3`));
     });
 
+    test('the short link of a master opens the branch where the master works now', async () => {
+        const id = (end: string) => `00000000-0000-4000-8000-0000${end}`;
+        const twoBranches: BusinessPageData = {
+            ...data,
+            branches: [data.branches[0], { id: id('000000b2'), name: 'Юг', address: null }],
+            services: [...data.services, { ...data.services[1], id: 's-22', branch_id: id('000000b2') }],
+            staff: [...data.staff, { id: id('000000a3'), full_name: 'Гуля', branch_id: id('000000b2') }],
+        };
+        const branchIsOpen = (branch: string) => expect(screen.getByTestId(`business-branch-option-${branch}`).props.accessibilityState).toEqual(expect.objectContaining({ checked: true }));
+        const view = renderContent({ data: twoBranches, params: { staff: '000000a3' } });
+        branchIsOpen(id('000000b2'));
+        expect(screen.getByTestId('business-master-filter')).toBeTruthy();
+        view.unmount();
+
+        const branch = renderContent({ data: twoBranches, params: { branch: '000000b2' } });
+        branchIsOpen(id('000000b2'));
+        expect(screen.queryByTestId('business-master-filter')).toBeNull();
+        branch.unmount();
+
+        // The master has left: the poster still opens the business.
+        renderContent({ data: twoBranches, params: { staff: '000000ff' } });
+        branchIsOpen('br-1');
+        expect(screen.queryByTestId('business-master-filter')).toBeNull();
+    });
+
     test('no free time that day: «ближайшее» moves the panel to that day; a failed answer offers «Повторить»', async () => {
         mockApi(() => sAnswer('br-1', [], { day: TOMORROW, startAt: `${TOMORROW}T04:00:00Z` }));
         const first = renderContent();

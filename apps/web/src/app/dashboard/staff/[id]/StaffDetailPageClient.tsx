@@ -99,6 +99,7 @@ export default function StaffDetailPageClient({ staff, branches, reviews, rating
                 <Link href={`${page}/schedule`} className={other}>{t('staff.detail.nav.schedule')}</Link>
                 <Link href={`${page}/slots`} className={other}>{t('staff.detail.nav.slots')}</Link>
                 {financeIsOff ? null : <Link href={`${page}/finance`} className={other}>{t('staff.detail.nav.finance')}</Link>}
+                {staff.is_active && hasSchedule !== false ? <Link href={`/dashboard/share?for=${staff.id}`} className={other}>{t('share.openMaster')}</Link> : null}
                 {activeBranches.length > 1 ? (
                     <TransferStaffDialog staffId={staff.id} currentBranchId={staff.branch_id} branches={activeBranches.map(({ id, name }) => ({ id, name }))} />
                 ) : null}

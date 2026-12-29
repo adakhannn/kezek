@@ -1,6 +1,6 @@
 import React from 'react';
-import { PixelRatio, Share, StyleSheet } from 'react-native';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { Alert, PixelRatio, Share, StyleSheet } from 'react-native';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { QueryClientProvider } from '@tanstack/react-query';
 
 import { launchChecklistFixture, ALL_LAUNCH_STEPS } from '../../launchChecklistFixture';
@@ -8,6 +8,7 @@ import { createTestQueryClient } from '../../testQueryClient';
 import QrCode, { qrRows } from '../../../components/ui/QrCode';
 import { createTranslate } from '../../../i18n';
 import { apiRequest } from '../../../lib/api';
+import { openWebAsCurrentUser } from '../../../lib/webLinks';
 import { resetCurrentBusiness } from '../../../screens/manage/currentBusiness';
 import ManageOverviewScreen from '../../../screens/manage/overview/ManageOverviewScreen';
 import type { DashboardOverview } from '../../../screens/manage/overview/overviewData';
@@ -27,7 +28,7 @@ jest.mock('../../../contexts/ToastContext', () => ({ useToast: () => ({ showToas
 
 const api = apiRequest as jest.MockedFunction<typeof apiRequest>;
 const t = createTranslate('ru');
-const LINK = 'https://kelchi.kg/b/low-fade/booking';
+const LINK = 'https://kelchi.kg/b/low-fade';
 
 function overview(overrides: Partial<DashboardOverview> = {}): DashboardOverview {
     return {
@@ -118,6 +119,21 @@ describe('owner home: «Ваша ссылка для клиентов» (the web
         expect(screen.getByText(t('ops.home.bookingLink.qrSaveHint'))).toBeTruthy();
         fireEvent.press(screen.getByTestId('overview-booking-link-qr-toggle'));
         expect(screen.queryByTestId('overview-booking-link-qr')).toBeNull();
+    });
+
+    test('«Тексты и плакаты» opens the page of the website signed in; when it cannot, it says so', async () => {
+        const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+        serve(overview());
+        renderScreen();
+
+        fireEvent.press(await screen.findByTestId('overview-booking-link-texts', {}, { timeout: 5000 }));
+        expect(openWebAsCurrentUser).toHaveBeenLastCalledWith('/dashboard/share');
+        expect(alert).not.toHaveBeenCalled();
+
+        (openWebAsCurrentUser as jest.Mock).mockRejectedValueOnce(new Error('offline'));
+        fireEvent.press(screen.getByTestId('overview-booking-link-texts'));
+        await waitFor(() => expect(alert).toHaveBeenCalledWith(t('share.openFailed.title'), t('share.openFailed.text')));
+        alert.mockRestore();
     });
 
     test('an older server without the link: no card', async () => {

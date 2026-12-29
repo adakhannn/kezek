@@ -22,6 +22,7 @@ import { scheduleFormEn } from './scheduleForm';
 import { schedulingEn } from './scheduling';
 import { sectionsEn } from './sections.en';
 import { servicesEn } from './services.en';
+import { shareEn } from './share.en';
 import { staffEn } from './staff.en';
 import { staffDaysOffEn } from './staffDaysOff.en';
 import { teamScheduleEn } from './teamSchedule';
@@ -52,4 +53,5 @@ export const workEn: Translations = Object.assign(
     staffDaysOffEn,
     dashboardDaysOffEn,
     forBusinessEn,
+    shareEn,
 );

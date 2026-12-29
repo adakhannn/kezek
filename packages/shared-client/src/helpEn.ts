@@ -157,6 +157,20 @@ export const HELP_EN: HelpTexts = {
                 note: 'Only the owner or the administrator can mark that a client did not come. Tell them.',
             },
             {
+                id: 'link',
+                title: 'Your link and poster',
+                steps: [
+                    {
+                        site: 'On the {staffHome} page press {shareMaster}.',
+                        app: 'On the {work} tab press {shareMaster}: the website opens.',
+                    },
+                    'Copy the link and put it in your Instagram and WhatsApp profile: a client sees your services and free time at once.',
+                    'Somebody asks when you are free? The same page has a ready answer: copy it and send it.',
+                    'Print the small posters with the QR code and put one by the mirror.',
+                ],
+                note: 'You move to another branch of the same place? The link and the poster stay the same.',
+            },
+            {
                 id: 'shift',
                 title: 'Shift and earnings',
                 steps: [
@@ -319,6 +333,15 @@ export const HELP_EN: HelpTexts = {
                 ],
             },
             {
+                id: 'link',
+                title: 'The link and the poster for clients',
+                steps: [
+                    'At the bottom of the {tabDay} tab press {sharePage} and choose a branch or a master.',
+                    'Somebody asks in a message when they can come? Copy the ready answer with the link and send it.',
+                    'Print the poster with the QR code and put it on the counter.',
+                ],
+            },
+            {
                 id: 'messages',
                 title: 'Answer a message',
                 steps: [
@@ -384,7 +407,7 @@ export const HELP_EN: HelpTexts = {
             },
             {
                 id: 'link',
-                title: 'The link and the QR code for clients',
+                title: 'The link, the poster and the texts for clients',
                 steps: [
                     {
                         site: 'Find the {bookingLink} block on the first page of the dashboard.',
@@ -392,11 +415,12 @@ export const HELP_EN: HelpTexts = {
                     },
                     'Press {copyLink} and put the link in your Instagram, WhatsApp and 2GIS profiles.',
                     {
-                        site: 'Press {qr}, then {qrPoster}. Print the poster and hang it at the entrance and by the mirror.',
-                        app: 'Press {qr}: a client points the camera and opens your page. A ready poster for printing can be downloaded on the site.',
+                        site: 'Press {shareOpen}: a poster with your name and ready answers to clients are there.',
+                        app: 'Press {shareOpen}: the website opens, with a poster with your name and ready answers to clients.',
                     },
+                    'Hang the large poster at the entrance and put the small ones by the mirrors.',
                 ],
-                note: 'Ask your masters to say at the end of a visit: “Next time book by the link, it shows the free times”.',
+                note: 'Every master has their own link and poster. Choose the master at the top of that page, or let them open it themselves: {shareMaster} in their workspace.',
             },
             {
                 id: 'services',

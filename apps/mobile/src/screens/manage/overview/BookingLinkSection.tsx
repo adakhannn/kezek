@@ -9,6 +9,7 @@ import Section from '../../../components/ui/Section';
 import { colors } from '../../../constants/colors';
 import { radii, space, typeScale } from '../../../constants/theme';
 import { useToast } from '../../../contexts/ToastContext';
+import { useOpenShare } from '../../../hooks/useOpenShare';
 import { useLanguage } from '../../../i18n';
 import { useShareBookingLink } from './useShareBookingLink';
 
@@ -16,7 +17,7 @@ import { useShareBookingLink } from './useShareBookingLink';
  * «Ваша ссылка для клиентов» on the owner home (package 3, the website's BookingLinkCard): the public
  * booking link from GET /api/dashboard/overview (built on the server from the site origin), the share
  * sheet and a QR code drawn in the app. The system share sheet carries «Копировать», so «Скопировать»
- * opens it with the bare link (a clipboard module would need a new app build).
+ * opens it with the bare link (a clipboard module would need a new app build). The poster and the ready texts are on the website.
  */
 export function BookingLinkSection({ url, bizName, ready, bookable, first = false, inCatalog = true }: {
     url: string;
@@ -32,6 +33,7 @@ export function BookingLinkSection({ url, bizName, ready, bookable, first = fals
     const { t } = useLanguage();
     const { showToast } = useToast();
     const share = useShareBookingLink();
+    const openShare = useOpenShare();
     const [qrOpen, setQrOpen] = useState(false);
     const failed = () => showToast(t('ops.home.bookingLink.shareFailed'), 'error');
     const caption = first
@@ -68,6 +70,14 @@ export function BookingLinkSection({ url, bizName, ready, bookable, first = fals
                         variant="outline"
                         size="sm"
                         testID="overview-booking-link-qr-toggle"
+                    />
+                    <Button
+                        title={t('share.open')}
+                        accessibilityHint={t('share.openHint')}
+                        onPress={() => void openShare.ofBusiness()}
+                        variant="outline"
+                        size="sm"
+                        testID="overview-booking-link-texts"
                     />
                     {/* What the clients will see: the first thing an owner wants to check. */}
                     {first ? (

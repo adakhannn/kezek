@@ -29,10 +29,10 @@ export type FavoritesListState =
     | { kind: 'error' }
     | { kind: 'ok'; items: FavoriteItem[] };
 
-/** «Записаться» of a favorite: the booking flow of that business on this branch, or null (grey row). */
+/** «Записаться» of a favorite: the services of that business on this branch, or null (grey row). */
 export function favoriteBookingHref(item: FavoriteItem): string | null {
     const target = favoriteBookingTarget(item);
-    return target ? `/b/${encodeURIComponent(target.slug)}/booking?branch=${encodeURIComponent(target.branchId)}` : null;
+    return target ? `/b/${encodeURIComponent(target.slug)}?branch=${encodeURIComponent(target.branchId)}#services` : null;
 }
 
 /** The salon page on this branch. */

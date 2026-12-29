@@ -181,7 +181,7 @@ describe('DashboardScreen (O1)', () => {
 
     test('clients can book and nobody has come yet: the link to send opens the day until somebody books', async () => {
         resetCurrentBusiness();
-        const link = 'https://kelchi.kg/b/low-fade/booking';
+        const link = 'https://kelchi.kg/b/low-fade';
         const overview = (done: Parameters<typeof launchChecklistFixture>[0], hadClients: boolean) => {
             const launchChecklist = launchChecklistFixture(done);
             return { bookingsToday: 0, launchChecklist, needOnboarding: !launchChecklist.ready, bookingLink: link, hadClients };

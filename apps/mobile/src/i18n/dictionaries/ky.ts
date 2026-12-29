@@ -29,6 +29,7 @@ import { clientCardKy } from './clientCard.ky';
 import { reportsKy } from './reports.ky';
 import { assistantKy } from './assistant.ky';
 import { clientAssistantKy } from './clientAssistant.ky';
+import { shareKy } from './share.ky';
 import { supportKy } from './support.ky';
 import { helpKy } from './help.ky';
 import { sectionsKy } from './sections.ky';
@@ -72,6 +73,7 @@ export const ky: Dictionary = {
     ...reportsKy,
     ...assistantKy,
     ...clientAssistantKy,
+    ...shareKy,
     ...supportKy,
     ...helpKy,
     ...bookingHistoryKy,

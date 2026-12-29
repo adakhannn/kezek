@@ -19,6 +19,7 @@ import { SkeletonCard, SkeletonList } from '../../components/ui/Skeleton';
 import { colors } from '../../constants/colors';
 import { space, typeScale } from '../../constants/theme';
 import { useToast } from '../../contexts/ToastContext';
+import { useOpenShare } from '../../hooks/useOpenShare';
 import { translatePlural, useLanguage, type MobileI18nKey } from '../../i18n';
 import type { ManageStaffRouteParams, RootStackParamList } from '../../navigation/types';
 import { shortDateTime } from '../manage/opsKit/format';
@@ -67,6 +68,7 @@ export default function ManageStaffDetailScreen() {
     // Only of the card's own fields: an invitation made below reads the card again, and what is typed in the form stays.
     const formInitial = useMemo(() => (card ? staffFormFromCard(card, walkIn) : null), [card, walkIn]);
     const financeIsOff = useBusinessSections({ bizId: params.bizId }).isOff('finance');
+    const openShare = useOpenShare();
 
     if (detail.isLoading) {
         return (
@@ -145,6 +147,16 @@ export default function ManageStaffDetailScreen() {
                         onPress={() => navigation.navigate('ManageStaffFinance', routeParams)}
                     />
                 )}
+                {/* A link nobody can book by is of no use: first the schedule, as on the website. */}
+                {staff.is_active && hasSchedule !== false ? (
+                    <ListRow
+                        icon="qr-code-outline"
+                        title={t('share.openMaster')}
+                        onPress={() => void openShare.ofBusiness(staff.id)}
+                        accessibilityHint={t('share.openHint')}
+                        testID="manage-staff-share"
+                    />
+                ) : null}
             </ListGroup>
 
             <Section title={t('manageStaff.staff.detail.services.title')} caption={t('manageStaff.staff.services.hint')}>

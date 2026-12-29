@@ -43,8 +43,6 @@ export default async function BranchesListPage() {
         <BranchesListClient
             branches={(branches ?? []) as Branch[]}
             canCreateBranch={canCreateBranch}
-            businessSlug={business?.slug || null}
-            businessName={business?.name || null}
             branchLimit={branchLimit}
         />
     );

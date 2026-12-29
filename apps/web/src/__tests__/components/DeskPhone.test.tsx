@@ -75,7 +75,7 @@ describe('a new person', () => {
     it('where nobody can join, is offered another time, and the team still finds the way in', async () => {
         await show(ready({ person: null, queue: false }), false);
         expect(screen.getByRole('heading').textContent).toBe(t('queue.desk.closed'));
-        expect(screen.getByTestId('desk-phone-book').getAttribute('href')).toBe('/b/salon/booking');
+        expect(screen.getByTestId('desk-phone-book').getAttribute('href')).toBe('/b/salon#services');
         expect(screen.getByTestId('desk-phone-sign-in')).toBeTruthy();
     });
 

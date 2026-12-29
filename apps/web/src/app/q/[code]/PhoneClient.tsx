@@ -45,7 +45,7 @@ export function PhoneClient({ code, first, signedIn }: { code: string; first: Ph
 
     const signIn = `/auth/sign-in?redirect=${encodeURIComponent(`/q/${code}`)}`;
     const where = state?.status === 'ready' ? `${state.business_name} · ${formatStaffName(state.branch_name, locale)}` : null;
-    const book = state?.status === 'ready' && state.business_slug ? `/b/${state.business_slug}/booking` : null;
+    const book = state?.status === 'ready' && state.business_slug ? `/b/${state.business_slug}#services` : null;
 
     const body = (): ReactNode => {
         if (!state) return <SkeletonText lines={4} />;

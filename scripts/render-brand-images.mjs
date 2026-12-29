@@ -62,7 +62,7 @@ const appSign = svg('56 40 404 440', sign({ line: WHITE }));
 const appLogo = logo({ line: WHITE, word: APP_INK });
 const WEB = 'apps/web/public';
 const APP = 'apps/mobile/assets';
-/** [file, width, height, drawing or page, scale]: the drawing is stretched to the picture, so their proportions are the same. The scale is for print. */
+/** [file, width, height, drawing or page]: the drawing is stretched to the picture, so their proportions are the same. */
 const PICTURES = [
     [`${WEB}/icon-192.png`, 192, 192, MASTERS['mark.svg']],
     [`${WEB}/icon-512.png`, 512, 512, MASTERS['mark.svg']],
@@ -71,7 +71,6 @@ const PICTURES = [
     [`${WEB}/favicon-48.png`, 48, 48, MASTERS['mark-small.svg']],
     [`${WEB}/logo.png`, 1001, 271, svg('0 0 1001 271', `<svg x="98" y="12" width="805" height="247" viewBox="0 0 157 48">${MASTERS['logo-on-light.svg']}</svg>`)],
     [`${WEB}/og.png`, 1200, 630, 'og.html'],
-    [`${WEB}/qr-template.png`, 1024, 1536, 'qr-poster.html', 2],
     // The cover of «Салон «Пример»» (docs/EXAMPLE_PLACE.md): drawn by hand, the mirror and the chair stay in a square crop.
     [`${WEB}/for-business/example-cover.png`, 1280, 720, readFileSync(path.join(root, 'docs/brand/example-cover.svg'), 'utf8')],
     [`${APP}/icon.png`, 1024, 1024, tile(sign({ line: WHITE }), { scale: 0.94 })],
@@ -101,14 +100,14 @@ for (const [name, text] of Object.entries(MASTERS)) {
 
 const browser = await chromium.launch({ channel: process.env.CHANNEL ?? 'msedge' });
 try {
-    for (const [file, width, height, drawing, scale = 1] of PICTURES.filter(([name]) => wanted(name))) {
-        const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: scale });
+    for (const [file, width, height, drawing] of PICTURES.filter(([name]) => wanted(name))) {
+        const page = await browser.newPage({ viewport: { width, height } });
         if (drawing.endsWith('.html')) await page.goto(pathToFileURL(path.join(root, 'docs/brand', drawing)).href);
         else await page.setContent(`<style>body{margin:0}body>svg{display:block;width:${width}px;height:${height}px}</style>${drawing}`);
         await page.evaluate('document.fonts.ready');
         await page.screenshot({ path: path.join(root, file), omitBackground: true });
         await page.close();
-        console.log(`${file} ${width * scale}×${height * scale}`);
+        console.log(`${file} ${width}×${height}`);
     }
     for (const [file, source] of SHEETS.filter(([name]) => wanted(name))) {
         const page = await browser.newPage();

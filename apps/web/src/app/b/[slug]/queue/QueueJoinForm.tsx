@@ -184,7 +184,7 @@ export function QueueJoinForm({
     }
 
     const bookHref = branch && serviceIds.length > 0
-        ? chooseTimeHref({ slug, branchId: branch.id, serviceIds, staffId, day: null }) : `/b/${slug}/booking`;
+        ? chooseTimeHref({ slug, branchId: branch.id, serviceIds, staffId, day: null }) : `/b/${slug}#services`;
     const canBook = Boolean((chosen && suggestsBooking(chosen.reason)) || refusedForAll);
     // An exact time is a choice whenever the queue does not take the client at once.
     const exactTime = chosen?.online_start && !isFreeNow(chosen, now) ? clockTime(chosen.online_start, timezone) : null;

@@ -11,6 +11,7 @@ import { StaffRankingCard } from '@/components/rankings/RankingCards';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import Link from '@/components/ui/IntentLink';
+import { buttonStyles } from '@/components/ui/buttonStyles';
 import { transliterate } from '@/lib/transliterate';
 
 
@@ -183,6 +184,14 @@ export default function StaffCabinet({
                             </div>
                         </div>
                     </div>
+                </Card>
+
+                <Card variant="elevated" className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+                    <div>
+                        <h2 className="mb-2 text-xl font-bold text-[var(--text-primary)] sm:text-2xl">{t('share.title')}</h2>
+                        <p className="text-sm text-[var(--text-secondary)] sm:text-base">{t('share.card')}</p>
+                    </div>
+                    <Link href="/staff/share" className={buttonStyles({ variant: 'outline', className: 'shrink-0' })}>{t('share.openMaster')}</Link>
                 </Card>
 
                 <StaffRankingCard />

@@ -22,6 +22,7 @@ import { scheduleFormKy } from './scheduleForm';
 import { schedulingKy } from './scheduling';
 import { sectionsKy } from './sections.ky';
 import { servicesKy } from './services.ky';
+import { shareKy } from './share.ky';
 import { staffKy } from './staff.ky';
 import { staffDaysOffKy } from './staffDaysOff.ky';
 import { teamScheduleKy } from './teamSchedule';
@@ -52,4 +53,5 @@ export const workKy: Translations = Object.assign(
     staffDaysOffKy,
     dashboardDaysOffKy,
     forBusinessKy,
+    shareKy,
 );

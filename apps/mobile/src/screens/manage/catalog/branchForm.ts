@@ -153,9 +153,9 @@ export function applyMapPick(
     };
 }
 
-/** The page clients book a branch from (the website's QR code points here). */
+/** The page clients book a branch from: the same link as on the website's poster of the branch. */
 export function branchBookingUrl(origin: string, businessSlug: string, branchId: string): string {
-    return `${origin.replace(/\/+$/, '')}/b/${encodeURIComponent(businessSlug)}/booking?branch=${encodeURIComponent(branchId)}`;
+    return `${origin.replace(/\/+$/, '')}/b/${encodeURIComponent(businessSlug)}?branch=${encodeURIComponent(branchId)}`;
 }
 
 /** The rating advice the website's BranchRatingCard shows for a score. */

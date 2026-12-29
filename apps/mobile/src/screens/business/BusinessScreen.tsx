@@ -4,6 +4,7 @@ import { localDayAndMinutes } from '@shared-client/availability';
 import { closedDayText, readClosedDay } from '@shared-client/branchClosures';
 import { homeToday } from '@shared-client/homePlates';
 import type { RankingBadge } from '@shared-client/rankings';
+import { openedByLink } from '@shared-client/shareLinks';
 import { resolveBusinessTimeZone } from '@shared-client/timezone';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
@@ -246,13 +247,15 @@ export function BusinessPageContent({
 
     const today = homeToday();
     const paramServices = (params.service ?? []).join(',');
+    // The links on posters and in profiles are short and do not say where the master works.
+    const opened = openedByLink({ branch: params.branch, staff: params.staff, services: params.service }, { branches, staff });
     const preticked = { serviceIds: params.service ?? [], services: data.services };
-    const [branchId, setBranchId] = useState<string | null>(() => initialBranchId(branches, params.branch, preticked));
+    const [branchId, setBranchId] = useState<string | null>(() => initialBranchId(branches, opened.branch, preticked));
     const [selected, setSelected] = useState<string[]>(() => {
-        const start = initialBranchId(branches, params.branch, preticked);
+        const start = initialBranchId(branches, opened.branch, preticked);
         return (params.service ?? []).filter((id) => data.services.some((item) => item.id === id && item.branch_id === start));
     });
-    const [staffId, setStaffId] = useState<string | null>(() => (params.staff && staff.some((person) => person.id === params.staff) ? params.staff : null));
+    const [staffId, setStaffId] = useState<string | null>(opened.staff);
     // The panel day: the `day` param, else today; «ближайшее: …» moves it.
     const [panelDay, setPanelDay] = useState(() => initialPanelDay(params.day, today));
 
@@ -263,12 +266,12 @@ export function BusinessPageContent({
         if (appliedParams.current === paramsKey) return;
         appliedParams.current = paramsKey;
         const services = paramServices ? paramServices.split(',') : [];
-        const start = initialBranchId(branches, params.branch, { serviceIds: services, services: data.services });
+        const start = initialBranchId(branches, opened.branch, { serviceIds: services, services: data.services });
         setBranchId(start);
         setSelected(services.filter((id) => data.services.some((item) => item.id === id && item.branch_id === start)));
-        setStaffId(params.staff && staff.some((person) => person.id === params.staff) ? params.staff : null);
+        setStaffId(opened.staff);
         setPanelDay(initialPanelDay(params.day, homeToday()));
-    }, [paramsKey, paramServices, params.branch, params.staff, params.day, branches, data.services, staff]);
+    }, [paramsKey, paramServices, opened.branch, opened.staff, params.day, branches, data.services]);
 
     // Who performs what at this branch: the flow's own reads (shared cache with «Услуга»/«Мастер»).
     const catalogue = useStaffCatalogue(hasBranches ? business.id : null);

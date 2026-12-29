@@ -31,7 +31,7 @@ import { formatServicePrice, type BusinessPageBranch, type BusinessPageService }
  */
 export function initialBranchId(
     branches: readonly BusinessPageBranch[],
-    param: string | undefined,
+    param: string | null | undefined,
     preticked?: { serviceIds: readonly string[]; services: readonly Pick<BusinessPageService, 'id' | 'branch_id'>[] },
 ): string | null {
     if (param && branches.some((branch) => branch.id === param)) return param;

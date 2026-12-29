@@ -39,7 +39,7 @@ describe('cabinet list', () => {
         render(<FavoritesList />);
         const rows = await screen.findAllByTestId('favorite-row');
         expect(rows.map((row) => within(row).getAllByRole('link')[0].textContent)).toEqual(['Barber X', 'Nails Pro']);
-        expect(within(rows[0]).getByTestId('favorite-book').getAttribute('href')).toBe(`/b/barber-x/booking?branch=${BRANCH_A}`);
+        expect(within(rows[0]).getByTestId('favorite-book').getAttribute('href')).toBe(`/b/barber-x?branch=${BRANCH_A}#services`);
         expect(within(rows[0]).getByText(/Центр/)).toBeTruthy();
         expect(rows[1].getAttribute('data-bookable')).toBe('false');
         expect(within(rows[1]).queryByTestId('favorite-book')).toBeNull();
@@ -87,7 +87,7 @@ describe('cabinet list', () => {
     });
 
     test('booking target follows favoriteBookingTarget', () => {
-        expect(favoriteBookingHref(items[0])).toBe(`/b/barber-x/booking?branch=${BRANCH_A}`);
+        expect(favoriteBookingHref(items[0])).toBe(`/b/barber-x?branch=${BRANCH_A}#services`);
         expect(favoriteBookingHref(items[1])).toBeNull();
     });
 });

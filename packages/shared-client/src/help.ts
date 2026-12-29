@@ -101,6 +101,7 @@ export const HELP_LABELS = {
     cannotTake: { site: 'booking.cancelRequest.ask', app: 'cancelRequest.ask' },
     canTake: { site: 'booking.cancelRequest.withdraw', app: 'cancelRequest.withdraw' },
     reviewQr: both('staff.reviewQr.button'),
+    shareMaster: both('share.openMaster'),
     supplies: both('supplies.title'),
     addSupply: both('supplies.add'),
 
@@ -120,6 +121,7 @@ export const HELP_LABELS = {
     showPhone: { site: 'administrator.phoneShow' },
     workScreen: { site: 'queue.desk.work' },
     workClose: { site: 'queue.desk.workClose' },
+    sharePage: { site: 'share.title' },
     leaveRole: { site: 'administrator.leave' },
 
     // Owners
@@ -132,8 +134,7 @@ export const HELP_LABELS = {
     overview: { app: 'ops.menu.overview' },
     bookingLink: { site: 'dashboard.bookingLink.title', app: 'ops.home.bookingLink.title' },
     copyLink: { site: 'dashboard.bookingLink.copy', app: 'ops.home.bookingLink.copy' },
-    qr: { site: 'dashboard.bookingLink.qr', app: 'ops.home.bookingLink.qr' },
-    qrPoster: { site: 'dashboard.bookingLink.poster' },
+    shareOpen: both('share.open'),
     services: { site: 'dashboard.nav.services', app: 'catalog.dashboard.nav.services' },
     addService: { site: 'services.addService', app: 'catalog.services.addService' },
     templates: { site: 'services.templates.title', app: 'catalog.services.templates.title' },

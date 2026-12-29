@@ -29,6 +29,7 @@ import { clientCardEn } from './clientCard.en';
 import { reportsEn } from './reports.en';
 import { assistantEn } from './assistant.en';
 import { clientAssistantEn } from './clientAssistant.en';
+import { shareEn } from './share.en';
 import { supportEn } from './support.en';
 import { helpEn } from './help.en';
 import { sectionsEn } from './sections.en';
@@ -72,6 +73,7 @@ export const en: Dictionary = {
     ...reportsEn,
     ...assistantEn,
     ...clientAssistantEn,
+    ...shareEn,
     ...supportEn,
     ...helpEn,
     ...bookingHistoryEn,

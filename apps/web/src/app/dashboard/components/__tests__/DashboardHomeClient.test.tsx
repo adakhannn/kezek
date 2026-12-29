@@ -101,7 +101,7 @@ describe('DashboardHomeClient', () => {
         const fresh = { ...emptyProps, hadClients: false };
 
         test('a new business sees its three steps and nothing else: one is open, the others wait in a line', () => {
-            render(<DashboardHomeClient {...fresh} bizName={null} bookingLink="https://kelchi.kg/b/salon/booking" canAddSelfAsStaff />);
+            render(<DashboardHomeClient {...fresh} bizName={null} bookingLink="https://kelchi.kg/b/salon" canAddSelfAsStaff />);
 
             expect(screen.getByRole('heading', { level: 1, name: 'Ваш бизнес в Kelchi' })).toBeTruthy();
             const checklist = screen.getByTestId('launch-checklist');
@@ -136,11 +136,11 @@ describe('DashboardHomeClient', () => {
         });
 
         test('clients can book: the link to send them opens the page, what is recommended follows', () => {
-            render(<DashboardHomeClient {...fresh} launchChecklist={launchChecklist('ready')} bookingLink="https://kelchi.kg/b/salon/booking" />);
+            render(<DashboardHomeClient {...fresh} launchChecklist={launchChecklist('ready')} bookingLink="https://kelchi.kg/b/salon" />);
 
             const card = screen.getByTestId('booking-link-card');
             expect(within(card).getByText('Готово! Клиенты могут записаться')).toBeTruthy();
-            expect(within(card).getByRole('link', { name: 'Открыть страницу' }).getAttribute('href')).toBe('https://kelchi.kg/b/salon/booking');
+            expect(within(card).getByRole('link', { name: 'Открыть страницу' }).getAttribute('href')).toBe('https://kelchi.kg/b/salon');
             const checklist = screen.getByTestId('launch-checklist');
             expect(checklist.getAttribute('data-stage')).toBe('advice');
             expect(within(checklist).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([

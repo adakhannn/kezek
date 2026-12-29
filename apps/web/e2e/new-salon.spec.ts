@@ -132,7 +132,7 @@ test('новый салон: заявка, филиал, услуга, маст�
         await shot(owner, '3-master-added');
         await guide.getByRole('link', { name: 'Показать ссылку' }).click();
         const { slug } = await business();
-        await expect(owner.getByTestId('booking-link-card')).toContainText(`/b/${slug}/booking`, FIRST);
+        await expect(owner.getByTestId('booking-link-card')).toContainText(`/b/${slug}`, FIRST);
         await expect(owner.getByTestId('launch-checklist')).not.toHaveAttribute('data-stage', 'setup');
         await shot(owner, '4-link');
     });

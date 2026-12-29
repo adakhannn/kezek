@@ -78,7 +78,7 @@ function serve(answers: Record<string, unknown> = {}) {
                 data: {
                     staffApplications: null, bizName: 'Low Fade', bizCity: null, formattedDate: '2026-11-26T06:00:00Z', timezone: 'Asia/Bishkek',
                     bookingsToday: 0, staffActive: 1, servicesActive: 1, branchesCount: 1,
-                    launchChecklist: checklist, bookingLink: 'https://kelchi.kg/b/low-fade/booking',
+                    launchChecklist: checklist, bookingLink: 'https://kelchi.kg/b/low-fade',
                     needOnboarding: !checklist.ready, canAddSelfAsStaff: canAddSelf,
                     ratingScore: null, ratingConfigScope: null, ratingWeights: null,
                 },

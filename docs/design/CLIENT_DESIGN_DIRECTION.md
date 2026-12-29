@@ -364,8 +364,8 @@ Home ──time/day───► Salon page ──✓ services──► Врем�
 | Route | C behaviour |
 | --- | --- |
 | `/` | Home. Query: `?cat=<category>` (kind of service), `?q=` (search), `?d=today\|tomorrow\|YYYY-MM-DD` (a day chosen by hand; without it the page chooses, §3.2), `?page=N` (pages 1…N together), `?s=<specialty>` (old links). The side is not in the address. Plates link to `/b/<slug>?branch=<id>[&s=<specialty>]&d=<day>`. |
-| `/b/[slug]` | Salon page with the service picker. Reads `branch`, `s` (scrolls to and opens that specialty group first), `d` (panel day), `staff` (master filter chip), `service` (repeatable: preticked, e.g. back from «Время»). «Выбрать время» → `/b/[slug]/booking?branch=…&service=…&service=…[&staff=…][&day=…]`. |
-| `/b/[slug]/booking` | The flow. **With ≥ 1 `service`:** opens at «Время» (existing `step` handling; `step=4` and old `step=5` both land on «Время»). **Without `service`** (old links, promotions «Записаться», bookmarks): `router.replace` to `/b/[slug]` with the same `branch`/`staff` and `#services`. `rebook=1` (existing) opens «Время» with services, master, branch and the nearest free day. The branch and master steps and the «Услуга» step are removed from the flow. |
+| `/b/[slug]` | Salon page with the service picker. Reads `branch`, `s` (scrolls to and opens that specialty group first), `d` (panel day), `staff` (master filter chip), `service` (repeatable: preticked, e.g. back from «Время»). `branch` and `staff` may be the last eight characters of the id, as on posters ([links](../SHARE_WITH_CLIENTS.md#ссылки)); `staff` without `branch` and without services opens the branch where the master works now. «Выбрать время» → `/b/[slug]/booking?branch=…&service=…&service=…[&staff=…][&day=…]`. |
+| `/b/[slug]/booking` | The flow. **With ≥ 1 `service`:** opens at «Время» (existing `step` handling; `step=4` and old `step=5` both land on «Время»). **Without `service`** (old links, bookmarks): `next.config.ts` sends to `/b/[slug]` with the same query before anything loads; `router.replace` stays for a service that is gone. `rebook=1` (existing) opens «Время» with services, master, branch and the nearest free day. The branch and master steps and the «Услуга» step are removed from the flow. |
 | `/b/[slug]/promotions` | Primary action «Выбрать услуги» → `/b/[slug]#services`. |
 | `/booking/[id]?created=1` | «Вы записаны» then details (unchanged mechanics). |
 
@@ -393,7 +393,7 @@ Home ──time/day───► Salon page ──✓ services──► Врем�
 | Promotions «Выбрать услуги» | Salon page `#services` | — |
 | «Записаться снова» / «Повторить» (cabinet, booking details) | «Время» | branch, services, master (if still bookable online), nearest free day — existing rebook rules |
 | Deep link `/b/<slug>/booking?service=…` | «Время» | as given |
-| Deep link without services | Salon page | branch/master as given |
+| Deep link without services | Salon page | branch/master as given; only the master: the branch where they work now |
 
 «Любой мастер» is the default whenever no master was preset; the time step shows one button per time and assigns the least booked free master, named in the summary bar and on «Проверка».
 

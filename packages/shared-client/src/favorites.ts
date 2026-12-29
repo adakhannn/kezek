@@ -94,7 +94,7 @@ export type FavoriteBookingTarget = { slug: string; branchId: string };
 
 /**
  * Where «Записаться» of a favorite leads: the booking flow of that business with the branch preset
- * (site `/b/<slug>/booking?branch=<id>`, app `Booking { slug, branch }`), or null when the row is not
+ * (site `/b/<slug>?branch=<id>#services`, app `Booking { slug, branch }`), or null when the row is not
  * bookable (no button).
  */
 export function favoriteBookingTarget(item: Pick<FavoriteItem, 'branchId' | 'bookable' | 'business'>): FavoriteBookingTarget | null {

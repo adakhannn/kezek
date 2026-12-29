@@ -65,6 +65,8 @@ type Props = {
     /** «Финансы» are off and this phone still holds rows of a shift that were not sent. */
     unsentShift?: boolean;
     onOpenSchedule: () => void;
+    /** The master's own link for clients, the ready texts and the poster: a page of the website. */
+    onOpenShare?: () => void;
     /** «Закупки» of the branch (supplies SPEC §7); absent while the server does not have the feature. */
     onOpenSupplies?: () => void;
     /** The entry's second line: the planned date and how many items are listed. */
@@ -92,6 +94,7 @@ export function StaffScreenSections({
     onOpenShifts,
     unsentShift = false,
     onOpenSchedule,
+    onOpenShare,
     onOpenSupplies,
     suppliesSubtitle,
     onChangeBusiness,
@@ -137,6 +140,16 @@ export function StaffScreenSections({
                             subtitle={suppliesSubtitle}
                             onPress={onOpenSupplies}
                             testID="staff-supplies-entry"
+                        />
+                    ) : null}
+                    {onOpenShare ? (
+                        <ListRow
+                            icon="qr-code-outline"
+                            title={t('share.openMaster')}
+                            subtitle={t('share.openMaster.text')}
+                            onPress={onOpenShare}
+                            accessibilityHint={t('share.openHint')}
+                            testID="staff-share-entry"
                         />
                     ) : null}
                     {onOpenShifts ? <ListRow icon="stats-chart-outline" iconTone="success" title={t('staff.workspace.stats')} onPress={onOpenShifts} /> : null}

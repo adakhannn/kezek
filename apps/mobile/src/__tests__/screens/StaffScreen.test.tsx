@@ -10,6 +10,7 @@ import { LOCALE_STORAGE_KEY } from '../../i18n/localeStorage';
 import StaffScreen from '../../screens/StaffScreen';
 import { STAFF_BOOKINGS_PAGE_SIZE } from '../../screens/staff/useStaffBookings';
 import { supabase } from '../../lib/supabase';
+import { openWebAsCurrentUser } from '../../lib/webLinks';
 import { staffCard, staffCardsQuery } from '../staffCards';
 import { createTestQueryClient } from '../testQueryClient';
 
@@ -37,6 +38,8 @@ jest.mock('@react-navigation/native', () => ({
         navigate: mockNavigate,
     }),
 }));
+
+jest.mock('../../lib/webLinks', () => ({ ...jest.requireActual('../../lib/webLinks'), openWebAsCurrentUser: jest.fn(async () => undefined) }));
 
 jest.mock('../../hooks/useAuth', () => ({
     useAuth: () => ({
@@ -228,6 +231,10 @@ describe('StaffScreen', () => {
 
         fireEvent.press(await screen.findByText(TEXT.statsAction));
         expect(mockNavigate).toHaveBeenCalledWith('Shifts');
+
+        // The master's own link for clients, the ready texts and the poster are on the website.
+        fireEvent.press(screen.getByText('Ссылка и плакат'));
+        expect(openWebAsCurrentUser).toHaveBeenCalledWith('/staff/share');
     });
 
     test('renders explicit load error instead of non-staff state', async () => {

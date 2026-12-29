@@ -4,8 +4,8 @@ import { QRCodeSVG } from 'qrcode.react';
 import { useRef, useState } from 'react';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
-import { QrPosterDialog } from '@/components/QrPosterDialog';
 import { Button } from '@/components/ui/Button';
+import Link from '@/components/ui/IntentLink';
 import { buttonStyles } from '@/components/ui/buttonStyles';
 
 type Props = {
@@ -64,15 +64,14 @@ async function downloadQr(svg: SVGSVGElement, fileName: string) {
 
 /**
  * «Ваша ссылка для клиентов» on the owner home (package 3): the public booking link to share in
- * Instagram or WhatsApp, copy, share (Web Share API, copy when the browser has none) and a QR code
- * drawn in the browser, downloadable as an image or as a ready poster. The app shows the same card
- * (BookingLinkSection) and sends for the poster here.
+ * Instagram or WhatsApp, copy, share (Web Share API, copy when the browser has none), a QR code
+ * drawn in the browser and downloadable as an image, and the way to the ready texts and posters
+ * (/dashboard/share). The app shows the same card (BookingLinkSection) and opens the same page.
  */
 export function BookingLinkCard({ url, bizName, ready, bookable, first = false, inCatalog = true }: Props) {
     const { t } = useLanguage();
     const [status, setStatus] = useState<Status>(null);
     const [qrOpen, setQrOpen] = useState(false);
-    const [posterOpen, setPosterOpen] = useState(false);
     const qrRef = useRef<HTMLDivElement>(null);
     const fileName = `kelchi-${url.split('/b/')[1]?.split('/')[0] ?? 'booking'}`;
 
@@ -141,6 +140,7 @@ export function BookingLinkCard({ url, bizName, ready, bookable, first = false, 
                 <Button type="button" size="sm" variant="outline" aria-expanded={qrOpen} onClick={() => setQrOpen((open) => !open)}>
                     {qrOpen ? t('dashboard.bookingLink.qrHide', 'Скрыть QR-код') : t('dashboard.bookingLink.qr', 'QR-код')}
                 </Button>
+                <Link href="/dashboard/share" className={buttonStyles({ variant: 'outline', size: 'sm' })}>{t('share.open')}</Link>
                 {/* What the clients will see: the first thing an owner wants to check. */}
                 {first ? (
                     <a href={url} target="_blank" rel="noopener noreferrer" className={buttonStyles({ variant: 'outline', size: 'sm' })}>
@@ -166,18 +166,10 @@ export function BookingLinkCard({ url, bizName, ready, bookable, first = false, 
                             aria-label={t('dashboard.bookingLink.qrAlt', 'QR-код ссылки для записи')}
                         />
                     </div>
-                    <div className="flex flex-wrap gap-2">
-                        <Button type="button" size="sm" variant="outline" onClick={() => setPosterOpen(true)}>
-                            {t('dashboard.bookingLink.poster')}
-                        </Button>
-                        <Button type="button" size="sm" variant="outline" onClick={download}>
-                            {t('dashboard.bookingLink.qrDownload', 'Скачать QR-код')}
-                        </Button>
-                    </div>
+                    <Button type="button" size="sm" variant="outline" onClick={download}>
+                        {t('dashboard.bookingLink.qrDownload', 'Скачать QR-код')}
+                    </Button>
                 </div>
-            ) : null}
-            {posterOpen ? (
-                <QrPosterDialog url={url} place={bizName} fileName={`${fileName}-poster`} onClose={() => setPosterOpen(false)} />
             ) : null}
         </section>
     );

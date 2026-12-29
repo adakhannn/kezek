@@ -8,7 +8,7 @@
 
 ## Руководства и справочники
 
-Документов: 141.
+Документов: 142.
 
 | Документ | Путь |
 | --- | --- |
@@ -103,6 +103,7 @@
 | [Руководства: выкатка, миграция, откат, сбой](RUNBOOKS.md) | `docs/RUNBOOKS.md` |
 | [Заголовки безопасности веб-приложения](SECURITY_HEADERS.md) | `docs/SECURITY_HEADERS.md` |
 | [Service client и граница бизнеса](SERVICE_CLIENT_USAGE_GUIDE.md) | `docs/SERVICE_CLIENT_USAGE_GUIDE.md` |
+| [«Как рассказать клиентам»](SHARE_WITH_CLIENTS.md) | `docs/SHARE_WITH_CLIENTS.md` |
 | [Вход и привязка аккаунтов](SIGN_IN.md) | `docs/SIGN_IN.md` |
 | [Начать за 10 минут](START_HERE.md) | `docs/START_HERE.md` |
 | [Доступ к Supabase из сетей, где он заблокирован (R25-31)](SUPABASE_ACCESS_OPTIONS.md) | `docs/SUPABASE_ACCESS_OPTIONS.md` |

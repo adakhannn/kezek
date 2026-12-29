@@ -241,7 +241,6 @@ export const dashboardEn = {
     'dashboard.bookingLink.qrHide': 'Hide QR code',
     'dashboard.bookingLink.qrAlt': 'QR code of the booking link',
     'dashboard.bookingLink.qrDownload': 'Download QR code',
-    'dashboard.bookingLink.poster': 'Poster for printing',
     'dashboard.bookingLink.open': 'Open the page',
     'dashboard.visitPackages.form.price': 'Package price, som',
     'dashboard.visitPackages.form.priceHint': 'With a price the package is a prepayment: a visit is worth price / visits and the master gets their percent of it. Empty: a club card.',

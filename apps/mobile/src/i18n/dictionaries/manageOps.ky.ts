@@ -384,7 +384,7 @@ export const manageOpsKy: Record<keyof typeof manageOpsRu, string> = {
     'ops.home.bookingLink.qr': 'QR-код',
     'ops.home.bookingLink.qrHide': 'QR-кодду жашыруу',
     'ops.home.bookingLink.qrAlt': 'Жазылуу шилтемесинин QR-коду',
-    'ops.home.bookingLink.qrSaveHint': 'QR-кодду сактоо үчүн экрандын сүрөтүн тартыңыз. Басып чыгаруу үчүн даяр плакат сайтта: «Бизнес» → «Башкы» → «Кардарлар үчүн шилтемеңиз» → «QR-код» → «Басып чыгаруу үчүн плакат».',
+    'ops.home.bookingLink.qrSaveHint': 'QR-кодду сактоо үчүн экрандын сүрөтүн тартыңыз. Басып чыгаруу үчүн даяр плакат — «Тексттер жана плакаттар» баскычында.',
     'ops.home.kezekMonth.title': 'Kelchi бул айда',
     'ops.home.kezekMonth.online': 'Онлайн жазылуулар',
     'ops.home.kezekMonth.newClients': 'Жаңы кардарлар',

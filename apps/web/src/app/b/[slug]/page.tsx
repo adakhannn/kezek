@@ -1,3 +1,4 @@
+import { openedByLink } from '@shared-client/shareLinks';
 import { resolveBusinessTimeZone } from '@shared-client/timezone';
 import { formatInTimeZone } from 'date-fns-tz';
 import type { Metadata } from 'next';
@@ -95,6 +96,8 @@ export default async function Page({
         searchParams ?? Promise.resolve({}),
     ]);
 
+    const link = parseSalonParams(query);
+
     return (
         <>
             <BusinessPageViewTracker bizId={data.biz.id} />
@@ -102,7 +105,8 @@ export default async function Page({
                 data={data}
                 viewerAudience={viewer.audience}
                 signedIn={viewer.signedIn}
-                params={parseSalonParams(query)}
+                // The links on posters and in profiles are short and do not say where the master works.
+                params={{ ...link, ...openedByLink(link, data) }}
                 branchHours={branchHours}
                 closures={closures}
             />

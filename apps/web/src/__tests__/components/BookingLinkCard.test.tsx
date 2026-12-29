@@ -8,10 +8,6 @@ import { BookingLinkCard } from '@/app/dashboard/components/home/BookingLinkCard
 import { publicBookingUrl } from '@/lib/bookingLink';
 
 jest.mock('@/app/_components/i18n/LanguageProvider', () => ({ useLanguage: jest.fn() }));
-const poster = jest.fn();
-jest.mock('@/components/QrPosterDialog', () => ({
-    QrPosterDialog: (props: { onClose: () => void }) => { poster(props); return <button type="button" onClick={props.onClose}>close the poster</button>; },
-}));
 
 const dictionaries = { ru, ky, en };
 function setLanguage(locale: keyof typeof dictionaries) {
@@ -20,7 +16,7 @@ function setLanguage(locale: keyof typeof dictionaries) {
     return dictionary;
 }
 
-const URL_VALUE = 'https://kelchi.kg/b/salon-one/booking';
+const URL_VALUE = 'https://kelchi.kg/b/salon-one';
 
 function setNavigator({ clipboard, share }: { clipboard?: unknown; share?: unknown }) {
     Object.defineProperty(navigator, 'clipboard', { value: clipboard, configurable: true });
@@ -38,7 +34,7 @@ describe('publicBookingUrl', () => {
         delete process.env.NEXT_PUBLIC_SITE_ORIGIN;
         expect(publicBookingUrl('salon-one')).toBe(URL_VALUE);
         process.env.NEXT_PUBLIC_SITE_ORIGIN = 'https://new-domain.example/';
-        expect(publicBookingUrl('salon one')).toBe('https://new-domain.example/b/salon%20one/booking');
+        expect(publicBookingUrl('salon one')).toBe('https://new-domain.example/b/salon%20one');
     });
 });
 
@@ -150,15 +146,11 @@ describe('BookingLinkCard', () => {
         expect(screen.queryByTestId('booking-link-qr')).toBeNull();
     });
 
-    it('opens the poster of the same link', () => {
+    it('leads to the ready texts and the posters', () => {
         const dictionary = setLanguage('ru');
 
         render(<BookingLinkCard url={URL_VALUE} bizName="Salon One" ready bookable />);
-        fireEvent.click(screen.getByRole('button', { name: dictionary['dashboard.bookingLink.qr'] }));
-        fireEvent.click(screen.getByRole('button', { name: dictionary['dashboard.bookingLink.poster'] }));
 
-        expect(poster).toHaveBeenLastCalledWith(expect.objectContaining({ url: URL_VALUE, place: 'Salon One', fileName: 'kelchi-salon-one-poster' }));
-        fireEvent.click(screen.getByRole('button', { name: 'close the poster' }));
-        expect(screen.queryByRole('button', { name: 'close the poster' })).toBeNull();
+        expect(screen.getByRole('link', { name: dictionary['share.open'] }).getAttribute('href')).toBe('/dashboard/share');
     });
 });

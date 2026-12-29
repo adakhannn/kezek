@@ -125,6 +125,14 @@ const nextConfig: NextConfig = {
                 destination: `${DEFAULT_SITE_ORIGIN}/:page`,
                 permanent: false,
             },
+            // The form without a service only led to the page of the business, after loading all of itself: five seconds on a slow phone.
+            // Such links hang on posters and stand in profiles, so they go straight there; the branch and the master stay in the address.
+            {
+                source: '/b/:slug/booking',
+                missing: [{ type: 'query' as const, key: 'service' }],
+                destination: '/b/:slug',
+                permanent: false,
+            },
         ];
     },
 

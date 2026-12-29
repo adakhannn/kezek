@@ -241,7 +241,6 @@ export const dashboardRu = {
     'dashboard.bookingLink.qrHide': 'Скрыть QR-код',
     'dashboard.bookingLink.qrAlt': 'QR-код ссылки для записи',
     'dashboard.bookingLink.qrDownload': 'Скачать QR-код',
-    'dashboard.bookingLink.poster': 'Плакат для печати',
     'dashboard.bookingLink.open': 'Открыть страницу',
     'dashboard.visitPackages.form.price': 'Цена пакета, сом',
     'dashboard.visitPackages.form.priceHint': 'С ценой пакет — предоплата: визит стоит цена / число визитов, мастер получает свой процент от неё. Пусто — клубная карта.',

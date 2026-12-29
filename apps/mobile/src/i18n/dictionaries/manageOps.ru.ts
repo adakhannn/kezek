@@ -386,7 +386,7 @@ export const manageOpsRu = {
     'ops.home.bookingLink.qr': 'QR-код',
     'ops.home.bookingLink.qrHide': 'Скрыть QR-код',
     'ops.home.bookingLink.qrAlt': 'QR-код ссылки для записи',
-    'ops.home.bookingLink.qrSaveHint': 'Сделайте снимок экрана, чтобы сохранить QR-код. Готовый плакат для печати — на сайте: «Бизнес» → «Главная» → «Ваша ссылка для клиентов» → «QR-код» → «Плакат для печати».',
+    'ops.home.bookingLink.qrSaveHint': 'Сделайте снимок экрана, чтобы сохранить QR-код. Готовый плакат для печати — по кнопке «Тексты и плакаты».',
     'ops.home.kezekMonth.title': 'Kelchi в этом месяце',
     'ops.home.kezekMonth.online': 'Онлайн-записи',
     'ops.home.kezekMonth.newClients': 'Новые клиенты',

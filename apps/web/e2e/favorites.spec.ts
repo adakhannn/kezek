@@ -48,7 +48,7 @@ test.describe('Избранное', () => {
         await page.goto('/cabinet/favorites');
         const row = page.getByTestId('favorite-row').filter({ hasText: 'E2E Салон' }).first();
         await expect(row).toBeVisible({ timeout: 20_000 });
-        await expect(row.getByTestId('favorite-book')).toHaveAttribute('href', new RegExp(`/b/${slug}/booking\\?branch=${branchId}`));
+        await expect(row.getByTestId('favorite-book')).toHaveAttribute('href', `/b/${slug}?branch=${branchId}#services`);
         await row.getByTestId('favorite-remove').click();
         await expect(page.getByTestId('favorite-row').filter({ hasText: 'E2E Салон' })).toHaveCount(0);
         // The row leaves at once, the DELETE follows.

@@ -22,6 +22,7 @@ import { scheduleFormRu } from './scheduleForm';
 import { schedulingRu } from './scheduling';
 import { sectionsRu } from './sections.ru';
 import { servicesRu } from './services.ru';
+import { shareRu } from './share.ru';
 import { staffRu } from './staff.ru';
 import { staffDaysOffRu } from './staffDaysOff.ru';
 import { teamScheduleRu } from './teamSchedule';
@@ -52,4 +53,5 @@ export const workRu: Translations = Object.assign(
     staffDaysOffRu,
     dashboardDaysOffRu,
     forBusinessRu,
+    shareRu,
 );
