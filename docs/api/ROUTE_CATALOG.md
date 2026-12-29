@@ -2,11 +2,11 @@
 
 Статус: автоматически построенная карта исходников. Генератор читает TypeScript AST и локальные re-export; приложение и handlers не выполняются.
 
-В текущем дереве: **409 route-файлов, 493 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
+В текущем дереве: **408 route-файлов, 492 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
 
 Для каждой пары есть один api-contract marker в тематическом справочнике. Это контроль полноты навигации; факты контракта сверены чтением исходников, runtime NOT_RUN.
 
-Контрольная сумма 1026 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `38b725da5468897117114207eb348124926619882a9c2766ae90eeaf2ee0e047`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
+Контрольная сумма 1023 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `03bcc0cd183c6a21f8f039583dd901f82d1e8b57dd1409b7d8638de39dbd0e16`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
 
 [Руководство API](../../API_DOCUMENTATION.md) объясняет границы контрактов. Колонка «Делегирование» содержит вызванные из route функции с префиксом run и re-export; это указатель чтения, не полный граф вызовов или доказательство авторизации.
 
@@ -157,7 +157,6 @@
 | `/api/client-chats` | GET | [route](../../apps/web/src/app/api/client-chats/route.ts) | [runClientChatInboxHttp](../../apps/web/src/lib/clientChat/clientChatHttp.ts) | [справочник](BOOKING_AND_CATALOG.md) |
 | `/api/cron/analytics/daily` | GET, POST | [route](../../apps/web/src/app/api/cron/analytics/daily/route.ts) | [runAnalyticsDailyCronHttp](../../apps/web/src/lib/analyticsDailyCronHttpService.ts) | [справочник](OPERATIONS_AND_TELEMETRY.md) |
 | `/api/cron/analytics/hourly-load` | GET, POST | [route](../../apps/web/src/app/api/cron/analytics/hourly-load/route.ts) | [runAnalyticsHourlyLoadCronHttp](../../apps/web/src/lib/analyticsHourlyLoadCronHttpService.ts) | [справочник](OPERATIONS_AND_TELEMETRY.md) |
-| `/api/cron/api-connections` | GET | [route](../../apps/web/src/app/api/cron/api-connections/route.ts) | [runApiConnectionsCronHttp](../../apps/web/src/lib/apiConnectionsCronHttpService.ts) | [справочник](AUTH_AND_INTEGRATIONS.md) |
 | `/api/cron/billing-daily` | GET | [route](../../apps/web/src/app/api/cron/billing-daily/route.ts) | [runBillingDailyCronHttp](../../apps/web/src/lib/billing/billingCronService.ts) | [справочник](AUTH_AND_INTEGRATIONS.md) |
 | `/api/cron/booking-notifications` | GET | [route](../../apps/web/src/app/api/cron/booking-notifications/route.ts) | [runClientChatNoticeWorker](../../apps/web/src/lib/notifications/clientChatNotices.ts)<br>[runDayOffNotificationWorker](../../apps/web/src/lib/notifications/dayOffNotificationOutbox.ts)<br>[runBookingNotificationWorker](../../apps/web/src/lib/notifications/outboxWorker.ts)<br>[runShiftNotificationWorker](../../apps/web/src/lib/notifications/shiftNotificationOutbox.ts)<br>[runSupplyNotificationWorker](../../apps/web/src/lib/notifications/supplyNotificationOutbox.ts)<br>[runDeskNotices](../../apps/web/src/lib/reception/ownerNotice.ts) | [справочник](AUTH_AND_INTEGRATIONS.md) |
 | `/api/cron/close-shifts` | GET | [route](../../apps/web/src/app/api/cron/close-shifts/route.ts) | [runCloseShiftsCronHttp](../../apps/web/src/lib/closeShiftsCronHttpService.ts) | [справочник](AUTH_AND_INTEGRATIONS.md) |

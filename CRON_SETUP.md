@@ -1,6 +1,6 @@
 # Cron: Vercel, выполнение и восстановление
 
-Актуализировано: 2026-12-29. Аудитория и владелец: эксплуатация. Статус: текущая реализация. До 24 декабря 2026 проект был на тарифе **Vercel Hobby**, который разрешает только ежедневные cron-задачи (сборка с минутным расписанием падает с ошибкой «Hobby accounts are limited to daily cron jobs»), поэтому частые задания запускает сама база. На Vercel Pro минутные расписания разрешены, но переносить задания незачем.
+Актуализировано: 2026-12-30. Аудитория и владелец: эксплуатация. Статус: текущая реализация. До 24 декабря 2026 проект был на тарифе **Vercel Hobby**, который разрешает только ежедневные cron-задачи (сборка с минутным расписанием падает с ошибкой «Hobby accounts are limited to daily cron jobs»), поэтому частые задания запускает сама база. На Vercel Pro минутные расписания разрешены, но переносить задания незачем.
 
 Документ объясняет конфигурацию, наблюдение и восстановление фоновых операций. Предпосылки: применённые миграции соответствующего релиза, серверный доступ к Supabase, секрет cron и настроенные зависимости. Общий порядок выпуска — [OPERATIONS](docs/OPERATIONS.md), переменные — [ENV_GUIDE](ENV_GUIDE.md), состояние — [PROJECT_STATUS](docs/PROJECT_STATUS.md).
 
@@ -45,20 +45,16 @@ Asia/Bishkek — UTC+6. Расписание хостинга задано в UT
 
 ### Соединения с базой
 
-Сервер API Supabase (PostgREST) не пользуется соединением с базой, которое молчало 30 секунд, а открывает новое; сервис входа закрывает своё через минуту. Страница задаёт до десяти вопросов сразу, поэтому первая страница после паузы ждала, пока откроются и подготовятся десять новых соединений ([B-105](docs/BUGS.md)).
+Сервер API Supabase (PostgREST) не пользуется соединением с базой, которое молчало 30 секунд, а открывает новое, поэтому первая страница после паузы ждёт дольше. 29 декабря 2026 таймер `kezek_api_connections` ([миграция](supabase/migrations/20261231880000_api_connections_stay_ready.sql)) каждые 20 секунд занимал все десять соединений, чтобы они не закрывались. 30 декабря он снят ([миграция](supabase/migrations/20261231900000_api_connections_timer_off.sql)): у бесплатной базы [до 0,5 ГБ памяти](https://supabase.com/docs/guides/platform/compute-and-disk), и постоянно готовые соединения отнимали её у всего остального. Замеры — в [B-105](docs/BUGS.md). Возвращать таймер имеет смысл, только когда у базы станет больше памяти ([OWNER_ACTIONS](docs/OWNER_ACTIONS.md), строка 14); код сайта для него — в коммите `4c9510a1`.
 
-Таймер `kezek_api_connections` ([миграция](supabase/migrations/20261231880000_api_connections_stay_ready.sql)) каждые 20 секунд, с 7:00 до полуночи по Бишкеку, вызывает `GET /api/cron/api-connections`. Сайт сразу задаёт десять маленьких вопросов базе и один сервису входа: у сервера API десять соединений, и каждое успевает поработать до срока. Новое соединение первый такой вопрос заодно готовит к вопросам страниц. Вопросы не читают данных и ничего не меняют, поэтому в журнал запусков не пишутся, а в [cronJobs.json](apps/web/src/config/cronJobs.json) задания нет: от запуска раз в сутки не было бы толку. Напрямую база спросить сервер API не может: Supabase закрывает ей местные адреса машины.
-
-Цена, по оценке: около 92 тысяч коротких вызовов в месяц, на Vercel меньше доллара, и до 1 ГБ исходящего трафика Supabase из 5 бесплатных. И память: готовое соединение занимает около 5 МБ (замер на копии), все десять — около 50 МБ, а у бесплатной базы её всего [до 0,5 ГБ](https://supabase.com/docs/guides/platform/compute-and-disk). Стоит ли выигрыш этой памяти, проверяется: [B-105](docs/BUGS.md).
+Не мешает ли базе новый таймер, видно по её же ежеминутной задаче: обычно `purge_expired_holds` идёт 6–13 мс.
 
 ```sql
--- выключить сразу: сайт работает и без него, но первая страница после паузы снова ждёт дольше
-select cron.unschedule('kezek_api_connections');
--- включить снова: строка cron.schedule из миграции
--- последние ответы, обычно "kept":10
-select status_code, content, error_msg, created from net._http_response where content like '%"kept"%' or error_msg is not null order by id desc limit 10;
--- сколько соединений работало за последние 25 секунд: при включённом таймере 10
-select count(*) from pg_stat_activity where usename = 'authenticator' and query not like 'LISTEN%' and state_change > now() - interval '25 seconds';
+select date_trunc('hour', d.start_time at time zone 'Asia/Bishkek') as hour, count(*) as runs,
+       round(percentile_cont(0.5) within group (order by extract(epoch from d.end_time - d.start_time) * 1000)) as usual_ms
+  from cron.job_run_details d join cron.job j on j.jobid = d.jobid
+ where j.jobname = 'purge_expired_holds' and d.status = 'succeeded'
+ group by 1 order by 1 desc limit 48;
 ```
 
 ## Авторизация и журнал выполнения

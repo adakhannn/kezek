@@ -67,8 +67,6 @@ pnpm test:sql:isolated
 
 [Правила доступа к строкам](../scripts/test-lighter-row-policies-isolated.cjs) (B-104) сравнивает, что видит, меняет, удаляет и добавляет каждый из пятнадцати людей (владелец, совладелец, мастер, уволенный, клиент, посторонний, заблокированный и другие), гость и вход без аккаунта: до миграции, после неё, после отката и снова после миграции. Планы запросов проверяются там же: правило не читает роли внутри вопроса и не спрашивает функцию на каждую строку. И миграция, и откат сразу отступают, если таблица занята, и ничего не меняют.
 
-[Соединения с базой](../scripts/test-api-connections-isolated.cjs) (B-105): таймер зовёт сайт только с 7:00 до полуночи по Бишкеку и молчит, пока в Vault нет адреса; новое соединение готовится один раз и возвращает права того, кто спросил; спросить вправе только сайт (`service_role`); откат из шапки миграции работает.
-
 [Reporting completeness](../scripts/test-reporting-completeness.mjs) и [shift-close backlog](../scripts/test-shift-close-backlog.mjs) также входят в [единый registry suites](../scripts/sql-isolated-suites.json). Детальная область assertions определяется каждым runner; общий PASS не заменяет replay на фактической схеме.
 
 [WhatsApp inbox](../scripts/test-whatsapp-inbox-isolated.cjs) проверяет concurrent receive/claim, phone ownership, реальные защищённые booking transitions и атомарность outbox/receipt, lease/ambiguity, конечные retries, legacy quarantine и PII pruning с tombstone. Provider не вызывается.
