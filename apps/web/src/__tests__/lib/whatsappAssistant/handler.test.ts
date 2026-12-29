@@ -251,6 +251,7 @@ describe('the model turn', () => {
         expect(params.system).toBe(CLIENT_ASSISTANT_SYSTEM_PROMPT);
         expect(params.tools).toBe(CLIENT_ASSISTANT_TOOLS);
         expect(params.context).toContain(WHATSAPP_CHANNEL_NOTE);
+        expect(params.finishText?.('basканга чейин')).toBe('басканга чейин');
         expect(params.messages.map((m) => m.role)).toEqual(['user', 'assistant', 'user']);
         expect(store.reserve).toHaveBeenCalledWith(BIZ, HASH);
         expect(d.settle).toHaveBeenCalledWith(expect.objectContaining({ usageId: USAGE, bizId: BIZ, status: 'answered', costMicroUsd: 1234 }));

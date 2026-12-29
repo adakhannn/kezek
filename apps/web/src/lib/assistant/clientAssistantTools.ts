@@ -169,7 +169,7 @@ export const CLIENT_ASSISTANT_TOOLS: BetaTool[] = [
                 staff_id: { type: 'string', description: 'Only when the client chose this master: the id from find_free_slots. Omit it otherwise.' },
                 branch_id: { type: 'string', description: 'The branch of the services.' },
                 start_at: { type: 'string', description: 'A start_at value from find_free_slots.' },
-                visitor_name: { type: 'string', description: 'Only when the visit is for another person: their name as the client gave it, letters only. Omit it when the client books for themselves.' },
+                visitor_name: { type: 'string', description: 'Only when the visit is for another person: that person\'s name as the client gave it (never the master\'s), letters only. Omit it when the client books for themselves.' },
             },
             required: ['service_ids', 'branch_id', 'start_at'],
         },
@@ -475,6 +475,14 @@ export async function proposeClientBooking(ctx: ClientToolContext, input: z.infe
     return result;
 }
 
+const nameWords = (name: string | null | undefined) => (name ?? '').toLowerCase().replaceAll('\u0451', '\u0435').split(/[\s-]+/).filter(Boolean);
+
+/** The visitor named exactly like the master: the model took one for the other, and the card would read «Для: Нурай» (B-110). */
+function isMastersName(visitor: string, master: string | null | undefined): boolean {
+    const words = nameWords(master);
+    return nameWords(visitor).every((word) => words.includes(word));
+}
+
 async function proposeChecked(ctx: ClientToolContext, input: z.infer<typeof INPUTS.propose_booking>): Promise<ToolResult> {
     const services = publicServices(ctx, input.service_ids, input.branch_id);
     if (!Array.isArray(services)) return services;
@@ -496,6 +504,10 @@ async function proposeChecked(ctx: ClientToolContext, input: z.infer<typeof INPU
     const staff = slot ? ctx.salon.staff.find((person) => person.id === slot.staff_id) : undefined;
     if (!slot || !staff) {
         return fail('slot_unavailable', 'This time is not free any more: call find_free_slots again and offer another time.');
+    }
+    if (visitor && isMastersName(visitor, staff.full_name)) {
+        return fail('visitor_is_master', 'That is the name of the master. Omit visitor_name when the client books for themselves; '
+            + 'if the person who comes really has the same name, ask for their surname and pass both.');
     }
 
     const minutes = services.reduce((sum, service) => sum + service.duration_min, 0);

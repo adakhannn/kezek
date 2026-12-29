@@ -196,6 +196,20 @@ describe('client chat tools', () => {
         expect(drafts[2]).not.toHaveProperty('summary.visitor_name');
     });
 
+    test('the master\'s name is never the visitor\'s: no card «Для: Азамат» at the master Азамат (B-110)', async () => {
+        const { ctx, admin, drafts } = context();
+        ctx.salon.staff[0].full_name = 'Азамат Королёв';
+        const propose = async (visitor_name: string) => parse(await executeClientTool(ctx, 'propose_booking', { service_ids: [SERVICE], branch_id: BRANCH, start_at: START, visitor_name }));
+        for (const name of ['Азамат', 'азамат королев', 'Королёв Азамат']) {
+            expect(await propose(name)).toMatchObject({ error: 'visitor_is_master', hint: expect.stringContaining('Omit visitor_name') });
+        }
+        expect(admin.rpc).not.toHaveBeenCalled();
+        expect(ctx.drafts.count).toBe(0);
+        // A namesake comes: the surname tells them apart.
+        expect(await propose('Азамат Исаков')).toMatchObject({ status: 'proposed' });
+        expect(drafts).toEqual([expect.objectContaining({ summary: expect.objectContaining({ visitor_name: 'Азамат Исаков' }) })]);
+    });
+
     test('propose_booking refuses a hidden master, another salon\'s service, a taken time and a 4th draft', async () => {
         const { ctx, admin } = context();
         expect(parse(await executeClientTool(ctx, 'propose_booking', { service_ids: [SERVICE], staff_id: HIDDEN_STAFF, branch_id: BRANCH, start_at: START })).error).toBe('staff_invalid');

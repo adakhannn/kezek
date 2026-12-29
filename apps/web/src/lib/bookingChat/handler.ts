@@ -20,6 +20,7 @@ import { clientAssistantText } from '@/lib/assistant/clientAssistantMessages';
 import { CLIENT_ASSISTANT_BOUND_MESSAGE, CLIENT_ASSISTANT_SYSTEM_PROMPT, clientAssistantContextMessage } from '@/lib/assistant/clientAssistantPrompt';
 import type { ClientSettleParams } from '@/lib/assistant/clientAssistantQuotaService';
 import { CLIENT_ASSISTANT_TOOLS, MY_BOOKINGS_COLUMNS, executeClientTool, type ClientToolContext } from '@/lib/assistant/clientAssistantTools';
+import { repairMixedWords } from '@/lib/assistant/mixedWords';
 import type { BookingRequestIdentity } from '@/lib/bookingRequestHttp';
 import { isFinalBookingFailure } from '@/lib/bookingRequestService';
 import { formatLocalizedDate } from '@/lib/kyDateFormat';
@@ -762,6 +763,7 @@ async function modelTurn(deps: ChatDeps, channel: ChatChannel, turn: Turn): Prom
             tools: CLIENT_ASSISTANT_TOOLS,
             system: CLIENT_ASSISTANT_SYSTEM_PROMPT,
             boundMessage: CLIENT_ASSISTANT_BOUND_MESSAGE,
+            finishText: repairMixedWords,
             bounds: { maxToolRounds: CLIENT_ASSISTANT_LIMITS.maxToolRounds, maxTokens: CLIENT_ASSISTANT_LIMITS.maxTokens, effort: CLIENT_ASSISTANT_LIMITS.effort },
             emit: (frame) => { if (frame.event === 'delta') chunks.push(frame.data.text); },
             signal: AbortSignal.timeout(ASSISTANT_DEADLINE_MS),

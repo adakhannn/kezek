@@ -141,6 +141,8 @@ export async function runAssistantLoop(params: {
     system?: string;
     /** Sent after the last allowed tool round (default: the owner assistant's). */
     boundMessage?: string;
+    /** Applied to the whole text of a turn before it is sent (the client chats: repairMixedWords). */
+    finishText?: (text: string) => string;
     /** Tighter bounds of one caller (the client booking chat, v3); each defaults to ASSISTANT_LIMITS / 'medium'. */
     bounds?: { maxToolRounds?: number; maxTokens?: number; effort?: 'low' | 'medium' | 'high' };
     emit: (frame: AssistantSseEvent) => void;
@@ -162,7 +164,9 @@ export async function runAssistantLoop(params: {
     // between tool calls ("X is in branch 1, so service ...") and never reaches the page.
     const turnText: string[] = [];
     const flushText = () => {
-        for (const delta of turnText.splice(0)) {
+        const deltas = turnText.splice(0);
+        // A word may be split between two pieces, so a finished text goes out in one.
+        for (const delta of params.finishText ? [params.finishText(deltas.join(''))].filter(Boolean) : deltas) {
             outcome.textSent = true;
             params.emit({ event: 'delta', data: { text: delta } });
         }

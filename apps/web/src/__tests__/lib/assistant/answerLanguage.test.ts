@@ -18,4 +18,12 @@ describe('answer language of the assistants', () => {
         // A booking named in the history may be cancelled by now.
         expect(clientAssistantContextMessage({ ...base, salonName: 'A' })).toMatch(/Never say that the client has a booking unless my_bookings/);
     });
+
+    test('the button of the booking card: a guest has another one, a messenger names its own', () => {
+        const told = (locale: 'ru' | 'ky' | 'en', guest?: boolean) =>
+            /button on the booking card reads («[^»]+»)/.exec(clientAssistantContextMessage({ today: '2026-12-29', tz: 'Asia/Bishkek', salonName: 'A', locale, guest }))?.[1];
+        expect([told('ru', true), told('ky', true), told('en', true)]).toEqual(['«Войти и записаться»', '«Кирип, жазылуу»', '«Sign in and book»']);
+        expect(told('ky', false)).toBe('«Жазылуу»');
+        expect(told('ky')).toBeUndefined();
+    });
 });

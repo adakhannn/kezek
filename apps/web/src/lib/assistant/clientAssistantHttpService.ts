@@ -23,6 +23,7 @@ import {
     type ChatClient, type RefusalReason,
 } from '@/lib/assistant/clientAssistantQuotaService';
 import { CLIENT_ASSISTANT_TOOLS, executeClientTool, type ClientToolContext } from '@/lib/assistant/clientAssistantTools';
+import { repairMixedWords } from '@/lib/assistant/mixedWords';
 import { businessMismatchResponse } from '@/lib/assistant/requestedBusiness';
 import { getBizContextForManagers } from '@/lib/authBiz';
 import { BizAccessError } from '@/lib/authDiagnostics';
@@ -365,6 +366,7 @@ export async function runClientAssistantChatHttp(req: Request, context: unknown)
                         tools: CLIENT_ASSISTANT_TOOLS,
                         system: CLIENT_ASSISTANT_SYSTEM_PROMPT,
                         boundMessage: CLIENT_ASSISTANT_BOUND_MESSAGE,
+                        finishText: repairMixedWords,
                         bounds: {
                             maxToolRounds: CLIENT_ASSISTANT_LIMITS.maxToolRounds,
                             maxTokens: CLIENT_ASSISTANT_LIMITS.maxTokens,

@@ -266,6 +266,17 @@ describe('POST /api/public/salons/[slug]/assistant/chat', () => {
         expect(sent[0]).toMatchObject({ max_tokens: 8192, output_config: { effort: 'medium' }, model: 'claude-haiku-5-5' });
     });
 
+    test('the card\'s button by its name on the screen, whatever the language of the answer; words in one alphabet (B-110)', async () => {
+        const told = async (locale: string) => {
+            sent.length = 0;
+            await (await chat({ messages: [{ role: 'user', content: 'Эртеңкиге жазыңыз' }], locale })).text();
+            return /button on the booking card reads («[^»]+»)/.exec(JSON.stringify(sent[0].messages))?.[1];
+        };
+        expect([await told('ru'), await told('ky'), await told('en')]).toEqual(['«Записаться»', '«Жазылуу»', '«Book»']);
+        replies([{ text: ['Баскычты bas', 'канга чейин'] }]);
+        expect(await events(await chat())).toEqual([{ event: 'delta', data: { text: 'Баскычты басканга чейин' } }, { event: 'done', data: {} }]);
+    });
+
     test('my_bookings: the own bookings go to the page as buttons and the model is told so', async () => {
         const row = { id: BOOKING, start_at: '2030-12-19T04:00:00+00:00', end_at: '2030-12-19T05:00:00+00:00', status: 'confirmed', service: { name_ru: 'Стрижка', name_ky: null, name_en: null } };
         resolveRequestAuthContext.mockResolvedValue({ user: { id: CLIENT }, supabase: { rpc: userRpc, from: jest.fn(() => query([row], [])) } });

@@ -16,6 +16,7 @@
   "src/lib/assistant/answerLanguage.ts": 8,
   "src/lib/assistant/assistantPrompt.ts": 4,
   "src/lib/assistant/clientAssistantPrompt.ts": 4,
+  "src/lib/assistant/mixedWords.ts": 2,
   "src/lib/businessApplicationService.ts": 7,
   "src/lib/businessDeleteService.ts": 1,
   "src/lib/businessRoleApplicationService.ts": 3,

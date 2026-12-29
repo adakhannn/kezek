@@ -291,6 +291,19 @@ describe('tool loop', () => {
         expect(outcome).toMatchObject({ textSent: true, toolRounds: 2 });
     });
 
+    test('finishText gets the whole text of the turn, also of one cut short, and nothing of a turn that ends in tools', async () => {
+        const finishText = jest.fn((value: string) => value.replace('basка', 'баска'));
+        const { promise, frames } = await run([
+            { content: [text('Thinking'), toolUse('t1')], stop_reason: 'tool_use' },
+            { content: [text('Баскычты bas'), text('канга чейин')], stop_reason: 'end_turn' },
+        ], { finishText });
+        await promise;
+        expect(finishText.mock.calls).toEqual([['Баскычты basканга чейин']]);
+        expect(frames.filter((frame) => frame.event === 'delta')).toEqual([{ event: 'delta', data: { text: 'Баскычты басканга чейин' } }]);
+        // Nothing to say is still nothing.
+        expect(await (await run([{ content: [], stop_reason: 'refusal' }], { finishText })).promise).toMatchObject({ textSent: false });
+    });
+
     test('tool_result carries ok and the error code of a refused call only, never its hint or values', async () => {
         const executeTool = jest.fn(async (name: string) => (name === 'propose_booking'
             ? { content: JSON.stringify({ error: 'client_invalid', hint: 'SECRET hint Айгуль' }), isError: true }
