@@ -1,12 +1,12 @@
 # Политика конфиденциальности Kelchi — черновик
 
-Статус: **черновик для практикующего юриста, 29 декабря 2026 года, не опубликован.** Живые страницы [/privacy](https://kelchi.kg/privacy) и [/data-deletion](https://kelchi.kg/data-deletion) этим файлом не меняются.
+Статус: **черновик для практикующего юриста, 30 декабря 2026 года, не опубликован.** Живые страницы [/privacy](https://kelchi.kg/privacy) и [/data-deletion](https://kelchi.kg/data-deletion) этим файлом не меняются.
 
-> Текст написан по Цифровому кодексу Кыргызской Республики и по тому, что код Kelchi делает на 29 декабря 2026 года. Это не юридическая консультация: до публикации его должен проверить практикующий юрист. Русский текст главный, кыргызский и английский его повторяют.
+> Текст написан по Цифровому кодексу Кыргызской Республики и по тому, что код Kelchi делает на 30 декабря 2026 года. Это не юридическая консультация: до публикации его должен проверить практикующий юрист. Русский текст главный, кыргызский и английский его повторяют.
 
 Парные документы: [условия использования](TERMS_DRAFT.md) и [тексты согласий](CONSENT_DRAFT.md).
 
-История: 28 ноября 2026 — первый черновик; 12–25 декабря — заметки бизнеса, история записи, пожелание клиента; 15 декабря — перечень сервисов (раздел 6) опубликован на живой странице; 29 декабря — весь текст переписан по Цифровому кодексу, а на живых страницах исправлены неточности. До этого черновик опирался на закон 2008 года, который утратил силу 5 февраля 2026 года.
+История: 28 ноября 2026 — первый черновик; 12–25 декабря — заметки бизнеса, история записи, пожелание клиента; 15 декабря — перечень сервисов (раздел 6) опубликован на живой странице; 29 декабря — весь текст переписан по Цифровому кодексу, а на живых страницах исправлены неточности; 30 декабря — у всех личных данных есть срок, и по его окончании они стираются сами. До этого черновик опирался на закон 2008 года, который утратил силу 5 февраля 2026 года.
 
 Заполнители:
 
@@ -24,9 +24,6 @@
 | [ОТВЕТСТВЕННЫЙ ЗА ДАННЫЕ] | Имя или должность того, кто отвечает на вопросы о данных |
 | osorovadahan04@gmail.com, WhatsApp +996 500 574 029 | Уже подставлены: контакты поддержки |
 | [АДРЕС ФОРМЫ ЖАЛОБЫ] | Страница формы, когда она появится (Д5) |
-| [СРОК ХРАНЕНИЯ ЖУРНАЛА ЗАМЕТОК] | Сколько хранить текст правок в заметках. Предложение: 1 год, как журнал администраторов |
-| [СРОК ТЕХНИЧЕСКИХ ЖУРНАЛОВ] | Сколько хранить журналы, у которых сейчас нет срока. Предложение: 1 год |
-| [СРОК КОНТАКТОВ ГОСТЯ] | Сколько хранить номер гостя вне самой записи и его чат в Telegram. Предложение: чат — 30 дней после визита, номер — 7 лет, как в записи |
 | [Д1] … [Д9] | Метка: фраза станет правдой только после доработки. Список — в конце файла. Без доработки фразу публиковать нельзя, при публикации метка убирается |
 
 ---
@@ -250,17 +247,24 @@ Kelchi — сервис онлайн-записи. Через него запи�
 | Ваши имя, телефон, e-mail и пожелание в записях | 7 лет с даты визита, затем стираются. Сама запись остаётся у бизнеса без личных данных |
 | История записи: кто и когда её изменил, причина отмены или переноса | Пока запись есть у бизнеса. Текст причины, который бизнес написал сам, стирается вместе с вашими контактами: через 7 лет или при удалении аккаунта. Если мастер сообщил бизнесу, что не сможет вас принять, его текст стирается так же, а ещё при удалении аккаунта мастера; вы его не видите |
 | Имя и телефон, которые бизнес добавил в список клиентов | 7 лет после добавления, если записей нет; раньше — по вашей просьбе |
-| Номер гостя в отзыве и в живой очереди, чат гостя с ботом для напоминаний | [СРОК КОНТАКТОВ ГОСТЯ] [Д8] |
-| Имя клиента, которое мастер внёс в смену | Пока бизнес ведёт учёт в Kelchi. Само не стирается: попросите бизнес или нас [Д8] |
+| Номер гостя в отзыве | 7 лет после визита |
+| Место в живой очереди | Это такая же запись: имя и телефон хранятся 7 лет. Номер в самой очереди стирается через 30 дней после выхода из неё |
+| Чат гостя с ботом в Telegram: сообщения о записи без аккаунта | Идентификатор чата — 30 дней после визита |
+| Имя клиента в учёте смен | 7 лет после смены. Если там учтена запись из вашего аккаунта — стирается вместе с аккаунтом |
 | Отзывы | Пока есть аккаунт. Отзыв гостя — пока есть запись |
 | Заметки бизнеса о вас | Пока их не удалит бизнес, но не дольше, чем есть ваш аккаунт и бизнес работает в Kelchi. Если вы записывались без аккаунта — пока ваши контакты есть в записях |
-| Журнал изменений заметок (с текстом до и после) | [СРОК ХРАНЕНИЯ ЖУРНАЛА ЗАМЕТОК] [Д8]. При удалении аккаунта текст стирается, остаётся только отметка, что заметка была создана, изменена или удалена |
-| Пакеты визитов | Пока бизнес работает в Kelchi: это учёт оплаченных ему визитов. После удаления аккаунта пакет остаётся у бизнеса с вашим именем на момент покупки, но без связи с аккаунтом |
+| Журнал изменений заметок (с текстом до и после) | 1 год, при удалении аккаунта — сразу. Потом остаётся только отметка, что заметка была создана, изменена или удалена |
+| Пакеты визитов | Пока бизнес работает в Kelchi: это учёт оплаченных ему визитов. После удаления аккаунта пакет остаётся у бизнеса с вашим именем на момент покупки, но без связи с аккаунтом. Имя стирается через 7 лет после покупки |
 | Согласия и отказы | Пока согласие действует и ещё 3 года [Д1] |
-| Коды входа через WhatsApp, попытки входа через Telegram | 24 часа |
-| Журнал входов через Telegram (Telegram ID, время, результат) | [СРОК ТЕХНИЧЕСКИХ ЖУРНАЛОВ] [Д8] |
+| Коды входа через WhatsApp | 24 часа |
+| Отметка, что на номер отправлен код (последние цифры номера) | 30 дней |
+| Незаконченные попытки входа через Telegram, Google и Яндекс | До 2 дней |
+| Журнал входов: e-mail, Telegram ID, IP-адрес, время, результат | 1 год; при удалении аккаунта — в течение суток |
+| Открытый вход в аккаунт (IP-адрес и браузер) | Пока вы не выйдете. Вход, которым не пользовались год, закрывается сам |
 | Адрес, номер, push-токен и текст в очереди уведомлений | 30 дней |
 | Чат записи на сайте и в приложении | Kelchi не хранит: текст остаётся в вашем браузере или телефоне до закрытия |
+| Кто писал в чат записи: аккаунт или необратимый ключ гостя (для лимитов) | 90 дней, потом остаётся только число сообщений |
+| Служебная отметка о создании записи (чтобы повторный запрос не создал вторую) | 90 дней |
 | Переписка с сотрудником бизнеса | Разговор закрывается после 3 дней тишины и удаляется через 30 дней после этого; при удалении аккаунта — сразу |
 | Входящие сообщения WhatsApp | 30 дней, затем остаётся служебная отметка без текста |
 | «Запись через WhatsApp»: разговор | 7 дней после последнего сообщения |
@@ -275,12 +279,12 @@ Kelchi — сервис онлайн-записи. Через него запи�
 | Шаги записи на сайте (статистика) | 400 дней |
 | События статистики просмотров | 1 год |
 | Журнал запросов мастеров со сменой и кассой | 90 дней. IP-адрес и тип браузера в нём стираются через 30 дней |
-| Журнал операций с деньгами смен (с IP-адресом) | 365 дней; строки об ошибках — [СРОК ТЕХНИЧЕСКИХ ЖУРНАЛОВ] [Д8] |
+| Журнал операций с деньгами смен (с IP-адресом и именем, которое мастер внёс в смену) | 365 дней |
 | Карточка мастера и учёт смен после его ухода | Пока бизнес работает в Kelchi: учёт нужен ему для отчётов и денег. Удаляется вместе с бизнесом |
-| Заявка на подключение бизнеса | Пока бизнес работает в Kelchi; отклонённую заявку удаляем по вашему запросу |
-| Принятие договора бизнесом: кто, когда, версия, IP-адрес | Пока договор действует и ещё 3 года [Д8] |
+| Заявка подключить бизнес или работать в нём | Имя, телефон, e-mail, комментарий и ссылки — 1 год после решения или последнего изменения заявки (и той, по которой решения ещё нет), при удалении аккаунта — сразу. Сама заявка остаётся без них |
+| Принятие договора бизнесом: кто, когда, версия, IP-адрес | Пока договор действует и ещё 3 года |
 | Отчёты об ошибках в Sentry | 90 дней |
-| Журналы хостинга и входа (Vercel, Supabase) | Сроки задают эти сервисы, мы их не продлеваем |
+| Журналы хостинга (Vercel, Supabase) | Сроки задают эти сервисы, мы их не продлеваем |
 | Резервные копии | Ночная копия (зашифрована) — 30 дней. Ручные копии перед крупными изменениями — не дольше 1 года |
 
 ### 9. Как удалить аккаунт
@@ -291,13 +295,13 @@ Kelchi — сервис онлайн-записи. Через него запи�
 - На эти 7 дней уведомления по e-mail, в Telegram и WhatsApp выключаются, push не приходят. Если отменить удаление, всё возвращается.
 - Удалить аккаунт нельзя, пока вы владелец бизнеса, пока у вас есть карточка мастера или роль в бизнесе и пока есть будущие записи. Сначала передайте бизнес, попросите убрать вашу роль или карточку, отмените или завершите записи. Если такое условие появится в течение 7 дней, удаление не выполнится. Тогда устраните причину и запросите удаление снова.
 
-**Что удаляется:** профиль, способы входа, избранное, отзывы, push-токены, роли, история использования акций, все заметки бизнесов о вас. В журнале изменений заметок и в истории записей стирается текст, который написал бизнес.
+**Что удаляется:** профиль, способы входа и журнал входов, избранное, отзывы, push-токены, роли, ваши контакты в заявках, история использования акций, все заметки бизнесов о вас, разговоры с ботами в WhatsApp и Telegram, тексты уведомлений о ваших записях. В журнале изменений заметок и в истории записей стирается текст, который написал бизнес.
 
-**Что остаётся:** записи остаются у бизнеса для его учёта, но вместо имени стоит «Удалённый пользователь», а телефон, e-mail и пожелания стираются. Карточка клиента у бизнеса обезличивается. Пакеты визитов остаются у бизнеса с вашим именем на момент покупки, но больше не связаны с аккаунтом. В учёте смен может остаться имя, которое внёс мастер. Остаются записи статистики с прежним номером аккаунта (без имени и контактов), журналы и резервные копии — на сроки из раздела 8.
+**Что остаётся:** записи остаются у бизнеса для его учёта, но вместо имени стоит «Удалённый пользователь», а телефон, e-mail и пожелания стираются. Карточка клиента у бизнеса обезличивается. Пакеты визитов остаются у бизнеса с вашим именем на момент покупки, но больше не связаны с аккаунтом. Из учёта смен имя уходит там, где учтены записи из вашего аккаунта. Имя, которое мастер внёс без такой записи, остаётся до 7 лет: мы не знаем, что это вы. В журнале операций с деньгами смен внесённое имя остаётся до года. Статистика остаётся без номера аккаунта, резервные копии — на срок из раздела 8.
 
 Важно: после удаления вы не увидите в Kelchi свой пакет визитов. Как использовать оставшиеся визиты, договоритесь с бизнесом до удаления.
 
-**Если вы записывались без аккаунта** или не можете войти, напишите на osorovadahan04@gmail.com или в WhatsApp +996 500 574 029 и укажите телефон из записи. Бизнес может и сам стереть данные гостя: имя, телефон и e-mail в записях, номер в отзывах и очереди, заметки. Пока визит впереди, запись нужно сначала отменить. Ответим за 7 рабочих дней.
+**Если вы записывались без аккаунта** или не можете войти, напишите на osorovadahan04@gmail.com или в WhatsApp +996 500 574 029 и укажите телефон из записи. Бизнес может и сам стереть данные гостя: имя, телефон и e-mail в записях, номер в отзывах и очереди, чат с ботом, заметки. Пока визит впереди, запись нужно сначала отменить. Ответим за 7 рабочих дней.
 
 ### 10. Ваши права
 
@@ -574,17 +578,24 @@ Kelchi'нин маалымат базасы жана серверлери Шве
 | Жазылуулардагы атыңыз, телефонуңуз, e-mail жана каалооңуз | Баруу күнүнөн 7 жыл, андан соң өчүрүлөт. Жазылуунун өзү бизнесте жеке маалыматсыз калат |
 | Жазылуунун тарыхы: аны ким жана качан өзгөрттү, жокко чыгаруунун же жылдыруунун себеби | Жазылуу бизнесте турганда. Бизнес өзү жазган себептин тексти байланыш маалыматыңыз менен бирге өчүрүлөт: 7 жылдан кийин же аккаунт өчүрүлгөндө. Чебер сизди кабыл ала албасын бизнеске билдирсе, анын тексти да ошондой өчүрүлөт, дагы чебердин аккаунту өчүрүлгөндө; сиз аны көрбөйсүз |
 | Бизнес кардарлардын тизмесине кошкон ат жана телефон | Жазылуу болбосо, кошулгандан кийин 7 жыл; андан эрте — сиздин өтүнүч боюнча |
-| Пикирдеги жана тирүү кезектеги коноктун номери, эскертүү үчүн коноктун бот менен чаты | [СРОК КОНТАКТОВ ГОСТЯ] [Д8] |
-| Чебер сменага жазган кардардын аты | Бизнес Kelchi'де эсеп жүргүзүп турганда. Өзү өчпөйт: бизнестен же бизден сураңыз [Д8] |
+| Пикирдеги коноктун номери | Баруудан кийин 7 жыл |
+| Тирүү кезектеги орун | Бул да жазылуу: аты жана телефону 7 жыл сакталат. Кезектин өзүндөгү номер андан чыккандан кийин 30 күндөн соң өчүрүлөт |
+| Коноктун Telegram'дагы бот менен чаты: аккаунтсуз жазылуу жөнүндө билдирүүлөр | Чаттын идентификатору — баруудан кийин 30 күн |
+| Сменалардын эсебиндеги кардардын аты | Сменадан кийин 7 жыл. Ал жерде аккаунтуңуздагы жазылуу эсептелген болсо — аккаунт менен кошо өчүрүлөт |
 | Пикирлер | Аккаунт бар болгончо. Коноктун пикири — жазылуу бар болгончо |
 | Бизнестин сиз жөнүндө эскертмелери | Бизнес өчүргөнгө чейин, бирок аккаунтуңуз бар болгондон жана бизнес Kelchi'де иштегенден ашык эмес. Аккаунтсуз жазылган болсоңуз — жазылууларда байланыш маалыматыңыз турганда |
-| Эскертмелердин өзгөрүү журналы (мурунку жана кийинки текст менен) | [СРОК ХРАНЕНИЯ ЖУРНАЛА ЗАМЕТОК] [Д8]. Аккаунт өчүрүлгөндө текст өчүрүлөт, эскертме түзүлгөнү, өзгөртүлгөнү же өчүрүлгөнү тууралуу белги гана калат |
-| Визит пакеттери | Бизнес Kelchi'де иштеп жатканда: бул ага төлөнгөн баруулардын эсеби. Аккаунт өчүрүлгөндөн кийин пакет бизнесте сатып алган учурдагы атыңыз менен калат, бирок аккаунтка байланышпайт |
+| Эскертмелердин өзгөрүү журналы (мурунку жана кийинки текст менен) | 1 жыл, аккаунт өчүрүлгөндө — дароо. Андан соң эскертме түзүлгөнү, өзгөртүлгөнү же өчүрүлгөнү тууралуу белги гана калат |
+| Визит пакеттери | Бизнес Kelchi'де иштеп жатканда: бул ага төлөнгөн баруулардын эсеби. Аккаунт өчүрүлгөндөн кийин пакет бизнесте сатып алган учурдагы атыңыз менен калат, бирок аккаунтка байланышпайт. Ат сатып алгандан 7 жыл өткөндө өчүрүлөт |
 | Макулдуктар жана баш тартуулар | Макулдук күчүндө турганда жана дагы 3 жыл [Д1] |
-| WhatsApp аркылуу кирүү коддору, Telegram аркылуу кирүү аракеттери | 24 саат |
-| Telegram аркылуу кирүүлөрдүн журналы (Telegram ID, убакыт, жыйынтык) | [СРОК ТЕХНИЧЕСКИХ ЖУРНАЛОВ] [Д8] |
+| WhatsApp аркылуу кирүү коддору | 24 саат |
+| Номерге код жөнөтүлгөнү тууралуу белги (номердин акыркы цифралары) | 30 күн |
+| Telegram, Google жана Яндекс аркылуу аягына чыкпаган кирүү аракеттери | 2 күнгө чейин |
+| Кирүүлөрдүн журналы: e-mail, Telegram ID, IP-дарек, убакыт, жыйынтык | 1 жыл; аккаунт өчүрүлгөндө — бир сутканын ичинде |
+| Аккаунтка ачык турган кирүү (IP-дарек жана браузер) | Чыкканга чейин. Бир жыл колдонулбаган кирүү өзү жабылат |
 | Билдирүүлөр кезегиндеги дарек, номер, push-токен жана текст | 30 күн |
 | Сайттагы жана тиркемедеги жазылуу чаты | Kelchi сактабайт: текст жабылганга чейин браузериңизде же телефонуңузда калат |
+| Жазылуу чатына ким жазганы: аккаунт же коноктун кайра калыбына келбеген ачкычы (чектөөлөр үчүн) | 90 күн, андан соң билдирүүлөрдүн саны гана калат |
+| Жазылуу түзүлгөнү тууралуу кызматтык белги (кайталанган суроо экинчи жазылууну түзбөшү үчүн) | 90 күн |
 | Бизнестин кызматкери менен жазышуу | 3 күн унчукпаса, сүйлөшүү жабылат жана андан 30 күндөн кийин өчүрүлөт; аккаунт өчүрүлгөндө — дароо |
 | Кирген WhatsApp билдирүүлөрү | 30 күн, андан соң тексти жок кызматтык белги калат |
 | «WhatsApp аркылуу жазылуу»: сүйлөшүү | Акыркы билдирүүдөн кийин 7 күн |
@@ -599,12 +610,12 @@ Kelchi'нин маалымат базасы жана серверлери Шве
 | Сайттагы жазылуу кадамдары (статистика) | 400 күн |
 | Көрүү статистикасынын окуялары | 1 жыл |
 | Чеберлердин смена жана касса суроолорунун журналы | 90 күн. Андагы IP-дарек жана браузердин түрү 30 күндөн кийин өчүрүлөт |
-| Сменалардын акча операцияларынын журналы (IP-дарек менен) | 365 күн; каталар жөнүндө саптар — [СРОК ТЕХНИЧЕСКИХ ЖУРНАЛОВ] [Д8] |
+| Сменалардын акча операцияларынын журналы (IP-дарек жана чебер сменага киргизген ат менен) | 365 күн |
 | Чебер кеткенден кийин анын карточкасы жана сменалардын эсеби | Бизнес Kelchi'де иштеп жатканда: эсеп ага отчёт жана акча үчүн керек. Бизнес менен бирге өчүрүлөт |
-| Бизнести кошууга арыз | Бизнес Kelchi'де иштеп жатканда; четке кагылган арызды сиздин өтүнүч боюнча өчүрөбүз |
-| Бизнес келишимди кабыл алганы: ким, качан, версия, IP-дарек | Келишим күчүндө турганда жана дагы 3 жыл [Д8] |
+| Бизнести кошууга же анда иштөөгө арыз | Аты, телефону, e-mail, комментарий жана шилтемелер — чечимден же арыздын акыркы өзгөрүшүнөн кийин 1 жыл (чечим чыга элек арыздыкы да), аккаунт өчүрүлгөндө — дароо. Арыздын өзү аларсыз калат |
+| Бизнес келишимди кабыл алганы: ким, качан, версия, IP-дарек | Келишим күчүндө турганда жана дагы 3 жыл |
 | Sentry'деги ката отчёттору | 90 күн |
-| Хостинг жана кирүү журналдары (Vercel, Supabase) | Мөөнөттү ошол кызматтар белгилейт, биз узартпайбыз |
+| Хостинг журналдары (Vercel, Supabase) | Мөөнөттү ошол кызматтар белгилейт, биз узартпайбыз |
 | Резервдик көчүрмөлөр | Түнкү көчүрмө (шифрленген) — 30 күн. Чоң өзгөрүүлөрдүн алдындагы кол менен жасалган көчүрмөлөр — 1 жылдан ашпайт |
 
 ### 9. Аккаунтту кантип өчүрүү керек
@@ -615,13 +626,13 @@ Kelchi'нин маалымат базасы жана серверлери Шве
 - Ошол 7 күндө e-mail, Telegram жана WhatsApp билдирүүлөрү өчүрүлөт, push келбейт. Өчүрүүнү жокко чыгарсаңыз, баары кайра күйөт.
 - Бизнестин ээси болуп турганда, чебер карточкаңыз же бизнесте ролуңуз турганда жана алдыда жазылууларыңыз болгондо аккаунтту өчүрүүгө болбойт. Адегенде бизнести өткөрүп бериңиз, ролуңузду же карточкаңызды алып салууну сураныңыз, жазылууларды жокко чыгарыңыз же аяктаңыз. Мындай шарт 7 күндүн ичинде пайда болсо, өчүрүү аткарылбайт. Анда себебин жоюп, өчүрүүнү кайра сураныңыз.
 
-**Эмне өчүрүлөт:** профиль, кирүү жолдору, тандалгандар, пикирлер, push-токендер, ролдор, акцияларды колдонуу тарыхы, бизнестердин сиз жөнүндө бардык эскертмелери. Эскертмелердин өзгөрүү журналында жана жазылуулардын тарыхында бизнес жазган текст өчүрүлөт.
+**Эмне өчүрүлөт:** профиль, кирүү жолдору жана кирүүлөрдүн журналы, тандалгандар, пикирлер, push-токендер, ролдор, арыздардагы байланыш маалыматыңыз, акцияларды колдонуу тарыхы, бизнестердин сиз жөнүндө бардык эскертмелери, WhatsApp жана Telegram ботторундагы сүйлөшүүлөр, жазылууларыңыз жөнүндө билдирүүлөрдүн тексттери. Эскертмелердин өзгөрүү журналында жана жазылуулардын тарыхында бизнес жазган текст өчүрүлөт.
 
-**Эмне калат:** жазылуулар бизнестин эсеби үчүн калат, бирок аттын ордуна «Удалённый пользователь» турат, телефон, e-mail жана каалоолор өчүрүлөт. Бизнестеги кардар карточкаңыз жеке маалыматсыз калат. Визит пакеттери бизнесте сатып алган учурдагы атыңыз менен калат, бирок аккаунтка мындан ары байланышпайт. Сменалардын эсебинде чебер жазган ат калышы мүмкүн. Аккаунттун мурунку номери менен статистика жазуулары (атсыз жана байланыш маалыматысыз), журналдар жана резервдик көчүрмөлөр 8-бөлүмдөгү мөөнөттөргө калат.
+**Эмне калат:** жазылуулар бизнестин эсеби үчүн калат, бирок аттын ордуна «Удалённый пользователь» турат, телефон, e-mail жана каалоолор өчүрүлөт. Бизнестеги кардар карточкаңыз жеке маалыматсыз калат. Визит пакеттери бизнесте сатып алган учурдагы атыңыз менен калат, бирок аккаунтка мындан ары байланышпайт. Сменалардын эсебинен атыңыз аккаунтуңуздагы жазылуулар эсептелген жерлерден өчүрүлөт. Чебер мындай жазылуусуз жазган ат 7 жылга чейин калат: анын сиз экениңизди биз билбейбиз. Сменалардын акча операцияларынын журналында киргизилген ат бир жылга чейин калат. Статистика аккаунттун номерисиз калат, резервдик көчүрмөлөр — 8-бөлүмдөгү мөөнөткө.
 
 Маанилүү: аккаунт өчүрүлгөндөн кийин визит пакетиңизди Kelchi'де көрбөйсүз. Калган барууларды кантип колдонууну өчүрүүдөн мурун бизнес менен сүйлөшүңүз.
 
-**Аккаунтсуз жазылган болсоңуз** же кире албасаңыз, osorovadahan04@gmail.com дарегине же WhatsApp +996 500 574 029 номерине жазып, жазылуудагы телефонду көрсөтүңүз. Бизнес коноктун маалыматын өзү да өчүрө алат: жазылуулардагы атын, телефонун жана e-mail'ин, пикирлердеги жана кезектеги номерин, эскертмелерди. Баруу алдыда турса, адегенде жазылууну жокко чыгаруу керек. 7 жумуш күндө жооп беребиз.
+**Аккаунтсуз жазылган болсоңуз** же кире албасаңыз, osorovadahan04@gmail.com дарегине же WhatsApp +996 500 574 029 номерине жазып, жазылуудагы телефонду көрсөтүңүз. Бизнес коноктун маалыматын өзү да өчүрө алат: жазылуулардагы атын, телефонун жана e-mail'ин, пикирлердеги жана кезектеги номерин, бот менен чатын, эскертмелерди. Баруу алдыда турса, адегенде жазылууну жокко чыгаруу керек. 7 жумуш күндө жооп беребиз.
 
 ### 10. Сиздин укуктарыңыз
 
@@ -896,17 +907,24 @@ Kelchi's database and servers are in Sweden, and the services in section 6 work 
 | Your name, phone, e-mail and request in bookings | 7 years from the visit date, then erased. The booking itself stays with the business without personal data |
 | Booking history: who changed it and when, the reason for a cancellation or change | While the business has the booking. A reason typed by the business is erased together with your contacts: after 7 years or when the account is deleted. If a master told the business that they cannot take your visit, their text is erased in the same way and also when the master's account is deleted; you do not see it |
 | A name and phone the business added to its client list | 7 years after they were added if there are no bookings; earlier if you ask |
-| A guest's number in a review and in the live queue, a guest's chat with the bot for reminders | [СРОК КОНТАКТОВ ГОСТЯ] [Д8] |
-| A client's name that a master typed in a shift | While the business keeps its records in Kelchi. It is not erased by itself: ask the business or us [Д8] |
+| A guest's number in a review | 7 years after the visit |
+| A place in the live queue | It is a booking too: the name and phone are kept for 7 years. The number in the queue itself is erased 30 days after leaving it |
+| A guest's chat with the bot in Telegram: messages about a booking made without an account | The chat identifier — 30 days after the visit |
+| A client's name in shift records | 7 years after the shift. If a booking from your account is recorded there, the name is erased together with the account |
 | Reviews | While the account exists. A guest's review — while the booking exists |
 | Notes a business keeps about you | Until the business deletes them, but no longer than your account exists and the business uses Kelchi. If you booked without an account — while your contacts are in the bookings |
-| Note change log (with the text before and after) | [СРОК ХРАНЕНИЯ ЖУРНАЛА ЗАМЕТОК] [Д8]. When the account is deleted, the text is erased; only the record that a note was created, edited or deleted remains |
-| Visit packages | While the business uses Kelchi: they record visits paid to it. After the account is deleted, the package stays with the business under your name at the time of purchase, no longer linked to the account |
+| Note change log (with the text before and after) | 1 year, or at once when the account is deleted. After that only the record that a note was created, edited or deleted remains |
+| Visit packages | While the business uses Kelchi: they record visits paid to it. After the account is deleted, the package stays with the business under your name at the time of purchase, no longer linked to the account. The name is erased 7 years after the purchase |
 | Consents and refusals | While the consent is in force and 3 more years [Д1] |
-| WhatsApp sign-in codes, Telegram sign-in attempts | 24 hours |
-| Log of Telegram sign-ins (Telegram ID, time, result) | [СРОК ТЕХНИЧЕСКИХ ЖУРНАЛОВ] [Д8] |
+| WhatsApp sign-in codes | 24 hours |
+| A mark that a code was sent to a number (its last digits) | 30 days |
+| Unfinished sign-in attempts through Telegram, Google and Yandex | Up to 2 days |
+| Sign-in log: e-mail, Telegram ID, IP address, time, result | 1 year; within a day when the account is deleted |
+| An open sign-in to the account (IP address and browser) | Until you sign out. A sign-in that nobody has used for a year closes by itself |
 | Address, number, push token and text in the notification queue | 30 days |
 | The booking chat on the website and in the app | Kelchi does not store it: the text stays in your browser or phone until you close it |
+| Who wrote to the booking chat: the account or a guest's irreversible key (for the limits) | 90 days, then only the number of messages remains |
+| A service mark that a booking was created (so that a repeated request does not create a second one) | 90 days |
 | Your conversation with a business's staff | The conversation closes after 3 days of silence and is deleted 30 days after that; at once if the account is deleted |
 | Incoming WhatsApp messages | 30 days, then a service mark without the text remains |
 | “WhatsApp booking”: the conversation | 7 days after the last message |
@@ -921,12 +939,12 @@ Kelchi's database and servers are in Sweden, and the services in section 6 work 
 | Website booking steps (statistics) | 400 days |
 | Page view statistics events | 1 year |
 | Log of masters' shift and cash requests | 90 days. The IP address and browser type in it are erased after 30 days |
-| Log of operations with shift money (with the IP address) | 365 days; error rows — [СРОК ТЕХНИЧЕСКИХ ЖУРНАЛОВ] [Д8] |
+| Log of operations with shift money (with the IP address and the name a master entered into a shift) | 365 days |
 | A master's profile and shift records after they leave | While the business uses Kelchi: it needs the records for reports and money. Deleted with the business |
-| A business application | While the business uses Kelchi; a rejected application is deleted if you ask |
-| Acceptance of the agreement by a business: who, when, version, IP address | While the agreement is in force and 3 more years [Д8] |
+| An application to connect a business or to work in one | Name, phone, e-mail, comment and links — 1 year after the decision or the last change of the application (also of one not decided yet), or at once when the account is deleted. The application itself stays without them |
+| Acceptance of the agreement by a business: who, when, version, IP address | While the agreement is in force and 3 more years |
 | Error reports in Sentry | 90 days |
-| Hosting and sign-in logs (Vercel, Supabase) | Set by those services; we do not extend them |
+| Hosting logs (Vercel, Supabase) | Set by those services; we do not extend them |
 | Backups | The nightly copy (encrypted) — 30 days. Manual copies before major changes — no longer than 1 year |
 
 ### 9. How to delete your account
@@ -937,13 +955,13 @@ On the website: “My account” → “Profile” → “Delete account”. In 
 - For those 7 days e-mail, Telegram and WhatsApp notifications are off and push notifications do not come. If you cancel the deletion, everything comes back.
 - You cannot delete your account while you own a business, have a master profile or a role in a business, or have upcoming bookings. First hand over the business, ask for your role or profile to be removed, and cancel or finish your bookings. If such a condition appears within the 7 days, deletion will not run. Then remove the reason and request deletion again.
 
-**What is deleted:** your profile, sign-in methods, favorites, reviews, push tokens, roles, promotion usage history and all notes businesses keep about you. In the note change log and in the booking history, the text typed by the business is erased.
+**What is deleted:** your profile, sign-in methods and the sign-in log, favorites, reviews, push tokens, roles, your contacts in applications, promotion usage history, all notes businesses keep about you, conversations with the bots in WhatsApp and Telegram, and the texts of notifications about your bookings. In the note change log and in the booking history, the text typed by the business is erased.
 
-**What stays:** bookings stay with the business for its records, but the name becomes “Удалённый пользователь” (deleted user), and the phone, e-mail and requests are erased. Your client card at the business is anonymised. Visit packages stay with the business under your name at the time of purchase but are no longer linked to your account. A name typed by a master may remain in shift records. Statistics records with the former account number (no name or contacts), logs and backups stay for the periods in section 8.
+**What stays:** bookings stay with the business for its records, but the name becomes “Удалённый пользователь” (deleted user), and the phone, e-mail and requests are erased. Your client card at the business is anonymised. Visit packages stay with the business under your name at the time of purchase but are no longer linked to your account. Your name goes from shift records where bookings from your account are recorded. A name a master typed without such a booking stays for up to 7 years: we do not know that it is you. In the log of operations with shift money the entered name stays for up to a year. Statistics stay without the account number, backups for the period in section 8.
 
 Important: after deletion you will no longer see your visit package in Kelchi. Agree with the business how to use the remaining visits before you delete.
 
-**If you booked without an account** or cannot sign in, write to osorovadahan04@gmail.com or WhatsApp +996 500 574 029 and give the phone number from the booking. A business can also erase a guest's data itself: the name, phone and e-mail in bookings, the number in reviews and the queue, and notes. If the visit is still ahead, the booking has to be cancelled first. We answer within 7 working days.
+**If you booked without an account** or cannot sign in, write to osorovadahan04@gmail.com or WhatsApp +996 500 574 029 and give the phone number from the booking. A business can also erase a guest's data itself: the name, phone and e-mail in bookings, the number in reviews and the queue, the chat with the bot, and notes. If the visit is still ahead, the booking has to be cancelled first. We answer within 7 working days.
 
 ### 10. Your rights
 
@@ -1014,16 +1032,16 @@ Questions about data: osorovadahan04@gmail.com, WhatsApp +996 500 574 029. Compl
 | Д3 | Кто ведёт сервис: имя, адрес, регистрация и контакты — в подвале сайта и в профиле приложения |
 | Д4 | Строка о возрасте и галочка родителя там, где вводят имя другого человека. Чат с ИИ ребёнка до 14 лет не записывает, а даёт ссылку на обычную запись |
 | Д5 | Форма жалобы: дата, номер обращения, видно, на каком оно шаге |
-| Д6 | В начале разговора в WhatsApp и Telegram сказать, что отвечает ИИ; на сайте — страница о том, как его проверили |
+| Д6 | На сайте — страница о том, как проверили ИИ. О том, что отвечает ИИ, боты в WhatsApp и Telegram говорят с первого сообщения (сделано 29 декабря 2026 года) |
 | Д7 | Живые страницы и слова бота: факты исправлены 29 декабря 2026 года ([список ошибок](../BUGS.md), B-107). Слова о согласии и слова о Швеции в просьбе бота о номере меняются вместе с этими текстами |
-| Д8 | Срок и очистка для журналов и контактов, у которых их ещё нет |
+| Д8 | Сделано 30 декабря 2026 года: у всего, где есть личные данные, задан срок, стирает [ежедневная задача](../../DATA_RETENTION.md). Вручную остаётся принятие договора бизнесом: через 3 года после конца договора, первые сроки не раньше 2029 года |
 | Д9 | Порядок на бумаге: предупреждать об изменениях за месяц и хранить прошлые версии; кто и как сообщает об утечке; договоры с сервисами из раздела 6; оценка воздействия до запуска |
 
 ### Что должен дать владелец
 
 1. Кто ведёт сервис: [ОПЕРАТОР], [ПРАВОВАЯ ФОРМА], [РЕГИСТРАЦИЯ], [ИНН], [АДРЕС]. Пока компании нет — [ИМЯ ВЕДУЩЕГО СЕРВИС] и адрес для писем.
 2. [ОТВЕТСТВЕННЫЙ ЗА ДАННЫЕ]: кто читает почту и отвечает на запросы.
-3. Три срока хранения: [СРОК ХРАНЕНИЯ ЖУРНАЛА ЗАМЕТОК], [СРОК ТЕХНИЧЕСКИХ ЖУРНАЛОВ], [СРОК КОНТАКТОВ ГОСТЯ]. Предложения — в таблице заполнителей.
+3. Сроки раздела 8 ничего не ждут: они выбраны и уже работают. Если юрист назовёт другие, их меняют в одном месте, в [ежедневной задаче](../../apps/web/src/lib/dataRetentionCronService.ts).
 4. [ДАТА ВСТУПЛЕНИЯ В СИЛУ] и [ВЕРСИЯ] — после ответа юриста и доработок Д1–Д5.
 5. Практикующего юриста и носителя кыргызского языка. Строки 10 и 15 в [действиях владельца](../OWNER_ACTIONS.md).
 
@@ -1036,8 +1054,8 @@ Questions about data: osorovadahan04@gmail.com, WhatsApp +996 500 574 029. Compl
 | Кто ведёт сервис и форма жалобы | [Footer.tsx](../../apps/web/src/app/_components/Footer.tsx), профиль в приложении |
 | Ссылки приложения | [webLinks.ts](../../apps/mobile/src/lib/webLinks.ts): адреса страниц не меняются |
 | Анкеты магазинов: App Privacy и Data safety | Ответы по разделам 3, 6 и 9; тексты — [STORE_LISTINGS.md](../marketing/STORE_LISTINGS.md) |
-| Сроки хранения | [dataRetentionCronService.ts](../../apps/web/src/lib/dataRetentionCronService.ts) и [DATA_RETENTION.md](../../DATA_RETENTION.md). |
+| Сроки хранения | [dataRetentionCronService.ts](../../apps/web/src/lib/dataRetentionCronService.ts) и [DATA_RETENTION.md](../../DATA_RETENTION.md) |
 
 ### Источники в коде
 
-[Удаление аккаунта](../../apps/web/src/lib/accountDeletionService.ts), [сроки хранения](../../apps/web/src/lib/dataRetentionCronService.ts), [функции базы](../../supabase/generated/function-definitions.sql) (`finalize_due_account_deletions`, `anonymize_old_bookings_pii`, `anonymize_inactive_profiles_pii`, `cleanup_old_api_metrics`, `business_client_delete_guest_data`, `assert_guest_booking_limits`), [ночная копия](../../.github/workflows/db-backup.yml), [проверка «я не робот»](../../apps/web/src/lib/guestBookingCaptcha.ts) и [запрос к Cloudflare](../../apps/web/src/lib/turnstile.ts), [поиск по полному номеру](../../apps/web/src/lib/usersSearchService.ts), [журнал входов через Telegram](../../apps/web/src/lib/telegramAuthAuditLogService.ts), [уведомления](../../apps/web/src/lib/notifications/README.md), [статистика приложения](../../apps/mobile/src/lib/analytics.ts), [приём статистики](../../apps/web/src/lib/analyticsTrackHttpService.ts), [шаги записи](../../apps/web/src/lib/funnelEventsService.ts), [очистка Sentry](../../packages/shared-client/src/sentry.ts), [журнал запросов](../../apps/web/src/lib/apiMetrics.ts), [гостевая запись](../../apps/web/src/lib/quickBookGuestHttpService.ts), [заявка бизнеса](../../apps/web/src/lib/businessApplicationService.ts), [cookies](../../apps/web/src/lib/cookies.ts), [правила живой очереди](../WALK_IN_QUEUE.md), [планшет ресепшена](../RECEPTION_DESK.md), [отмена и перенос](../BOOKING_CANCELLATION.md).
+[Удаление аккаунта](../../apps/web/src/lib/accountDeletionService.ts), [сроки хранения](../../apps/web/src/lib/dataRetentionCronService.ts), [функции базы](../../supabase/generated/function-definitions.sql) (`finalize_due_account_deletions`, `anonymize_old_bookings_pii`, `anonymize_inactive_profiles_pii`, `cleanup_old_api_metrics`, `business_client_delete_guest_data`, `assert_guest_booking_limits`, `private.forget_account`, `forget_client_traces`, `forget_old_journals`, `prune_service_rows`, `prune_auth_records`), [ночная копия](../../.github/workflows/db-backup.yml), [проверка «я не робот»](../../apps/web/src/lib/guestBookingCaptcha.ts) и [запрос к Cloudflare](../../apps/web/src/lib/turnstile.ts), [поиск по полному номеру](../../apps/web/src/lib/usersSearchService.ts), [журнал входов через Telegram](../../apps/web/src/lib/telegramAuthAuditLogService.ts), [уведомления](../../apps/web/src/lib/notifications/README.md), [статистика приложения](../../apps/mobile/src/lib/analytics.ts), [приём статистики](../../apps/web/src/lib/analyticsTrackHttpService.ts), [шаги записи](../../apps/web/src/lib/funnelEventsService.ts), [очистка Sentry](../../packages/shared-client/src/sentry.ts), [журнал запросов](../../apps/web/src/lib/apiMetrics.ts), [гостевая запись](../../apps/web/src/lib/quickBookGuestHttpService.ts), [заявка бизнеса](../../apps/web/src/lib/businessApplicationService.ts), [cookies](../../apps/web/src/lib/cookies.ts), [правила живой очереди](../WALK_IN_QUEUE.md), [планшет ресепшена](../RECEPTION_DESK.md), [отмена и перенос](../BOOKING_CANCELLATION.md).

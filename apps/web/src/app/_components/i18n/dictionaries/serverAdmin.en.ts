@@ -32,6 +32,7 @@ export const serverAdminEn = {
     'server.admin.phonePasswordNotNeeded': 'No password is needed for phone sign-up (sign-in via OTP)',
     'server.admin.userExists': 'The user already exists',
     'server.admin.userHasNoEmail': 'The user has no email',
+    'server.admin.userUpcomingVisits': 'This person has upcoming bookings. Cancel them first.',
     'server.admin.toggleSuperInvalid': 'Invalid user or makeSuper',
     'server.admin.lastPlatformAdmin': 'The role of the last platform administrator cannot be removed',
     'server.admin.roleChangeUnconfirmed': 'Could not confirm the role change',

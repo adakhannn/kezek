@@ -75,7 +75,7 @@ const created = [];
       create table staff(id uuid primary key default gen_random_uuid(),user_id uuid references auth.users on delete set null,is_active boolean default true);
       create table branch_admins(branch_id uuid,user_id uuid,primary key(branch_id,user_id));
       create table profiles(id uuid primary key references auth.users on delete cascade);
-      create table bookings(id uuid primary key default gen_random_uuid(),client_id uuid references auth.users on delete set null,amount numeric,status text,start_at timestamptz);
+      create table bookings(id uuid primary key default gen_random_uuid(),client_id uuid references auth.users on delete set null,amount numeric,status text,start_at timestamptz,end_at timestamptz);
       alter table profiles enable row level security; create policy own_profile on profiles to authenticated using(id=auth.uid());
       grant select on profiles to authenticated;
       create function lifecycle_probe() returns boolean language sql security definer as $$select true$$;
@@ -91,6 +91,15 @@ const created = [];
     sql(source('20261111090000_user_lifecycle.sql')); sql(source('20261128120000_session_guard_no_deadlock.sql'));
     // The check before every request of the API, as 20261231860000 left it: everything below runs with it.
     installLiveFunction(sql, 'public.user_lifecycle_access_allowed()');
+    // 20261231890000: a deletion by the platform is refused while a visit is ahead, and erases what goes with an account. The list itself is
+    // checked on the whole database (scripts/sql/probe-personal-data-periods.sql); here it writes down whom it was called for and how many
+    // visits still named them.
+    sql(`create schema if not exists private; create table forgotten(user_id uuid, visits bigint);
+      create function private.forget_account(p_user_id uuid) returns void language plpgsql set search_path = pg_catalog, public as $$
+        begin insert into public.forgotten select p_user_id, count(*) from public.bookings where client_id = p_user_id; end $$;
+      revoke all on function private.forget_account(uuid) from public, anon, authenticated, service_role;`);
+    installLiveFunction(sql, 'public.prepare_user_lifecycle(uuid,uuid,text,text)');
+    installLiveFunction(sql, 'public.commit_user_lifecycle()');
     assert.equal((await http(authUrl,'/user','GET',undefined,legacySession.data.access_token)).status,403,'migration revokes preexisting legacy suspension sessions');
     assert.equal(sql(`select count(*) from auth.refresh_tokens where user_id='${legacy.data.id}'`),'0');
     fails(`insert into auth.sessions(id,user_id) values(gen_random_uuid(),'${legacy.data.id}');`,/USER_SUSPENDED/);
@@ -159,6 +168,23 @@ const created = [];
     sql(`insert into businesses(owner_id) values('${user}');`);
     fails(`set role service_role;select prepare_user_lifecycle('${admin}','${user}','delete');`,/USER_LIFECYCLE_OWNER/);
     sql(`update businesses set owner_id='${other}' where owner_id='${user}';`);
+    // A visit that has not ended, confirmed or waiting for the salon, stops the deletion before a command appears.
+    const visit = randomUUID(), refuse = () => fails(`set role service_role;select prepare_user_lifecycle('${admin}','${user}','delete');`,/USER_LIFECYCLE_UPCOMING/);
+    sql(`insert into bookings(id,client_id,amount) values('${visit}','${user}',1);`);
+    const earlier = sql(`select command_id from user_lifecycle_commands where user_id='${user}'`);
+    for (const [status, start, end] of [['confirmed','1 day','25 hours'],['hold','1 day','25 hours'],['confirmed','-10 minutes','20 minutes']]) {
+      sql(`update bookings set status='${status}',start_at=now()+interval '${start}',end_at=now()+interval '${end}' where id='${visit}';`);
+      refuse();
+    }
+    assert.equal(sql(`select command_id from user_lifecycle_commands where user_id='${user}'`),earlier,'a refused deletion leaves no command');
+    // One that appears after the command stops the deletion itself, and the next attempt says why. An ended or a cancelled one stops nothing.
+    sql(`update bookings set start_at=now()-interval '2 hours',end_at=now()-interval '1 hour' where id='${visit}';`);
+    c=prepare(admin,user,'delete');
+    sql(`update bookings set start_at=now()+interval '1 day',end_at=now()+interval '25 hours' where id='${visit}';`);
+    assert.equal((await apply(user,c,'delete')).status,500);assert(!completed(admin,user,c));
+    assert.equal(sql('select count(*) from forgotten'),'0','a visit ahead keeps the name the salon waits for');
+    refuse();
+    sql(`update bookings set status='cancelled' where id='${visit}';`);
     // A real FK failure in the Auth transaction must leave EVERY prior row intact.
     sql(`create table deletion_blocker(user_id uuid references auth.users);insert into deletion_blocker values('${user}');`);
     c=prepare(admin,user,'delete');
@@ -169,10 +195,12 @@ const created = [];
     assert.equal(sql(`select count(*) from staff where user_id='${user}' and is_active`),'1');
     assert.equal(sql(`select count(*) from user_roles where user_id='${user}'`),'1');
     assert.equal(sql(`select count(*) from bookings where client_id='${user}' and amount=123.45`),'1');
+    assert.equal(sql('select count(*) from forgotten'),'0','a failed deletion erases nothing');
     sql('drop table deletion_blocker;');
     assert.equal((await apply(user,c,'delete')).status,200); assert(completed(admin,user,c));
     assert(prepare(admin,user,'delete').completed,'delete repeat after missing Auth user');
     assert.equal(sql(`select count(*) from auth.users where id='${user}'`),'0');
+    assert.equal(sql(`select string_agg(user_id||'|'||visits,',') from forgotten`),`${user}|2`,'a deletion by the platform erases the data once, while the visits still name the account');
     assert.equal(sql('select count(*) from staff where user_id is null and not is_active'),'1');
     assert.equal(sql(`select count(*) from branch_admins where user_id='${user}'`),'0');
     assert.equal(sql('select count(*) from bookings where client_id is null and amount=123.45'),'1');
@@ -182,9 +210,12 @@ const created = [];
     sql(`insert into account_deletion_requests values('${due}','pending',now()-interval '1 day');set role service_role;`);
     sql(`delete from auth.users where id='${due}';`);
     assert.equal(sql(`select count(*) from auth.users where id='${due}'`),'0','due self-deletion compatibility');
+    assert.equal(sql('select count(*) from forgotten'),'1','the person\'s own deletion erases the data itself, before the account goes');
     sql(`insert into account_deletion_requests values('${admin}','pending',now()-interval '1 day');`);
     fails(`delete from auth.users where id='${admin}';`,/USER_LIFECYCLE_DELETION_BLOCKED/);
-    await assertLiveFunctions(sql, { suite: 'test-user-lifecycle-isolated.cjs' });
+    await assertLiveFunctions(sql, { suite: 'test-user-lifecycle-isolated.cjs', stubs: {
+      'private.forget_account(uuid)': { reason: 'the list is checked on the whole database, here only that the deletion calls it and when', skip: ['body'] },
+    } });
     console.log('PASS ENG-31 real Auth/PostgREST lifecycle, rollback, retained history, revocation, replay, ACL and stale command fencing');
   } finally {
     for (const container of created.reverse()) {

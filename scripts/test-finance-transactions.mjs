@@ -484,6 +484,7 @@ try {
  // 20261231210000 (applied by the fixture) is later than these re-runs: its body again.
  await installLiveFunction(sql,'public.can_use_promotion(uuid,uuid,uuid,uuid)');
  await applyMigrationFunctionsWhereExist(sql,'20261228105900_client_erasure_shift_triggers.sql');
+ await installLiveFunction(sql,'public.log_shift_items_trigger()');
  // And the visit packages fix pack (20261227090000, 20261227090100) after them; both migrations re-run cleanly.
  await sql(`set check_function_bodies=off;
 ${await migration('20261227090000_visit_package_terms.sql')}`);

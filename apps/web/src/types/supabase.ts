@@ -5023,52 +5023,6 @@ export type Database = {
                     }
                 ];
             };
-            "frontend_metrics": {
-                Row: {
-                    "created_at": string;
-                    "id": string;
-                    "ip_address": unknown;
-                    "metric_data": NonNullable<Json>;
-                    "metric_type": string;
-                    "page": string | null;
-                    "user_agent": string | null;
-                    "user_id": string | null;
-                };
-                ComputedFields: never;
-                Insert: {
-                    "created_at"?: string;
-                    "id"?: string;
-                    "ip_address"?: unknown;
-                    "metric_data": NonNullable<Json>;
-                    "metric_type": string;
-                    "page"?: string | null;
-                    "user_agent"?: string | null;
-                    "user_id"?: string | null;
-                };
-                Update: {
-                    "created_at"?: string;
-                    "id"?: string;
-                    "ip_address"?: unknown;
-                    "metric_data"?: NonNullable<Json>;
-                    "metric_type"?: string;
-                    "page"?: string | null;
-                    "user_agent"?: string | null;
-                    "user_id"?: string | null;
-                };
-                Relationships: [
-                    {
-                        foreignKeyName: "frontend_metrics_user_id_fkey";
-                        columns: [
-                            "user_id"
-                        ];
-                        isOneToOne: false;
-                        referencedRelation: "auth_users_view";
-                        referencedColumns: [
-                            "id"
-                        ];
-                    }
-                ];
-            };
             "funnel_events": {
                 Row: {
                     "biz_id": string;
@@ -12187,6 +12141,21 @@ export type Database = {
                 };
                 Returns: string;
             };
+            "forget_client_traces": {
+                Args: {
+                    "p_contact_days": number;
+                    "p_limit"?: number;
+                    "p_receipt_days": number;
+                };
+                Returns: number;
+            };
+            "forget_old_journals": {
+                Args: {
+                    "p_days": number;
+                    "p_limit"?: number;
+                };
+                Returns: number;
+            };
             "geometry": {
                 Args: {
                     "": string;
@@ -12956,8 +12925,22 @@ export type Database = {
                 };
                 Returns: Json;
             };
+            "prune_auth_records": {
+                Args: {
+                    "p_days": number;
+                    "p_limit"?: number;
+                };
+                Returns: number;
+            };
             "prune_booking_notifications": {
                 Args: {
+                    "p_limit"?: number;
+                };
+                Returns: number;
+            };
+            "prune_service_rows": {
+                Args: {
+                    "p_days": number;
                     "p_limit"?: number;
                 };
                 Returns: number;

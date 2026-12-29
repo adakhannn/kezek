@@ -154,6 +154,7 @@ export const dashboardKy = {
     'dashboard.roleApplications.empty.title': 'Кызматкерлердин арыздары азырынча жок',
     'dashboard.roleApplications.empty.description': 'Кимдир бирөө бул бизнеске жумушка арыз жөнөткөндө, ал ушул жерде пайда болот.',
     'dashboard.roleApplications.userFallback': 'Kelchi колдонуучусу',
+    'dashboard.roleApplications.noContacts': 'Байланыш маалыматы жок',
     'dashboard.roleApplications.role.staff': 'Кызматкер',
     'dashboard.roleApplications.createdAt': 'Түзүлгөн: {date}',
     'dashboard.roleApplications.reviewedAt': 'Каралган: {date}',

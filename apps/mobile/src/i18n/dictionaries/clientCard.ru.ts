@@ -173,7 +173,7 @@ export const clientCardRu = {
     'clientCard.merge.error.forbidden': 'Склеивать карточки может только владелец',
     'clientCard.merge.error.failed': 'Не удалось изменить карточки. Попробуйте ещё раз.',
     'clientCard.deleteData.zone': 'Удаление данных',
-    'clientCard.deleteData.hint': 'По просьбе гостя: имя, телефон и e-mail уберутся из его записей, отзывов и очереди, заметки удалятся. Деньги и визиты останутся в отчётах. Отменить нельзя.',
+    'clientCard.deleteData.hint': 'По просьбе гостя: имя, телефон и e-mail уберутся из его записей, отзывов, очереди и смен, заметки и связь с ботом в Telegram удалятся. Деньги и визиты останутся в отчётах. Отменить нельзя.',
     'clientCard.deleteData.action': 'Удалить данные клиента',
     'clientCard.deleteData.confirmTitle': 'Удалить данные клиента?',
     'clientCard.deleteData.confirmMessage': 'Данные удалятся в этом бизнесе для этого номера и всех склеенных с ним. Отменить это нельзя.',

@@ -17,7 +17,7 @@ type PrivacyClient = Pick<DbClient, 'from' | 'rpc' | 'auth'>;
 const MISSING = ['PGRST202', '42883', '42P01'];
 
 /** The account's verified numbers and its linked Telegram as hashes (none without WHATSAPP_ASSISTANT_HASH_SECRET: then nothing was ever stored). */
-export async function accountPhoneHashes(admin: PrivacyClient, userId: string): Promise<string[]> {
+async function accountPhoneHashes(admin: PrivacyClient, userId: string): Promise<string[]> {
     const phones = new Set<string>();
     const { data: profile } = await admin.from('profiles').select('whatsapp_phone,whatsapp_verified,telegram_id,telegram_verified').eq('id', userId).maybeSingle();
     if (profile?.whatsapp_phone && profile.whatsapp_verified === true) phones.add(profile.whatsapp_phone);
@@ -39,14 +39,30 @@ export async function accountPhoneHashes(admin: PrivacyClient, userId: string): 
     return [...hashes];
 }
 
-async function forget(admin: Pick<PrivacyClient, 'rpc'>, hashes: string[]): Promise<number> {
-    if (hashes.length === 0) return 0;
-    const { data, error } = await admin.rpc('whatsapp_assistant_forget', { p_phone_hashes: hashes });
-    if (error) {
-        if (!MISSING.includes(String(error.code ?? ''))) logError('WhatsAppAssistantPrivacy', 'Messenger conversations were not forgotten; the retention cron retries', { code: error.code });
-        return 0;
+/**
+ * Who of the messengers this account is, for a deletion by the platform (userLifecycleHttpService.ts): read while the account still names
+ * its number and Telegram, forgotten once it is gone. Never throws; what nobody found goes by age.
+ */
+export async function assistantSendersOf(admin: PrivacyClient, userId: string): Promise<string[]> {
+    try {
+        return await accountPhoneHashes(admin, userId);
+    } catch (error) {
+        logError('WhatsAppAssistantPrivacy', 'The messengers of an account were not read', { name: error instanceof Error ? error.name : typeof error });
+        return [];
     }
-    return typeof data === 'number' ? data : 0;
+}
+
+/** Forgets what the bots keep about these senders. Best effort, never throws; answers the rows removed (0 on a database without the assistant). */
+export async function forgetAssistantSenders(admin: Pick<PrivacyClient, 'rpc'>, hashes: string[]): Promise<number> {
+    if (hashes.length === 0) return 0;
+    try {
+        const { data, error } = await admin.rpc('whatsapp_assistant_forget', { p_phone_hashes: hashes });
+        if (!error) return typeof data === 'number' ? data : 0;
+        if (!MISSING.includes(String(error.code ?? ''))) logError('WhatsAppAssistantPrivacy', 'Messenger conversations were not forgotten; they go by age', { code: error.code });
+    } catch (error) {
+        logError('WhatsAppAssistantPrivacy', 'Messenger conversations were not forgotten; they go by age', { name: error instanceof Error ? error.name : typeof error });
+    }
+    return 0;
 }
 
 /**
@@ -54,22 +70,13 @@ async function forget(admin: Pick<PrivacyClient, 'rpc'>, hashes: string[]): Prom
  * step can find them. Best effort, never throws; what is left goes by age (7 days conversations, 180 days the contact row).
  */
 export async function forgetTelegramAssistantChat(admin: Pick<PrivacyClient, 'rpc'>, telegramId: number): Promise<void> {
-    try {
-        const hash = telegramSenderHash(telegramId);
-        if (hash) await forget(admin, [hash]);
-    } catch (error) {
-        logError('WhatsAppAssistantPrivacy', 'Telegram conversations were not forgotten on disconnect', { name: error instanceof Error ? error.name : typeof error });
-    }
+    const hash = telegramSenderHash(telegramId);
+    if (hash) await forgetAssistantSenders(admin, [hash]);
 }
 
-/** Best effort; answers the rows removed. A database without the assistant (migration not applied) has nothing. */
+/** An account whose own deletion is pending; the retention cron repeats it daily until the account is gone. */
 export async function forgetWhatsAppAssistantForUser(admin: PrivacyClient, userId: string): Promise<number> {
-    try {
-        return await forget(admin, await accountPhoneHashes(admin, userId));
-    } catch (error) {
-        logError('WhatsAppAssistantPrivacy', 'Messenger conversations were not forgotten; the retention cron retries', { name: error instanceof Error ? error.name : typeof error });
-        return 0;
-    }
+    return forgetAssistantSenders(admin, await assistantSendersOf(admin, userId));
 }
 
 /**

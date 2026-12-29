@@ -1,10 +1,12 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 
+import { serverAdminRu } from '@/app/_components/i18n/dictionaries/serverAdmin.ru';
 import { requireCurrentSuperAdmin } from '@/lib/adminHttpAccess';
 import { logError, logWarn } from '@/lib/log';
 import { getRouteParam } from '@/lib/routeParams';
 import { getServiceClient } from '@/lib/supabaseService';
+import { assistantSendersOf, forgetAssistantSenders } from '@/lib/whatsappAssistant/privacy';
 
 const uuid = z.string().uuid();
 const suspendInput = z.object({ block: z.boolean(), reason: z.string().max(500).optional() }).strict();
@@ -20,6 +22,7 @@ function commandError(message: string) {
         case 'USER_LIFECYCLE_NOT_FOUND': return failure(404, message, 'Пользователь не найден');
         case 'USER_LIFECYCLE_PROTECTED': return failure(409, message, 'Сначала снимите роль администратора платформы');
         case 'USER_LIFECYCLE_OWNER': return failure(409, message, 'Сначала передайте владение бизнесами другому пользователю');
+        case 'USER_LIFECYCLE_UPCOMING': return failure(409, message, serverAdminRu['server.admin.userUpcomingVisits']);
         case 'USER_LIFECYCLE_PENDING': return failure(409, message, 'Предыдущее действие не завершено. Повторите его перед новым действием.');
         default:
             logError('UserLifecycle', 'Lifecycle command failed', { message });
@@ -54,6 +57,7 @@ export async function runUserLifecycleHttp(req: Request, context: unknown, opera
             return unavailable();
         }
         if (!parsed.data.completed) {
+            const senders = action === 'delete' ? await assistantSendersOf(service, id.data) : [];
             // Do not guess the outcome from an Auth error or a dropped response.
             // Read the durable receipt even if Auth throws after committing.
             try {
@@ -73,6 +77,7 @@ export async function runUserLifecycleHttp(req: Request, context: unknown, opera
                 logError('UserLifecycle', 'Lifecycle result is not confirmed', { action, error: confirmed.error });
                 return unavailable();
             }
+            await forgetAssistantSenders(service, senders);
         }
         return NextResponse.json(action === 'delete' ? { ok: true } : { ok: true, blocked: action === 'block' });
     } catch (error) {

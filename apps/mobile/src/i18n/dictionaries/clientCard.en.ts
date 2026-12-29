@@ -168,7 +168,7 @@ export const clientCardEn: Record<keyof typeof clientCardRu, string> = {
     'clientCard.merge.error.forbidden': 'Only the owner can merge cards',
     'clientCard.merge.error.failed': 'Could not change the cards. Please try again.',
     'clientCard.deleteData.zone': 'Data deletion',
-    'clientCard.deleteData.hint': 'At the guest\'s request: the name, phone and e-mail are removed from their bookings, reviews and queue places, notes are deleted. Money and visits stay in the reports. This cannot be undone.',
+    'clientCard.deleteData.hint': 'At the guest\'s request: the name, phone and e-mail are removed from their bookings, reviews, queue places and shifts; the notes and the link to the Telegram bot are deleted. Money and visits stay in the reports. This cannot be undone.',
     'clientCard.deleteData.action': 'Delete client data',
     'clientCard.deleteData.confirmTitle': 'Delete the client\'s data?',
     'clientCard.deleteData.confirmMessage': 'The data will be deleted in this business for this number and every number merged into it. This cannot be undone.',

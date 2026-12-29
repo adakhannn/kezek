@@ -15,7 +15,8 @@ type Props = { bizId: string; clientKey: string; timezone: string; onBack: () =>
 
 /**
  * «Журнал изменений» of a client's notes (owner, the site only): who and when created, edited or
- * deleted a note, with the texts before and after; anonymisation shows the fact only. Paged.
+ * deleted a note, with the texts before and after; anonymisation shows the fact only, and so does a change older
+ * than a year (forget_old_journals). Paged.
  */
 export function ClientAuditView({ bizId, clientKey, timezone, onBack }: Props) {
     const { t, locale } = useLanguage();
@@ -83,6 +84,9 @@ export function ClientAuditView({ bizId, clientKey, timezone, onBack }: Props) {
                 <p className="type-caption text-[var(--text-secondary)]">{t('clients.audit.empty', 'Изменений пока не было')}</p>
             ) : state ? (
                 <>
+                    <p className="type-caption text-[var(--text-secondary)]">
+                        {t('clients.audit.keeps', 'Тексты хранятся год. Потом остаётся только отметка, кто и когда менял заметку.')}
+                    </p>
                     <ul className="space-y-2">
                         {state.items.map((item, index) => (
                             <li key={`${item.at}-${index}`} data-testid="client-audit-row" className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] px-3 py-2">

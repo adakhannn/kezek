@@ -216,6 +216,8 @@ describe('who sees what', () => {
         expect(rows[0].textContent).toContain('Стало: Новое');
         expect(rows[1].textContent).toContain('Данные клиента обезличены');
         expect(rows[1].textContent).toContain('Система');
+        // 20261231890000: after a year only the fact is left.
+        expect(screen.getByText(clientsRu['clients.audit.keeps'])).toBeTruthy();
         expect(sent('/api/dashboard/clients/audit')).toEqual([{ bizId: BIZ, key: KEY, limit: 50, offset: 0 }]);
     });
 });

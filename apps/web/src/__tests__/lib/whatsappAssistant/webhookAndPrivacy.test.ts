@@ -10,7 +10,7 @@ import { logError } from '@/lib/log';
 import { createOutboxAdminClient } from '@/lib/notifications/outboxStore';
 import { processWhatsAppWebhookBody } from '@/lib/whatsAppWebhookService';
 import { whatsAppPhoneHash } from '@/lib/whatsappAssistant/config';
-import { forgetWhatsAppAssistantForUser, whatsAppAssistantRetention } from '@/lib/whatsappAssistant/privacy';
+import { assistantSendersOf, forgetAssistantSenders, forgetWhatsAppAssistantForUser, whatsAppAssistantRetention } from '@/lib/whatsappAssistant/privacy';
 import { runWhatsAppAssistantOnce } from '@/lib/whatsappAssistant/service';
 import { createWhatsAppInboxStore } from '@/lib/whatsappInbox/store';
 
@@ -170,6 +170,15 @@ describe('privacy', () => {
         const noSecret = admin({ whatsapp_phone: '+996555000111', whatsapp_verified: true }, null);
         expect(await forgetWhatsAppAssistantForUser(noSecret as never, USER)).toBe(0);
         expect(noSecret.rpc).not.toHaveBeenCalled();
+    });
+
+    test('a connection that breaks never stops a deletion: nobody found, nothing forgotten', async () => {
+        const db = admin({ whatsapp_phone: '+996555000111', whatsapp_verified: true }, null);
+        expect(await assistantSendersOf(db as never, USER)).toEqual([whatsAppPhoneHash('+996555000111')]);
+        db.rpc.mockRejectedValueOnce(new Error('socket closed'));
+        expect(await forgetAssistantSenders(db as never, ['sender'])).toBe(0);
+        db.from.mockImplementation(() => { throw new Error('socket closed'); });
+        expect(await assistantSendersOf(db as never, USER)).toEqual([]);
     });
 
     test('the retention step sweeps by age and repeats the forget for pending deletions', async () => {

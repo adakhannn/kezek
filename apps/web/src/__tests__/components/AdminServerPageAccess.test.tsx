@@ -126,6 +126,27 @@ function expectNoProtectedReads() {
     expect(rpc.mock.calls.every(([name]) => name === 'is_super_admin' || name === 'has_role')).toBe(true);
 }
 
+test('an application whose contacts are erased says so, with no empty contact and phone (20261231890000)', async () => {
+    const row = {
+        id: 'a1', contact_name: 'Synthetic person', phone: '+996555000001', email: null, business_name: 'Kept', category: null, comment: null, status: 'approved',
+        applicant_user_id: null, created_at: '2026-12-01T05:00:00Z', created_business_id: null, directory_links: {}, prior_submission_count: 0, risk_flags: [],
+    };
+    privilegedFrom.mockImplementation((table: string) => {
+        const chain = query(table);
+        if (table === 'business_registration_applications') {
+            const rows = result([row, { ...row, id: 'a2', business_name: 'Erased', contact_name: '', phone: '' }]);
+            chain.then = (resolve) => Promise.resolve(rows).then(resolve);
+        }
+        return chain;
+    });
+    await visit(() => BusinessApplicationsPage());
+    expect(screen.getByText('Kept')).toBeTruthy();
+    expect(screen.getByText('Erased')).toBeTruthy();
+    expect(screen.getAllByText('admin.businessApplications.contactsErased')).toHaveLength(1);
+    expect(screen.getAllByText('admin.businessApplications.contact:')).toHaveLength(1);
+    expect(screen.getAllByText('admin.businessApplications.phone:')).toHaveLength(1);
+});
+
 describe.each(pages)('$name server page access', ({ run, allowed }) => {
     test('accepts a global-only admin using the verified session RPC, without a role-table lookup', async () => {
         await visit(run);

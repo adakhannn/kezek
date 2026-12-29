@@ -42,17 +42,17 @@ describe('legal pages state the facts of the code', () => {
         expect(formatLegalUpdatedAt(locale)).toBe(expected);
     });
 
-    // All three were brought in line with the code on 29 December 2026 (docs/BUGS.md B-107).
+    // All three were brought in line with the code on 29 December 2026 (docs/BUGS.md B-107); how long data is kept: 30 December (DATA_RETENTION.md).
     const dates = {
-        privacy: ['29 декабря 2026', 'December 29, 2026', '2026-ж., 29-декабрь'],
+        privacy: ['30 декабря 2026', 'December 30, 2026', '2026-ж., 30-декабрь'],
         terms: ['29 декабря 2026', 'December 29, 2026', '2026-ж., 29-декабрь'],
-        'data-deletion': ['29 декабря 2026', 'December 29, 2026', '2026-ж., 29-декабрь'],
+        'data-deletion': ['30 декабря 2026', 'December 30, 2026', '2026-ж., 30-декабрь'],
     } as const;
 
     it('the privacy date is formatted in the owner style', () => {
-        expect(formatLegalUpdatedAt('ru', PRIVACY_UPDATED_AT)).toBe('29 декабря 2026');
-        expect(formatLegalUpdatedAt('ky', PRIVACY_UPDATED_AT)).toBe('2026-ж., 29-декабрь');
-        expect(formatLegalUpdatedAt('en', PRIVACY_UPDATED_AT)).toBe('December 29, 2026');
+        expect(formatLegalUpdatedAt('ru', PRIVACY_UPDATED_AT)).toBe('30 декабря 2026');
+        expect(formatLegalUpdatedAt('ky', PRIVACY_UPDATED_AT)).toBe('2026-ж., 30-декабрь');
+        expect(formatLegalUpdatedAt('en', PRIVACY_UPDATED_AT)).toBe('December 30, 2026');
     });
 
     it.each(pages)('%s shows the fixed update date, not the day it is opened', async (name, Page) => {
@@ -109,6 +109,21 @@ describe('legal pages state the facts of the code', () => {
         expect(text).not.toMatch(never);
     });
 
+    // The numbers are those of the daily job: dataRetentionCronService.test.ts keeps the two together.
+    it.each([
+        ['ru', ['7. Сколько хранятся данные', '3 года не входили', '7 лет после визита', 'Место в живой очереди — такая же запись', 'переписка о записи в WhatsApp и Telegram — до 30 дней', 'идентификатор этого чата — 30 дней после визита', 'Прежние тексты в журнале изменений — 1 год', '1 год после решения или последнего изменения заявки', 'журнал смен и кассы мастеров — 1 год, шаги записи на сайте — 400 дней', 'Вход, которым не пользовались год, закрывается сам', 'зашифрованной 30 дней', 'мы удаляем не позже чем через год', '8. Права пользователей', '11. Контакты']],
+        ['ky', ['7. Маалымат канча убакыт сакталат', '3 жыл кирбесеңиз', 'баруудан кийин 7 жыл', 'Тирүү кезектеги орун да жазылуу катары сакталат', 'Telegram’дагы кат алышуу — 30 күнгө чейин', 'ошол чаттын идентификатору — баруудан кийин 30 күн', 'мурунку тексттер — 1 жыл', 'чечимден же арыздын акыркы өзгөрүшүнөн кийин 1 жыл', 'кассасынын журналы — 1 жыл, сайттагы жазылуу кадамдары — 400 күн', 'Бир жыл колдонулбаган кирүү өзү жабылат', 'бир жылдан кечиктирбей өчүрөбүз', '8. Колдонуучулардын укуктары', '11. Байланыш']],
+        ['en', ['7. How long data is kept', 'for 3 years', '7 years after the visit', 'A place in the live queue is a booking too', 'in WhatsApp and Telegram, up to 30 days', 'the identifier of that chat, 30 days after the visit', 'Earlier texts in the change log, 1 year', '1 year after the decision or the last change of the application', 'staff shifts and cash, 1 year; booking steps on the website, 400 days', 'nobody has used for a year closes by itself', 'is deleted within a year', '8. User rights', '11. Contacts']],
+    ] as const)('%s: privacy says how long each kind of data is kept', async (locale, words) => {
+        const text = await textOf(PrivacyPage, locale);
+        for (const word of words) expect(text).toContain(word);
+        // Every section has its own number, in order.
+        const { container, unmount } = render(await PrivacyPage());
+        const numbers = [...container.querySelectorAll('h2')].map((h) => Number.parseInt(h.textContent ?? '', 10)).filter((n) => !Number.isNaN(n));
+        unmount();
+        expect(numbers).toEqual(Array.from({ length: 11 }, (_, i) => i + 1));
+    });
+
     it.each(pages)('%s promises no SMS, no feedback form and no analytics companies', async (_name, Page) => {
         for (const locale of locales) {
             const text = await textOf(Page, locale);
@@ -143,6 +158,11 @@ describe('legal pages state the facts of the code', () => {
         expect(ru).toContain('пакеты визитов остаются у бизнеса с вашим именем на момент покупки');
         expect(ru).toContain('потом вы не увидите этот пакет в Kelchi');
         expect(ru).toContain('все ваши отзывы и заметки, которые вели о вас бизнесы, удаляются');
+        // private.forget_account: the shift lines of the account's own visits; a line without a booking waits for its seven years.
+        expect(ru).toContain('Имя исчезает и из смен, где учтены эти визиты');
+        expect(ru).toContain('которое мастер внёс без записи из вашего аккаунта');
+        // finance_operation_logs keeps what was typed into a shift for its year.
+        expect(ru).toContain('В журнале смен и кассы внесённое имя хранится до года');
         expect(ru).not.toContain('удаляются вместе с аккаунтом');
         expect(ru).toContain('вы владелец бизнеса');
         expect(ru).toContain('у вас есть будущие записи');

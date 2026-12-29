@@ -154,6 +154,7 @@ export const dashboardEn = {
     'dashboard.roleApplications.empty.title': 'No staff applications yet',
     'dashboard.roleApplications.empty.description': 'When someone applies to work at this business, the application will appear here.',
     'dashboard.roleApplications.userFallback': 'Kelchi user',
+    'dashboard.roleApplications.noContacts': 'No contact details',
     'dashboard.roleApplications.role.staff': 'Staff member',
     'dashboard.roleApplications.createdAt': 'Created: {date}',
     'dashboard.roleApplications.reviewedAt': 'Reviewed: {date}',

@@ -3269,6 +3269,91 @@ AS $function$
 $function$
 ;
 
+-- signature: private.forget_account(uuid)
+CREATE OR REPLACE FUNCTION private.forget_account(p_user_id uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_marker constant text := 'Удалённый пользователь';
+    v_telegram bigint;
+    v_biz uuid;
+begin
+    -- The salons' notes about this person go, their cards are anonymised (20261228100000).
+    perform private.client_card_forget_account(p_user_id);
+
+    -- While the bookings still name the account: the name a master typed into a line of a shift, closed shifts too
+    -- (lock_shift_for_item_write lets exactly this change through while the flag names the business), the chat of a visit
+    -- booked as a guest, the number in the queue.
+    for v_biz in
+        select distinct b.biz_id
+          from public.bookings b
+          join public.staff_shift_items i on i.booking_id = b.id
+         where b.client_id = p_user_id and i.client_name is not null and i.client_name <> v_marker
+    loop
+        perform set_config('kezek.client_data_erasure', v_biz::text, true);
+        update public.staff_shift_items i set client_name = v_marker
+          from public.bookings b
+         where b.id = i.booking_id and b.client_id = p_user_id and b.biz_id = v_biz
+           and i.client_name is not null and i.client_name <> v_marker;
+    end loop;
+    perform set_config('kezek.client_data_erasure', '', true);
+    delete from public.booking_guest_telegram t
+     using public.bookings b
+     where b.id = t.booking_id and b.client_id = p_user_id;
+    update public.walk_in_queue_entries e set client_phone_e164 = null
+     where e.client_id = p_user_id and e.client_phone_e164 is not null;
+
+    -- Prepared messages about their visits name them: the texts go, one that waited for another attempt is over (the rule of
+    -- business_client_delete_guest_data). A message nobody has prepared yet holds no name and goes out without it, so the salon still
+    -- learns of a visit cancelled a minute ago. One a worker is sending right now is left to finish, its text goes after 30 days.
+    with prepared as (
+        select o.id from public.booking_notification_outbox o
+          join public.bookings b on b.id = o.booking_id
+         where b.client_id = p_user_id and (o.status <> 'processing' or o.lease_until <= now())
+           and exists (select 1 from public.booking_notification_deliveries d where d.event_id = o.id)
+         for update of o skip locked
+    ), dropped as (
+        delete from public.booking_notification_deliveries d using prepared where d.event_id = prepared.id
+    )
+    update public.booking_notification_outbox o
+       set payloads_pruned_at = now(),
+           status = case when o.status in ('pending', 'processing') then 'obsolete' else o.status end,
+           completed_at = coalesce(o.completed_at, now()),
+           last_error_code = case when o.status in ('pending', 'processing') then 'client_data_deleted' else o.last_error_code end,
+           lease_token = null, lease_until = null
+      from prepared where o.id = prepared.id;
+    -- Links to a review and to a new visit: they open the visit without a sign-in.
+    delete from public.review_request_tokens t using public.bookings b where b.id = t.booking_id and b.client_id = p_user_id;
+    delete from public.return_reminder_tokens t using public.bookings b where b.id = t.booking_id and b.client_id = p_user_id;
+    -- The weekly letters of those salons list by name who has not come for long (weekly_digest_forget_client, whose guard lets only the
+    -- server in: here the sign-in service may be the one deleting).
+    update public.weekly_digests d set data = jsonb_set(d.data, '{lapsed,clients}', '[]'::jsonb), updated_at = now()
+     where d.biz_id in (select b.biz_id from public.bookings b where b.client_id = p_user_id)
+       and jsonb_typeof(d.data #> '{lapsed,clients}') = 'array' and jsonb_array_length(d.data #> '{lapsed,clients}') > 0;
+
+    select p.telegram_id into v_telegram from public.profiles p where p.id = p_user_id;
+    delete from public.telegram_auth_audit_log l where l.user_id = p_user_id or l.telegram_id = v_telegram;
+
+    -- Their applications to connect a business keep the decision and lose the contacts; applications for a role go with the account.
+    update public.business_registration_applications a
+       set contact_name = '', phone = '', email = null, comment = null, directory_links = '{}'::jsonb, review_note = null
+     where a.applicant_user_id = p_user_id;
+    update public.application_moderation_actions m set reason = null
+     where m.target_user_id = p_user_id and m.reason is not null;
+    update public.promotion_use_reverts r set client_id = null where r.client_id = p_user_id;
+    -- Earlier blocking by the platform. A command in progress is this deletion itself, its receipt is still to be read.
+    delete from public.user_lifecycle_commands c where c.user_id = p_user_id and c.completed;
+
+    delete from public.reviews rv where rv.client_id = p_user_id;
+    update public.bookings b
+       set client_id = null, client_name = v_marker, client_email = null, client_phone = null
+     where b.client_id = p_user_id;
+end;
+$function$
+;
+
 -- signature: private.freeze_shift_terms()
 CREATE OR REPLACE FUNCTION private.freeze_shift_terms()
  RETURNS trigger
@@ -8027,6 +8112,9 @@ CREATE OR REPLACE FUNCTION public.anonymize_old_bookings_pii(p_older_than_days i
 AS $function$
 declare
     v_updated_count integer;
+    v_before timestamptz := now() - make_interval(days => p_older_than_days);
+    v_marker constant text := 'Удалённый пользователь';
+    v_biz uuid;
 begin
     update public.bookings
     set
@@ -8034,19 +8122,44 @@ begin
         client_phone = null,
         client_email = null,
         client_note = null
-    where start_at < timezone('utc'::text, now()) - (p_older_than_days || ' days')::interval
-      and (client_name is not null or client_phone is not null or client_email is not null or client_note is not null);
+    where start_at < v_before
+      -- A row already without a name is not written again every day.
+      and (nullif(btrim(client_name), '') not in ('Anonymized', v_marker)
+           or client_phone is not null or client_email is not null or client_note is not null);
     get diagnostics v_updated_count = row_count;
     -- Typed cancellation reasons of the same age, bookings of accounts without a typed name included (20261231160000).
     update public.booking_events e set reason_text = null
       from public.bookings b
      where b.id = e.booking_id and e.reason_text is not null
-       and b.start_at < timezone('utc'::text, now()) - (p_older_than_days || ' days')::interval;
+       and b.start_at < v_before;
     -- What a master typed in «Не смогу принять» (20261231200000).
     update public.booking_cancel_requests r set reason_text = null
       from public.bookings b
      where b.id = r.booking_id and r.reason_text is not null
-       and b.start_at < timezone('utc'::text, now()) - (p_older_than_days || ' days')::interval;
+       and b.start_at < v_before;
+    -- The number a guest left with a review (20261231890000).
+    update public.reviews rv set guest_phone = null
+      from public.bookings b
+     where b.id = rv.booking_id and rv.guest_phone is not null and b.start_at < v_before;
+    -- The name a master typed into a line of a shift, lines without a booking too. Closed shifts let exactly this change
+    -- through while the flag names their business (lock_shift_for_item_write); the money of the line stays.
+    perform set_config('kezek.client_data_erasure_reason', 'period', true);
+    for v_biz in
+        select distinct s.biz_id
+          from public.staff_shift_items i
+          join public.staff_shifts s on s.id = i.shift_id
+         where s.shift_date < v_before::date and i.client_name is not null and i.client_name <> v_marker
+    loop
+        perform set_config('kezek.client_data_erasure', v_biz::text, true);
+        update public.staff_shift_items i set client_name = v_marker
+          from public.staff_shifts s
+         where s.id = i.shift_id and s.biz_id = v_biz and s.shift_date < v_before::date
+           and i.client_name is not null and i.client_name <> v_marker;
+    end loop;
+    perform set_config('kezek.client_data_erasure', '', true), set_config('kezek.client_data_erasure_reason', '', true);
+    -- The buyer's name on a sold visit package.
+    update public.client_visit_packages p set client_name = null
+     where p.client_name is not null and p.purchased_at < v_before;
     -- Client card notes (20261228100000): a guest card whose phone is on no guest booking of its business any more.
     perform private.client_card_forget_lapsed_guests();
     return v_updated_count;
@@ -10220,6 +10333,8 @@ begin
     -- that can no longer be attributed). The opt-out lists stay: they are the person's own «do not contact» choice.
     delete from public.review_request_tokens t where t.booking_id = any (v_r.o_ids);
     delete from public.return_reminder_tokens t where t.booking_id = any (v_r.o_ids);
+    -- The Telegram chat the guest opened for a visit (20261231890000).
+    delete from public.booking_guest_telegram t where t.booking_id = any (v_r.o_ids);
 
     -- Shift lines of those bookings keep their money and lose the typed name, closed shifts included. The item
     -- triggers honour a transaction-local flag naming this business (lock_shift_for_item_write lets exactly this
@@ -13284,14 +13399,10 @@ AS $function$
 declare
     v_deleted_count integer;
 begin
-    -- Удаляем логи старше указанного количества дней
-    -- Оставляем только ошибки (error level) навсегда
+    -- Errors too (20261231890000): their rows name clients like any other.
     delete from public.staff_finance_operation_logs
-    where created_at < timezone('utc'::text, now()) - (p_keep_days || ' days')::interval
-      and log_level != 'error';
-    
+    where created_at < timezone('utc'::text, now()) - (p_keep_days || ' days')::interval;
     get diagnostics v_deleted_count = row_count;
-    
     return v_deleted_count;
 end;
 $function$
@@ -14619,10 +14730,15 @@ begin
   if c.actor_id=old.id or public.finance_is_platform_admin(old.id) then raise exception 'USER_LIFECYCLE_PROTECTED'; end if;
   if tg_op='DELETE' then
     if exists(select 1 from public.businesses where owner_id=old.id) then raise exception 'USER_LIFECYCLE_OWNER'; end if;
+    if exists(select 1 from public.bookings where client_id=old.id and status in ('hold','confirmed') and end_at>now()) then
+      raise exception 'USER_LIFECYCLE_UPCOMING';
+    end if;
     -- FK SET NULL preserves staff, bookings and finance history. No profile or
     -- role is removed unless the Auth DELETE transaction itself succeeds.
     delete from public.branch_admins where user_id=old.id;
     update public.staff set is_active=false where user_id=old.id;
+    -- What a person's own deletion erases goes here too (20261231890000).
+    perform private.forget_account(old.id);
   else
     if tg_argv[0]='metadata' then return new; end if;
     if (c.action='block') is distinct from coalesce(new.banned_until>now(),false) then raise exception 'USER_LIFECYCLE_STATE_MISMATCH'; end if;
@@ -18431,17 +18547,8 @@ begin
             continue;
         end if;
 
-        -- Client card notes (20261228100000): the salons' notes about this person go, their cards are anonymised.
-        -- Before the phone and the auth user are wiped below.
-        perform private.client_card_forget_account(request_row.user_id);
-
-        delete from public.reviews where client_id = request_row.user_id;
-        update public.bookings
-        set client_id = null,
-            client_name = 'Удалённый пользователь',
-            client_email = null,
-            client_phone = null
-        where client_id = request_row.user_id;
+        -- Before the phone, the Telegram id and the auth user are wiped below.
+        perform private.forget_account(request_row.user_id);
 
         delete from public.user_current_business where user_id = request_row.user_id;
         delete from public.profiles where id = request_row.user_id;
@@ -18692,6 +18799,149 @@ begin
         updated_at = now()
     where id = p_id;
     return v_status;
+end;
+$function$
+;
+
+-- signature: public.forget_client_traces(integer,integer,integer)
+CREATE OR REPLACE FUNCTION public.forget_client_traces(p_contact_days integer, p_receipt_days integer, p_limit integer DEFAULT 5000)
+ RETURNS integer
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+declare
+    v_total integer := 0;
+    v_count integer;
+begin
+    -- The limits of the chat count the current month, and a draft asks for its receipt within 30 days.
+    if coalesce(p_contact_days, 0) not between 1 and 3650 or coalesce(p_receipt_days, 0) not between 45 and 3650
+       or coalesce(p_limit, 0) not between 1 and 20000 then
+        raise exception using errcode = '22023', message = 'RETENTION_ARGUMENT_INVALID';
+    end if;
+
+    -- The Telegram chat a guest opened for one visit: it carries the messages about that visit only.
+    delete from public.booking_guest_telegram
+     where booking_id in (select t.booking_id from public.booking_guest_telegram t
+                            join public.bookings b on b.id = t.booking_id
+                           where b.end_at < now() - make_interval(days => p_contact_days)
+                           limit p_limit for update of t skip locked);
+    get diagnostics v_count = row_count;
+    v_total := v_total + v_count;
+
+    -- The number of a person in the live queue: nothing reads it once the entry is closed.
+    update public.walk_in_queue_entries set client_phone_e164 = null
+     where id in (select e.id from public.walk_in_queue_entries e
+                   where e.client_phone_e164 is not null and e.closed_at < now() - make_interval(days => p_contact_days)
+                   limit p_limit for update skip locked);
+    get diagnostics v_count = row_count;
+    v_total := v_total + v_count;
+
+    -- Who wrote to the chat of a business: an account, or the irreversible key of a guest. The message and its cost stay counted.
+    update public.client_assistant_usage set client_id = null, phone_hash = null, guest_hash = null
+     where id in (select u.id from public.client_assistant_usage u
+                   where u.created_at < now() - make_interval(days => p_receipt_days)
+                     and (u.client_id is not null or u.phone_hash is not null or u.guest_hash is not null)
+                   limit p_limit for update skip locked);
+    get diagnostics v_count = row_count;
+    v_total := v_total + v_count;
+
+    -- Receipts that keep a repeated request from becoming a second booking: each holds a fingerprint of who booked.
+    delete from public.booking_creation_requests
+     where request_id in (select r.request_id from public.booking_creation_requests r
+                           where r.created_at < now() - make_interval(days => p_receipt_days)
+                           limit p_limit for update skip locked);
+    get diagnostics v_count = row_count;
+    v_total := v_total + v_count;
+
+    -- Events of an account that is gone, whoever deleted it (no key to auth.users here): the event stays counted, the id goes.
+    update public.analytics_events set client_id = null
+     where id in (select e.id from public.analytics_events e
+                   where e.client_id is not null and not exists (select 1 from auth.users u where u.id = e.client_id)
+                   limit p_limit for update of e skip locked);
+    get diagnostics v_count = row_count;
+    return v_total + v_count;
+end;
+$function$
+;
+
+-- signature: public.forget_old_journals(integer,integer)
+CREATE OR REPLACE FUNCTION public.forget_old_journals(p_days integer, p_limit integer DEFAULT 5000)
+ RETURNS integer
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+declare
+    v_before timestamptz;
+    v_total integer := 0;
+    v_count integer;
+begin
+    if coalesce(p_days, 0) not between 30 and 3650 or coalesce(p_limit, 0) not between 1 and 20000 then
+        raise exception using errcode = '22023', message = 'RETENTION_ARGUMENT_INVALID';
+    end if;
+    v_before := now() - make_interval(days => p_days);
+
+    -- The journal of client notes keeps who did what and when; what was written and the ends of numbers go (client_card_audit_guard
+    -- lets exactly this change through).
+    update public.business_client_audit set before_body = null, after_body = null, other_masked_phone = null
+     where id in (select a.id from public.business_client_audit a
+                   where a.at < v_before and (a.before_body is not null or a.after_body is not null or a.other_masked_phone is not null)
+                   limit p_limit for update skip locked);
+    get diagnostics v_count = row_count;
+    v_total := v_total + v_count;
+    -- Notes a business deleted.
+    delete from public.business_client_notes
+     where id in (select n.id from public.business_client_notes n where n.deleted_at < v_before limit p_limit for update skip locked);
+    get diagnostics v_count = row_count;
+    v_total := v_total + v_count;
+
+    -- An administrator opened a number or added a client. Who was given the rights and when stays.
+    delete from public.business_admin_log
+     where id in (select l.id from public.business_admin_log l
+                   where l.action in ('phone', 'client_added', 'client_known') and l.created_at < v_before
+                   limit p_limit for update skip locked);
+    get diagnostics v_count = row_count;
+    v_total := v_total + v_count;
+
+    delete from public.telegram_auth_audit_log
+     where id in (select l.id from public.telegram_auth_audit_log l where l.created_at < v_before limit p_limit for update skip locked);
+    get diagnostics v_count = row_count;
+    v_total := v_total + v_count;
+
+    -- Applications keep the name of the business, the decision and its date.
+    update public.business_registration_applications
+       set contact_name = '', phone = '', email = null, comment = null, directory_links = '{}'::jsonb, review_note = null
+     where id in (select a.id from public.business_registration_applications a
+                   where greatest(a.created_at, a.updated_at, a.reviewed_at) < v_before
+                     and (a.contact_name <> '' or a.phone <> '' or a.email is not null or a.comment is not null
+                          or a.directory_links <> '{}'::jsonb or a.review_note is not null)
+                   limit p_limit for update skip locked);
+    get diagnostics v_count = row_count;
+    v_total := v_total + v_count;
+    update public.business_role_applications
+       set applicant_name = null, applicant_email = null, applicant_phone = null, message = null, evidence_links = '{}'::jsonb,
+           review_note = null
+     where id in (select a.id from public.business_role_applications a
+                   where greatest(a.created_at, a.updated_at, a.reviewed_at) < v_before
+                     and (a.applicant_name is not null or a.applicant_email is not null or a.applicant_phone is not null
+                          or a.message is not null or a.evidence_links <> '{}'::jsonb or a.review_note is not null)
+                   limit p_limit for update skip locked);
+    get diagnostics v_count = row_count;
+    v_total := v_total + v_count;
+    delete from public.application_moderation_actions
+     where id in (select m.id from public.application_moderation_actions m where m.created_at < v_before limit p_limit for update skip locked);
+    get diagnostics v_count = row_count;
+    v_total := v_total + v_count;
+
+    -- Commands of the platform (block, unblock, delete) with their reasons. While a person is blocked, the command stays.
+    delete from public.user_lifecycle_commands
+     where user_id in (select c.user_id from public.user_lifecycle_commands c
+                        where c.completed and c.completed_at < v_before
+                          and not exists (select 1 from public.user_suspensions s where s.user_id = c.user_id)
+                        limit p_limit for update skip locked);
+    get diagnostics v_count = row_count;
+    return v_total + v_count;
 end;
 $function$
 ;
@@ -20752,6 +21002,10 @@ begin
     elsif tg_op = 'UPDATE' and new.client_name = 'Удалённый пользователь'
           and current_setting('kezek.client_data_erasure', true) = v_shift_record.biz_id::text
           and (to_jsonb(new) - 'client_name') = (to_jsonb(old) - 'client_name') then
+        -- A name that goes by its period (anonymize_old_bookings_pii) is nobody's operation with money: no row about it.
+        if current_setting('kezek.client_data_erasure_reason', true) = 'period' then
+            return new;
+        end if;
         -- Client card step 3: a guest's data deletion is logged without the name it removes.
         perform public.log_finance_operation(
             v_shift_record.staff_id,
@@ -21464,6 +21718,11 @@ begin
     raise exception 'USER_LIFECYCLE_FORBIDDEN' using errcode='42501';
   end if;
   if p_actor_id=p_user_id then raise exception 'USER_LIFECYCLE_SELF' using errcode='22023'; end if;
+  -- The salon would no longer know who is coming: such a visit is cancelled first, as before a person's own deletion (20261231890000).
+  -- Asked on every attempt: a visit may have appeared after a command that did not finish.
+  if p_action='delete' and exists(select 1 from public.bookings where client_id=p_user_id and status in ('hold','confirmed') and end_at>now()) then
+    raise exception 'USER_LIFECYCLE_UPCOMING' using errcode='P0001';
+  end if;
   select * into c from public.user_lifecycle_commands where user_id=p_user_id for update;
   if found and c.action=p_action and c.reason is not distinct from p_reason then
     -- Another verified administrator can recover an unfinished command after
@@ -21684,6 +21943,54 @@ end;
 $function$
 ;
 
+-- signature: public.prune_auth_records(integer,integer)
+CREATE OR REPLACE FUNCTION public.prune_auth_records(p_days integer, p_limit integer DEFAULT 5000)
+ RETURNS integer
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+declare
+    v_before timestamptz;
+    v_total integer := 0;
+    v_count integer;
+begin
+    if coalesce(p_days, 0) not between 90 and 3650 or coalesce(p_limit, 0) not between 1 and 20000 then
+        raise exception using errcode = '22023', message = 'RETENTION_ARGUMENT_INVALID';
+    end if;
+    v_before := now() - make_interval(days => p_days);
+
+    -- A line of the journal holds the id and the e-mail of the account. Lines about a person without an account go at once: the person is in
+    -- traits when the server acted (actor zero), else the actor.
+    delete from auth.audit_log_entries
+     where id in (select x.id
+                    from (select l.id, l.created_at,
+                                 coalesce(l.payload #>> '{traits,user_id}',
+                                          nullif(l.payload ->> 'actor_id', '00000000-0000-0000-0000-000000000000')) as person
+                            from auth.audit_log_entries l) x
+                   where x.created_at < v_before
+                      or (x.person is not null and not exists (select 1 from auth.users u where u.id::text = x.person))
+                   limit p_limit);
+    get diagnostics v_count = row_count;
+    v_total := v_total + v_count;
+
+    -- Unfinished sign-ins through Google and the like; the service means to drop them after a day itself.
+    delete from auth.flow_state
+     where id in (select f.id from auth.flow_state f where f.created_at < now() - interval '1 day' limit p_limit);
+    get diagnostics v_count = row_count;
+    v_total := v_total + v_count;
+
+    -- An open sign-in keeps the address and the browser. Nobody has used it for the whole period: it closes, the person signs in again.
+    delete from auth.sessions
+     where id in (select s.id from auth.sessions s
+                   where greatest(s.created_at, s.updated_at, s.refreshed_at at time zone 'utc') < v_before
+                   limit p_limit);
+    get diagnostics v_count = row_count;
+    return v_total + v_count;
+end;
+$function$
+;
+
 -- signature: public.prune_booking_notifications(integer)
 CREATE OR REPLACE FUNCTION public.prune_booking_notifications(p_limit integer DEFAULT 1000)
  RETURNS integer
@@ -21705,6 +22012,93 @@ begin
         from expired e where o.id=e.id;
     get diagnostics v_count=row_count;
     return v_count;
+end;
+$function$
+;
+
+-- signature: public.prune_service_rows(integer,integer)
+CREATE OR REPLACE FUNCTION public.prune_service_rows(p_days integer, p_limit integer DEFAULT 5000)
+ RETURNS integer
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+declare
+    v_before timestamptz;
+    v_total integer := 0;
+    v_count integer;
+begin
+    if coalesce(p_days, 0) not between 1 and 3650 or coalesce(p_limit, 0) not between 1 and 20000 then
+        raise exception using errcode = '22023', message = 'RETENTION_ARGUMENT_INVALID';
+    end if;
+    v_before := now() - make_interval(days => p_days);
+
+    -- Finished messages to the team.
+    delete from public.shift_notification_outbox
+     where id in (select o.id from public.shift_notification_outbox o
+                   where o.status in ('sent', 'skipped', 'failed') and o.updated_at < v_before
+                   limit p_limit for update skip locked);
+    get diagnostics v_count = row_count;
+    v_total := v_total + v_count;
+    delete from public.day_off_notification_outbox
+     where id in (select o.id from public.day_off_notification_outbox o
+                   where o.status in ('sent', 'skipped', 'failed') and o.updated_at < v_before
+                   limit p_limit for update skip locked);
+    get diagnostics v_count = row_count;
+    v_total := v_total + v_count;
+    -- enqueue_supply_reminders() sends «просрочено» again when its row is gone, so a purchase keeps its rows until it is finished.
+    delete from public.supply_notification_outbox
+     where id in (select o.id from public.supply_notification_outbox o
+                   where o.status in ('sent', 'skipped', 'failed') and o.updated_at < v_before
+                     and not exists (select 1 from public.supply_rounds r where r.id = o.round_id and r.status <> 'done')
+                   limit p_limit for update skip locked);
+    get diagnostics v_count = row_count;
+    v_total := v_total + v_count;
+
+    -- Marks of codes sent to WhatsApp (the last digits of a number) and the first, unused inbox of WhatsApp.
+    delete from public.whatsapp_code_sends
+     where id in (select s.id from public.whatsapp_code_sends s where s.created_at < v_before limit p_limit for update skip locked);
+    get diagnostics v_count = row_count;
+    v_total := v_total + v_count;
+    delete from public.whatsapp_messages
+     where id in (select m.id from public.whatsapp_messages m where m.created_at < v_before limit p_limit for update skip locked);
+    get diagnostics v_count = row_count;
+    v_total := v_total + v_count;
+
+    -- Blocks on new applications that ended (they name an account or a number).
+    delete from public.application_submission_blocks
+     where id in (select b.id from public.application_submission_blocks b
+                   where least(b.blocked_until, b.released_at) < v_before
+                   limit p_limit for update skip locked);
+    get diagnostics v_count = row_count;
+    v_total := v_total + v_count;
+
+    -- The tablet at the reception cleans these itself, but only while it is in use: the same periods here.
+    delete from public.desk_visits
+     where id in (select v.id from public.desk_visits v where v.opened_at < now() - interval '1 day' limit p_limit for update skip locked);
+    get diagnostics v_count = row_count;
+    v_total := v_total + v_count;
+    delete from public.desk_unlocks
+     where id in (select u.id from public.desk_unlocks u where u.requested_at < now() - interval '180 days' limit p_limit for update skip locked);
+    get diagnostics v_count = row_count;
+    v_total := v_total + v_count;
+
+    -- Attempts to sign in that ran out a day ago: Telegram on the site, Yandex, the way from the browser into the app.
+    delete from public.telegram_web_login_attempts
+     where token_hash in (select t.token_hash from public.telegram_web_login_attempts t
+                           where t.expires_at < now() - interval '1 day' limit p_limit for update skip locked);
+    get diagnostics v_count = row_count;
+    v_total := v_total + v_count;
+    delete from public.yandex_oauth_states
+     where state_hash in (select y.state_hash from public.yandex_oauth_states y
+                           where y.expires_at < now() - interval '1 day' limit p_limit for update skip locked);
+    get diagnostics v_count = row_count;
+    v_total := v_total + v_count;
+    delete from public.mobile_session_grants
+     where code_hash in (select g.code_hash from public.mobile_session_grants g
+                          where g.expires_at < now() - interval '1 day' limit p_limit for update skip locked);
+    get diagnostics v_count = row_count;
+    return v_total + v_count;
 end;
 $function$
 ;

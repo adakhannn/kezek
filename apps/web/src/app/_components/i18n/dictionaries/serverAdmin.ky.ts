@@ -32,6 +32,7 @@ export const serverAdminKy = {
     'server.admin.phonePasswordNotNeeded': 'Телефон менен катталууга сырсөз керек эмес (OTP аркылуу кирүү)',
     'server.admin.userExists': 'Колдонуучу мурунтан бар',
     'server.admin.userHasNoEmail': 'Колдонуучунун email\'и жок',
+    'server.admin.userUpcomingVisits': 'Бул адамдын алдыдагы жазылуулары бар. Адегенде аларды жокко чыгарыңыз.',
     'server.admin.toggleSuperInvalid': 'Колдонуучу же makeSuper туура эмес',
     'server.admin.lastPlatformAdmin': 'Платформанын акыркы администраторунун ролун алып салууга болбойт',
     'server.admin.roleChangeUnconfirmed': 'Ролдун өзгөрүшүн ырастоо мүмкүн болгон жок',

@@ -30,7 +30,7 @@ P95/P99 — **верхняя граница histogram bucket**, а не точн
 
 ## Browser collector и панель
 
-POST /api/metrics/frontend принимает только строгий объект operation/value/success. Source всегда client; финансовые server labels, дополнительные поля, отрицательные/нефинитные/чрезмерные значения отклоняются. Body ограничен 1024 bytes и deadline 1 s при чтении, включая поток без честного Content-Length. Collector публичный для public booking/vitals, с отдельным route limiter budget в памяти сервера; он не обращается к Supabase и не пишет legacy frontend_metrics. Старые raw payloads больше не поддерживаются. Полученный HTTP 200 подтверждает ack агрегата, 503 означает отсутствие такого подтверждения.
+POST /api/metrics/frontend принимает только строгий объект operation/value/success. Source всегда client; финансовые server labels, дополнительные поля, отрицательные/нефинитные/чрезмерные значения отклоняются. Body ограничен 1024 bytes и deadline 1 s при чтении, включая поток без честного Content-Length. Collector публичный для public booking/vitals, с отдельным route limiter budget в памяти сервера; он не обращается к Supabase; таблицы frontend_metrics больше нет. Старые raw payloads больше не поддерживаются. Полученный HTTP 200 подтверждает ack агрегата, 503 означает отсутствие такого подтверждения.
 
 Браузерные измерения остаются недоверенными: любой клиент может подделать допустимые значения в пределах своего budget. Они не могут стать server financial metrics. Beacon/fetch — best effort; нет retry, durable queue или гарантии доставки. localhost/127.0.0.1 не отправляют эти samples.
 

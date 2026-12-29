@@ -113,8 +113,12 @@ export default async function BusinessApplicationsPage() {
                         </div>
 
                         <div className="grid gap-2 text-sm sm:grid-cols-2">
-                            <p><b>{t('admin.businessApplications.contact')}:</b> {application.contact_name}</p>
-                            <p><b>{t('admin.businessApplications.phone')}:</b> <AdminPhoneLinks phone={application.phone} /></p>
+                            {application.contact_name || application.phone ? (
+                                <>
+                                    <p><b>{t('admin.businessApplications.contact')}:</b> {application.contact_name}</p>
+                                    <p><b>{t('admin.businessApplications.phone')}:</b> <AdminPhoneLinks phone={application.phone} /></p>
+                                </>
+                            ) : <p className="text-[var(--text-secondary)]">{t('admin.businessApplications.contactsErased')}</p>}
                             {application.email ? <p><b>Email:</b> {application.email}</p> : null}
                             <p>
                                 <b>{t('admin.businessApplications.account')}:</b>{' '}

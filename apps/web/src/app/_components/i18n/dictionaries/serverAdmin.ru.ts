@@ -32,6 +32,7 @@ export const serverAdminRu = {
     'server.admin.phonePasswordNotNeeded': 'Для регистрации по телефону пароль не нужен (вход через OTP)',
     'server.admin.userExists': 'Пользователь уже существует',
     'server.admin.userHasNoEmail': 'У пользователя нет email',
+    'server.admin.userUpcomingVisits': 'У человека есть будущие записи. Сначала отмените их.',
     'server.admin.toggleSuperInvalid': 'Некорректный пользователь или makeSuper',
     'server.admin.lastPlatformAdmin': 'Нельзя снять роль последнего администратора платформы',
     'server.admin.roleChangeUnconfirmed': 'Не удалось подтвердить изменение роли',

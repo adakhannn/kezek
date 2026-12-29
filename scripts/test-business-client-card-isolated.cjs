@@ -268,7 +268,7 @@ async function stepTwo({ sql, as, card, R, bookings: { c1, cGuest, g1 } }) {
     const fresh = await create(manager, 'p:+996555123456', 'Айгерим: аллергии нет', 'p_pinned => true');
     assert.deepEqual((await pinned(masterX, [mXHold])).items, [], 'no pins for a master on a hold booking: the card is closed to them too');
     assert.deepEqual(Object.keys(pins(await pinned(manager, [mXHold]))), [mXHold], 'a manager sees them');
-    // An account removed by the platform admin (Auth delete, FK set null): its card keeps neither account nor phone.
+    // An account that went without private.forget_account (Auth delete before 20261231890000, FK set null): its card keeps neither account nor phone.
     const [orphan, orphanBooking] = [id(), id()];
     await sql(`insert into auth.users(id) values ('${orphan}');
         insert into public.bookings(id, biz_id, branch_id, service_id, staff_id, client_id, client_name, client_phone, status, start_at, end_at)
@@ -700,7 +700,7 @@ async function clientImport({ sql, as, R }) {
             create table public.user_roles(user_id uuid, role_id uuid, biz_id uuid);
             create table public.user_global_roles(user_id uuid, role_id uuid);
             create table public.super_admins_legacy(user_id uuid);
-            create table public.profiles(id uuid primary key, full_name text, phone text);
+            create table public.profiles(id uuid primary key, full_name text, phone text, telegram_id bigint);
             create table public.staff(id uuid primary key, biz_id uuid, full_name text, user_id uuid, phone text, is_active boolean default true);
             create table public.services(id uuid primary key, biz_id uuid, name_ru text not null, name_ky text, name_en text);
             create table public.bookings(id uuid primary key default gen_random_uuid(), biz_id uuid not null, branch_id uuid not null,
@@ -725,8 +725,9 @@ async function clientImport({ sql, as, R }) {
                 delivery_key text not null, payload jsonb not null, primary key (event_id, delivery_key));
             create table public.review_request_tokens(token_hash text primary key, booking_id uuid not null);
             create table public.return_reminder_tokens(token_hash text primary key, booking_id uuid not null);
+            create table public.weekly_digests(biz_id uuid, data jsonb not null default '{}', updated_at timestamptz);
             create table public.walk_in_queue_entries(id uuid primary key default gen_random_uuid(), biz_id uuid not null, booking_id uuid,
-                client_phone_e164 text check (client_phone_e164 is null or client_phone_e164 ~ '^\\+[1-9][0-9]{7,14}$'));
+                client_phone_e164 text check (client_phone_e164 is null or client_phone_e164 ~ '^\\+[1-9][0-9]{7,14}$'), client_id uuid);
             create table public.visit_package_plans(id uuid primary key, biz_id uuid, name_ru text, name_ky text, name_en text, visit_count integer);
             create table public.client_visit_packages(id uuid primary key default gen_random_uuid(), client_id uuid, plan_id uuid,
                 remaining_visits integer, visits_total integer, valid_until date, sale_price numeric, refund_amount numeric,
@@ -739,6 +740,13 @@ async function clientImport({ sql, as, R }) {
             create table public.account_deletion_requests(user_id uuid primary key, status text not null default 'pending',
                 scheduled_for timestamptz not null default now(), completed_at timestamptz, updated_at timestamptz);
             create table public.user_current_business(user_id uuid primary key, biz_id uuid);
+            create table public.booking_guest_telegram(booking_id uuid primary key, chat_id bigint);
+            create table public.telegram_auth_audit_log(user_id uuid, telegram_id bigint);
+            create table public.business_registration_applications(applicant_user_id uuid, contact_name text not null, phone text not null, email text, comment text,
+                directory_links jsonb not null default '{}', review_note text);
+            create table public.application_moderation_actions(target_user_id uuid, reason text);
+            create table public.promotion_use_reverts(client_id uuid);
+            create table public.user_lifecycle_commands(user_id uuid primary key, completed boolean not null default false);
             grant select on all tables in schema public to anon, authenticated;`);
         await sql([
             'public.normalize_booking_phone(text)',
@@ -778,7 +786,9 @@ async function clientImport({ sql, as, R }) {
         await sql('create table public.booking_events (booking_id uuid, reason_text text); create table public.booking_cancel_requests (booking_id uuid, reason_text text);');
         // 20261231760000: the client's wish on a booking leaves with the client's other data.
         await installClientNote(sql);
-        await sql(liveFunctionSql('public.anonymize_old_bookings_pii(integer)'));
+        // 20261231890000: the periods of personal data, and one list of what goes with an account.
+        await sql(['private.forget_account(uuid)', 'public.finalize_due_account_deletions(integer)', 'public.business_client_delete_guest_data(uuid,text,text)',
+            'public.log_shift_items_trigger()', 'public.anonymize_old_bookings_pii(integer)'].map(liveFunctionSql).join('\n'));
 
         const R = { manager: id(), admin: id(), staff: id(), client: id(), superAdmin: id() };
         // Bookings: [bookingId, biz, branch, service, staff, client, name, phone, email, status, start (days from today)]

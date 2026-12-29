@@ -15,48 +15,28 @@ type StepOutcome = { data: unknown; error: { message?: string } | null };
 export const ANALYTICS_EVENTS_RETENTION_DAYS = 365;
 
 /**
- * Accounts deleted within this window get their analytics_events.client_id cleared on every run, so
- * a failed run is caught up by a later one. analytics_events has no foreign key to auth.users.
+ * The periods of personal data the database erases by once a day (DATA_RETENTION.md, 20261231890000), in days.
+ * guestContacts: the chat a guest opened with the bot, after the visit; the number in the row of the live queue, after the person left it
+ *   (the visit made from that row keeps its own number, like any visit).
+ * receipts: who booked and who wrote to the chat of a business (an account or an irreversible key); the count and the cost stay. The
+ *   same call takes the id of a deleted account out of the statistics at once.
+ * serviceRows: finished messages to the team, marks of codes sent to WhatsApp, ended blocks on applications.
+ * journals: texts of changed client notes, contacts in applications, decisions of the platform, sign-ins through Telegram.
+ * signIns: the journal of the sign-in service; a sign-in left open and used by nobody closes.
  */
-export const DELETED_ACCOUNT_ANALYTICS_LOOKBACK_DAYS = 30;
-const CLIENT_ID_CHUNK = 100;
-const DAY_MS = 24 * 60 * 60 * 1000;
+export const PERSONAL_DATA_DAYS = { guestContacts: 30, receipts: 90, serviceRows: 30, journals: 365, signIns: 365 } as const;
 
-/** client_id of analytics events of recently deleted accounts becomes null; the counts stay. */
-async function anonymizeDeletedAccountsAnalytics(client: RetentionClient): Promise<StepOutcome> {
-    const since = new Date(Date.now() - DELETED_ACCOUNT_ANALYTICS_LOOKBACK_DAYS * DAY_MS).toISOString();
-    const { data, error } = await client.from('account_deletion_requests')
-        .select('user_id')
-        .eq('status', 'completed')
-        .gte('completed_at', since);
-    if (error) return { data: null, error };
-    const ids = (data ?? []).map(row => row.user_id);
-    let total = 0;
-    for (let start = 0; start < ids.length; start += CLIENT_ID_CHUNK) {
-        const chunk = ids.slice(start, start + CLIENT_ID_CHUNK);
-        const updated = await client.from('analytics_events').update({ client_id: null }, { count: 'exact' }).in('client_id', chunk);
-        if (!updated.error) {
-            total += updated.count ?? 0;
-            continue;
-        }
-        // analytics_events_bounded is NOT VALID: an oversized row written before 18 Nov fails any
-        // update. Such rows of a deleted account are removed instead of keeping the identifier.
-        if (updated.error.code !== '23514') return { data: null, error: updated.error };
-        const removed = await client.from('analytics_events').delete({ count: 'exact' }).in('client_id', chunk);
-        if (removed.error) return { data: null, error: removed.error };
-        total += removed.count ?? 0;
-    }
-    return { data: total, error: null };
-}
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
  * Weekly digests (docs/digest/WEEKLY_DIGEST.md): names of overdue regulars are kept 30 days, and emptied for businesses
  * of clients with a pending account deletion. A database without the digest functions counts 0.
  */
 export const WEEKLY_DIGEST_NAMES_RETENTION_DAYS = 30;
+const codeOf = (error: unknown) => String((error as { code?: string } | null)?.code ?? '');
 async function weeklyDigestRetention(client: RetentionClient): Promise<StepOutcome> {
     const { data, error } = await client.rpc('weekly_digest_retention', { p_lapsed_days: WEEKLY_DIGEST_NAMES_RETENTION_DAYS });
-    if (error && ['PGRST202', '42883', '42P01'].includes(String((error as { code?: string }).code ?? ''))) return { data: 0, error: null };
+    if (error && ['PGRST202', '42883', '42P01'].includes(codeOf(error))) return { data: 0, error: null };
     return error ? { data: null, error } : { data, error: null };
 }
 
@@ -91,10 +71,15 @@ const STEPS = [
     { rpc: 'assistant_sweep_booking_drafts', params: { p_limit: 500 }, count: 'assistant_booking_drafts_swept', error: 'assistant_booking_drafts_error' },
     // Conversations with the people of a business (20261231390000): idle for 3 days close, closed ones go after 30 days.
     { rpc: 'client_chat_sweep', params: { p_limit: 500 }, count: 'client_chats_swept', error: 'client_chats_error' },
-    // After finalize_due_account_deletions, so a request it blocked or an account it deleted in this
-    // run is handled in the same run. Plain table reads and writes: nothing here needs a migration.
+    // The periods of personal data. After finalize_due_account_deletions: statistics and lines of the sign-in journal lose an account
+    // deleted in this run in the same run.
+    { rpc: 'forget_client_traces', params: { p_contact_days: PERSONAL_DATA_DAYS.guestContacts, p_receipt_days: PERSONAL_DATA_DAYS.receipts }, count: 'client_traces_forgotten', error: 'client_traces_error' },
+    { rpc: 'prune_service_rows', params: { p_days: PERSONAL_DATA_DAYS.serviceRows }, count: 'service_rows_deleted', error: 'service_rows_error' },
+    { rpc: 'forget_old_journals', params: { p_days: PERSONAL_DATA_DAYS.journals }, count: 'old_journals_forgotten', error: 'old_journals_error' },
+    { rpc: 'prune_auth_records', params: { p_days: PERSONAL_DATA_DAYS.signIns }, count: 'sign_in_records_deleted', error: 'sign_in_records_error' },
+    // After finalize_due_account_deletions, so a request it blocked in this run is handled in the same run. Plain table reads and
+    // writes: nothing here needs a migration.
     { task: releaseBlocked, name: 'release_blocked_account_deletions', count: 'blocked_deletions_released', error: 'blocked_deletions_error' },
-    { task: anonymizeDeletedAccountsAnalytics, name: 'anonymize_deleted_accounts_analytics', count: 'deleted_accounts_analytics_anonymized', error: 'deleted_accounts_analytics_error' },
     { task: cleanupOldAnalyticsEvents, name: 'cleanup_old_analytics_events', count: 'analytics_events_deleted', error: 'analytics_events_error' },
     { task: weeklyDigestRetention, name: 'weekly_digest_retention', count: 'weekly_digest_names_cleared', error: 'weekly_digest_retention_error' },
     { task: whatsAppAssistantRetention, name: 'whatsapp_assistant_retention', count: 'whatsapp_assistant_rows_swept', error: 'whatsapp_assistant_retention_error' },

@@ -210,10 +210,11 @@ const delivery = (channel, suffix = 'a') => ({ key: channel+':'+suffix.repeat(64
 
     // Reminders 24 h / 2 h before the visit (20261125160000).
     reset();
-    // A booking made long ago: its confirmation was enqueued then, not now.
+    // A booking made long ago: its confirmation was enqueued then, not now. The visit ends after it starts: with the end of the
+    // default (now + 30 minutes) a visit after midnight was on no day at all, and this suite failed from 22:30 to 23:30 in Bishkek.
     const booked = (startOffset, { status = 'confirmed', created = '7 days' } = {}) => {
       const id = randomUUID();
-      sql(`insert into bookings(id,status,start_at,created_at) values('${id}','${status}',now()+interval '${startOffset}',now()-interval '${created}');
+      sql(`insert into bookings(id,status,start_at,end_at,created_at) values('${id}','${status}',now()+interval '${startOffset}',now()+interval '${startOffset}'+interval '30 minutes',now()-interval '${created}');
         update booking_notification_outbox set created_at=now()-interval '${created}' where booking_id='${id}';`);
       return id;
     };

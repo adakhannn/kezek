@@ -48,6 +48,7 @@ it('shows successful rows without empty and without submitting moderation', asyn
     (global.fetch as jest.Mock).mockResolvedValue(success([item]));
     render(<RoleApplicationsAdminClient />);
     await screen.findByText('UNIT applicant');
+    expect(screen.getByText('admin.roleApplications.noContacts')).toBeTruthy();
     expect(screen.queryByText(empty)).toBeNull();
     expect(global.fetch).toHaveBeenCalledTimes(1);
 });

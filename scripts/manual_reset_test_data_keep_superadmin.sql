@@ -143,7 +143,6 @@ delete from public.user_suspensions;
 -- Logs and short-lived operational data.
 delete from public.analytics_events;
 delete from public.api_request_metrics;
-delete from public.frontend_metrics;
 delete from public.telegram_auth_audit_log;
 delete from public.telegram_mobile_auth_attempts;
 delete from public.whatsapp_otp_codes;

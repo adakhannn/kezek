@@ -88,12 +88,13 @@ it('disables the pending approval entry when no branch is available without maki
     expect((button as HTMLButtonElement).disabled).toBe(true);
 });
 
-it('uses neutral name and user id fallbacks when optional contact fields are absent', async () => {
+it('says that there are no contacts instead of showing an internal id (they are erased a year after the decision)', async () => {
     const item = application('approved');
     payload.items = [{ ...item, applicant_name: '' }];
     render(<RoleApplicationsClient />);
     await screen.findByText('Пользователь Kelchi');
-    expect(screen.getByText(item.applicant_user_id)).toBeTruthy();
+    expect(screen.getByText('Контактов нет')).toBeTruthy();
+    expect(screen.queryByText(item.applicant_user_id)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Настроить и принять' })).toBeNull();
 });
 

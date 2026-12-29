@@ -1,7 +1,12 @@
+jest.mock('next/headers', () => ({ headers: jest.fn() }));
 jest.mock('@/lib/adminHttpAccess', () => ({ requireCurrentSuperAdmin: jest.fn() }));
 jest.mock('@/lib/supabaseService', () => ({ getServiceClient: jest.fn() }));
+jest.mock('@/lib/whatsappAssistant/privacy', () => ({ assistantSendersOf: jest.fn(), forgetAssistantSenders: jest.fn() }));
+import { headers } from 'next/headers';
+
 import { requireCurrentSuperAdmin } from '@/lib/adminHttpAccess';
 import { getServiceClient } from '@/lib/supabaseService';
+import { assistantSendersOf, forgetAssistantSenders } from '@/lib/whatsappAssistant/privacy';
 import { POST as suspend } from '@/app/admin/api/users/[id]/suspend/route';
 import { POST as remove, DELETE } from '@/app/admin/api/users/[id]/delete/route';
 
@@ -22,6 +27,7 @@ beforeEach(() => {
     jest.mocked(getServiceClient).mockReturnValue({ rpc, auth: { admin: { updateUserById, deleteUser } } } as never);
     updateUserById.mockResolvedValue({ error: null });
     deleteUser.mockResolvedValue({ error: null });
+    jest.mocked(assistantSendersOf).mockResolvedValue([]);
 });
 test.each(['{}', '{', '{"block":"false"}', '{"block":0}', '{"block":true,"extra":1}', JSON.stringify({ block: true, reason: 'a'.repeat(501) })])('rejects invalid body %s before writes', async body => {
     expect((await suspend(request(body), context)).status).toBe(400);
@@ -54,6 +60,36 @@ test.each(['block', 'unblock', 'delete'])('performs %s and requires its durable 
     expect(await result.json()).toEqual(action === 'delete' ? { ok: true } : { ok: true, blocked: action === 'block' });
 });
 test('DELETE uses the same command', () => expect(DELETE).toBe(remove));
+test.each([
+    ['ru', 'У человека есть будущие записи. Сначала отмените их.'],
+    ['ky', 'Бул адамдын алдыдагы жазылуулары бар. Адегенде аларды жокко чыгарыңыз.'],
+    ['en', 'This person has upcoming bookings. Cancel them first.'],
+])('visits ahead refuse a deletion, and the panel says why in %s', async (locale, error) => {
+    rpc.mockResolvedValue({ error: { message: 'USER_LIFECYCLE_UPCOMING' } });
+    jest.mocked(headers).mockResolvedValue(new Headers({ 'x-kezek-locale': locale }) as never);
+    const result = await remove(request(), context);
+    expect(result.status).toBe(409);
+    expect(await result.json()).toEqual({ ok: false, code: 'USER_LIFECYCLE_UPCOMING', error });
+    expect(deleteUser).not.toHaveBeenCalled();
+    expect(assistantSendersOf).not.toHaveBeenCalled();
+});
+test('the talks with the bots go with the account: whose they are is read before the deletion, they are forgotten after its receipt', async () => {
+    const order: string[] = [];
+    jest.mocked(assistantSendersOf).mockImplementation(async () => { order.push('read'); return ['sender']; });
+    deleteUser.mockImplementation(async () => { order.push('delete'); return { error: null }; });
+    jest.mocked(forgetAssistantSenders).mockImplementation(async () => { order.push('forget'); return 1; });
+    prepared('delete'); rpc.mockResolvedValueOnce({ data: true, error: null });
+    expect((await remove(request(), context)).status).toBe(200);
+    expect(order).toEqual(['read', 'delete', 'forget']);
+    expect(assistantSendersOf).toHaveBeenCalledWith(expect.anything(), target);
+    expect(forgetAssistantSenders).toHaveBeenCalledWith(expect.anything(), ['sender']);
+});
+test('a deletion that is not confirmed forgets no talks', async () => {
+    jest.mocked(assistantSendersOf).mockResolvedValue(['sender']);
+    prepared('delete'); rpc.mockResolvedValueOnce({ data: false, error: null });
+    expect((await remove(request(), context)).status).toBe(503);
+    expect(forgetAssistantSenders).not.toHaveBeenCalled();
+});
 test.each(['block', 'delete'])('completed %s retries do not write Auth again', async action => {
     prepared(action, true);
     expect((await (action === 'delete' ? remove(request(), context) : suspend(request(), context))).status).toBe(200);

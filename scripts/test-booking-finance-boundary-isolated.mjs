@@ -44,6 +44,7 @@ try {
  await applyMigrationFunctionsWhereExist(sql,'20261226090600_business_refusals_not_retryable.sql');
  await applyTeamDeliveryRecipients(sql);
  await applyMigrationFunctionsWhereExist(sql,'20261228105900_client_erasure_shift_triggers.sql');
+ await installLiveFunction(sql,'public.log_shift_items_trigger()');
  // The visit packages fix pack redefines the shift save/close and the status command after it; both migrations re-run cleanly.
  for(const name of ['20261227090000_visit_package_terms.sql','20261227090100_visit_package_cancel_and_reports.sql','20261227090200_visit_package_review_fixes.sql']) await sql(`set check_function_bodies=off;\n${await migration(name)}`);
  // 20261231660000 after them: the package lookup and the guard of a shift's lines know a corrected status; 20261231770000: the sale.

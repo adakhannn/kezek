@@ -94,7 +94,7 @@ export const adminAccessRu = {
     'admin.userSecurity.block': 'Заблокировать',
     'admin.userSecurity.unblock': 'Разблокировать',
     'admin.userSecurity.dangerZone': 'Опасная зона',
-    'admin.userSecurity.dangerText': 'Удаление удалит аккаунт; история записей и финансов сохранится. Владение бизнесами нужно передать заранее.',
+    'admin.userSecurity.dangerText': 'Аккаунт удалится сразу, вместе с отзывами человека и заметками бизнесов о нём. Из записей и смен исчезнут имя, телефон и e-mail, сами визиты и деньги останутся. Владение бизнесами нужно передать заранее, будущие записи отменить.',
     'admin.userSecurity.deleting': 'Удаление...',
     'admin.userSecurity.deleteUser': 'Удалить пользователя',
     'admin.userSecurity.confirmDelete': 'Удалить пользователя? Это действие необратимо.',

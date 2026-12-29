@@ -94,7 +94,7 @@ export const adminAccessKy = {
     'admin.userSecurity.block': 'Бөгөттөө',
     'admin.userSecurity.unblock': 'Бөгөттөн чыгаруу',
     'admin.userSecurity.dangerZone': 'Коркунучтуу аймак',
-    'admin.userSecurity.dangerText': 'Өчүрүү аккаунтту жок кылат; жазылуулардын жана каржынын тарыхы сакталат. Бизнестерге ээликти алдын ала өткөрүп берүү керек.',
+    'admin.userSecurity.dangerText': 'Аккаунт дароо өчүрүлөт, адамдын пикирлери жана бизнестердин ал жөнүндөгү эскертмелери да кошо өчөт. Жазылуулардан жана сменалардан аты, телефону жана e-mail жок болот, визиттер менен акча калат. Бизнестерге ээликти алдын ала өткөрүп берүү, алдыдагы жазылууларды жокко чыгаруу керек.',
     'admin.userSecurity.deleting': 'Өчүрүлүүдө...',
     'admin.userSecurity.deleteUser': 'Колдонуучуну өчүрүү',
     'admin.userSecurity.confirmDelete': 'Колдонуучуну өчүрөсүзбү? Бул аракетти кайтаруу мүмкүн эмес.',

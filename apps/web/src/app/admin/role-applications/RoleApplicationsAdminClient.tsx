@@ -170,7 +170,7 @@ export function RoleApplicationsAdminClient() {
                                 <p className="text-sm text-[var(--text-muted)]">
                                     {application.applicant_phone
                                         ? <AdminPhoneLinks phone={application.applicant_phone} />
-                                        : application.applicant_email || application.applicant_user_id}
+                                        : application.applicant_email || t('admin.roleApplications.noContacts')}
                                 </p>
                             </div>
                             <div className="flex flex-wrap gap-2">

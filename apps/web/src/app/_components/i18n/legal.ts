@@ -28,12 +28,13 @@ export async function getLegalT(): Promise<{ locale: Locale; t: (key: LegalKey) 
 export const LEGAL_UPDATED_AT = new Date('2026-12-29T12:00:00+06:00');
 
 /** The privacy policy: the list of processors (15 December 2026), what the position is used for (24 December), the wish for a booking (25 December),
- *  the cookie of a visit booked without an account (28 December), the texts brought in line with the code (29 December, docs/BUGS.md B-107). */
-export const PRIVACY_UPDATED_AT = new Date('2026-12-29T12:00:00+06:00');
+ *  the cookie of a visit booked without an account (28 December), the texts brought in line with the code (29 December, docs/BUGS.md B-107),
+ *  how long each kind of data is kept (30 December, DATA_RETENTION.md). */
+export const PRIVACY_UPDATED_AT = new Date('2026-12-30T12:00:00+06:00');
 
 /** Data deletion: the wishes for the bookings are erased with the phone and the e-mail (25 December 2026); the visit packages stay with the
- *  business (29 December, docs/BUGS.md B-107). */
-export const DATA_DELETION_UPDATED_AT = new Date('2026-12-29T12:00:00+06:00');
+ *  business (29 December, docs/BUGS.md B-107); the name goes from the shifts too, what stays goes by its period (30 December). */
+export const DATA_DELETION_UPDATED_AT = new Date('2026-12-30T12:00:00+06:00');
 
 /** The update date in the owner's style: «28 ноября 2026», «2026-ж., 28-ноябрь», «November 28, 2026». */
 export function formatLegalUpdatedAt(locale: Locale, date: Date = LEGAL_UPDATED_AT): string {

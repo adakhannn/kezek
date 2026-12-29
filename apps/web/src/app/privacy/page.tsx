@@ -55,6 +55,17 @@ const PROCESSORS: ReadonlyArray<[LegalKey, LegalKey]> = [
     ['legal.privacy.processors.cloudflare.label', 'legal.privacy.processors.cloudflare.text'],
     ['legal.privacy.processors.other.label', 'legal.privacy.processors.other.text'],
 ];
+/** How long each kind of data is kept: the numbers are those of the daily job (dataRetentionCronService.ts, DATA_RETENTION.md). */
+const PERIODS: ReadonlyArray<[LegalKey, LegalKey]> = [
+    ['legal.privacy.periods.account.label', 'legal.privacy.periods.account.text'],
+    ['legal.privacy.periods.visits.label', 'legal.privacy.periods.visits.text'],
+    ['legal.privacy.periods.guest.label', 'legal.privacy.periods.guest.text'],
+    ['legal.privacy.periods.notes.label', 'legal.privacy.periods.notes.text'],
+    ['legal.privacy.periods.messages.label', 'legal.privacy.periods.messages.text'],
+    ['legal.privacy.periods.application.label', 'legal.privacy.periods.application.text'],
+    ['legal.privacy.periods.logs.label', 'legal.privacy.periods.logs.text'],
+    ['legal.privacy.periods.backups.label', 'legal.privacy.periods.backups.text'],
+];
 const RIGHTS: readonly LegalKey[] = ['legal.privacy.s6.i1', 'legal.privacy.s6.i2', 'legal.privacy.s6.i3', 'legal.privacy.s6.i4'];
 const COOKIE_TYPES: readonly LegalKey[] = ['legal.privacy.s7.i1', 'legal.privacy.s7.i2', 'legal.privacy.s7.guest', 'legal.privacy.s7.i3', 'legal.privacy.s7.desk', 'legal.privacy.s7.i4'];
 
@@ -179,6 +190,23 @@ export default async function PrivacyPage() {
                                     <strong>{t('legal.privacy.processors.transfer.label')}</strong> {t('legal.privacy.processors.transfer.text')}
                                 </p>
                             </div>
+                        </section>
+
+                        <section id="periods" className="space-y-3">
+                            <h2 className="text-2xl font-semibold text-[var(--text-primary)] mb-4">
+                                {t('legal.privacy.periods.title')}
+                            </h2>
+                            <p className="text-[var(--text-primary)] leading-relaxed mb-4">
+                                {t('legal.privacy.periods.intro')}
+                            </p>
+                            <ul className="space-y-3 text-[var(--text-primary)]">
+                                {PERIODS.map(([label, text]) => (
+                                    <li key={label} className="flex items-start gap-3">
+                                        <CheckIcon />
+                                        <span><strong>{t(label)}</strong> {t(text)}</span>
+                                    </li>
+                                ))}
+                            </ul>
                         </section>
 
                         <section className="space-y-3">

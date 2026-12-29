@@ -158,7 +158,7 @@ export function ClientMergeSections({ bizId, card, timezone, onOpenKey, onDelete
                 <section data-testid="client-card-delete" className="rounded-[var(--radius-md)] border border-[var(--status-danger)] px-3 py-3">
                     <h3 className="type-label text-[var(--text-primary)]">{t('clients.delete.title', 'Удаление данных клиента')}</h3>
                     <p className="type-caption mt-1 text-[var(--text-secondary)]">
-                        {t('clients.delete.hint', 'По просьбе гостя: имя, телефон и e-mail исчезнут из записей, отзывов, очереди и смен этого бизнеса, заметки удалятся. Визиты и деньги останутся. Отменить нельзя.')}
+                        {t('clients.delete.hint', 'По просьбе гостя: имя, телефон и e-mail исчезнут из записей, отзывов, очереди и смен этого бизнеса, заметки и связь с ботом в Telegram удалятся. Визиты и деньги останутся. Отменить нельзя.')}
                     </p>
                     <Button type="button" size="sm" variant="danger" className="mt-2" onClick={() => { setDeleting(true); setDeleteError(null); setLast4(''); }}>
                         {t('clients.delete.button', 'Удалить данные клиента')}
@@ -194,7 +194,7 @@ export function ClientMergeSections({ bizId, card, timezone, onOpenKey, onDelete
                 onClose={() => setDeleting(false)}
                 onConfirm={() => { void runDelete(); }}
                 title={t('clients.delete.confirmTitle', 'Удалить данные клиента навсегда?')}
-                description={t('clients.delete.hint', 'По просьбе гостя: имя, телефон и e-mail исчезнут из записей, отзывов, очереди и смен этого бизнеса, заметки удалятся. Визиты и деньги останутся. Отменить нельзя.')}
+                description={t('clients.delete.hint', 'По просьбе гостя: имя, телефон и e-mail исчезнут из записей, отзывов, очереди и смен этого бизнеса, заметки и связь с ботом в Telegram удалятся. Визиты и деньги останутся. Отменить нельзя.')}
                 message={(
                     <Input
                         label={t('clients.delete.confirmLabel', 'Последние 4 цифры номера {phone}').replace('{phone}', card.client.maskedPhone ?? '')}

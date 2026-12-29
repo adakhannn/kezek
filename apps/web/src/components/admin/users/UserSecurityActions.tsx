@@ -229,7 +229,7 @@ export function UserSecurityActions({ userId, isSuper, isBlocked }: { userId: st
                     <div className="flex-1">
                         <h3 className="font-semibold text-red-900 dark:text-red-300 mb-1">{t('admin.userSecurity.dangerZone', 'Опасная зона')}</h3>
                         <p className="text-sm text-red-800 dark:text-red-400">
-                            {t('admin.userSecurity.dangerText', 'Удаление удалит аккаунт; история записей и финансов сохранится. Владение бизнесами нужно передать заранее.')}
+                            {t('admin.userSecurity.dangerText', 'Аккаунт удалится сразу, вместе с отзывами человека и заметками бизнесов о нём. Из записей и смен исчезнут имя, телефон и e-mail, сами визиты и деньги останутся. Владение бизнесами нужно передать заранее, будущие записи отменить.')}
                         </p>
                     </div>
                 </div>

@@ -2,7 +2,8 @@
 // production analytics tables (from the baseline), Supabase-style default grants and the live ENG-67
 // tenant guard shows client roles writing analytics rows directly and oversized events being
 // stored, applies the real migration and checks the grants, the size limits (existing rows are
-// kept), and that events cannot point at another business's branch, service or master.
+// kept), and that events cannot point at another business's branch, service or master. Then the daily job takes the id of an account that
+// is gone out of the events (20261231890000); before that the size limit is checked over the old rows too.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -36,7 +37,7 @@ const docker = (args, input = '') => new Promise((resolve, reject) => {
 });
 const sql = (input) => docker(['exec', '-i', container, 'psql', '-X', '-q', '-U', 'postgres', '-d', 'postgres', '-v', 'ON_ERROR_STOP=1', '-At'], input);
 
-const [bizA, bizB, branchA, branchB, serviceA, serviceB, staffA, staffB] = Array.from({ length: 8 }, () => randomUUID());
+const [bizA, bizB, branchA, branchB, serviceA, serviceB, staffA, staffB, person, gone, goneToo] = Array.from({ length: 11 }, () => randomUUID());
 const funnel = (overrides = {}) => {
     const row = { event_type: 'branch_select', source: 'public', biz_id: bizA, session_id: 's1', ...overrides };
     const cols = Object.keys(row);
@@ -107,6 +108,23 @@ let created = false;
         await assert.rejects(sql(`insert into public.analytics_events(event_type, source, biz_id, branch_id) values ('business_page_view', 'web', '${bizA}', '${branchB}')`), /TENANT_REFERENCE_MISMATCH/);
         await sql(`insert into public.analytics_events(event_type, source, biz_id, branch_id) values ('business_page_view', 'web', '${bizA}', '${branchA}')`);
 
+        // 20261231890000: the limit is checked over the old rows too, so no later change of a row can be refused by it.
+        await sql(/^alter table public\.analytics_events validate constraint analytics_events_bounded;$/m.exec(read('20261231890000_personal_data_periods.sql'))[0]);
+        assert.equal(await sql("select convalidated from pg_constraint where conname = 'analytics_events_bounded'"), 't');
+        // Events of accounts that are gone. The other tables of the same function are empty here.
+        await sql(`create schema auth; create table auth.users(id uuid primary key); insert into auth.users values ('${person}');
+            create table public.bookings(id uuid primary key, end_at timestamptz);
+            create table public.booking_guest_telegram(booking_id uuid primary key);
+            create table public.walk_in_queue_entries(id uuid primary key, client_phone_e164 text, closed_at timestamptz);
+            create table public.client_assistant_usage(id uuid primary key, client_id uuid, phone_hash text, guest_hash text, created_at timestamptz);
+            create table public.booking_creation_requests(request_id uuid primary key, created_at timestamptz);`);
+        await installLiveFunction(sql, 'public.forget_client_traces(integer,integer,integer)');
+        const forget = () => sql('set role service_role; select public.forget_client_traces(30, 90)');
+        const ids = () => sql("select string_agg(session_id || case when client_id is null then ' -' else ' +' end, ', ' order by session_id) from public.analytics_events where session_id like 'job-%'");
+        await sql(`insert into public.analytics_events(event_type, source, session_id, client_id) values ('home_view', 'web', 'job-guest', null), ('home_view', 'web', 'job-person', '${person}'), ('home_view', 'web', 'job-gone', '${gone}'), ('home_view', 'web', 'job-gone too', '${goneToo}')`);
+        assert.equal(await forget(), '2');
+        assert.equal(await ids(), 'job-gone -, job-gone too -, job-guest -, job-person +', 'the event stays, the id of the account that is gone does not');
+        assert.equal(await forget(), '0');
 
         await assertLiveFunctions(sql, { suite: 'test-analytics-ingest-guards-isolated.cjs' });
         console.log('analytics ingest guards: ok');

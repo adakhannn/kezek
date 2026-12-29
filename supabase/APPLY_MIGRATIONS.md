@@ -72,7 +72,7 @@ lock table public.staff, public.bookings in access exclusive mode nowait;
 | Рейтинги | [Инициализация](migrations_archive/20260123000002_initialize_ratings.sql), [батчевые функции](migrations_archive/20260226100000_rating_batched_support.sql) |
 | Ограничения смен | [CHECK constraints и изменения данных](migrations_archive/20260213000000_add_shift_constraints_and_transactions.sql) |
 | Сохранение позиций | [Функция](migrations_archive/20260213000001_add_save_shift_items_function.sql), [grant authenticated](migrations_archive/20260213000002_grant_save_shift_items_permissions.sql), [grant service_role](migrations_archive/20260213000003_grant_save_shift_items_service_role.sql), [комментарий](migrations_archive/20260213000004_comment_save_shift_items_function.sql) |
-| Метрики frontend | [Таблица и функция](migrations_archive/20250127000000_create_frontend_metrics_table.sql) |
+| Метрики frontend | [Таблица и функция](migrations_archive/20250127000000_create_frontend_metrics_table.sql); таблицу удаляет [20261231890000](migrations/20261231890000_personal_data_periods.sql) |
 
 Ссылки показывают содержимое репозитория, а не проверенные безопасные права или текущую потребность в применении. При анализе действующего контракта необходимо учитывать более поздние определения и код вызывающей стороны.
 

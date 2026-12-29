@@ -94,7 +94,7 @@ export const adminAccessEn = {
     'admin.userSecurity.block': 'Block',
     'admin.userSecurity.unblock': 'Unblock',
     'admin.userSecurity.dangerZone': 'Danger zone',
-    'admin.userSecurity.dangerText': 'Deleting removes the account; booking and finance history is kept. Business ownership must be transferred beforehand.',
+    'admin.userSecurity.dangerText': 'The account is deleted at once, together with the person’s reviews and the businesses’ notes about them. The name, phone and e-mail disappear from bookings and shifts; the visits and the money stay. Business ownership must be transferred and upcoming bookings cancelled beforehand.',
     'admin.userSecurity.deleting': 'Deleting...',
     'admin.userSecurity.deleteUser': 'Delete user',
     'admin.userSecurity.confirmDelete': 'Delete the user? This cannot be undone.',

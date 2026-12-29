@@ -154,6 +154,7 @@ export const dashboardRu = {
     'dashboard.roleApplications.empty.title': 'Заявок сотрудников пока нет',
     'dashboard.roleApplications.empty.description': 'Когда человек отправит заявку на работу в этом бизнесе, она появится здесь.',
     'dashboard.roleApplications.userFallback': 'Пользователь Kelchi',
+    'dashboard.roleApplications.noContacts': 'Контактов нет',
     'dashboard.roleApplications.role.staff': 'Сотрудник',
     'dashboard.roleApplications.createdAt': 'Создана: {date}',
     'dashboard.roleApplications.reviewedAt': 'Рассмотрена: {date}',

@@ -144,6 +144,8 @@ export async function setupFinanceFixture(sql) {
  await applyMigrationFunctionsWhereExist(sql,'20261226090600_business_refusals_not_retryable.sql');
  // 20261228105900: the guest data deletion's one allowed shift line change (transaction-local flag).
  await applyMigrationFunctionsWhereExist(sql,'20261228105900_client_erasure_shift_triggers.sql');
+ // 20261231890000: a client's name erased by its period writes no row into the money journal.
+ await installLiveFunction(sql,'public.log_shift_items_trigger()');
  // 20261227090000/20261227090100: visit packages keep their sold terms, cover only their service, cancel/refund.
  for(const name of ['20261227090000_visit_package_terms.sql','20261227090100_visit_package_cancel_and_reports.sql','20261227090200_visit_package_review_fixes.sql']) await sql(`set check_function_bodies=off;\n${await migration(name)}`);
  // 20261231160000: the booking history names who marked the visit (the rest of it: test-booking-events-db.mjs).

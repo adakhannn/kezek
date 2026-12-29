@@ -54,6 +54,8 @@ The database is authoritative. UI validation exists only to provide earlier feed
 
 Reviewers may reject normally or reject and block submissions for 30 days. Blocks are stored separately in `application_submission_blocks`; decisions are appended to `application_moderation_actions`. Applicant cancellation also creates an audit action.
 
+The contacts, the comment and the review note of an application are erased a year after the last decision, or at once with the applicant's account; decisions are deleted after a year, ended blocks after 30 days ([DATA_RETENTION](../DATA_RETENTION.md)).
+
 Risk badges are snapshots created on submission:
 
 - `guest_submission`;

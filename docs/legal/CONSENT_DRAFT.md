@@ -1,6 +1,6 @@
 # Тексты согласий Kelchi — черновик
 
-Статус: **черновик для практикующего юриста, 29 декабря 2026 года, не опубликован.** Ни одной из этих галочек на сайте и в приложении ещё нет.
+Статус: **черновик для практикующего юриста, 30 декабря 2026 года, не опубликован.** Ни одной из этих галочек на сайте и в приложении ещё нет.
 
 > Это не юридическая консультация: до публикации тексты должен проверить практикующий юрист. Русский текст главный, кыргызский и английский его повторяют.
 
@@ -116,7 +116,7 @@
 - **Какие данные.** Ваше имя и телефон, название бизнеса и вид услуг; e-mail, комментарий и ссылки — если вы их указали.
 - **Зачем.** Чтобы проверить бизнес, связаться с вами и подключить его.
 - **Где и у кого.** В Швеции — Supabase и Vercel, в США — GitHub: ночная копия базы, в зашифрованном виде. Там действуют законы этих стран.
-- **На какой срок.** Пока бизнес работает в Kelchi. Отклонённую заявку удалим по вашей просьбе.
+- **На какой срок.** Год после решения по заявке или её последнего изменения, потом ваши имя, телефон, e-mail, комментарий и ссылки в ней стираются. Раньше — по вашей просьбе.
 - **Как отозвать.** Напишите на osorovadahan04@gmail.com, и мы удалим заявку. Если бизнес уже подключён, его данные хранятся по договору.
 - **Если не согласиться.** Подключить бизнес не получится: другой базы данных у нас нет. На вопросы ответим и без заявки.
 
@@ -256,7 +256,7 @@
 - **Кандай маалымат.** Атыңыз жана телефонуңуз, бизнестин аталышы жана кызматтын түрү; e-mail, комментарий жана шилтемелер — көрсөткөн болсоңуз.
 - **Эмне үчүн.** Бизнести текшерүү, сиз менен байланышуу жана аны кошуу үчүн.
 - **Кайда жана кимде.** Швецияда — Supabase жана Vercel, АКШда — GitHub: базанын түнкү көчүрмөсү, шифрленген түрдө. Ал жерде ошол өлкөлөрдүн мыйзамдары колдонулат.
-- **Канча мөөнөткө.** Бизнес Kelchi'де иштеп турганда. Четке кагылган арызды сурасаңыз өчүрөбүз.
+- **Канча мөөнөткө.** Арыз боюнча чечимден же анын акыркы өзгөрүшүнөн кийин бир жыл, андан соң андагы атыңыз, телефонуңуз, e-mail, комментарий жана шилтемелер өчүрүлөт. Андан эрте — өтүнүчүңүз боюнча.
 - **Кантип чакыртып алса болот.** osorovadahan04@gmail.com дарегине жазыңыз, арызды өчүрөбүз. Бизнес кошулуп калган болсо, анын маалыматы келишим боюнча сакталат.
 - **Макул болбосоңуз.** Бизнести кошууга болбойт: бизде башка маалымат базасы жок. Суроолорго арызсыз эле жооп беребиз.
 
@@ -394,7 +394,7 @@ Shown in the application form instead of today's line “By submitting the appli
 - **What data.** Your name and phone, the business name and kind of service; e-mail, comment and links if you gave them.
 - **Why.** To check the business, contact you and connect it.
 - **Where and with whom.** In Sweden, Supabase and Vercel; in the USA, GitHub: the nightly copy of the database, encrypted. The laws of those countries apply there.
-- **For how long.** While the business works in Kelchi. We will delete a rejected application if you ask.
+- **For how long.** One year after the decision on the application or its last change, then your name, phone, e-mail, comment and links in it are erased. Earlier if you ask.
 - **How to withdraw.** Write to osorovadahan04@gmail.com and we will delete the application. If the business is already connected, its data is kept under the agreement.
 - **If you do not agree.** We cannot connect the business: we have no other database. We will answer your questions without an application.
 

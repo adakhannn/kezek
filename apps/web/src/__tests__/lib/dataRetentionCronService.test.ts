@@ -1,5 +1,6 @@
+import { legalRu } from '@/app/_components/i18n/dictionaries/legal.ru';
 import { releaseBlockedAccountDeletions } from '@/lib/accountDeletionService';
-import { ANALYTICS_EVENTS_RETENTION_DAYS, runDataRetention } from '@/lib/dataRetentionCronService';
+import { ANALYTICS_EVENTS_RETENTION_DAYS, PERSONAL_DATA_DAYS, runDataRetention } from '@/lib/dataRetentionCronService';
 import { whatsAppAssistantRetention } from '@/lib/whatsappAssistant/privacy';
 
 jest.mock('@/lib/accountDeletionService', () => ({ releaseBlockedAccountDeletions: jest.fn() }));
@@ -24,7 +25,7 @@ function tables(resolve: (table: string, calls: Call[]) => Result = () => ({ dat
     return { from, log };
 }
 
-const NEW_COUNTERS = { blocked_deletions_released: 0, deleted_accounts_analytics_anonymized: 0, analytics_events_deleted: 0, whatsapp_assistant_rows_swept: 0 };
+const NEW_COUNTERS = { blocked_deletions_released: 0, analytics_events_deleted: 0, whatsapp_assistant_rows_swept: 0 };
 
 beforeEach(() => {
     jest.mocked(releaseBlockedAccountDeletions).mockReset().mockResolvedValue(0);
@@ -46,6 +47,10 @@ describe('dataRetentionCronService', () => {
             .mockResolvedValueOnce({ data: 4, error: null })
             .mockResolvedValueOnce({ data: 5, error: null })
             .mockResolvedValueOnce({ data: 8, error: null })
+            .mockResolvedValueOnce({ data: 11, error: null })
+            .mockResolvedValueOnce({ data: 12, error: null })
+            .mockResolvedValueOnce({ data: 13, error: null })
+            .mockResolvedValueOnce({ data: 14, error: null })
             .mockResolvedValueOnce({ data: 6, error: null });
 
         const result = await runDataRetention({
@@ -67,6 +72,10 @@ describe('dataRetentionCronService', () => {
                 whatsapp_inbox_payloads_pruned: 4,
                 assistant_booking_drafts_swept: 5,
                 client_chats_swept: 8,
+                client_traces_forgotten: 11,
+                service_rows_deleted: 12,
+                old_journals_forgotten: 13,
+                sign_in_records_deleted: 14,
                 weekly_digest_names_cleared: 6,
                 ...NEW_COUNTERS,
             },
@@ -77,6 +86,46 @@ describe('dataRetentionCronService', () => {
         expect(rpc).toHaveBeenCalledWith('assistant_sweep_booking_drafts', { p_limit: 500 });
         // Weekly digests: names of overdue regulars kept 30 days, emptied for clients deleting the account.
         expect(rpc).toHaveBeenCalledWith('weekly_digest_retention', { p_lapsed_days: 30 });
+    });
+
+    // Section 7 of the live privacy page. A period changed here changes the page in three languages (LegalPagesFacts.test.tsx reads them all).
+    test('the privacy page names the periods the job uses', async () => {
+        const params: Record<string, Record<string, number>> = {};
+        const rpc = jest.fn(async (name: string, args: Record<string, number>) => { params[name] = args; return { data: 0, error: null }; });
+        await runDataRetention({ supabase: { rpc, from: tables().from } as never });
+        const page = (id: 'account' | 'visits' | 'guest' | 'notes' | 'messages' | 'application' | 'logs') => legalRu[`legal.privacy.periods.${id}.text`];
+        const year = 365;
+        expect(page('account')).toContain(`${params.anonymize_inactive_profiles_pii.p_inactive_days / year} года не входили`);
+        expect(page('visits')).toContain(`${params.anonymize_old_bookings_pii.p_older_than_days / year} лет после визита`);
+        expect(page('guest')).toContain(`идентификатор этого чата — ${params.forget_client_traces.p_contact_days} дней после визита`);
+        expect(page('logs')).toContain(`шаги записи на сайте — ${params.cleanup_old_funnel_events.p_keep_days} дней`);
+        for (const days of [params.forget_old_journals.p_days, params.prune_auth_records.p_days, params.cleanup_old_finance_logs.p_keep_days, ANALYTICS_EVENTS_RETENTION_DAYS]) expect(days).toBe(year);
+        for (const id of ['notes', 'application', 'logs'] as const) expect(page(id)).toContain('1 год');
+    });
+
+    test('the periods of personal data are the ones in the privacy policy, and run after accounts are deleted', async () => {
+        const called: string[] = [];
+        const rpc = jest.fn(async (name: string) => { called.push(name); return { data: 0, error: null }; });
+        expect(await runDataRetention({ supabase: { rpc, from: tables().from } as never })).toMatchObject({ ok: true });
+        expect(PERSONAL_DATA_DAYS).toEqual({ guestContacts: 30, receipts: 90, serviceRows: 30, journals: 365, signIns: 365 });
+        expect(rpc).toHaveBeenCalledWith('forget_client_traces', { p_contact_days: 30, p_receipt_days: 90 });
+        expect(rpc).toHaveBeenCalledWith('prune_service_rows', { p_days: 30 });
+        expect(rpc).toHaveBeenCalledWith('forget_old_journals', { p_days: 365 });
+        expect(rpc).toHaveBeenCalledWith('prune_auth_records', { p_days: 365 });
+        // The statistics and the sign-in journal lose an account deleted in this run in the same run.
+        for (const name of ['forget_client_traces', 'prune_auth_records']) expect(called.indexOf(name)).toBeGreaterThan(called.indexOf('finalize_due_account_deletions'));
+    });
+
+    test.each([
+        ['a table of the sign-in service that Supabase changed', 'prune_auth_records', 'sign_in_records_error', { code: '42P01', message: 'relation "auth.flow_state" does not exist' }],
+        ['a function the database does not know', 'forget_client_traces', 'client_traces_error', { code: 'PGRST202', message: 'no function' }],
+        ['a function the database does not know', 'anonymize_old_bookings_pii', 'bookings_pii_error', { code: 'PGRST202', message: 'no function' }],
+    ])('%s fails the step %s and not the others', async (_what, step, field, error) => {
+        const result = await runDataRetention({ supabase: {
+            rpc: jest.fn(async (name: string) => (name === step ? { data: null, error } : { data: 3, error: null })),
+            from: tables().from,
+        } as never });
+        expect(result).toMatchObject({ ok: false, details: { [field]: error.message, service_rows_deleted: 3, weekly_digest_names_cleared: 3 } });
     });
 
     test('«Запись через WhatsApp» retention is its own step: counted, and a failure is reported without stopping the others', async () => {
@@ -113,6 +162,10 @@ describe('dataRetentionCronService', () => {
             .mockResolvedValueOnce({ data: null, error: { message: 'inbox prune fail' } })
             .mockResolvedValueOnce({ data: null, error: { message: 'drafts sweep fail' } })
             .mockResolvedValueOnce({ data: null, error: { message: 'chats sweep fail' } })
+            .mockResolvedValueOnce({ data: null, error: { message: 'traces fail' } })
+            .mockResolvedValueOnce({ data: null, error: { message: 'service rows fail' } })
+            .mockResolvedValueOnce({ data: null, error: { message: 'journals fail' } })
+            .mockResolvedValueOnce({ data: null, error: { message: 'sign-ins fail' } })
             .mockResolvedValueOnce({ data: 1, error: null });
 
         const result = await runDataRetention({
@@ -136,6 +189,10 @@ describe('dataRetentionCronService', () => {
                 whatsapp_inbox_retention_error: 'inbox prune fail',
                 assistant_booking_drafts_error: 'drafts sweep fail',
                 client_chats_error: 'chats sweep fail',
+                client_traces_error: 'traces fail',
+                service_rows_error: 'service rows fail',
+                old_journals_error: 'journals fail',
+                sign_in_records_error: 'sign-ins fail',
                 weekly_digest_names_cleared: 1,
                 ...NEW_COUNTERS,
             },
@@ -172,33 +229,6 @@ describe('dataRetentionCronService', () => {
         expect(rpc).toHaveBeenCalledTimes(2);
     });
 
-    test('clears client_id of analytics events of recently deleted accounts and removes rows an update cannot touch', async () => {
-        const rpc = jest.fn().mockResolvedValue({ data: 0, error: null });
-        const ids = Array.from({ length: 150 }, (_, i) => ({ user_id: `deleted-${i}` }));
-        let updates = 0;
-        const { from, log } = tables((table, calls) => {
-            if (table === 'account_deletion_requests') return { data: ids };
-            if (calls[0]?.method === 'update') {
-                updates += 1;
-                return updates === 2 ? { error: { code: '23514', message: 'analytics_events_bounded' } } : { count: 5 };
-            }
-            if (calls[0]?.method === 'delete' && calls.some(c => c.method === 'in')) return { count: 2 };
-            return { count: 0 };
-        });
-        const result = await runDataRetention({ supabase: { rpc, from } as never });
-        expect(result).toMatchObject({ ok: true, data: { deleted_accounts_analytics_anonymized: 7 } });
-        const lookup = log.find(entry => entry.table === 'account_deletion_requests')!;
-        expect(lookup.calls).toContainEqual({ method: 'eq', args: ['status', 'completed'] });
-        const writes = log.filter(entry => entry.table === 'analytics_events' && entry.calls.some(c => c.method === 'in'));
-        expect(writes.map(entry => entry.calls[0])).toEqual([
-            { method: 'update', args: [{ client_id: null }, { count: 'exact' }] },
-            { method: 'update', args: [{ client_id: null }, { count: 'exact' }] },
-            { method: 'delete', args: [{ count: 'exact' }] },
-        ]);
-        expect((writes[0].calls[1].args[1] as string[]).length).toBe(100);
-        expect(writes[2].calls[1].args[1]).toEqual(ids.slice(100).map(row => row.user_id));
-    });
-
     test('deletes analytics events older than one year', async () => {
         const rpc = jest.fn().mockResolvedValue({ data: 0, error: null });
         const { from, log } = tables((table, calls) => table === 'analytics_events' && calls.some(c => c.method === 'lt') ? { count: 7 } : { data: [], count: 0 });
@@ -217,13 +247,12 @@ describe('dataRetentionCronService', () => {
 
     test('a failed analytics write is reported and the other steps keep their results', async () => {
         const rpc = jest.fn().mockResolvedValue({ data: 1, error: null });
-        const { from } = tables((table, calls) => table === 'account_deletion_requests' ? { data: [{ user_id: 'gone' }] }
-            : calls[0]?.method === 'update' ? { error: { code: '57014', message: 'statement timeout' } } : { count: 3 });
+        const { from } = tables((table) => table === 'analytics_events' ? { error: { code: '57014', message: 'statement timeout' } } : { count: 3 });
         jest.mocked(releaseBlockedAccountDeletions).mockResolvedValue(2);
         const result = await runDataRetention({ supabase: { rpc, from } as never });
         expect(result).toMatchObject({ ok: false, status: 500, details: {
             accounts_deleted: 1, blocked_deletions_released: 2,
-            deleted_accounts_analytics_error: 'statement timeout',
+            client_traces_forgotten: 1, analytics_events_error: 'statement timeout',
         } });
     });
 
@@ -236,7 +265,7 @@ describe('dataRetentionCronService', () => {
         expect(order.indexOf('release')).toBeGreaterThan(order.indexOf('finalize_due_account_deletions'));
         expect(releaseBlockedAccountDeletions).toHaveBeenCalledWith(supabase);
         expect(result).toMatchObject({ ok: false, details: {
-            blocked_deletions_error: 'Blocked account deletions were not released', deleted_accounts_analytics_anonymized: 0,
+            blocked_deletions_error: 'Blocked account deletions were not released', analytics_events_deleted: 0,
         } });
     });
 });

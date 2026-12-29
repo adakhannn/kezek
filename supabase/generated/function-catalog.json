@@ -2998,6 +2998,26 @@
       "strict": false,
       "volatility": "s"
     },
+    "private.forget_account(uuid)": {
+      "arguments": "p_user_id uuid",
+      "body": "ff9fb8e9dc34d4a4977c999faf236bf9",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": false,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "void",
+      "strict": false,
+      "volatility": "v"
+    },
     "private.freeze_shift_terms()": {
       "arguments": "",
       "body": "3a900ca5b2cca89bd8e2160013a073b1",
@@ -6203,7 +6223,7 @@
     },
     "public.anonymize_old_bookings_pii(integer)": {
       "arguments": "p_older_than_days integer DEFAULT 2555",
-      "body": "b6334492e26ba24ae4a70aa05f22e193",
+      "body": "df83ef84ff97fcfff4f4b59ec9245975",
       "config": [
         "search_path=public"
       ],
@@ -7124,7 +7144,7 @@
     },
     "public.business_client_delete_guest_data(uuid,text,text)": {
       "arguments": "p_biz_id uuid, p_key text, p_confirm_last4 text",
-      "body": "4e4a992739642a7a685bbfd6b33b2a25",
+      "body": "a811f4236e2891973140eb148e18ac2f",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -8221,7 +8241,7 @@
     },
     "public.cleanup_old_finance_logs(integer)": {
       "arguments": "p_keep_days integer DEFAULT 90",
-      "body": "e40ee6e0a68c6f4ef8840f9a4c1b8165",
+      "body": "19c814231cbbc8b39082a92ebc7dbe03",
       "config": [
         "search_path=public"
       ],
@@ -9001,7 +9021,7 @@
     },
     "public.commit_user_lifecycle()": {
       "arguments": "",
-      "body": "cea82959decffa0ead8b2f0ba3b9352c",
+      "body": "e0cf89837d73cbdaab4e3de945a7230b",
       "config": [
         "lock_timeout=5s",
         "search_path=pg_catalog, public"
@@ -10527,7 +10547,7 @@
     },
     "public.finalize_due_account_deletions(integer)": {
       "arguments": "batch_limit integer DEFAULT 50",
-      "body": "a73318b93c3765ce6d83e860685ef0e2",
+      "body": "2d8def9c289575dc57d77c82d71c6320",
       "config": [
         "search_path=public, auth"
       ],
@@ -10724,6 +10744,46 @@
       "language": "plpgsql",
       "owner": "postgres",
       "result": "text",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.forget_client_traces(integer,integer,integer)": {
+      "arguments": "p_contact_days integer, p_receipt_days integer, p_limit integer DEFAULT 5000",
+      "body": "2ef027c80d1ba2eabb75b5ddaf6c1284",
+      "config": [
+        "search_path=pg_catalog, public, pg_temp"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "integer",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.forget_old_journals(integer,integer)": {
+      "arguments": "p_days integer, p_limit integer DEFAULT 5000",
+      "body": "4137409e936ac4c772998d226cf332a0",
+      "config": [
+        "search_path=pg_catalog, public, pg_temp"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "integer",
       "strict": false,
       "volatility": "v"
     },
@@ -11544,7 +11604,7 @@
     },
     "public.log_shift_items_trigger()": {
       "arguments": "",
-      "body": "ceae8c8e3eba74d2cfadf0644c00c8b3",
+      "body": "e515e63cd589c12fe9161b7144ed45bd",
       "config": [],
       "definer": false,
       "execute": {
@@ -11843,7 +11903,7 @@
     },
     "public.prepare_user_lifecycle(uuid,uuid,text,text)": {
       "arguments": "p_actor_id uuid, p_user_id uuid, p_action text, p_reason text DEFAULT NULL::text",
-      "body": "9d299f5bb7074f685111149033655151",
+      "body": "7aa59ef52bc490130019376e20e1aab5",
       "config": [
         "lock_timeout=5s",
         "search_path=pg_catalog, public"
@@ -11960,11 +12020,51 @@
       "strict": false,
       "volatility": "v"
     },
+    "public.prune_auth_records(integer,integer)": {
+      "arguments": "p_days integer, p_limit integer DEFAULT 5000",
+      "body": "5caa6ce0d6cb521d434b6aef883d2d85",
+      "config": [
+        "search_path=pg_catalog, public, pg_temp"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "integer",
+      "strict": false,
+      "volatility": "v"
+    },
     "public.prune_booking_notifications(integer)": {
       "arguments": "p_limit integer DEFAULT 1000",
       "body": "587e11f568e005fe5e3f84d9ac99ae09",
       "config": [
         "search_path=public, pg_temp"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "integer",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.prune_service_rows(integer,integer)": {
+      "arguments": "p_days integer, p_limit integer DEFAULT 5000",
+      "body": "ac2a1aeb70cd084159f352a7d2c7e2d7",
+      "config": [
+        "search_path=pg_catalog, public, pg_temp"
       ],
       "definer": true,
       "execute": {
