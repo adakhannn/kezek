@@ -252,6 +252,56 @@ describe('telegramLoginService', () => {
         expect(insert).toHaveBeenCalled();
     });
 
+    describe('an account without a profile (B-114)', () => {
+        const signUp = async (opts: { created: boolean; saved: boolean; left?: string; found?: string[] }) => {
+            const admin = createMockSupabase();
+            const found = [null, ...(opts.found ?? [])];
+            const insert = jest.fn().mockResolvedValue({ error: opts.saved ? null : { message: 'insert failed' } });
+            admin.from.mockImplementation(() => ({
+                select: jest.fn().mockReturnThis(),
+                eq: jest.fn().mockReturnThis(),
+                maybeSingle: jest.fn(async () => {
+                    const id = found.shift();
+                    return { data: id ? { id, telegram_id: 42, full_name: null } : null, error: null };
+                }),
+                insert,
+            }));
+            admin.rpc.mockResolvedValue({ data: opts.left ? [{ id: opts.left }] : [], error: null });
+            (admin as unknown as { auth: { admin: Record<string, jest.Mock> } }).auth.admin = {
+                createUser: jest.fn().mockResolvedValue(opts.created
+                    ? { data: { user: { id: 'new-user-id' } }, error: null }
+                    : { data: { user: null }, error: { message: 'already registered' } }),
+                getUserById: jest.fn(async (id: string) => ({ data: { user: { id } }, error: null })),
+            };
+            const result = await handleTelegramLogin({
+                admin,
+                normalized: { telegram_id: 42, full_name: 'Aibek', telegram_username: 'aibek', telegram_photo_url: null },
+                issueSession,
+            });
+            return { result, insert, admin };
+        };
+
+        test('no session while the profile is not saved: the next attempt could not find the account', async () => {
+            const { result } = await signUp({ created: true, saved: false });
+            expect(result).toMatchObject({ ok: false, status: 500, details: { code: 'auth_error' } });
+            expect(issueSession).not.toHaveBeenCalled();
+        });
+
+        test('the next attempt finishes the account that was left', async () => {
+            const { result, insert, admin } = await signUp({ created: false, saved: true, left: 'half-made' });
+            expect(admin.rpc).toHaveBeenCalledWith('find_accounts_by_contact', { p_email: 'telegram_42@telegram.local' });
+            expect(insert).toHaveBeenCalledWith({
+                id: 'half-made', telegram_id: 42, full_name: 'Aibek', telegram_username: 'aibek', telegram_photo_url: null, telegram_verified: true,
+            });
+            expect(result).toMatchObject({ ok: true, data: { userId: 'half-made', linkage: 'created' } });
+        });
+
+        test('a parallel attempt that was quicker wins', async () => {
+            const { result } = await signUp({ created: true, saved: false, found: ['new-user-id'] });
+            expect(result).toMatchObject({ ok: true, data: { userId: 'new-user-id' } });
+        });
+    });
+
     test('returns internal error when auth user creation fails', async () => {
         const admin = createMockSupabase();
         (admin as unknown as {
@@ -287,6 +337,7 @@ describe('telegramLoginService', () => {
             data: { user: undefined },
             error: { message: 'create failed' },
         });
+        admin.rpc.mockResolvedValue({ data: [], error: null });
 
         const result = await handleTelegramLogin({
             admin,

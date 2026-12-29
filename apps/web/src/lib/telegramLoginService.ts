@@ -18,7 +18,14 @@ type ProfileRow = {
     full_name: string | null;
 };
 
-type TelegramLoginAdminClient = Pick<DbClient, 'from' | 'auth'>;
+type NewTelegramProfile = {
+    telegram_id: number;
+    full_name: string | null;
+    telegram_username?: string | null;
+    telegram_photo_url?: string | null;
+};
+
+type TelegramLoginAdminClient = Pick<DbClient, 'from' | 'auth' | 'rpc'>;
 
 type TelegramLoginInput = {
     admin: TelegramLoginAdminClient;
@@ -86,46 +93,53 @@ async function updateExistingProfile(
     }
 }
 
+/**
+ * A new account for a Telegram that no profile carries: the account, then its profile. The address is made of the Telegram id, so an
+ * account left without a profile (the second step failed) would shut the person out for good: the address is taken and nothing leads to
+ * the account. The next attempt therefore finishes it (B-114), but only an account nobody has ever signed in to: one that somebody uses
+ * is not ours to hand over, whoever made it. The insert refuses an account that has a profile: its owner may have unlinked this Telegram
+ * on purpose.
+ */
+async function createTelegramAccount(admin: TelegramLoginAdminClient, profile: NewTelegramProfile, password: string) {
+    const email = `telegram_${profile.telegram_id}@telegram.local`;
+    const { data, error } = await admin.auth.admin.createUser({
+        email,
+        password,
+        email_confirm: true,
+        user_metadata: {
+            telegram_id: profile.telegram_id,
+            telegram_username: profile.telegram_username ?? null,
+            auth_provider: 'telegram',
+        },
+    });
+    let userId = data?.user?.id;
+    if (error || !userId) {
+        const { data: accounts } = await admin.rpc('find_accounts_by_contact', { p_email: email });
+        const left = accounts?.[0]?.id ? (await admin.auth.admin.getUserById(accounts[0].id)).data?.user : null;
+        if (!left || left.last_sign_in_at) return { userId: null, error };
+        userId = left.id;
+    }
+    const { error: profileError } = await admin.from('profiles').insert({ id: userId, ...profile, telegram_verified: true });
+    return profileError ? { userId: null, error: profileError } : { userId, error: null };
+}
+
 async function createNewTelegramUser(
     admin: TelegramLoginAdminClient,
     normalized: TelegramNormalizedData,
     initialPassword: string
 ) {
-    const tempEmail = `telegram_${normalized.telegram_id}@telegram.local`;
-    const { data: authUser, error: authError } = await admin.auth.admin.createUser({
-        email: tempEmail,
-        password: initialPassword,
-        email_confirm: true,
-        user_metadata: {
-            telegram_id: normalized.telegram_id,
-            telegram_username: normalized.telegram_username,
-            auth_provider: 'telegram',
-        },
-    });
-
-    if (authError || !authUser?.user) {
-        logError('TelegramLogin', 'Auth createUser error', authError);
+    const created = await createTelegramAccount(admin, normalized, initialPassword);
+    // A parallel request may have created the same account a moment ago.
+    const userId = created.userId ?? (await findExistingProfile(admin, normalized.telegram_id))?.id;
+    if (!userId) {
+        logError('TelegramLogin', 'Account creation failed', created.error);
         return {
             ok: false as const,
             error: 'internal',
-            message: databaseErrorMessage(authError, 'Ошибка создания пользователя'),
+            message: databaseErrorMessage(created.error, 'Ошибка создания пользователя'),
             details: { code: 'auth_error' },
             status: 500,
         };
-    }
-
-    const userId = authUser.user.id;
-    const { error: profileInsertError } = await admin.from('profiles').insert({
-        id: userId,
-        full_name: normalized.full_name,
-        telegram_id: normalized.telegram_id,
-        telegram_username: normalized.telegram_username,
-        telegram_photo_url: normalized.telegram_photo_url,
-        telegram_verified: true,
-    });
-
-    if (profileInsertError) {
-        logError('TelegramLogin', 'Profile insert error', profileInsertError);
     }
 
     return {
@@ -154,32 +168,14 @@ export async function createAccountForNewTelegram(
     const taken = await lookup();
     if (taken) return taken.telegram_verified === true;
 
-    const { data: authUser, error: authError } = await admin.auth.admin.createUser({
-        email: `telegram_${telegramId}@telegram.local`,
-        password: randomHex(32),
-        email_confirm: true,
-        user_metadata: { telegram_id: telegramId, auth_provider: 'telegram' },
-    });
-    if (authError || !authUser?.user) {
-        // A parallel request may have created the same account a moment ago.
-        const again = await lookup();
-        if (again?.telegram_verified === true) return true;
-        logError('TelegramWebLogin', 'Auth createUser error', authError);
-        throw new Error('Account creation failed');
-    }
-    const { error: profileError } = await admin.from('profiles').insert({
-        id: authUser.user.id,
-        full_name: fullName?.trim() ? fullName.trim().slice(0, 160) : null,
-        telegram_id: telegramId,
-        telegram_verified: true,
-    });
-    if (profileError) {
-        logError('TelegramWebLogin', 'Profile insert error', profileError);
-        // No half-made account: without a profile the next attempt could never sign in.
-        await admin.auth.admin.deleteUser(authUser.user.id);
-        throw new Error('Account creation failed');
-    }
-    return true;
+    const profile = { telegram_id: telegramId, full_name: fullName?.trim() ? fullName.trim().slice(0, 160) : null };
+    const created = await createTelegramAccount(admin, profile, randomHex(32));
+    if (created.userId) return true;
+    // A parallel request may have created the same account a moment ago.
+    const again = await lookup();
+    if (again?.telegram_verified === true) return true;
+    logError('TelegramWebLogin', 'Account creation failed', created.error);
+    throw new Error('Account creation failed');
 }
 
 /** Identity resolution shared with the PKCE grant flow; never rotates credentials. */
