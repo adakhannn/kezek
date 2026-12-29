@@ -6,7 +6,6 @@ import { BusinessNotReady } from '../BusinessNotReady';
 import { BookingFormClient } from './BookingFormClient';
 
 import { getT, getServerLocale } from '@/app/_components/i18n/server';
-import { resolveViewerAudience } from '@/lib/clientAudience';
 import { loadPublicBusinessPage } from '@/lib/publicBusinessPageData';
 import { viewerManagesBusiness } from '@/lib/publicBusinessViewer';
 import { generateAlternates, placeRobots } from '@/lib/seo';
@@ -61,9 +60,8 @@ export default async function Page({
     if (!data.bookable) {
         return <BusinessNotReady biz={data.biz} isManager={await viewerManagesBusiness(data.biz.id)} />;
     }
-    // «Для кого» (docs/AUDIENCE_SPLIT.md): the form lists services for the client's side.
-    const viewer = await resolveViewerAudience();
-    return <BookingFormClient data={{ ...data, viewerAudience: viewer.audience, viewerSignedIn: viewer.signedIn }} />;
+    // The client's side («Кому») hides nothing here: they came with a service or a master (docs/AUDIENCE_SPLIT.md).
+    return <BookingFormClient data={data} />;
 }
 
 

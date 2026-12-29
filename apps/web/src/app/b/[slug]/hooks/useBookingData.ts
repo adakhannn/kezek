@@ -1,6 +1,8 @@
 import { businessLocalDate, isClientVisiblePromotion, isPromotionValidOnDay } from '@shared-client/promotions';
 import { useQuery } from '@tanstack/react-query';
 
+import { linksOfStaff } from '../bookingSelection';
+
 import { supabase } from '@/lib/supabaseClient';
 import { dayBoundsInTz, getBusinessTimezone } from '@/lib/time';
 
@@ -153,11 +155,14 @@ export function useBranchPromotions(branchId: string | null, timeZone?: string |
 }
 
 /**
- * Хук для загрузки связей услуга-мастер с кэшированием
+ * Who does what. The page brings it with the masters (service_ids), so nothing is asked on opening and the first paint is
+ * right; the browser asks again when it gets old.
  */
-export function useServiceStaff(bizId: string, staffIds: string[]) {
+export function useServiceStaff(bizId: string, staff: readonly { id: string; service_ids?: readonly string[] }[]) {
+    const staffIds = staff.map((person) => person.id).sort();
     return useQuery<Array<{ service_id: string; staff_id: string; is_active: boolean }>>({
-        queryKey: ['service-staff', bizId, staffIds.sort().join(',')],
+        queryKey: ['service-staff', bizId, staffIds.join(',')],
+        initialData: () => linksOfStaff(staff),
         queryFn: async () => {
             if (staffIds.length === 0) return [];
 

@@ -145,7 +145,6 @@ describe('the booking flow preset', () => {
                     branchId: bookingData.branchId,
                     serviceIds: bookingData.serviceIds,
                     staffId: bookingData.staffId,
-                    keep: bookingData.keepServiceIds,
                     rebook: bookingData.rebook,
                 })}</Text>
             </>
@@ -167,7 +166,7 @@ describe('the booking flow preset', () => {
         renderFlow();
         await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('BookingStep5Time'));
         expect(state()).toEqual({
-            branchId: 'br-2', serviceIds: ['sv-1', 'sv-2'], staffId: 'st-7', keep: ['sv-1', 'sv-2'],
+            branchId: 'br-2', serviceIds: ['sv-1', 'sv-2'], staffId: 'st-7',
             rebook: { staffNotice: false, searchDay: true },
         });
     });
@@ -184,7 +183,7 @@ describe('the booking flow preset', () => {
         const { result } = renderHook(() => useBooking(), { wrapper });
         act(() => result.current.applyRebookPreset({ branchId: 'br-2', serviceIds: ['sv-1'], staffId: 'st-7' }));
         act(() => result.current.setBranchId('br-1'));
-        expect(result.current.bookingData).toEqual(expect.objectContaining({ branchId: 'br-1', serviceIds: [], keepServiceIds: [], rebook: null }));
+        expect(result.current.bookingData).toEqual(expect.objectContaining({ branchId: 'br-1', serviceIds: [], rebook: null }));
     });
 
     test('the nearest day becomes the selected date once', () => {

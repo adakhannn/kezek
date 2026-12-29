@@ -1,5 +1,4 @@
 import React, { createContext, useContext, useState, useCallback, ReactNode } from 'react';
-import type { BusinessAudience } from '@shared-client/audience';
 
 type Branch = {
     id: string;
@@ -20,8 +19,6 @@ export type Service = {
     price_from: number | null;
     price_to: number | null;
     branch_id: string;
-    /** The effective audience (docs/AUDIENCE_SPLIT.md): the salon's side when it is not `all`, else the service's own. */
-    audience?: BusinessAudience;
 };
 
 type Staff = {
@@ -83,11 +80,6 @@ type BookingData = {
     staffId: string;
     selectedDate: string;
     selectedSlot: Slot | null;
-    /**
-     * Services of a «Записаться снова» preset (docs/REBOOK.md): offered even when «Для кого» would hide
-     * them, so the audience split never drops a service the client already had.
-     */
-    keepServiceIds: string[];
     /** «Записаться снова» in progress; null otherwise, and again after another branch is chosen. */
     rebook: RebookState | null;
     /**
@@ -148,7 +140,6 @@ const initialState: BookingData = {
     staffId: '',
     selectedDate: '',
     selectedSlot: null,
-    keepServiceIds: [],
     rebook: null,
     visitorName: null,
     clientPhone: null,
@@ -192,8 +183,7 @@ export function BookingProvider({ children, ownerId = null }: { children: ReactN
         setBookingData((prev) => ({ ...prev, branches }));
     }, []);
 
-    // A selected service that is no longer offered (the client switched «Для кого») leaves the selection.
-    // A «Записаться снова» service stays offered (keepServiceIds), so it is never dropped this way.
+    // A selected service that the branch does not offer any more leaves the selection.
     const setServices = useCallback((services: Service[]) => {
         setBookingData((prev) => {
             const serviceIds = prev.serviceIds.filter((id) => services.some((service) => service.id === id));
@@ -218,7 +208,6 @@ export function BookingProvider({ children, ownerId = null }: { children: ReactN
             serviceId: '',
             staffId: '',
             selectedSlot: null,
-            keepServiceIds: [],
             rebook: null,
         }));
     }, []);
@@ -258,7 +247,6 @@ export function BookingProvider({ children, ownerId = null }: { children: ReactN
             staffId,
             selectedDate: '',
             selectedSlot: null,
-            keepServiceIds: ids,
             rebook: { staffNotice: !staffId, searchDay: !!staffId },
         }));
     }, []);

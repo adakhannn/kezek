@@ -63,6 +63,15 @@ export function audienceVisibleTo(audience: unknown, choice: ClientAudience | nu
 }
 
 /**
+ * The side to filter by while the client looks at one master (the master's link, a tap on the card). They asked for this
+ * person, so a master with nothing for the chosen side is shown with everything they do: the page never says that somebody
+ * who works there has no services (B-109). `masterServices` are the audiences of the services the master does.
+ */
+export function sideForMaster(masterServices: readonly unknown[], choice: ClientAudience | null): ClientAudience | null {
+    return masterServices.length === 0 || masterServices.some((value) => audienceVisibleTo(value, choice)) ? choice : null;
+}
+
+/**
  * The side a salon is for when a client of `choice` has nothing to book there: the salon's own side, or
  * the only side its services are for. Null when the salon has something for `choice` or is mixed.
  */

@@ -156,6 +156,28 @@ describe('salon page (direction C §5.2)', () => {
         expect(screen.getAllByRole('checkbox')).toHaveLength(3);
     });
 
+    it('a master with nothing for the chosen side is shown with all they do, and the switch steps aside (B-109)', async () => {
+        setLanguage('ru');
+        const services = fixture.services.map((service) => ({ ...service, audience: service.id === 'service-3' ? 'women' : 'men' }));
+        const data = { ...fixture, services } as typeof fixture;
+        render(<BusinessInfo data={data} viewerAudience="men" params={{ branch: null, specialty: null, day: null, staff: 'staff-2', services: [] }} />);
+        expect(rowOf(/^Маникюр/)).toBeTruthy();
+        expect(screen.getAllByRole('checkbox')).toHaveLength(1);
+        expect(screen.queryByText('У этого мастера нет услуг в этом филиале')).toBeNull();
+        expect(screen.queryByTestId('audience-switch')).toBeNull();
+        const asked = () => requests.filter((url) => url.startsWith('/api/public/availability'));
+        await waitFor(() => expect(asked().at(-1)).toContain('staff=staff-2'));
+        expect(asked().at(-1)).not.toContain('audience=');
+
+        // A master who does something for men, and the whole salon: the choice works as always.
+        fireEvent.click(screen.getByRole('button', { name: 'Показать услуги мастера Fixture staff' }));
+        expect(screen.getByTestId('audience-switch')).toBeTruthy();
+        expect(screen.getAllByRole('checkbox')).toHaveLength(2);
+        fireEvent.click(screen.getByRole('button', { name: 'Убрать мастера' }));
+        expect(screen.queryByRole('checkbox', { name: /^Маникюр/ })).toBeNull();
+        await waitFor(() => expect(asked().at(-1)).toContain('audience=men'));
+    });
+
     it('preticks services and the master from the link (back from «Время»)', () => {
         setLanguage('ru');
         render(<BusinessInfo data={fixture} params={{ branch: 'branch-1', specialty: null, day: null, staff: 'staff-1', services: ['service-1', 'service-2'] }} />);

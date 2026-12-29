@@ -1,5 +1,6 @@
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { sideForMaster } from '@shared-client/audience';
 import { localDayAndMinutes } from '@shared-client/availability';
 import { closedDayText, readClosedDay } from '@shared-client/branchClosures';
 import { homeToday } from '@shared-client/homePlates';
@@ -23,7 +24,7 @@ import Button from '../../components/ui/Button';
 import EmptyState from '../../components/ui/EmptyState';
 import ErrorState from '../../components/ui/ErrorState';
 import Screen from '../../components/ui/Screen';
-import { SkeletonBlock } from '../../components/ui/Skeleton';
+import { SkeletonBlock, SkeletonList } from '../../components/ui/Skeleton';
 import SummaryBar from '../../components/ui/SummaryBar';
 import { colors } from '../../constants/colors';
 import { motion } from '../../constants/motion';
@@ -238,9 +239,7 @@ export function BusinessPageContent({
     const { t, locale } = useLanguage();
     const reduceMotion = useReducedMotion();
     const { business, branches, staff, promotions } = data;
-    // «Для кого» (docs/AUDIENCE_SPLIT.md): the services for the client's side or for everyone.
     const { audience } = useAudience();
-    const { services: visibleServices, salonSide, showSwitch: showAudienceSwitch } = businessAudienceView(business, data.services, audience);
     const hasBranches = branches.length > 0;
     const businessContacts = resolvePublicContacts(business);
     const contacts = { ...businessContacts, phone: businessContacts.phone ?? business.phones?.[0] ?? null };
@@ -284,10 +283,28 @@ export function BusinessPageContent({
         return null;
     }, [branchId, catalogue.data, locations.data, locations.error]);
 
+    // What a chosen master does is known only with the rules: until then the list waits instead of showing everybody's services.
+    const masterLoading = Boolean(staffId) && !rules && !catalogue.error;
+    // «Для кого» (docs/AUDIENCE_SPLIT.md): the services for the client's side or for everyone. A chosen master with nothing
+    // for that side is shown with all they do, and the switch, which changes nothing then, is away.
+    const side = useMemo(() => {
+        if (!staffId) return audience;
+        if (masterLoading) return null;
+        const atBranch = data.services.filter((item) => item.branch_id === branchId);
+        return sideForMaster(listedServices(atBranch, rules, staffId).map((item) => item.audience), audience);
+    }, [staffId, masterLoading, data.services, branchId, rules, audience]);
+    const { services: visibleServices, salonSide, showSwitch } = useMemo(
+        () => businessAudienceView(business, data.services, side),
+        [business, data.services, side],
+    );
+    const showAudienceSwitch = side === audience && showSwitch;
     const branchServices = useMemo(() => visibleServices.filter((item) => item.branch_id === branchId), [visibleServices, branchId]);
     // Ticked services the client can still see (the audience switch can hide some).
     const chosen = useMemo(() => selected.filter((id) => branchServices.some((item) => item.id === id)), [selected, branchServices]);
-    const listed = useMemo(() => listedServices(branchServices, rules, staffId), [branchServices, rules, staffId]);
+    const listed = useMemo(
+        () => (masterLoading ? [] : listedServices(branchServices, rules, staffId)),
+        [masterLoading, branchServices, rules, staffId],
+    );
     const blocked = useMemo(() => notCombinableIds(listed, chosen, rules, staffId), [listed, chosen, rules, staffId]);
     const groups = useMemo(() => groupBySpecialty(listed, preferredSpecialty(params.specialty)), [listed, params.specialty]);
     const selectedServices = chosen
@@ -300,9 +317,10 @@ export function BusinessPageContent({
     const master = staffId ? staff.find((person) => person.id === staffId) ?? null : null;
     const masterName = master ? formatStaffName(master.full_name, locale) : null;
 
-    // Free time (package S): the panel day for the choice; today's hours for the opening state.
-    const panelInput: SalonAvailabilityInput | null = branchId
-        ? { slug: business.slug, branchId, day: panelDay, serviceIds: chosen, staffId, audience }
+    // Free time (package S): the panel day for the choice; today's hours for the opening state. The side to ask for is known
+    // with the master's services, so with a side chosen the panel waits for them.
+    const panelInput: SalonAvailabilityInput | null = branchId && !(masterLoading && audience)
+        ? { slug: business.slug, branchId, day: panelDay, serviceIds: chosen, staffId, audience: side }
         : null;
     const openingInput: SalonAvailabilityInput | null = branchId
         ? { slug: business.slug, branchId, day: today, serviceIds: [], staffId: null, audience }
@@ -430,7 +448,7 @@ export function BusinessPageContent({
         }
         // Nothing to book here (no services at the branch or for the master): the services block says so,
         // and neither «мест нет» nor «Выберите услуги» stands above it.
-        if (listed.length > 0 || salonSide) blocks.push({
+        if (listed.length > 0 || salonSide || masterLoading) blocks.push({
             key: 'panel',
             node: (
                 <View style={styles.block}>
@@ -438,7 +456,7 @@ export function BusinessPageContent({
                         day={panelDay}
                         today={today}
                         scope={scope}
-                        query={panel}
+                        query={panelInput ? panel : { isLoading: true, isError: false }}
                         onRetry={() => void panel.refetch()}
                         onPickDay={setPanelDay}
                         animate={animateStrip}
@@ -488,7 +506,8 @@ export function BusinessPageContent({
                             onClearMaster={() => setStaffId(null)}
                         />
                     ) : null}
-                    {listed.length === 0 && !salonSide ? (
+                    {masterLoading ? <SkeletonList rows={3} avatar={false} testID="business-services-loading" /> : null}
+                    {listed.length === 0 && !salonSide && !masterLoading ? (
                         <Text style={styles.notice} testID="business-services-empty">
                             {t(masterName ? 'discovery.salon.masterNoServices' : 'discovery.salon.noServices')}
                         </Text>

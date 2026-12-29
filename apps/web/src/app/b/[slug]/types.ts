@@ -63,6 +63,8 @@ export type Staff = {
     avatar_url?: string | null;
     review_avg: number | null;
     review_count: number;
+    /** The services the master does. */
+    service_ids?: string[];
     /** The best ranking place of the last 12 months, or null. */
     badge?: RankingBadge | null;
 };
@@ -82,9 +84,6 @@ export type Promotion = {
 
 export type Data = {
     biz: Biz;
-    /** The client's side from the cookie or the profile (docs/AUDIENCE_SPLIT.md); null = all. */
-    viewerAudience?: 'women' | 'men' | null;
-    viewerSignedIn?: boolean;
     branches: Branch[];
     services: Service[];
     staff: Staff[];

@@ -84,6 +84,23 @@ describe('readPublicBusinessPage', () => {
         expect((await readPublicBusinessPage(failed.client, 'salon'))?.staff.map((member) => member.id)).toEqual(['st-1', 'st-2']);
     });
 
+    it('brings who does what with the masters, in the same request (B-109)', async () => {
+        const staff = {
+            data: [
+                { id: 'st-1', full_name: 'Первый', service_staff: [{ service_id: 's-1' }, { service_id: 's-2' }] },
+                { id: 'st-2', full_name: 'Без услуг', service_staff: [] },
+            ],
+            error: null,
+        };
+        const { client, queries } = fakeSupabase(full({ staff }));
+        const data = await readPublicBusinessPage(client, 'salon');
+        expect(data?.staff.map((member) => [member.id, member.service_ids])).toEqual([['st-1', ['s-1', 's-2']], ['st-2', []]]);
+        expect(data?.staff[0]).not.toHaveProperty('service_staff');
+        const read = queries.find((q) => q.table === 'staff')!;
+        expect(read.calls).toContainEqual({ method: 'eq', args: ['service_staff.is_active', true] });
+        expect(queries.some((q) => q.table === 'service_staff')).toBe(false);
+    });
+
     it('reads the business first, then everything else in one parallel round', async () => {
         const { client, queries, rpc } = fakeSupabase(full());
 

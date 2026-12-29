@@ -4,6 +4,7 @@ import {
     isClientAudience,
     otherAudience,
     salonSideFor,
+    sideForMaster,
     toBusinessAudience,
 } from './audience';
 
@@ -33,6 +34,15 @@ describe('audience split', () => {
         expect(audienceVisibleTo('men', 'men')).toBe(true);
         expect(audienceVisibleTo('women', 'men')).toBe(false);
         expect(audienceVisibleTo('women', null)).toBe(true);
+    });
+
+    it('never hides everything a chosen master does (B-109)', () => {
+        expect(sideForMaster(['women', 'women'], 'men')).toBeNull();
+        expect(sideForMaster(['women', 'men'], 'men')).toBe('men');
+        expect(sideForMaster(['women', 'all'], 'men')).toBe('men');
+        expect(sideForMaster(['women'], null)).toBeNull();
+        // Nothing at all: the usual words about a master without services stay.
+        expect(sideForMaster([], 'men')).toBe('men');
     });
 
     it('names the side of a salon that has nothing for the client', () => {

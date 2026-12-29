@@ -68,9 +68,6 @@ const data: Data = {
         { id: 'staff-1', full_name: 'Айбек', branch_id: 'branch-1', review_avg: null, review_count: 0 },
         { id: 'staff-2', full_name: 'Нурлан', branch_id: 'branch-1', review_avg: null, review_count: 0 },
     ],
-    // The client's side is «women»: the men's services from the link must stay (docs/AUDIENCE_SPLIT.md).
-    viewerAudience: 'women',
-    viewerSignedIn: true,
 };
 const tz = 'Asia/Bishkek';
 const today = formatDateInTz(new Date(), tz);

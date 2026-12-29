@@ -523,7 +523,10 @@ describe('BusinessPageContent', () => {
         renderContent({ data: twoBranches, params: { branch: 'br-2', day: TOMORROW, specialty: 'barber', service: ['s-22'], staff: 'st-3' } });
         expect(screen.getByTestId('business-branch-option-br-2').props.accessibilityState).toEqual(expect.objectContaining({ checked: true }));
         expect(screen.getByText('Завтра')).toBeTruthy();
-        expect(screen.getByTestId('business-service-s-22').props.accessibilityState).toEqual(expect.objectContaining({ checked: true }));
+        // What the master does is not known yet: their list waits, the choice from the link already stands in the bar.
+        expect(screen.getByTestId('business-services-loading')).toBeTruthy();
+        expect(screen.getByTestId('business-summary')).toBeTruthy();
+        expect((await screen.findByTestId('business-service-s-22', {}, { timeout: 5000 })).props.accessibilityState).toEqual(expect.objectContaining({ checked: true }));
         expect(screen.getByTestId('business-master-filter')).toBeTruthy();
         // The tile's group comes first.
         const json = JSON.stringify(screen.toJSON());

@@ -33,6 +33,12 @@ export function staffForBranch<T extends { id: string; branch_id: string }>(
     return staff.filter((person) => person.branch_id === branchId || visiting.has(person.id));
 }
 
+/** Who does what as the page brought it with the masters; undefined when it did not (then the browser asks). */
+export function linksOfStaff(staff: readonly { id: string; service_ids?: readonly string[] }[]): Array<Required<ServiceStaffLink>> | undefined {
+    if (staff.length === 0 || staff.some((person) => !person.service_ids)) return undefined;
+    return staff.flatMap((person) => (person.service_ids ?? []).map((serviceId) => ({ service_id: serviceId, staff_id: person.id, is_active: true })));
+}
+
 function activeLinks(links: readonly ServiceStaffLink[]) {
     return links.filter((link) => link.is_active !== false);
 }

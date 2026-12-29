@@ -1,6 +1,6 @@
 'use client';
 
-import { audienceSwitchUseful, audienceVisibleTo, salonSideFor, type ClientAudience } from '@shared-client/audience';
+import { audienceSwitchUseful, audienceVisibleTo, salonSideFor, sideForMaster, type ClientAudience } from '@shared-client/audience';
 import { localDayAndMinutes } from '@shared-client/availability';
 import { closedDayText, closureOn } from '@shared-client/branchClosures';
 import { publicReviewRating, reviewCountForm } from '@shared-client/reviewRating';
@@ -111,9 +111,7 @@ export default function BusinessInfo({
     const [panelDay, setPanelDay] = useState(() => parseHomeDay(params.day).day);
 
     // ---------- who does what (the flow's rules, bookingSelection.ts) ----------
-    const staffIds = useMemo(() => staff.map((person) => person.id), [staff]);
-    const serviceStaffQuery = useServiceStaff(biz.id, [...staffIds]);
-    const links = serviceStaffQuery.data ?? null;
+    const links = useServiceStaff(biz.id, staff).data ?? null;
     const windowLocations = useBookingWindowLocations(biz.id, today, addCalendarDays(today, 13));
     const staffAtBranch = useMemo(
         () => (branchId ? salonStaffAtBranch(staff, branchId, windowLocations.answer?.locations ?? []) : []),
@@ -122,10 +120,15 @@ export default function BusinessInfo({
     const activeStaffFilter = staffFilter && staffAtBranch.some((person) => person.id === staffFilter) ? staffFilter : null;
     const rules: SelectionRules = { links, staffAtBranch, staffId: activeStaffFilter };
 
-    // «Для кого»: services for the client's side or for everyone; a salon for the other side shows a hint.
-    const audienceServices = services.filter((service) => audienceVisibleTo(service.audience, audience));
-    const salonSide = salonSideFor(biz.audience, services.map((service) => service.audience), audience);
-    const showAudienceSwitch = audienceSwitchUseful(services.map((service) => service.audience), audience);
+    // «Для кого»: services for the client's side or for everyone; a salon for the other side shows a hint. A chosen master
+    // with nothing for that side is shown with all they do, and the switch, which changes nothing then, is away.
+    const audiences = services.map((service) => service.audience);
+    const side = activeStaffFilter
+        ? sideForMaster(listedServices(services, branchId, rules).map((service) => service.audience), audience)
+        : audience;
+    const audienceServices = services.filter((service) => audienceVisibleTo(service.audience, side));
+    const salonSide = salonSideFor(biz.audience, audiences, side);
+    const showAudienceSwitch = side === audience && audienceSwitchUseful(audiences, audience);
     const listed = listedServices(audienceServices, branchId, rules);
     const listedIds = listed.map((service) => service.id);
     // Nothing to book here (no services at the branch or for the master): that is said once, without «мест нет» above it.
@@ -158,7 +161,7 @@ export default function BusinessInfo({
         day: panelDay,
         serviceIds: choice,
         staffId: activeStaffFilter,
-        audience,
+        audience: side,
     } : null);
     const currentAnswer = !availability.refreshing && availability.value.kind === 'ok' ? availability.value : null;
     const masterName = activeStaffFilter ? formatName(staff.find((person) => person.id === activeStaffFilter)?.full_name ?? '') : null;

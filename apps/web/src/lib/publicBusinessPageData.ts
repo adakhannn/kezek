@@ -17,7 +17,8 @@ const BRANCH_COLUMNS =
     'id,name,address,review_avg,review_count,directory_links,contact_phone,contact_whatsapp,contact_email,website_url,inherit_business_contacts';
 // The specialty groups the salon page's services (direction C §3.5); specialties are public (20261210090200).
 const SERVICE_COLUMNS = 'id,name_ru,name_ky,name_en,duration_min,price_from,price_to,branch_id,audience,specialty:specialties(slug)';
-const STAFF_COLUMNS = 'id,full_name,branch_id,avatar_url,review_avg,review_count';
+// With the ids of the services each master does: the first paint of a master's link already lists the right ones.
+const STAFF_COLUMNS = 'id,full_name,branch_id,avatar_url,review_avg,review_count,service_staff(service_id)';
 // At most this many active promotions per business are shown; a salon never runs that many at once.
 const PROMOTION_LIMIT = 50;
 // `!inner`: a promotion appears only with a branch the visitor can see. Row-level security shows anon
@@ -87,6 +88,8 @@ export type PublicStaff = {
     avatar_url?: string | null;
     review_avg: number | null;
     review_count: number;
+    /** The services the master does (service_staff). */
+    service_ids?: string[];
     /** The best ranking place of the last 12 months (docs/RATINGS_V2.md §3), or null. */
     badge?: RankingBadge | null;
 };
@@ -117,6 +120,8 @@ export type PublicBusinessPageData = PublicBusinessPageView & {
     /** Whether a client can book now (business_is_bookable); a failed check answers true. */
     bookable: boolean;
 };
+
+type StaffRow = Omit<PublicStaff, 'service_ids' | 'badge'> & { service_staff?: Array<{ service_id: string }> | null };
 
 type ServiceRow = Omit<PublicService, 'specialty'> & { specialty?: { slug?: string | null } | Array<{ slug?: string | null }> | null };
 
@@ -177,6 +182,8 @@ export async function readPublicBusinessPage(supabase: AnonClient, slug: string)
             .select(STAFF_COLUMNS)
             .eq('biz_id', biz.id)
             .eq('is_active', true)
+            // Of the embedded links only: a master without services stays on the page.
+            .eq('service_staff.is_active', true)
             .order('review_avg', { ascending: false, nullsFirst: false })
             .order('review_count', { ascending: false })
             .order('full_name', { ascending: true }),
@@ -199,7 +206,7 @@ export async function readPublicBusinessPage(supabase: AnonClient, slug: string)
         (branch) => ({ ...branch, directory_links: sanitizeDirectoryLinks(branch.directory_links) }),
     );
 
-    const staff = rows('staff', staffResult as unknown as { data: PublicStaff[] | null; error: unknown }).filter(member => !hidden.has(member.id));
+    const staff = rows('staff', staffResult as unknown as { data: StaffRow[] | null; error: unknown }).filter(member => !hidden.has(member.id));
     // The badge is decoration: a failed read shows the masters without it.
     const badges = await readStaffRankingBadges(supabase, staff.map(member => member.id));
 
@@ -213,7 +220,11 @@ export async function readPublicBusinessPage(supabase: AnonClient, slug: string)
                 specialty: specialtySlug(specialty),
             }),
         ),
-        staff: staff.map(member => ({ ...member, badge: badges.get(member.id) ?? null })),
+        staff: staff.map(({ service_staff: links, ...member }) => ({
+            ...member,
+            service_ids: (links ?? []).map((link) => link.service_id),
+            badge: badges.get(member.id) ?? null,
+        })),
         // R1/R6/R12: only promotions a client can get today (the owner reads every own row through RLS).
         promotions: rows('promotions', promotionResult as unknown as { data: PublicBusinessPromotion[] | null; error: unknown })
             .filter((promotion) => isClientVisiblePromotion(promotion) && isPromotionValidOnDay(promotion, businessLocalDate(biz.tz))),
@@ -230,7 +241,7 @@ export async function readPublicBusinessPage(supabase: AnonClient, slug: string)
 export const PUBLIC_BUSINESS_TTL_S = 60;
 const readPublicBusinessPageKept = keepAnswer(
     (slug: string) => readPublicBusinessPage(createSupabaseAnonClient(), slug),
-    { name: 'public-business-page-v4', seconds: PUBLIC_BUSINESS_TTL_S, tag: 'public-business-page' },
+    { name: 'public-business-page-v5', seconds: PUBLIC_BUSINESS_TTL_S, tag: 'public-business-page' },
 );
 
 /**

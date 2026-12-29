@@ -147,11 +147,10 @@ export default function BookingForm({ data }: { data: Data }) {
     }, [branchPromotionsError]);
     const selectedBranch = useMemo(() => branches.find((branch) => branch.id === branchId) ?? null, [branchId, branches]);
 
-    const staffIds = useMemo(() => staff.map((person) => person.id), [staff]);
     const {
         data: serviceStaffData, isLoading: serviceStaffFirstLoad, isError: serviceStaffError,
         isFetching: serviceStaffFetching, refetch: refetchServiceStaff,
-    } = useServiceStaff(biz.id, staffIds);
+    } = useServiceStaff(biz.id, staff);
     // FE-08: without the service-staff map nobody knows which services a master performs. A failed
     // load is an error with a retry, not "this specialist has no services", and it must not drop
     // services restored from the URL or a saved selection.

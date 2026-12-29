@@ -218,7 +218,7 @@ export function MastersRow({
     t: Translate;
 }) {
     return (
-        <ul className="-mx-4 flex snap-x gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:thin] sm:mx-0 sm:px-0" data-testid="masters-row">
+        <ul className="-mx-4 flex snap-x scroll-px-4 gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:thin] sm:mx-0 sm:scroll-px-0 sm:px-0" data-testid="masters-row">
             {staff.map((person, index) => {
                 const name = formatName(person.full_name);
                 const rating = publicReviewRating(person);
