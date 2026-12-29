@@ -64,7 +64,8 @@ test('a complete e-mail finds the account with that confirmed e-mail, never the 
     const c = setup({ exact: [account] });
     const result = await search(c, ' Known@Example.test ');
     expect(c.admin.rpc).toHaveBeenCalledWith('find_accounts_by_contact', { p_email: 'Known@Example.test' });
-    expect(result.items).toEqual([{ id: 'client-1', email: account.email, phone: account.phone, full_name: 'Edited Profile Name' }]);
+    // The phone of the account is not the manager's to see (B-106).
+    expect(result.items).toEqual([{ id: 'client-1', email: account.email, phone: null, full_name: 'Edited Profile Name' }]);
     expect(c.profilesQuery.in).toHaveBeenCalledWith('id', ['client-1']);
     expect(c.admin.auth.admin.listUsers).not.toHaveBeenCalled();
     expect(c.admin.from).not.toHaveBeenCalledWith('bookings');
@@ -81,6 +82,21 @@ test.each([
     const c = setup({ exact: [account] });
     await search(c, q);
     expect(c.admin.rpc).toHaveBeenCalledWith('find_accounts_by_contact', { p_phone_digits: digits });
+});
+
+test('a complete phone shows the name and that phone, never the e-mail of the account (B-106)', async () => {
+    const c = setup({ exact: [account] });
+    expect((await search(c, '0555 000 111')).items).toEqual([
+        { id: 'client-1', email: null, phone: account.phone, full_name: 'Edited Profile Name' },
+    ]);
+});
+
+test.each([
+    ['0555 000 111', { email: null, phone: account.phone }],
+    ['known@example.test', { email: account.email, phone: null }],
+])('an account without a name found by %j is «Без имени», not its e-mail (B-106)', async (q, contacts) => {
+    const c = setup({ exact: [{ ...account, full_name: ' ' }], profiles: [] });
+    expect((await search(c, q)).items).toEqual([{ id: 'client-1', ...contacts, full_name: 'Без имени' }]);
 });
 
 test.each(['@@', 'a@b', '555', 'known@', 'Edited'])('partial text %j searches only the business clients', async (q) => {

@@ -26,6 +26,7 @@ const COLLECTED: ReadonlyArray<[LegalKey, LegalKey]> = [
     ['legal.privacy.s2.bookings.label', 'legal.privacy.s2.bookings.text'],
     ['legal.privacy.s2.auth.label', 'legal.privacy.s2.auth.text'],
     ['legal.privacy.s2.notifications.label', 'legal.privacy.s2.notifications.text'],
+    ['legal.privacy.s2.choices.label', 'legal.privacy.s2.choices.text'],
     ['legal.privacy.s2.chats.label', 'legal.privacy.s2.chats.text'],
     ['legal.privacy.s2.location.label', 'legal.privacy.s2.location.text'],
     ['legal.privacy.s2.tech.label', 'legal.privacy.s2.tech.text'],
@@ -38,11 +39,12 @@ const PURPOSES: readonly LegalKey[] = [
     'legal.privacy.s3.i5',
     'legal.privacy.s3.i6',
 ];
-const RECIPIENTS: readonly LegalKey[] = ['legal.privacy.s5.i1', 'legal.privacy.s5.i2', 'legal.privacy.s5.i3'];
+const RECIPIENTS: readonly LegalKey[] = ['legal.privacy.s5.i1', 'legal.privacy.s5.known', 'legal.privacy.s5.i2', 'legal.privacy.s5.i3'];
 /** Processors acting on Kelchi's behalf (docs/legal/PRIVACY_DRAFT.md §6): who, what data, why, where, how long. */
 const PROCESSORS: ReadonlyArray<[LegalKey, LegalKey]> = [
     ['legal.privacy.processors.supabase.label', 'legal.privacy.processors.supabase.text'],
     ['legal.privacy.processors.vercel.label', 'legal.privacy.processors.vercel.text'],
+    ['legal.privacy.processors.github.label', 'legal.privacy.processors.github.text'],
     ['legal.privacy.processors.anthropic.label', 'legal.privacy.processors.anthropic.text'],
     ['legal.privacy.processors.elevenlabs.label', 'legal.privacy.processors.elevenlabs.text'],
     ['legal.privacy.processors.meta.label', 'legal.privacy.processors.meta.text'],
@@ -50,6 +52,7 @@ const PROCESSORS: ReadonlyArray<[LegalKey, LegalKey]> = [
     ['legal.privacy.processors.resend.label', 'legal.privacy.processors.resend.text'],
     ['legal.privacy.processors.expo.label', 'legal.privacy.processors.expo.text'],
     ['legal.privacy.processors.sentry.label', 'legal.privacy.processors.sentry.text'],
+    ['legal.privacy.processors.cloudflare.label', 'legal.privacy.processors.cloudflare.text'],
     ['legal.privacy.processors.other.label', 'legal.privacy.processors.other.text'],
 ];
 const RIGHTS: readonly LegalKey[] = ['legal.privacy.s6.i1', 'legal.privacy.s6.i2', 'legal.privacy.s6.i3', 'legal.privacy.s6.i4'];

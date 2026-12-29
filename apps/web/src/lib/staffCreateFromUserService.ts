@@ -120,7 +120,8 @@ export async function runStaffCreateFromUser({
     }
 
     const meta = user.user_metadata ?? {};
-    const fullName = String(meta.full_name ?? meta.fullName ?? user.email ?? 'Без имени');
+    // Never the e-mail: the card's name is public, and the manager who typed a phone does not know the e-mail (docs/BUGS.md B-106).
+    const fullName = String(meta.full_name || meta.fullName || 'Без имени');
 
     // A card already linked to this account is kept, so a repeated request creates nothing. A card is
     // never matched by name (ARCH-07): a namesake's unlinked card, with its bookings and finances, was

@@ -108,6 +108,17 @@ describe('staffCreateFromUserService (API-06: invitation instead of linking)', (
         expectBusinessScoped(admin, 'staff_branch_assignments', bizId);
     });
 
+    test('a person without a name does not get their e-mail as the name of the card (B-106)', async () => {
+        const admin = client();
+        admin.auth.admin.getUserById.mockResolvedValue({
+            data: { user: { id: userId, email: 'test@example.com', phone: '996555123456', user_metadata: { full_name: '' } } },
+            error: null,
+        });
+        await run(admin);
+        const staffInsert = admin.queries.find((query) => query.table === 'staff' && has(query, 'insert'));
+        expect(argsOf(staffInsert!, 'insert')?.[0]).toMatchObject({ full_name: 'Без имени' });
+    });
+
     test('the services and the hours chosen in the form are saved with the new card', async () => {
         const service = '11111111-1111-4111-8111-111111111111';
         const admin = createTableMock({

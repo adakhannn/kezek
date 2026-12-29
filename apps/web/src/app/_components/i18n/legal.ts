@@ -23,16 +23,17 @@ export async function getLegalT(): Promise<{ locale: Locale; t: (key: LegalKey) 
 
 /**
  * The date the legal texts were last changed. A fixed date, not the day the page is opened:
- * change it together with the texts in dictionaries/legal.*.ts.
+ * change it together with the texts in dictionaries/legal.*.ts. The terms: what the service is, not only the salons of Osh (29 December 2026).
  */
-export const LEGAL_UPDATED_AT = new Date('2026-11-28T12:00:00+06:00');
+export const LEGAL_UPDATED_AT = new Date('2026-12-29T12:00:00+06:00');
 
 /** The privacy policy: the list of processors (15 December 2026), what the position is used for (24 December), the wish for a booking (25 December),
- *  the cookie of a visit booked without an account (28 December). */
-export const PRIVACY_UPDATED_AT = new Date('2026-12-28T12:00:00+06:00');
+ *  the cookie of a visit booked without an account (28 December), the texts brought in line with the code (29 December, docs/BUGS.md B-107). */
+export const PRIVACY_UPDATED_AT = new Date('2026-12-29T12:00:00+06:00');
 
-/** Data deletion: the wishes for the bookings are erased with the phone and the e-mail (25 December 2026). */
-export const DATA_DELETION_UPDATED_AT = new Date('2026-12-25T12:00:00+06:00');
+/** Data deletion: the wishes for the bookings are erased with the phone and the e-mail (25 December 2026); the visit packages stay with the
+ *  business (29 December, docs/BUGS.md B-107). */
+export const DATA_DELETION_UPDATED_AT = new Date('2026-12-29T12:00:00+06:00');
 
 /** The update date in the owner's style: «28 ноября 2026», «2026-ж., 28-ноябрь», «November 28, 2026». */
 export function formatLegalUpdatedAt(locale: Locale, date: Date = LEGAL_UPDATED_AT): string {

@@ -30,7 +30,7 @@ export const serverTelegramAssistantEn: Record<keyof typeof serverTelegramAssist
     'server.telegramAssistant.button.otherDay': 'Another day',
     'server.telegramAssistant.button.steps': 'Another service or day',
     'server.telegramAssistant.textOnly': 'I can read only text. Tell me which service you need and when suits you.',
-    'server.telegramAssistant.contact.ask': 'To book you in, the business needs your phone number. Press “Share my number” below and I will finish the booking right away. Only this business gets your number.\n\nIf you have a Kelchi account, you do not have to share the number: connect Telegram in your Kelchi profile and write to me again.',
+    'server.telegramAssistant.contact.ask': 'To book you in, the business needs your phone number. Press “Share my number” below and I will finish the booking right away. This business gets the number, and it is saved in your booking in Kelchi.\n\nIf you have a Kelchi account, you do not have to share the number: connect Telegram in your Kelchi profile and write to me again.',
     'server.telegramAssistant.contact.askAccount': 'Your Kelchi profile has no phone number, and the business needs a way to reach you. Press “Share my number” below and I will finish the booking right away. This business gets the number, and it is saved in your profile.',
     'server.telegramAssistant.contact.foreign': 'I need your own number. Press “Share my number” below: another person\'s contact or a typed number will not work.',
     'server.telegramAssistant.contact.notNeeded': 'Thank you, the number is not needed right now and I did not keep it. Tell me which service you need and when suits you.',

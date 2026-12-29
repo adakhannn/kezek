@@ -53,14 +53,21 @@ function chunks<T>(values: T[], size: number): T[][] {
     return result;
 }
 
-// A complete e-mail or phone: the accounts with that confirmed contact.
+/**
+ * A complete e-mail or phone: the accounts with that confirmed contact. The answer repeats only the contact that was typed: the other one
+ * would tell the manager the e-mail (or the phone) of a person who may never have been in this business (docs/BUGS.md B-106).
+ */
 async function findExactContact(admin: ServiceClient, query: string): Promise<AccountRow[] | null> {
     const email = EMAIL_RE.test(query) ? query : null;
     const phone = email ? null : phoneDigits(query);
     if (!email && !phone) return null;
     const { data, error } = await admin.rpc('find_accounts_by_contact', email ? { p_email: email } : { p_phone_digits: phone ?? undefined });
     if (error) throw new Error('User lookup unavailable');
-    return (data ?? []) as AccountRow[];
+    return ((data ?? []) as AccountRow[]).map((account) => ({
+        ...account,
+        email: email ? account.email : null,
+        phone: phone ? account.phone : null,
+    }));
 }
 
 // Any other text: only people who already booked with this business.
@@ -97,7 +104,7 @@ async function findBusinessClients(admin: ServiceClient, bizId: string, query: s
 }
 
 /**
- * Account lookup for managers (QuickDesk client, new staff from an account, branch admins).
+ * Account lookup for managers: the invitation of a master (the site's NewFromUser, the app's ManageStaffNew).
  * It must not work as a directory of the platform's accounts:
  *   * a complete e-mail address or phone number finds the account with that confirmed contact;
  *   * any other text (two or more characters) is searched only among the business's own clients.
@@ -127,7 +134,7 @@ export async function runUsersSearch({ supabase, bizId, input }: UsersSearchCont
     ]);
     if (profileResult.error) throw new Error('Client profile names unavailable');
 
-    // The edited profile name is canonical; the Auth metadata name is only a fallback.
+    // The edited profile name is canonical; the Auth metadata name is only a fallback. An e-mail is never a name: the manager may not know it.
     const profileNames = new Map<string, string>(((profileResult.data ?? []) as { id: string; full_name: unknown }[])
         .map((profile) => [profile.id, typeof profile.full_name === 'string' ? profile.full_name.trim() : '']));
     const existingStaffUserIds = new Set(
@@ -142,7 +149,7 @@ export async function runUsersSearch({ supabase, bizId, input }: UsersSearchCont
             id: account.id,
             email: account.email ?? null,
             phone: account.phone ?? null,
-            full_name: profileNames.get(account.id) || account.full_name?.trim() || account.email || 'Без имени',
+            full_name: profileNames.get(account.id) || account.full_name?.trim() || 'Без имени',
         }));
 
     const start = (pageNum - 1) * perPageNum;

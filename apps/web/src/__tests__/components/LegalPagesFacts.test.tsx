@@ -35,25 +35,24 @@ describe('legal pages state the facts of the code', () => {
     });
 
     test.each([
-        ['ru', '28 ноября 2026'],
-        ['ky', '2026-ж., 28-ноябрь'],
-        ['en', 'November 28, 2026'],
+        ['ru', '29 декабря 2026'],
+        ['ky', '2026-ж., 29-декабрь'],
+        ['en', 'December 29, 2026'],
     ] as const)('%s: the update date is the fixed date in the owner style', (locale, expected) => {
         expect(formatLegalUpdatedAt(locale)).toBe(expected);
     });
 
-    // Data deletion names the client's wish for a booking since 25 December 2026, the privacy policy also the cookie of a guest's visit
-    // since 28 December; the terms did not change.
+    // All three were brought in line with the code on 29 December 2026 (docs/BUGS.md B-107).
     const dates = {
-        privacy: ['28 декабря 2026', 'December 28, 2026', '2026-ж., 28-декабрь'],
-        terms: ['28 ноября 2026', 'November 28, 2026', '2026-ж., 28-ноябрь'],
-        'data-deletion': ['25 декабря 2026', 'December 25, 2026', '2026-ж., 25-декабрь'],
+        privacy: ['29 декабря 2026', 'December 29, 2026', '2026-ж., 29-декабрь'],
+        terms: ['29 декабря 2026', 'December 29, 2026', '2026-ж., 29-декабрь'],
+        'data-deletion': ['29 декабря 2026', 'December 29, 2026', '2026-ж., 29-декабрь'],
     } as const;
 
     it('the privacy date is formatted in the owner style', () => {
-        expect(formatLegalUpdatedAt('ru', PRIVACY_UPDATED_AT)).toBe('28 декабря 2026');
-        expect(formatLegalUpdatedAt('ky', PRIVACY_UPDATED_AT)).toBe('2026-ж., 28-декабрь');
-        expect(formatLegalUpdatedAt('en', PRIVACY_UPDATED_AT)).toBe('December 28, 2026');
+        expect(formatLegalUpdatedAt('ru', PRIVACY_UPDATED_AT)).toBe('29 декабря 2026');
+        expect(formatLegalUpdatedAt('ky', PRIVACY_UPDATED_AT)).toBe('2026-ж., 29-декабрь');
+        expect(formatLegalUpdatedAt('en', PRIVACY_UPDATED_AT)).toBe('December 29, 2026');
     });
 
     it.each(pages)('%s shows the fixed update date, not the day it is opened', async (name, Page) => {
@@ -68,11 +67,46 @@ describe('legal pages state the facts of the code', () => {
 
     it.each(locales)('%s: privacy names every processor, where it is, and the cross-border transfer', async (locale) => {
         const text = await textOf(PrivacyPage, locale);
-        for (const name of ['Supabase', 'Vercel', 'Anthropic', 'Meta', 'WhatsApp Business Platform', 'Resend', 'Expo', 'Sentry', 'Upstash', 'Telegram']) {
+        for (const name of ['Supabase', 'Vercel', 'Anthropic', 'Meta', 'WhatsApp Business Platform', 'Resend', 'Expo', 'Sentry', 'Upstash', 'Telegram', 'ElevenLabs', 'Cloudflare', 'GitHub']) {
             expect(text).toContain(name);
         }
         expect(text).toMatch(/Цифрового кодекса|Санариптик кодексинин|Digital Code/);
         expect(text).toMatch(/Швеци|Швецияда|Sweden/);
+    });
+
+    // docs/BUGS.md B-107: what the pages said and the code did not.
+    it.each([
+        ['ru', {
+            says: [
+                'её видят владелец и администраторы этого бизнеса', 'комментарий к оценке видит только владелец', 'видит ваше имя',
+                'фразу для поиска на главной', 'Поиску на главной — ваша фраза', 'Его получает бизнес, к которому вы записываетесь',
+                'идентификатор вашего чата с ботом', 'хранится она в зашифрованном виде 30 дней', '(женщинам, мужчинам или всем)', 'избранные места',
+                'выгрузить список своих клиентов',
+            ],
+            never: /руководител|города Ош|получает только бизнес|\(женщинам или мужчинам\)|в США и России,/,
+        }],
+        ['ky', {
+            says: [
+                'ошол бизнестин ээси жана администраторлору көрөт', 'комментарийиңизди ээси гана көрөт', 'атыңызды көрөт',
+                'башкы беттеги издөө сүйлөмүн', 'Башкы беттеги издөөгө — сиздин сүйлөмүңүз', 'сиз жазылган бизнес алат',
+                'чатыңыздын идентификатору', 'шифрленген түрдө 30 күн сакталат', '(аялдарга, эркектерге же баарына)', 'тандалган жайлар',
+                'кардарларынын тизмесин',
+            ],
+            never: /жетекчи|Ош шаар|бизнес гана алат|\(аялдарга же эркектерге\)|АКШда жана Россияда/,
+        }],
+        ['en', {
+            says: [
+                'its owner and administrators see it', 'only the owner sees the comment you add to it', 'see your name',
+                'a phrase for the search on the home page', 'For the search on the home page: your phrase', 'The business you book with gets it',
+                'the identifier of your chat with the bot', 'kept encrypted for 30 days', '(women, men or everyone)', 'favorite places',
+                'export the list of their clients',
+            ],
+            never: /managers|city of Osh|Only the business you book with gets|\(women or men\)|the USA and Russia,/,
+        }],
+    ] as const)('%s: privacy says who sees what, as the code does', async (locale, { says, never }) => {
+        const text = await textOf(PrivacyPage, locale);
+        for (const words of says) expect(text).toContain(words);
+        expect(text).not.toMatch(never);
     });
 
     it.each(pages)('%s promises no SMS, no feedback form and no analytics companies', async (_name, Page) => {
@@ -105,7 +139,11 @@ describe('legal pages state the facts of the code', () => {
         expect(ru).toContain('7 дней запрос можно отменить там же, в разделе «Удаление аккаунта»');
         expect(ru).toContain('затем аккаунт удаляется автоматически ежедневной задачей; отдельного уведомления о завершении удаления нет');
         expect(ru).toContain('вместо имени указывается «Удалённый пользователь», а телефон, e-mail и пожелания к записям стираются');
-        expect(ru).toContain('неиспользованные визиты');
+        // The packages are the business's record of paid visits: the link to the account goes, they do not (client_visit_packages.client_id).
+        expect(ru).toContain('пакеты визитов остаются у бизнеса с вашим именем на момент покупки');
+        expect(ru).toContain('потом вы не увидите этот пакет в Kelchi');
+        expect(ru).toContain('все ваши отзывы и заметки, которые вели о вас бизнесы, удаляются');
+        expect(ru).not.toContain('удаляются вместе с аккаунтом');
         expect(ru).toContain('вы владелец бизнеса');
         expect(ru).toContain('у вас есть будущие записи');
         expect(ru).toContain('Google, Яндекс, Telegram или WhatsApp, в приложении на iPhone — также Apple');
@@ -114,24 +152,30 @@ describe('legal pages state the facts of the code', () => {
         const en = await textOf(DataDeletionPage, 'en');
         expect(en).toContain('Deletion runs automatically 7 days after your request.');
         expect(en).toContain('then the account is deleted automatically by a daily job; there is no separate notice when deletion is complete');
+        expect(en).toContain('visit packages stay with the business under your name at the time of purchase');
+        expect(en).not.toContain('deleted with the account');
         expect(en).not.toMatch(/30 days|3 business days/);
 
         const ky = await textOf(DataDeletionPage, 'ky');
         expect(ky).toContain('Өчүрүү суроодон 7 күн өткөндөн кийин автоматтык түрдө аткарылат.');
+        expect(ky).toContain('баруу пакеттери бизнесте сатып алган учурдагы атыңыз менен калат');
+        expect(ky).not.toContain('аккаунт менен кошо өчүрүлөт');
         expect(ky).not.toMatch(/30 күн|3 жумуш күн/);
     });
 
-    it('terms: real sign-in methods, cancellation rules, no payments, Osh only', async () => {
+    it('terms: real sign-in methods, cancellation rules, no payments, every service that works by time', async () => {
         const ru = await textOf(TermsPage, 'ru');
         expect(ru).toContain('Войти в Сервис можно через Google, Яндекс, Telegram или WhatsApp, в приложении на iPhone — также через Apple.');
         expect(ru).toContain('Свою запись вы можете отменить до начала визита.');
         expect(ru).toContain('После начала визита изменить запись может только бизнес.');
         expect(ru).toContain('Оплаты через Kelchi нет');
+        expect(ru).toContain('в салоны красоты, барбершопы, на массаж и в другие места, где обслуживают по времени');
+        expect(ru).not.toContain('города Ош');
         expect(ru).not.toContain('других регионов');
         expect(ru).not.toContain('только в соответствии с правилами выбранного бизнеса');
         const en = await textOf(TermsPage, 'en');
         expect(en).toContain('There are no payments through Kelchi');
-        expect(en).not.toContain('other regions');
-        expect(await textOf(TermsPage, 'ky')).not.toContain('башка аймактардагы');
+        expect(en).not.toMatch(/other regions|city of Osh/);
+        expect(await textOf(TermsPage, 'ky')).not.toMatch(/башка аймактардагы|Ош шаарындагы/);
     });
 });
