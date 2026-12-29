@@ -13,7 +13,10 @@ import { readRequiredEnv, skipIfMissingE2EEnv } from './testEnv';
 
 skipIfMissingE2EEnv('account-erasure.spec.ts', [...OWN_SALON_ENV, 'E2E_TEST_SUPER_ADMIN_EMAIL']);
 
-const DAY = 24 * 3_600_000;
+const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
+/** Noon in Bishkek (UTC+6) so many days from today: the salon closes at 23:59, a visit made late in the evening would not fit. */
+const noon = (days: number) => (Math.floor((Date.now() + 6 * HOUR) / DAY) + days) * DAY + 6 * HOUR;
 const NAME = 'E2E Уходящий клиент';
 const PHONE = '+996700000303';
 
@@ -35,8 +38,8 @@ async function createPerson({ admin, bizId, staffId, visitId }: OwnSalon) {
         ...place, biz_id: bizId, staff_id: staffId, client_id: person, client_name: NAME, client_phone: PHONE, client_note: 'E2E Пожелание', status,
         start_at: new Date(start).toISOString(), end_at: new Date(start + 30 * 60_000).toISOString(), source: 'web',
     });
-    const past = await visit(Date.now() - 40 * DAY, 'paid');
-    const ahead = await visit(Date.now() + 2 * DAY, 'confirmed');
+    const past = await visit(noon(-40), 'paid');
+    const ahead = await visit(noon(2), 'confirmed');
     await insert('reviews', { booking_id: past, client_id: person, rating: 5, comment: 'E2E Отзыв' });
     const { data: salon, error: salonError } = await admin.from('businesses').select('owner_id').eq('id', bizId).single();
     if (salonError) throw new Error(`E2E businesses: ${salonError.message}`);
