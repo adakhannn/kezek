@@ -10,7 +10,7 @@
 |---|---|---|---|
 | `businesses.audience` | `women` \| `men` \| `all` | `all` | для кого салон в целом |
 | `services.audience` | `women` \| `men` \| `all` | `all` | для кого услуга; учитывается, только если салон `all` |
-| `profiles.audience` | `women` \| `men` \| `null` | `null` | выбор клиента; `null` — ещё не выбрал, показываем всё |
+| `profiles.audience` | `women` \| `men` \| `all` \| `null` | `null` | выбор клиента; `all` — выбрал «Всем», `null` — ещё не выбирал; показываем всё в обоих случаях |
 
 **Действующая аудитория услуги** = `businesses.audience`, если он не `all`, иначе `services.audience`.
 Услуги одной группы (одно `name_ru` в разных филиалах) всегда имеют одинаковую аудиторию.
@@ -32,11 +32,13 @@ column-level `grant select` для `anon` и `authenticated` (как `descriptio
 
 ## Где хранится выбор клиента
 
-- Вошедший клиент: `profiles.audience`, меняется `POST /api/profile/audience` `{audience: 'women'|'men'|null}`
-  (cookie-сессия или Bearer, как `/api/profile/locale`). `/api/profile/update` это поле не трогает.
-- Гость на сайте: cookie `kezek_audience` (`women`/`men`), 1 год; указать в тексте политики конфиденциальности
+- Вошедший клиент: `profiles.audience`, меняется `POST /api/profile/audience` `{audience: 'women'|'men'|'all'}`
+  (cookie-сессия или Bearer, как `/api/profile/locale`). `/api/profile/update` это поле не трогает. «Всем» хранится как
+  `all`, а не как пустое поле: иначе другое устройство принимало его за «ещё не выбирал» и записывало поверх свою сторону
+  (B-098, 29 декабря 2026).
+- Гость на сайте: cookie `kezek_audience` (`women`/`men`/`all`), 1 год; указать в тексте политики конфиденциальности
   (`legal.privacy.s7.i2`). При входе значение из cookie переносится в профиль, если в профиле пусто; если в профиле
-  уже есть выбор — профиль главнее.
+  уже есть выбор (`all` тоже), профиль главнее, и cookie этого браузера становится таким же.
 - Приложение: SecureStore `kezek_audience` + синхронизация с профилем (по образцу `kezek_locale` /
   `profileLocaleSync.ts`). Очистка при выходе — в `accountLocalState.ts` не нужна (выбор устройства, не аккаунта).
 
@@ -103,7 +105,8 @@ column-level `grant select` для `anon` и `authenticated` (как `descriptio
 - Миграция [20261209090000_audience_split.sql](../supabase/migrations/20261209090000_audience_split.sql): колонки и проверки,
   грант на `businesses.audience`, `public_bookable_business_ids_for(text)`, `update_service_group(..., p_audience text default null)`
   (ветка, добавленная правкой, получает аудиторию группы). Неверное значение в SQL — `22023 INVALID_AUDIENCE`.
-  Изолированный тест — [test-audience-split-isolated.cjs](../scripts/test-audience-split-isolated.cjs).
+  Изолированный тест — [test-audience-split-isolated.cjs](../scripts/test-audience-split-isolated.cjs). Значение `all` в профиле —
+  [20261231870000](../supabase/migrations/20261231870000_everyone_is_a_choice.sql).
 - Общие правила для сайта и приложения — [audience.ts](../packages/shared-client/src/audience.ts): `effectiveServiceAudience`,
   `audienceVisibleTo`, `salonSideFor`, ключ `AUDIENCE_STORAGE_KEY = 'kezek_audience'`.
 - Сайт читает выбор на сервере при каждом рендере главной, карты и страницы бизнеса
@@ -132,8 +135,8 @@ column-level `grant select` для `anon` и `authenticated` (как `descriptio
   и `POST /api/profile/audience` для вошедшего. При входе (и при старте с сессией) приложение читает `profiles.audience`:
   выбор в профиле главнее и записывается на устройство; пустой профиль получает выбор устройства. Выбор, сделанный, пока
   профиль читается, не перезаписывается.
-- Главная: кнопка «Кому: всем» в ряду фильтров, как на сайте. «Всем» хранится на устройстве как `all` и сохраняется в профиль как
-  `null` — фильтра нет; `audience` в `/api/mobile/home` и `/api/public/availability`,
+- Главная: кнопка «Кому: всем» в ряду фильтров, как на сайте. «Всем» хранится как `all` и на устройстве, и в профиле, фильтра при нём
+  нет (сборки до итоговой отправляют `null`, сервер сохраняет его как `all`); `audience` в `/api/mobile/home` и `/api/public/availability`,
   сторона — часть ключей React Query. Карта и её список — `/api/branches/map?audience=` и
   переключатель в шапке. Пустая сторона — «Для мужчин здесь пока ничего нет» и «Показать все» (снимает фильтр), на карте ещё и
   кнопка другой стороны; карта и список при этом остаются. На сайте так же.

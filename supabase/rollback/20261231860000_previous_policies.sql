@@ -3,6 +3,12 @@
 -- supabase migration repair --status reverted 20261231860000. Safe to run twice. If a table is busy it ends at once with «could not obtain
 -- lock» and changes nothing: run it again.
 begin;
+do $$
+begin
+    if to_regprocedure('public.api_connection_ready()') is not null then
+        raise exception 'Roll back 20261231880000_api_connections_stay_ready first: its function asks the lists private.viewer_*_ids() that leave here';
+    end if;
+end $$;
 set local lock_timeout = '800ms';
 set local statement_timeout = '60s';
 set local search_path = pg_catalog, public;

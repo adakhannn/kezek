@@ -37,7 +37,7 @@ beforeEach(() => {
     jest.useFakeTimers({ now: NOW, doNotFake: ['queueMicrotask', 'nextTick', 'setImmediate'] });
     setupLocale();
     mockRequests();
-    (resolveViewerAudience as jest.Mock).mockResolvedValue({ audience: null, signedIn: false, asked: false });
+    (resolveViewerAudience as jest.Mock).mockResolvedValue({ audience: null, signedIn: false });
     (getShellViewer as jest.Mock).mockResolvedValue({ status: 'anonymous' });
 });
 
@@ -309,7 +309,7 @@ describe('what to look for', () => {
     });
 
     it('nobody by these words: what is chosen is named, and the two ways out', async () => {
-        (resolveViewerAudience as jest.Mock).mockResolvedValue({ audience: 'men', signedIn: false, asked: true });
+        (resolveViewerAudience as jest.Mock).mockResolvedValue({ audience: 'men', signedIn: false });
         await openHome('/?q=массаж&cat=barbershop', { list: listOf() });
         const message = screen.getByTestId('home-nobody');
         expect(message.textContent).toContain('По запросу «массаж» никого нет');

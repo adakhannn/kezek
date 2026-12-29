@@ -1,41 +1,41 @@
 import * as SecureStore from 'expo-secure-store';
-import { AUDIENCE_STORAGE_KEY, isClientAudience, type ClientAudience } from '@shared-client/audience';
+import { AUDIENCE_STORAGE_KEY, isAudienceChoice, type AudienceChoice } from '@shared-client/audience';
 
 import { apiRequest } from './api';
 import { logDebug, logWarn } from './log';
 import { supabase } from './supabase';
 
 /**
- * «Для кого» (docs/AUDIENCE_SPLIT.md): where the app keeps the side a client picked. The device keeps
- * it in SecureStore under the website cookie's name (kezek_audience), so it outlives sign-out like the
- * language; a signed-in client also has it in profiles.audience.
+ * «Для кого» (docs/AUDIENCE_SPLIT.md): where the app keeps what a client chose, a side or `all` for «Всем». The
+ * device keeps it in SecureStore under the website cookie's name (kezek_audience), so it outlives sign-out like
+ * the language; a signed-in client also has it in profiles.audience.
  */
 
-/** The side chosen on this device, or null for «Всем», when none is stored or the store cannot be read. */
-export async function readStoredAudience(): Promise<ClientAudience | null> {
+/** The choice kept on this device; null when there is none or the store cannot be read. */
+export async function readStoredAudience(): Promise<AudienceChoice | null> {
     try {
         const value = await SecureStore.getItemAsync(AUDIENCE_STORAGE_KEY);
-        return isClientAudience(value) ? value : null;
+        return isAudienceChoice(value) ? value : null;
     } catch (error) {
         logWarn('Audience', 'Failed to read the stored audience', error);
         return null;
     }
 }
 
-/** Stores the choice, null («Всем») as `all` like the website's cookie; a failure is logged and the app keeps it for this run. */
-export async function saveStoredAudience(value: ClientAudience | null): Promise<void> {
+/** Stores the choice on the device; a failure is logged and the app keeps the choice for this run. */
+export async function saveStoredAudience(value: AudienceChoice): Promise<void> {
     try {
-        await SecureStore.setItemAsync(AUDIENCE_STORAGE_KEY, value ?? 'all');
+        await SecureStore.setItemAsync(AUDIENCE_STORAGE_KEY, value);
     } catch (error) {
         logWarn('Audience', 'Failed to store the audience', error);
     }
 }
 
 /**
- * Saves the side in the profile (POST /api/profile/audience with the Bearer token); null = «Всем», as
- * the website sends it. Signed out, nothing is sent and the result is true. False: the request failed.
+ * Saves the choice in the profile (POST /api/profile/audience with the Bearer token). Signed out, nothing is
+ * sent and the result is true. False: the request failed.
  */
-export async function saveProfileAudience(value: ClientAudience | null): Promise<boolean> {
+export async function saveProfileAudience(value: AudienceChoice): Promise<boolean> {
     try {
         const {
             data: { session },
@@ -53,15 +53,15 @@ export async function saveProfileAudience(value: ClientAudience | null): Promise
 }
 
 /**
- * The profile's side: a value, null when the profile has none, undefined when it cannot be read
+ * The profile's choice: a value, null when the profile has none, undefined when it cannot be read
  * (then the device choice stays and nothing is written).
  */
-export async function readProfileAudience(userId: string): Promise<ClientAudience | null | undefined> {
+export async function readProfileAudience(userId: string): Promise<AudienceChoice | null | undefined> {
     try {
         const { data, error } = await supabase.from('profiles').select('audience').eq('id', userId).maybeSingle();
         if (error || !data) return undefined;
         const value = (data as { audience?: unknown }).audience;
-        return isClientAudience(value) ? value : null;
+        return isAudienceChoice(value) ? value : null;
     } catch (error) {
         logDebug('Audience', 'Failed to read the profile audience', { error });
         return undefined;
@@ -69,13 +69,13 @@ export async function readProfileAudience(userId: string): Promise<ClientAudienc
 }
 
 /**
- * The sign-in merge, as on the website: a profile with a choice wins and is returned (the device then
- * follows it); an empty profile gets the device's choice and null is returned.
+ * The sign-in merge, as on the website: a profile with a choice, «Всем» among them, wins and is returned (the
+ * device then follows it); an empty profile gets the device's choice and null is returned.
  */
 export async function syncAudienceWithProfile(
     userId: string,
-    deviceChoice: ClientAudience | null,
-): Promise<ClientAudience | null> {
+    deviceChoice: AudienceChoice | null,
+): Promise<AudienceChoice | null> {
     const profile = await readProfileAudience(userId);
     if (profile) return profile;
     if (profile === null && deviceChoice) await saveProfileAudience(deviceChoice);

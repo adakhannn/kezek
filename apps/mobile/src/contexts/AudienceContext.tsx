@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { ClientAudience } from '@shared-client/audience';
+import { sideOfChoice, type AudienceChoice, type ClientAudience } from '@shared-client/audience';
 
 import { readStoredAudience, saveProfileAudience, saveStoredAudience, syncAudienceWithProfile } from '../lib/audienceStorage';
 import { supabase } from '../lib/supabase';
@@ -22,22 +22,23 @@ const AudienceContext = createContext<AudienceContextValue>(noChoice);
 /**
  * «Для кого» (docs/AUDIENCE_SPLIT.md): the client's side, a visibility filter of the catalog, the map,
  * «Рядом», the business page and the booking services; never a booking rule. Stored in SecureStore
- * (kezek_audience) and, signed in, in profiles.audience. On sign-in (and on start with a session) the
- * profile is read: a profile with a choice wins, an empty one gets this device's choice.
+ * (kezek_audience) and, signed in, in profiles.audience, «Всем» as `all`. On sign-in (and on start with a
+ * session) the profile is read: a profile with a choice wins, an empty one gets this device's choice.
  */
 export function AudienceProvider({ children }: { children: ReactNode }) {
     const [audience, setAudience] = useState<ClientAudience | null>(null);
     const [saveFailed, setSaveFailed] = useState(false);
     const [ready, setReady] = useState(false);
-    const audienceRef = useRef<ClientAudience | null>(null);
+    // What was chosen here or came from the profile; null until then.
+    const choiceRef = useRef<AudienceChoice | null>(null);
     // Bumped by every choice: a profile read that started before it does not overwrite it.
     const choiceVersionRef = useRef(0);
     const loadedRef = useRef<Promise<void> | null>(null);
     const syncedUsersRef = useRef(new Set<string>());
 
-    const apply = useCallback((value: ClientAudience | null) => {
-        audienceRef.current = value;
-        setAudience(value);
+    const apply = useCallback((choice: AudienceChoice) => {
+        choiceRef.current = choice;
+        setAudience(sideOfChoice(choice));
     }, []);
 
     useEffect(() => {
@@ -70,9 +71,9 @@ export function AudienceProvider({ children }: { children: ReactNode }) {
             setTimeout(() => {
                 void (loadedRef.current ?? Promise.resolve()).then(async () => {
                     const version = choiceVersionRef.current;
-                    const profile = await syncAudienceWithProfile(userId, audienceRef.current);
+                    const profile = await syncAudienceWithProfile(userId, choiceRef.current);
                     if (!mounted || !profile || choiceVersionRef.current !== version) return;
-                    if (profile !== audienceRef.current) {
+                    if (profile !== choiceRef.current) {
                         apply(profile);
                         void saveStoredAudience(profile);
                     }
@@ -88,11 +89,12 @@ export function AudienceProvider({ children }: { children: ReactNode }) {
     const choose = useCallback((value: ClientAudience | null) => {
         choiceVersionRef.current += 1;
         setSaveFailed(false);
-        if (value === audienceRef.current) return;
-        apply(value);
-        void saveStoredAudience(value);
+        if (value === sideOfChoice(choiceRef.current)) return;
+        const choice = value ?? 'all';
+        apply(choice);
+        void saveStoredAudience(choice);
         const version = choiceVersionRef.current;
-        void saveProfileAudience(value).then((saved) => {
+        void saveProfileAudience(choice).then((saved) => {
             if (!saved && choiceVersionRef.current === version) setSaveFailed(true);
         });
     }, [apply]);

@@ -8054,6 +8054,64 @@ end;
 $function$
 ;
 
+-- signature: public.api_connection_ready()
+CREATE OR REPLACE FUNCTION public.api_connection_ready()
+ RETURNS text
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+declare
+    v_claims text := current_setting('request.jwt.claims', true);
+begin
+    if current_setting('kezek.connection_ready', true) = 'yes' then
+        return 'kept';
+    end if;
+
+    -- An id no account has: the checks of who asks are prepared as for a signed-in person, and every answer below is empty.
+    perform set_config('request.jwt.claims', '{"role":"authenticated","sub":"00000000-0000-4000-8000-000000000000"}', true);
+    -- Who asks, as every question of a page wants to know.
+    perform public.user_lifecycle_access_allowed(), public.is_super_admin(),
+        private.viewer_owner_biz_ids(), private.viewer_role_biz_ids(), private.viewer_owned_biz_ids(), private.viewer_staff_biz_ids(),
+        private.viewer_active_staff_ids(), private.viewer_booked_branch_ids(), private.viewer_booked_staff_ids(), private.viewer_booked_service_ids();
+    -- «Мои записи».
+    perform 1
+       from public.bookings b
+       left join public.booking_services bs on bs.booking_id = b.id
+       left join public.services s on s.id = bs.service_id
+       left join public.staff m on m.id = b.staff_id
+       left join public.branches br on br.id = b.branch_id
+       left join public.businesses z on z.id = b.biz_id
+       left join public.reviews r on r.booking_id = b.id
+      where b.client_id = auth.uid() and b.start_at > now()
+      order by b.start_at
+      limit 1;
+    -- The masters of a place with their services.
+    perform 1
+       from public.staff m
+       left join public.profiles p on p.id = m.user_id
+       left join public.service_staff l on l.staff_id = m.id
+       left join public.services s on s.id = l.service_id
+      where m.biz_id = auth.uid() and m.is_active
+      limit 1;
+    -- Whose cabinet it is.
+    perform 1
+       from public.user_roles ur
+       join public.roles r on r.id = ur.role_id
+       join public.businesses z on z.id = ur.biz_id
+       left join public.user_current_business c on c.biz_id = z.id
+       left join public.branch_admins a on a.user_id = ur.user_id
+       left join public.business_sections x on x.biz_id = z.id
+      where ur.user_id = auth.uid()
+      limit 1;
+
+    perform set_config('request.jwt.claims', coalesce(v_claims, ''), true);
+    perform set_config('kezek.connection_ready', 'yes', false);
+    return 'ready';
+end;
+$function$
+;
+
 -- signature: public.apply_promotion_to_booking(uuid)
 CREATE OR REPLACE FUNCTION public.apply_promotion_to_booking(p_booking_id uuid)
  RETURNS jsonb

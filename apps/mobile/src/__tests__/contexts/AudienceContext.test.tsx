@@ -105,11 +105,13 @@ describe('audience storage and profile sync', () => {
         jest.useRealTimers();
     });
 
-    test('only women or men are read back from SecureStore kezek_audience', async () => {
+    test('a side or «Всем» is read back from SecureStore kezek_audience, nothing else', async () => {
         getItem.mockResolvedValueOnce('men');
         await expect(readStoredAudience()).resolves.toBe('men');
         expect(getItem).toHaveBeenCalledWith('kezek_audience');
         getItem.mockResolvedValueOnce('all');
+        await expect(readStoredAudience()).resolves.toBe('all');
+        getItem.mockResolvedValueOnce('kids');
         await expect(readStoredAudience()).resolves.toBeNull();
         getItem.mockRejectedValueOnce(new Error('locked'));
         await expect(readStoredAudience()).resolves.toBeNull();
@@ -119,11 +121,14 @@ describe('audience storage and profile sync', () => {
         signedIn(true);
         profileRow('men');
         await expect(syncAudienceWithProfile('user-1', 'women')).resolves.toBe('men');
+        profileRow('all');
+        await expect(syncAudienceWithProfile('user-1', 'women')).resolves.toBe('all');
         expect(profileWrites()).toEqual([]);
 
         profileRow(null);
         await expect(syncAudienceWithProfile('user-1', 'women')).resolves.toBeNull();
-        expect(profileWrites()).toEqual(['women']);
+        await expect(syncAudienceWithProfile('user-1', 'all')).resolves.toBeNull();
+        expect(profileWrites()).toEqual(['women', 'all']);
 
         mockedApiRequest.mockClear();
         profileRow(null);
@@ -159,7 +164,7 @@ describe('audience storage and profile sync', () => {
         expect(profileWrites()).toEqual(['women']);
     });
 
-    test('«Всем» (as the website): stores all, saves null signed in and shows everything', async () => {
+    test('«Всем» is a choice: it is stored, saved when signed in, and shows everything', async () => {
         signedIn(true);
         getItem.mockResolvedValue('women');
         const first = renderProvider();
@@ -168,12 +173,12 @@ describe('audience storage and profile sync', () => {
         await settle();
         expect(screen.getByTestId('audience').props.children).toBe('none');
         expect(setItem).toHaveBeenCalledWith('kezek_audience', 'all');
-        expect(profileWrites()).toEqual([null]);
+        expect(profileWrites()).toEqual(['all']);
 
         // The same choice once more changes nothing.
         fireEvent.press(screen.getByTestId('everyone'));
         await settle();
-        expect(profileWrites()).toEqual([null]);
+        expect(profileWrites()).toEqual(['all']);
         first.unmount();
 
         // The next start reads «all» back: no side.
@@ -203,6 +208,19 @@ describe('audience storage and profile sync', () => {
         await auth('SIGNED_IN');
         expect(screen.getByTestId('audience').props.children).toBe('men');
         expect(setItem).toHaveBeenCalledWith('kezek_audience', 'men');
+        expect(profileWrites()).toEqual([]);
+    });
+
+    // B-098: chosen on another device, «Всем» was taken for no choice and overwritten by the side of this one.
+    test('sign-in: «Всем» of the profile replaces the device side', async () => {
+        const auth = captureAuth();
+        getItem.mockResolvedValue('women');
+        profileRow('all');
+        renderProvider();
+        await settle();
+        await auth('SIGNED_IN');
+        expect(screen.getByTestId('audience').props.children).toBe('none');
+        expect(setItem).toHaveBeenCalledWith('kezek_audience', 'all');
         expect(profileWrites()).toEqual([]);
     });
 

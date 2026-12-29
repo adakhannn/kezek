@@ -10354,6 +10354,10 @@ export type Database = {
                 };
                 Returns: number;
             };
+            "api_connection_ready": {
+                Args: Record<PropertyKey, never>;
+                Returns: string;
+            };
             "apply_promotion_to_booking": {
                 Args: {
                     "p_booking_id": string;

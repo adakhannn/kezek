@@ -40,7 +40,7 @@ test('a guest: the cookie decides; nothing is read from profiles', async () => {
     withUser(null);
     const profile = withProfile(null);
 
-    expect(await resolveViewerAudience()).toEqual({ audience: 'men', signedIn: false, asked: true });
+    expect(await resolveViewerAudience()).toEqual({ audience: 'men', signedIn: false });
     expect(getServiceClient).not.toHaveBeenCalled();
     expect(profile.update).not.toHaveBeenCalled();
 });
@@ -49,32 +49,33 @@ test('a guest without a choice sees everything; an unknown cookie value is ignor
     withCookie('kids');
     withUser(null);
 
-    expect(await resolveViewerAudience()).toEqual({ audience: null, signedIn: false, asked: false });
+    expect(await resolveViewerAudience()).toEqual({ audience: null, signedIn: false });
 });
 
-test('«Всем» (cookie `all`) shows everything and counts as answered', async () => {
+test('a guest who chose «Всем» (cookie `all`) sees everything', async () => {
     withCookie('all');
     withUser(null);
 
-    expect(await resolveViewerAudience()).toEqual({ audience: null, signedIn: false, asked: true });
+    expect(await resolveViewerAudience()).toEqual({ audience: null, signedIn: false });
 });
 
-test('a signed-in client: the profile wins over the cookie', async () => {
+// B-098: «Всем» chosen on the phone was overwritten by the side which the laptop still remembered.
+test.each([['women', 'women'], ['all', null]])('a signed-in client: %s of the profile wins over the cookie', async (choice, side) => {
     withCookie('men');
     withUser('user-1');
-    const profile = withProfile({ audience: 'women' });
+    const profile = withProfile({ audience: choice });
 
-    expect(await resolveViewerAudience()).toEqual({ audience: 'women', signedIn: true, asked: true });
+    expect(await resolveViewerAudience()).toEqual({ audience: side, signedIn: true });
     expect(profile.update).not.toHaveBeenCalled();
 });
 
-test('sign-in merge: the cookie fills an empty profile, only if it is still empty', async () => {
-    withCookie('women');
+test.each([['women', 'women'], ['all', null]])('sign-in merge: the cookie %s fills an empty profile, only if it is still empty', async (choice, side) => {
+    withCookie(choice);
     withUser('user-1');
     const profile = withProfile({ audience: null });
 
-    expect(await resolveViewerAudience()).toEqual({ audience: 'women', signedIn: true, asked: true });
-    expect(profile.update).toHaveBeenCalledWith({ audience: 'women' });
+    expect(await resolveViewerAudience()).toEqual({ audience: side, signedIn: true });
+    expect(profile.update).toHaveBeenCalledWith({ audience: choice });
     expect(profile.updateEq).toHaveBeenCalledWith('id', 'user-1');
     expect(profile.updateIs).toHaveBeenCalledWith('audience', null);
 });
@@ -84,7 +85,7 @@ test('no cookie and an empty profile: everything, nothing written', async () => 
     withUser('user-1');
     const profile = withProfile({ audience: null });
 
-    expect(await resolveViewerAudience()).toEqual({ audience: null, signedIn: true, asked: false });
+    expect(await resolveViewerAudience()).toEqual({ audience: null, signedIn: true });
     expect(profile.update).not.toHaveBeenCalled();
 });
 
@@ -93,7 +94,7 @@ test('a failed profile read falls back to the cookie', async () => {
     withUser('user-1');
     withProfile(null, { message: 'down' });
 
-    expect(await resolveViewerAudience()).toEqual({ audience: 'men', signedIn: true, asked: true });
+    expect(await resolveViewerAudience()).toEqual({ audience: 'men', signedIn: true });
 });
 
 describe('audienceSwitchUseful (audit U11)', () => {

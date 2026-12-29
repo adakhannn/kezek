@@ -210,6 +210,16 @@
 - **Errors:** 401; 500 `internal` при ошибке claim или завершения доставки (частичный итог в `details`); 503 при недоступном учёте запусков.
 - **Side effects / ограничения:** `weekly_digest_claim` создаёт строку (бизнес, неделя) для одобренных бизнесов с владельцем, у которых по местному времени от понедельника 08:00 до конца вторника (пропущенный час и одобрение во вторник догоняются; неделя — прошлый понедельник); уникальность (бизнес, неделя) — повторный запуск ничего не собирает дважды. Неудачная сборка ждёт `next_attempt_at` = 5 мин × 2^(n−1) (до 12 ч), после 5 попыток `failed`. Сборка — те же `business_reports`, `assistant_lapsed_clients`, `assistant_upcoming_load`, что у «Отчётов» и «Помощника», без частей, закрытых тарифом; совет ИИ — только при `ASSISTANT_ENABLED` и под общим месячным потолком `billing_settings.weekly_digest_monthly_cost_cap_micro_usd`, оплачивается один раз (текст сохраняется при закрытии резерва и берётся повторной сборкой); сбой модели письмо не задерживает. Доставка — письмо (Resend, `Idempotency-Key: weekly-digest/<id>/<sha256(email)>`, 409/429/5xx — повтор; `List-Unsubscribe` на `POST /api/weekly-digest/unsubscribe/<token>`) при «Итоги недели на почту» и push владельцу при «Итоги недели в приложении» (временный отказ всех токенов — повтор; после потери аренды push может прийти дважды); повтор с backoff 5 мин × 2^(n−1), до 8 попыток, истёкшая аренда 8-й попытки — `failed`; доставленный канал не повторяется. Бюджет 200 с, волны по 4.
 
+<!-- api-contract: GET /api/cron/api-connections -->
+### GET `/api/cron/api-connections`
+
+Цепочка: [route](../../apps/web/src/app/api/cron/api-connections/route.ts) → [HTTP](../../apps/web/src/lib/apiConnectionsCronHttpService.ts) → SQL `api_connection_ready` ([миграция](../../supabase/migrations/20261231880000_api_connections_stay_ready.sql)). Раз в 20 секунд из pg_cron (`kezek_api_connections`), с 7:00 до полуночи по Бишкеку; в расписании Vercel его нет. Зачем — [CRON_SETUP](../../CRON_SETUP.md#соединения-с-базой).
+
+- **Input/auth/limiter:** общие cron правила (Bearer `CRON_SECRET`), но без записи в `cron_executions`: запуск ничего не меняет, а строк было бы три в минуту.
+- **Success:** `200 S({kept, opened, failed, signIn})`. Десять вопросов `api_connection_ready()` уходят сразу, в сумме их всегда десять: `kept` — соединение было готово, `opened` — сервер API открыл новое, `failed` — ответа нет. `signIn` — ответил ли сервис входа: у него спрашивают аккаунт, которого ни у кого нет. Обычный ответ днём — `kept: 10`.
+- **Errors:** 401. Сбой Supabase — не ошибка, а `failed` в ответе: иначе он сообщал бы о себе три раза в минуту. Срок каждого вопроса — 10 с.
+- **Side effects / ограничения:** данных не читает и ничего не меняет. Функцию вправе спрашивать только `service_role`.
+
 <!-- api-contract: GET /api/cron/booking-notifications -->
 ### GET `/api/cron/booking-notifications`
 

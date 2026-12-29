@@ -1,4 +1,4 @@
-import { AUDIENCE_STORAGE_KEY, isClientAudience, type ClientAudience } from '@shared-client/audience';
+import { AUDIENCE_STORAGE_KEY, isClientAudience, type AudienceChoice, type ClientAudience } from '@shared-client/audience';
 
 const MAX_AGE_SECONDS = 365 * 24 * 60 * 60;
 
@@ -20,10 +20,9 @@ export function readAudienceCookie(): ClientAudience | null {
 }
 
 /**
- * Saves the side for one year; 'all' saves «Всем» (everything is shown and the first-visit question is
- * not asked again); null removes the cookie (everything is shown, the question comes back).
+ * Saves the choice for one year: a side, or 'all' for «Всем»; null removes the cookie, as if nothing had been chosen.
  */
-export function writeAudienceCookie(value: ClientAudience | 'all' | null): void {
+export function writeAudienceCookie(value: AudienceChoice | null): void {
     if (typeof document === 'undefined') return;
     try {
         document.cookie = value

@@ -698,7 +698,7 @@ Browser сохраняет только request ID под хешем actor/actio
 <!-- api-contract: POST /api/profile/audience -->
 ### POST `/api/profile/audience`
 
-Источники: [route](../../apps/web/src/app/api/profile/audience/route.ts) → [HTTP](../../apps/web/src/lib/profileAudienceHttpService.ts); [миграция](../../supabase/migrations/20261209090000_audience_split.sql); правило — [AUDIENCE_SPLIT](../AUDIENCE_SPLIT.md). Проверено unit-тестом маршрута.
+Источники: [route](../../apps/web/src/app/api/profile/audience/route.ts) → [HTTP](../../apps/web/src/lib/profileAudienceHttpService.ts); миграции [20261209090000](../../supabase/migrations/20261209090000_audience_split.sql) и [20261231870000](../../supabase/migrations/20261231870000_everyone_is_a_choice.sql); правило — [AUDIENCE_SPLIT](../AUDIENCE_SPLIT.md). Проверено unit-тестом маршрута.
 
 Доступ: `Authorization: Bearer <access token>` мобильного приложения, иначе cookie-сессия сайта (как `/api/profile/locale`); при неверном Bearer-токене cookie не читается и ответ — `401`. Limiter `normal`. Сохраняет сторону каталога, которую выбрал клиент, в `profiles.audience`. Тело — только выбор:
 
@@ -706,11 +706,11 @@ Browser сохраняет только request ID под хешем actor/actio
 {"audience": "men"}
 ```
 
-`audience` — `women`, `men` или `null` (выбора нет, каталог показывает всё); поле обязательно. Профиль определяет только сессия; другие поля тела не читаются. Service-role клиент обновляет одну колонку строки `profiles.id = user.id`; при отсутствии строки профиля ничего не создаётся и ответ остаётся успешным. `/api/profile/update` это поле не трогает.
+`audience` — `women`, `men` или `all` (клиент выбрал «Всем», каталог показывает всё); поле обязательно. `null` присылают прежние сборки приложения, когда выбирают «Всем»: он сохраняется как `all`. Профиль определяет только сессия; другие поля тела не читаются. Service-role клиент обновляет одну колонку строки `profiles.id = user.id`; при отсутствии строки профиля ничего не создаётся и ответ остаётся успешным. `/api/profile/update` это поле не трогает.
 
 Успех: `{"ok":true,"data":{"audience":"men"}}`. Ошибки: `401 / auth` без сессии или с неверным Bearer-токеном; `400 / invalid_audience` при неверном JSON, отсутствии поля или другом значении; `500 / internal` при ошибке update; `429`.
 
-Вызывающие: выбор «Женщинам / Мужчинам / Всем» на главной сайта ([AudienceControls](../../apps/web/src/app/_components/AudienceControls.tsx), [AudienceMenu](../../apps/web/src/app/_components/home/AudienceMenu.tsx)) для вошедшего клиента, вместе с cookie `kezek_audience`; «Всем» отправляет `null`, а в cookie пишет `all`. Гостевой выбор из cookie переносится в пустой профиль при первом серверном рендере каталога после входа ([clientAudience.ts](../../apps/web/src/lib/clientAudience.ts)); выбор в профиле главнее cookie.
+Вызывающие: выбор «Женщинам / Мужчинам / Всем» на главной сайта ([AudienceControls](../../apps/web/src/app/_components/AudienceControls.tsx), [AudienceMenu](../../apps/web/src/app/_components/home/AudienceMenu.tsx)) для вошедшего клиента, вместе с cookie `kezek_audience`; «Всем» — это `all` и в запросе, и в cookie. Гостевой выбор из cookie переносится в пустой профиль при первом серверном рендере каталога после входа ([clientAudience.ts](../../apps/web/src/lib/clientAudience.ts)); выбор в профиле главнее cookie.
 
 ## Рейтинг лучших мастеров
 

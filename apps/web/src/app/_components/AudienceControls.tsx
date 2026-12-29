@@ -38,13 +38,15 @@ export function useAudienceChoice({ initial, signedIn, onChanged }: ChoiceOption
         setAudience(initial);
     }
 
-    // A signed-in client's profile wins over this browser's cookie: keep the cookie on the same side,
-    // so the choice stays after signing out on this device.
+    // A signed-in client's profile wins over this browser's cookie: keep the cookie on the same choice, so it stays after signing out
+    // on this device. No side for them while the cookie names one is «Всем» of the profile: an empty one would have taken that side.
     useEffect(() => {
-        if (initial && readAudienceCookie() !== initial) writeAudienceCookie(initial);
-    }, [initial]);
+        if (!signedIn) return;
+        const cookieSide = readAudienceCookie();
+        if (initial ? cookieSide !== initial : cookieSide) writeAudienceCookie(initial ?? 'all');
+    }, [initial, signedIn]);
 
-    /** A side, or null for «Всем» (saved as the cookie value `all`, so the first-visit question stays answered). */
+    /** A side, or null for «Всем», which the cookie and the profile keep as `all`: a choice, not the lack of one. */
     const choose = useCallback(async (value: ClientAudience | null) => {
         const previous = audience;
         const previousCookie = readAudienceCookie();
@@ -57,7 +59,7 @@ export function useAudienceChoice({ initial, signedIn, onChanged }: ChoiceOption
                 const response = await fetch('/api/profile/audience', {
                     method: 'POST',
                     headers: { 'content-type': 'application/json' },
-                    body: JSON.stringify({ audience: value }),
+                    body: JSON.stringify({ audience: value ?? 'all' }),
                 });
                 if (!response.ok) throw new Error(`HTTP ${response.status}`);
             } catch (error) {

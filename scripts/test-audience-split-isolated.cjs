@@ -9,6 +9,7 @@
 // 20261209090100_audience_bookable_side_service: the side's service must be performed by an active master
 // with a schedule (a unisex salon whose men's service has no master is not listed for men), and a salon
 // kept visible only by upcoming bookings is listed for the side of the booked service (single or complex).
+// 20261231870000_everyone_is_a_choice (B-098): a client's «Всем» is kept as `all`, and a side or an empty choice stay as they were.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -24,6 +25,7 @@ const migration = read('20261209090000_audience_split.sql');
 const sideServiceMigration = read('20261209090100_audience_bookable_side_service.sql');
 // Ratings v2 redefines update_service_group with p_specialty (docs/RATINGS_V2.md §3).
 const specialtyMigration = read('20261210090200_service_specialties.sql');
+const everyoneMigration = read('20261231870000_everyone_is_a_choice.sql');
 
 const container = `kezek-audience-split-${randomUUID()}`;
 const docker = (args, input = '') => new Promise((resolve, reject) => {
@@ -192,6 +194,21 @@ let created = false;
         await assert.rejects(sql(`update public.services set audience = 'unisex' where id = '${service(1, 0)}'`), /services_audience_check/);
         await assert.rejects(sql(`update public.profiles set audience = 'all' where id = '${id(901)}'`), /profiles_audience_check/);
         await sql(`update public.profiles set audience = 'men' where id = '${id(901)}'`);
+        // «Всем» becomes a choice: the side and the empty choice that were there stay, anything else is still refused.
+        await sql(`insert into public.profiles(id) values ('${id(902)}')`);
+        const choices = () => sql(`select string_agg(coalesce(audience, 'null'), ',' order by id) from public.profiles`);
+        await sql(everyoneMigration);
+        assert.equal(await choices(), 'men,null');
+        await sql(`update public.profiles set audience = 'all' where id = '${id(902)}'`);
+        await assert.rejects(sql(`update public.profiles set audience = 'kids' where id = '${id(902)}'`), /profiles_audience_check/);
+        // The rollback of the header takes «Всем» back to nothing; then forward again.
+        await sql(/^-- Rollback, after the site is rolled back:\n((?:-- {3}.+\n)+)/m.exec(everyoneMigration)[1].replace(/^-- {3}/gm, ''));
+        assert.equal(await choices(), 'men,null');
+        await assert.rejects(sql(`update public.profiles set audience = 'all' where id = '${id(902)}'`), /profiles_audience_check/);
+        await sql(everyoneMigration);
+        await sql(everyoneMigration);
+        await sql(`update public.profiles set audience = 'all' where id = '${id(902)}'`);
+        await sql(`update public.profiles set audience = null where id = '${id(902)}'`);
 
         // Visibility per side, from anon, authenticated and the service role.
         const bookable = await asRole('anon', `select array_to_string(public.public_bookable_business_ids(), ',')`);
@@ -264,6 +281,7 @@ let created = false;
         await sql(specialtyMigration);
         await applyOldScheduleRemoval(sql);
         await installInCatalog(sql);
+        await sql(everyoneMigration);
         assert.equal(await sql(`select md5(string_agg(concat_ws(':', id, audience), ',' order by id)) from (select id, audience from public.businesses union all select id, audience from public.services) x`), before);
         assert.equal(await asRole('anon', `select array_to_string(public.public_bookable_business_ids_for('men'), ',')`), expectedFor('men'));
 

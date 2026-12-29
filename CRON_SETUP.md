@@ -6,7 +6,7 @@
 
 ## Один источник расписаний
 
-[cronJobs.json](apps/web/src/config/cronJobs.json) задаёт восемь заданий. [Генератор](scripts/generate-cron-manifests.mjs) обновляет секцию `crons` в [корневом](vercel.json) и [web manifest](apps/web/vercel.json), сохраняя остальные настройки. Обе секции одинаковы; проверка также требует существующий GET handler для каждого пути.
+[cronJobs.json](apps/web/src/config/cronJobs.json) задаёт двенадцать заданий. [Генератор](scripts/generate-cron-manifests.mjs) обновляет секцию `crons` в [корневом](vercel.json) и [web manifest](apps/web/vercel.json), сохраняя остальные настройки. Обе секции одинаковы; проверка также требует существующий GET handler для каждого пути.
 
 ```bash
 node scripts/generate-cron-manifests.mjs --write
@@ -42,6 +42,24 @@ select vault.create_secret('https://kezek.vercel.app', 'kezek_cron_origin', 'Ori
 Помимо HTTP-заданий pg_cron выполняет SQL-обслуживание без вызова приложения: `purge_expired_holds` (каждую минуту), `cleanup_expired_whatsapp_otp_codes_hourly` (`0 * * * *`, удаляет коды старше суток) и `kezek_cleanup_telegram_profile_links` (`17 3 * * *`, удаляет запросы привязки Telegram, истёкшие больше суток назад). Ночью база убирает за собой сама: `kezek_job_log_cleanup` (`41 21 * * *`) удаляет запуски старше недели, `kezek_service_log_vacuum` (`46 21 * * *`) возвращает место в обоих журналах ([зачем](docs/OPERATIONS.md#нормы-внешних-сервисов)); его команда — один `VACUUM`, рядом с другими командами он не выполнится. С 18 ноября все они объявлены в миграциях (WhatsApp-задача до этого существовала только в проде, Telegram-очистка не запускалась вовсе — ENG-104).
 
 Asia/Bishkek — UTC+6. Расписание хостинга задано в UTC; границы финансового дня и агрегатов определяются часовым поясом бизнеса. Pro / Enterprise допускают минутное расписание, но вызовы расходуют ресурсы Functions. Vercel не повторяет неуспешный cron автоматически: восстановление должно переживать следующий плановый запуск. [Лимиты Vercel](https://vercel.com/docs/schedules/cron-jobs/usage-and-pricing), [поведение cron](https://vercel.com/docs/schedules/cron-jobs/manage-cron-jobs).
+
+### Соединения с базой
+
+Сервер API Supabase (PostgREST) не пользуется соединением с базой, которое молчало 30 секунд, а открывает новое; сервис входа закрывает своё через минуту. Страница задаёт до десяти вопросов сразу, поэтому первая страница после паузы ждала, пока откроются и подготовятся десять новых соединений ([B-105](docs/BUGS.md)).
+
+Таймер `kezek_api_connections` ([миграция](supabase/migrations/20261231880000_api_connections_stay_ready.sql)) каждые 20 секунд, с 7:00 до полуночи по Бишкеку, вызывает `GET /api/cron/api-connections`. Сайт сразу задаёт десять маленьких вопросов базе и один сервису входа: у сервера API десять соединений, и каждое успевает поработать до срока. Новое соединение первый такой вопрос заодно готовит к вопросам страниц. Вопросы не читают данных и ничего не меняют, поэтому в журнал запусков не пишутся, а в [cronJobs.json](apps/web/src/config/cronJobs.json) задания нет: от запуска раз в сутки не было бы толку. Напрямую база спросить сервер API не может: Supabase закрывает ей местные адреса машины.
+
+Цена, по оценке: около 92 тысяч коротких вызовов в месяц, на Vercel меньше доллара, и до 1 ГБ исходящего трафика Supabase из 5 бесплатных.
+
+```sql
+-- выключить сразу: сайт работает и без него, но первая страница после паузы снова ждёт дольше
+select cron.unschedule('kezek_api_connections');
+-- включить снова: строка cron.schedule из миграции
+-- последние ответы, обычно "kept":10
+select status_code, content, error_msg, created from net._http_response where content like '%"kept"%' or error_msg is not null order by id desc limit 10;
+-- сколько соединений работало за последние 25 секунд: при включённом таймере 10
+select count(*) from pg_stat_activity where usename = 'authenticator' and query not like 'LISTEN%' and state_change > now() - interval '25 seconds';
+```
 
 ## Авторизация и журнал выполнения
 

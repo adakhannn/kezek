@@ -44,17 +44,18 @@ describe('/api/profile/audience', () => {
         expect(admin.from).not.toHaveBeenCalled();
     });
 
-    test.each([[{ audience: 'all' }], [{ audience: 'kids' }], [{}], [{ audience: 1 }], [['men']], ['not json']])('400 invalid_audience for %j', async (body) => {
+    test.each([[{ audience: '' }], [{ audience: 'kids' }], [{}], [{ audience: 1 }], [['men']], ['not json']])('400 invalid_audience for %j', async (body) => {
         await expectErrorResponse(await POST(request(body)), 400, 'invalid_audience');
         expect(admin.from).not.toHaveBeenCalled();
     });
 
-    test.each(['women', 'men', null])('200 saves %p on the caller\'s own profile only', async (audience) => {
+    // null is «Всем» of the app builds before 29 December 2026: a choice, not an empty profile (B-098).
+    test.each([['women', 'women'], ['men', 'men'], ['all', 'all'], [null, 'all']])('200 for %p saves %p on the caller\'s own profile only', async (audience, saved) => {
         const res = await POST(request({ audience, id: 'user-b', full_name: 'X' }));
 
-        expect((await expectSuccessResponse(res)).audience).toBe(audience);
+        expect((await expectSuccessResponse(res)).audience).toBe(saved);
         expect(admin.from).toHaveBeenCalledWith('profiles');
-        expect(admin.update).toHaveBeenCalledWith({ audience });
+        expect(admin.update).toHaveBeenCalledWith({ audience: saved });
         expect(admin.eq).toHaveBeenCalledWith('id', 'user-a');
     });
 

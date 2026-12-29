@@ -515,6 +515,7 @@ jobs:
           - test-rls-policy-hygiene-isolated.cjs
           - test-inactive-rows-visibility-isolated.cjs
           - test-lighter-row-policies-isolated.cjs
+          - test-api-connections-isolated.cjs
           - test-staff-role-follows-card-isolated.cjs
           - test-public-booking-receipt.mjs
           - test-telegram-profile-link-db.mjs

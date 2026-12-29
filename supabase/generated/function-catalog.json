@@ -6221,6 +6221,26 @@
       "strict": false,
       "volatility": "v"
     },
+    "public.api_connection_ready()": {
+      "arguments": "",
+      "body": "051a41cf76b335aa2e5e70845a24c070",
+      "config": [
+        "search_path=pg_catalog, public, pg_temp"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "text",
+      "strict": false,
+      "volatility": "s"
+    },
     "public.apply_promotion_to_booking(uuid)": {
       "arguments": "p_booking_id uuid",
       "body": "7f12f8e8c6f9f76e71fd5deed9b928cc",

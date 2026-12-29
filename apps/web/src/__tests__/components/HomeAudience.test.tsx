@@ -21,7 +21,7 @@ jest.mock('@/lib/homeCatalog', () => ({ loadHomeFacts: jest.fn(), loadHomeKinds:
 jest.mock('@/lib/homeViewer', () => ({ loadHomeFavorites: async () => [], loadHomeVisit: async () => null }));
 jest.mock('@/lib/shellViewer', () => ({ getShellViewer: async () => ({ status: 'anonymous' }) }));
 
-type Viewer = { audience: 'women' | 'men' | null; signedIn: boolean; asked: boolean };
+type Viewer = { audience: 'women' | 'men' | null; signedIn: boolean };
 
 beforeEach(() => {
     jest.clearAllMocks();
@@ -35,7 +35,7 @@ afterEach(() => {
 });
 
 async function openHome(viewer: Partial<Viewer>, address = '/', list = WORLD.list) {
-    (resolveViewerAudience as jest.Mock).mockResolvedValue({ audience: null, signedIn: false, asked: false, ...viewer });
+    (resolveViewerAudience as jest.Mock).mockResolvedValue({ audience: null, signedIn: false, ...viewer });
     (loadHomeList as jest.Mock).mockResolvedValue(list);
     (loadHomeTimes as jest.Mock).mockResolvedValue(WORLD.times);
     (loadHomeKinds as jest.Mock).mockResolvedValue(WORLD.kinds);
@@ -69,12 +69,12 @@ it('the first visit is not a question: everybody is shown, and the choice is kep
 });
 
 it('a known side narrows the list; «Всем» is saved in the profile too', async () => {
-    await openHome({ audience: 'men', signedIn: true, asked: true });
+    await openHome({ audience: 'men', signedIn: true });
     expect(loadHomeList).toHaveBeenCalledWith(expect.objectContaining({ audience: 'men' }));
     expect(loadHomeTimes).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ audience: 'men' }));
 
     await choose('all');
-    expect(global.fetch).toHaveBeenCalledWith('/api/profile/audience', expect.objectContaining({ method: 'POST', body: JSON.stringify({ audience: null }) }));
+    expect(global.fetch).toHaveBeenCalledWith('/api/profile/audience', expect.objectContaining({ method: 'POST', body: JSON.stringify({ audience: 'all' }) }));
     expect(document.cookie).toContain('kezek_audience=all');
     expect(chip().textContent).toBe(ru['home.who.all']);
 });
@@ -82,7 +82,7 @@ it('a known side narrows the list; «Всем» is saved in the profile too', as
 it('a choice that was not saved is taken back and said', async () => {
     document.cookie = 'kezek_audience=men; path=/';
     mockRequests({ '/api/profile/audience': () => jsonAnswer(500, { ok: false }) });
-    await openHome({ audience: 'men', signedIn: true, asked: true });
+    await openHome({ audience: 'men', signedIn: true });
     await choose('women');
     expect(document.cookie).toContain('kezek_audience=men');
     expect(chip().textContent).toBe(ru['home.who.men']);
@@ -90,8 +90,20 @@ it('a choice that was not saved is taken back and said', async () => {
     expect(router.refresh).not.toHaveBeenCalled();
 });
 
+// B-098: the profile wins over what this browser remembers, «Всем» among its choices.
+it.each<[string, Partial<Viewer>, string, string]>([
+    ['«Всем» of the profile', { signedIn: true }, 'men', 'all'],
+    ['a side of the profile', { audience: 'women', signedIn: true }, 'men', 'women'],
+    ['nothing chosen anywhere', { signedIn: true }, '', ''],
+    ['a guest, whose page has its side from the cookie itself', {}, 'men', 'men'],
+])('this browser afterwards: %s', async (_who, viewer, before, after) => {
+    if (before) document.cookie = `kezek_audience=${before}; path=/`;
+    await openHome(viewer);
+    expect(document.cookie).toBe(after ? `kezek_audience=${after}` : '');
+});
+
 it('an empty side is named, and «Показать все» leaves it', async () => {
-    await openHome({ audience: 'men', asked: true }, '/', listOf());
+    await openHome({ audience: 'men' }, '/', listOf());
     const message = screen.getByTestId('home-nobody');
     expect(message.textContent).toContain(ru['audience.empty.men']);
     expect(message.textContent).not.toContain('Сейчас выбрано');
@@ -101,12 +113,12 @@ it('an empty side is named, and «Показать все» leaves it', async ()
 });
 
 it('the side that hides a kind of service is named with it: its button may stand behind the edge', async () => {
-    await openHome({ audience: 'women', asked: true }, '/?cat=barbershop', listOf());
+    await openHome({ audience: 'women' }, '/?cat=barbershop', listOf());
     expect(screen.getByTestId('home-nobody').textContent).toContain('Сейчас выбрано: Барбершоп, женщинам.');
 });
 
 // Decision of 27 December 2026: the front of the home page is violet for everybody.
 it('the page is not tinted by the side', async () => {
-    const { container } = await openHome({ audience: 'women', asked: true });
+    const { container } = await openHome({ audience: 'women' });
     expect(container.querySelector('[data-audience-tint]')).toBeNull();
 });

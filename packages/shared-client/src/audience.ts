@@ -4,8 +4,14 @@
  * website and the app so both apply the same rule.
  */
 
-/** The side a client picks (profiles.audience, cookie / SecureStore kezek_audience). */
+/** The side a client looks for services for. */
 export type ClientAudience = 'women' | 'men';
+
+/**
+ * What a client answered to «Кому»: a side, or `all` for «Всем». This is what profiles.audience, the cookie and SecureStore
+ * kezek_audience hold; nothing there means that the client has not chosen yet.
+ */
+export type AudienceChoice = ClientAudience | 'all';
 
 /** Who a salon or a service is for (businesses.audience, services.audience). */
 export type BusinessAudience = ClientAudience | 'all';
@@ -18,6 +24,15 @@ export const AUDIENCE_STORAGE_KEY = 'kezek_audience';
 
 export function isClientAudience(value: unknown): value is ClientAudience {
     return value === 'women' || value === 'men';
+}
+
+export function isAudienceChoice(value: unknown): value is AudienceChoice {
+    return isClientAudience(value) || value === 'all';
+}
+
+/** The side a choice filters by; «Всем» and no choice filter nothing. */
+export function sideOfChoice(choice: AudienceChoice | null): ClientAudience | null {
+    return choice === 'all' ? null : choice;
 }
 
 export function isBusinessAudience(value: unknown): value is BusinessAudience {

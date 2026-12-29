@@ -26,6 +26,7 @@ import { runDataRetentionCronHttp } from '@/lib/dataRetentionCronHttpService';
 import { runRecalculateRatingsCronHttp } from '@/lib/recalculateRatingsCronHttpService';
 import { runHealthCheckAlertsCronHttp } from '@/lib/healthCheckAlertsCronHttpService';
 import { runCloseShiftsCronHttp } from '@/lib/closeShiftsCronHttpService';
+import { runApiConnectionsCronHttp } from '@/lib/apiConnectionsCronHttpService';
 
 const request = (header?: string) => new Request('http://localhost/api/cron/test', {
     headers: header === undefined ? {} : { authorization: header },
@@ -51,6 +52,7 @@ const handlers = [
     ['ratings', runRecalculateRatingsCronHttp],
     ['health alerts', runHealthCheckAlertsCronHttp],
     ['close shifts', runCloseShiftsCronHttp],
+    ['API connections', runApiConnectionsCronHttp],
 ] as const;
 
 describe.each(handlers)('%s rejects before dependencies', (_name, handler) => {
