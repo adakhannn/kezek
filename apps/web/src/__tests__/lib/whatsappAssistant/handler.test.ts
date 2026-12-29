@@ -239,6 +239,12 @@ describe('STOP, START, non-text and language', () => {
 });
 
 describe('the model turn', () => {
+    test('a surely Kyrgyz message: the model is told its language (B-112)', async () => {
+        const { deps: d } = deps(fakeStore());
+        await handleInbound(d, lease({ message_text: 'Эртең түштө чач алдырсам болобу?' }));
+        expect(jest.mocked(d.runLoop).mock.calls[0][0].context).toContain('Write the whole answer in Kyrgyz');
+    });
+
     test('the same engine as the salon page chat: frozen prompt and tools, the WhatsApp note after the breakpoint, the same quota', async () => {
         const store = fakeStore();
         store.history.mockResolvedValue([{ role: 'user', content: 'Привет' }, { role: 'assistant', content: 'Здравствуйте!' }]);
@@ -251,7 +257,8 @@ describe('the model turn', () => {
         expect(params.system).toBe(CLIENT_ASSISTANT_SYSTEM_PROMPT);
         expect(params.tools).toBe(CLIENT_ASSISTANT_TOOLS);
         expect(params.context).toContain(WHATSAPP_CHANNEL_NOTE);
-        expect(params.finishText?.('basканга чейин')).toBe('басканга чейин');
+        expect(params.context).not.toContain('Write the whole answer in Kyrgyz');
+        expect(params.finishText?.('basканга чейин, 700 som')).toBe('басканга чейин, 700 сом');
         expect(params.messages.map((m) => m.role)).toEqual(['user', 'assistant', 'user']);
         expect(store.reserve).toHaveBeenCalledWith(BIZ, HASH);
         expect(d.settle).toHaveBeenCalledWith(expect.objectContaining({ usageId: USAGE, bizId: BIZ, status: 'answered', costMicroUsd: 1234 }));

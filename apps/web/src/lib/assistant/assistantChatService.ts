@@ -141,7 +141,7 @@ export async function runAssistantLoop(params: {
     system?: string;
     /** Sent after the last allowed tool round (default: the owner assistant's). */
     boundMessage?: string;
-    /** Applied to the whole text of a turn before it is sent (the client chats: repairMixedWords). */
+    /** Applied to the whole text of a turn before it is sent (the client chats: tidyAnswer). */
     finishText?: (text: string) => string;
     /** Tighter bounds of one caller (the client booking chat, v3); each defaults to ASSISTANT_LIMITS / 'medium'. */
     bounds?: { maxToolRounds?: number; maxTokens?: number; effort?: 'low' | 'medium' | 'high' };

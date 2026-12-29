@@ -129,7 +129,9 @@ export const CLIENT_ASSISTANT_TOOLS: BetaTool[] = [
         description: 'Free start times for one visit (the same computation as the booking page): up to 10. Without staff_id each '
             + 'has the master who would take the client; others may be free too, so for a certain master call again with staff_id. '
             + 'Several services are done one after another by one master. Days are local dates, at most 14 days per '
-            + 'call and at most 60 days ahead; time_of_day: morning (before 12:00), afternoon (12:00-17:00), evening (from 17:00).',
+            + 'call and at most 60 days ahead. When the client named a time or a part of the day, pass time_from / time_to: if nothing '
+            + 'is free then, the nearest other starts come back with nothing_at_asked_time. has_more: the list is not complete, so never '
+            + 'call a time taken because it is not listed: ask for that time.',
         strict: true,
         eager_input_streaming: true,
         input_schema: {
@@ -141,7 +143,8 @@ export const CLIENT_ASSISTANT_TOOLS: BetaTool[] = [
                 branch_id: { type: 'string', description: 'Optional: the branch of the services.' },
                 date_from: { type: 'string', description: 'First day, YYYY-MM-DD.' },
                 date_to: { type: 'string', description: 'Last day, YYYY-MM-DD, at most 14 days in all.' },
-                time_of_day: { type: 'string', enum: ['morning', 'afternoon', 'evening'], description: 'Optional part of the day.' },
+                time_from: { type: 'string', description: 'Optional, HH:MM: the earliest start wanted ("in the evening" = 17:00). For an exact time give it in time_to too.' },
+                time_to: { type: 'string', description: 'Optional, HH:MM: only starts before this time ("in the morning" = 12:00).' },
             },
             required: ['service_ids', 'date_from', 'date_to'],
         },
@@ -180,6 +183,8 @@ const ymd = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((value) => {
     const date = new Date(`${value}T00:00:00Z`);
     return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
 });
+/** Also «9:00», «15:00:00» and «24:00»: a refusal would cost the client one more round of the model. */
+const hhmm = z.string().regex(/^([01]?\d|2[0-4]):[0-5]\d(:[0-5]\d)?$/);
 const uuid = z.string().uuid();
 const serviceIds = z.array(uuid).min(1).max(MAX_SERVICES_PER_BOOKING);
 
@@ -193,7 +198,8 @@ const INPUTS = {
         branch_id: uuid.optional(),
         date_from: ymd,
         date_to: ymd,
-        time_of_day: z.enum(['morning', 'afternoon', 'evening']).optional(),
+        time_from: hhmm.optional(),
+        time_to: hhmm.optional(),
     }).strict(),
     my_bookings: z.object({}).strict(),
     propose_booking: z.object({
@@ -358,12 +364,13 @@ async function findSlots(ctx: ClientToolContext, input: z.infer<typeof INPUTS.fi
     if (!result.ok) return fail(result.error, ENGINE_HINTS[result.error] ?? result.hint);
     // Only masters the salon page shows (masters hidden from online booking are not offered here either).
     const shown = new Set(ctx.salon.staff.map((person) => person.id));
-    const value = result.value as { slots?: Array<{ start_at: string; staff: Array<{ id: string }> }> };
+    const value = result.value as { slots?: Array<{ start_at: string; staff: Array<{ id: string }> }>; nothing_at_asked_time?: boolean };
     const slots = (value.slots ?? [])
         .map((slot) => ({ ...slot, staff: slot.staff.filter((person) => shown.has(person.id)) }))
         .filter((slot) => slot.staff.length > 0);
     ctx.onSlots?.([...new Set(slots.map((slot) => slot.start_at))]);
-    return ok({ ...value, note: 'Business local time. Propose only one of these start_at values; staff_id only when the client chose a master.', slots });
+    const missed = value.nothing_at_asked_time ? 'Nothing is free at the asked time: say so and offer these, the nearest ones. ' : '';
+    return ok({ ...value, note: `${missed}Business local time. Propose only one of these start_at values; staff_id only when the client chose a master.`, slots });
 }
 
 type BookingRow = {

@@ -1,4 +1,4 @@
-import { repairMixedWords } from '@/lib/assistant/mixedWords';
+import { repairMixedWords, tidyAnswer } from '@/lib/assistant/mixedWords';
 
 describe('a word in two alphabets (B-110)', () => {
     test.each([
@@ -22,5 +22,24 @@ describe('a word in two alphabets (B-110)', () => {
         '',
     ])('left alone: %s', (text) => {
         expect(repairMixedWords(text)).toBe(text);
+    });
+});
+
+describe('the currency in an answer of the booking chat (B-112)', () => {
+    test.each([
+        ['- **Аялдардын чачын кыркуу**: 60 мүнөт, 700 som', '- **Аялдардын чачын кыркуу**: 60 мүнөт, 700 сом'],
+        ['Маникюр, **500 som**. Баскычты basканга чейин текшериңиз', 'Маникюр, **500 сом**. Баскычты басканга чейин текшериңиз'],
+        ['Стрижка fade: от 500 до 700 som.', 'Стрижка fade: от 500 до 700 сом.'],
+    ])('%s', (text, tidy) => {
+        expect(tidyAnswer(text)).toBe(tidy);
+    });
+
+    test.each([
+        // English, with a Cyrillic name in it.
+        'Yes, we have a pedicure with our master **Нурай** (75 minutes, **1200 som**) at these times',
+        'Мастер Нурай: Something special, 700 сом',
+        '',
+    ])('left alone: %s', (text) => {
+        expect(tidyAnswer(text)).toBe(text);
     });
 });

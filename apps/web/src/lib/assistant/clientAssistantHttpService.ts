@@ -23,7 +23,7 @@ import {
     type ChatClient, type RefusalReason,
 } from '@/lib/assistant/clientAssistantQuotaService';
 import { CLIENT_ASSISTANT_TOOLS, executeClientTool, type ClientToolContext } from '@/lib/assistant/clientAssistantTools';
-import { repairMixedWords } from '@/lib/assistant/mixedWords';
+import { tidyAnswer } from '@/lib/assistant/mixedWords';
 import { businessMismatchResponse } from '@/lib/assistant/requestedBusiness';
 import { getBizContextForManagers } from '@/lib/authBiz';
 import { BizAccessError } from '@/lib/authDiagnostics';
@@ -361,12 +361,12 @@ export async function runClientAssistantChatHttp(req: Request, context: unknown)
                         client: createAssistantClient(),
                         model,
                         messages: conversation.messages,
-                        context: clientAssistantContextMessage({ today, tz, salonName: salon.biz.name ?? null, locale, guest: ctx.auth.client.userId === null, staffButton: parsed.data.staff_button === true }),
+                        context: clientAssistantContextMessage({ today, tz, salonName: salon.biz.name ?? null, locale, guest: ctx.auth.client.userId === null, staffButton: parsed.data.staff_button === true, conversation: conversation.messages }),
                         executeTool: (name, input) => executeClientTool(toolContext, name, input),
                         tools: CLIENT_ASSISTANT_TOOLS,
                         system: CLIENT_ASSISTANT_SYSTEM_PROMPT,
                         boundMessage: CLIENT_ASSISTANT_BOUND_MESSAGE,
-                        finishText: repairMixedWords,
+                        finishText: tidyAnswer,
                         bounds: {
                             maxToolRounds: CLIENT_ASSISTANT_LIMITS.maxToolRounds,
                             maxTokens: CLIENT_ASSISTANT_LIMITS.maxTokens,

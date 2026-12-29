@@ -136,6 +136,70 @@ describe('client chat tools', () => {
         expect(await find('2026-12-16', '2026-12-16')).not.toHaveProperty('branch_closed_days');
     });
 
+    describe('find_free_slots at the time the client named (B-112)', () => {
+        /** 16 December, 10:00–20:00 every quarter of an hour, lunch 14:00–15:00, 17:15–18:30 taken. */
+        const day = Array.from({ length: 40 }, (_, i) => 10 * 60 + i * 15)
+            .filter((at) => !(at >= 14 * 60 && at < 15 * 60) && !(at >= 17 * 60 + 15 && at < 18 * 60 + 30))
+            .map((at) => ({ staff_id: STAFF, branch_id: BRANCH, start_at: new Date(Date.UTC(2026, 11, 16, 0, at - 360)).toISOString(), end_at: new Date(Date.UTC(2026, 11, 16, 0, at - 300)).toISOString() }));
+        async function find(input: Record<string, unknown>, dates = { date_from: '2026-12-16', date_to: '2026-12-16' }) {
+            const starts: string[][] = [];
+            const { ctx, db } = context({ onSlots: (found) => starts.push(found) });
+            db.rpc.mockImplementation((async (_name: string, args: { p_day: string }) => ({ data: args.p_day === '2026-12-16' ? day : [], error: null })) as never);
+            const result = await executeClientTool(ctx, 'find_free_slots', { service_ids: [SERVICE], ...dates, ...input });
+            const value = parse(result);
+            return { ...value, times: (value.slots ?? []).map((slot: { time: string }) => slot.time.slice(0, 5)), shown: starts[0]?.length };
+        }
+
+        test('a whole day: ten starts and the word that there are others', async () => {
+            const found = await find({});
+            expect(found.times).toEqual(['10:00', '10:30', '11:00', '11:30', '12:00', '12:30', '13:00', '13:30', '15:00', '15:30']);
+            expect(found.has_more).toBe(true);
+        });
+
+        test('«после обеда» does not begin at noon, «утром» ends there', async () => {
+            const after = await find({ time_from: '13:00' });
+            expect(after.times).toEqual(['13:00', '13:30', '15:00', '15:30', '16:00', '16:30', '17:00', '18:30', '19:00', '19:30']);
+            expect(after).not.toHaveProperty('has_more');
+            const morning = await find({ time_to: '12:00' });
+            expect(morning.times).toEqual(['10:00', '10:30', '11:00', '11:30']);
+            expect(morning).not.toHaveProperty('nothing_at_asked_time');
+            expect((await find({ time_from: '12:00', time_to: '14:00' })).times).toEqual(['12:00', '12:30', '13:00', '13:30']);
+        });
+
+        test('an exact time that is free comes alone, whatever way the hour is written', async () => {
+            for (const time of ['17:00', '17:00:00']) expect((await find({ time_from: time, time_to: time })).times).toEqual(['17:00']);
+            // An end before the beginning means the beginning.
+            expect((await find({ time_from: '17:00', time_to: '16:00' })).times).toEqual(['17:00']);
+            expect((await find({ time_from: '9:00', time_to: '10:30' })).times).toEqual(['10:00']);
+            expect((await find({ time_from: '19:00', time_to: '24:00' })).times).toEqual(['19:00', '19:30']);
+        });
+
+        test('a taken time: the nearest starts on both sides, and the model is told so', async () => {
+            const found = await find({ time_from: '18:00', time_to: '18:00' });
+            expect(found.nothing_at_asked_time).toBe(true);
+            expect(found.note).toMatch(/^Nothing is free at the asked time/);
+            expect(found.times).toEqual(['16:30', '17:00', '18:30', '19:00']);
+            expect(found.shown).toBe(4);
+            expect((await find({ time_from: '9:00', time_to: '9:00' })).times).toEqual(['10:00', '10:30', '11:00', '11:30']);
+        });
+
+        test('several days: a start at the asked time wins over the nearest of an earlier day; a full day has none', async () => {
+            const week = { date_from: '2026-12-15', date_to: '2026-12-17' };
+            expect((await find({ time_from: '19:00' }, week)).times).toEqual(['19:00', '19:30']);
+            const late = await find({ time_from: '20:00' }, week);
+            expect(late.times).toEqual(['17:00', '18:45', '19:15', '19:45']);
+            expect(late.nothing_at_asked_time).toBe(true);
+            const none = await find({ time_from: '15:00' }, { date_from: '2026-12-17', date_to: '2026-12-17' });
+            expect(none.times).toEqual([]);
+            expect(none).not.toHaveProperty('nothing_at_asked_time');
+        });
+
+        test('words instead of hours are refused by the name of the field', async () => {
+            expect(await find({ time_from: 'evening' })).toMatchObject({ error: 'invalid_input', hint: 'Fix and call again: time_from.' });
+            expect(await find({ time_to: '25:00' })).toMatchObject({ error: 'invalid_input', hint: 'Fix and call again: time_to.' });
+        });
+    });
+
     test('find_free_slots beyond the 60-day horizon is refused', async () => {
         const { ctx } = context();
         expect(parse(await executeClientTool(ctx, 'find_free_slots', { service_ids: [SERVICE], date_from: '2027-03-01', date_to: '2027-03-02' })).error).toBe('range_invalid');

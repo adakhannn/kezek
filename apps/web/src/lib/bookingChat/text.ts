@@ -111,9 +111,27 @@ export function isConfirmText(text: string): boolean {
 }
 
 /** Kyrgyz words typed on a Russian keyboard (no ң ө ү) that are not Russian words. */
-const KYRGYZ_WORD = /^(?:салам|саламатсызбы|саламатсыздарбы|кыргызча\S*|жаз(?:ыл|са|ып|ган|гыл|уу|дыр)\S*|канча\S*|качан|рахмат|ооба|кечээ|бугун|эртен|мен|мага|сиз|сизде|сиздер\S*|силер\S*|бизге|болобу|болот|болсо|болбойбу|керек|барбы|жокпу|кайсы|кандай|кайда|саат\S*|жатам|жатат|жооп|тушун\S*|келе[мт]|келсем|башка|дагы|эмне|ушул|жума\S*|дуйшомбу|шейшемби|шаршемби|бейшемби|ишемби|жекшемби|чач|тырмак)$/;
+const KYRGYZ_WORD = /^(?:салам|саламатсызбы|саламатсыздарбы|кыргызча\S*|жаз(?:ыл|са|ып|ган|гыл|уу|дыр)\S*|канча\S*|качан|рахмат|ооба|мени|сени|убакыт\S*|бош|турат|алат|азыр|кийин|тушто\S*|кечинде|чебер\S*|кызмат\S*|баасы|жазды\S*|кечээ|бугун|эртен|мен|мага|сиз|сизде|сиздер\S*|силер\S*|бизге|болобу|болот|болсо|болбойбу|керек|барбы|жокпу|кайсы|кандай|кайда|саат\S*|жатам|жатат|жооп|тушун\S*|келе[мт]|келсем|башка|дагы|эмне|ушул|жума\S*|дуйшомбу|шейшемби|шаршемби|бейшемби|ишемби|жекшемби|чач|тырмак)$/;
 /** Words that only a Russian message has; enough to leave Kyrgyz for Russian. */
 const RUSSIAN_WORD = /^(?:я|мне|меня|вы|вас|у|на|в|во|к|ко|с|со|и|или|а|не|по|это|хочу|хотел|хотела|можно|нужно|надо|есть|запишите|записаться|запишусь|здравствуйте|привет|добрый|спасибо|когда|сколько|какой|какая|какие|где|другой|другая|другое|завтра|сегодня|понедельник|вторник|среда|среду|четверг|пятница|пятницу|суббота|субботу|воскресенье|утром|вечером|пожалуйста|русский)$/;
+
+/** Kyrgyz words that people here put into Russian too: «Салам, можно завтра?», «Рахмат, буду». */
+const SHARED_WORD = /^(?:салам|саламатсызбы|саламатсыздарбы|рахмат|ооба)$/;
+/** A wish about the language of the answers: from then on the wish decides, not the language of the messages. */
+const ANSWER_LANGUAGE_ASK = /(?:^|[^а-яё])(?:орусча|русск(?:и|ом)|англисче|английск(?:и|ом))(?![а-яё])|\b(?:english|russian)\b/;
+
+/**
+ * The last of the client's messages is Kyrgyz beyond doubt: at least two Kyrgyz words, one of them no name («Гүлнара» may answer a
+ * Russian question), and more of them than of Russian ones. Everything else is left to the model (answerLanguageLine).
+ */
+export function surelyKyrgyz(messages: readonly string[]): boolean {
+    const said = messages.map((message) => message.toLowerCase());
+    if (said.some((message) => ANSWER_LANGUAGE_ASK.test(message))) return false;
+    const words = (said[said.length - 1] ?? '').split(/[^а-яёңөү]+/).filter((word) => word && !SHARED_WORD.test(word));
+    const known = words.filter((word) => KYRGYZ_WORD.test(word));
+    const kyrgyz = words.filter((word) => /[ңөү]/.test(word) || KYRGYZ_WORD.test(word));
+    return known.length > 0 && kyrgyz.length > 1 && kyrgyz.length > words.filter((word) => RUSSIAN_WORD.test(word)).length;
+}
 
 /**
  * The language of our own texts (greeting, booking card, buttons), from the message itself. The model picks the language

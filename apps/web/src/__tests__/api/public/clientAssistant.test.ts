@@ -277,6 +277,17 @@ describe('POST /api/public/salons/[slug]/assistant/chat', () => {
         expect(await events(await chat())).toEqual([{ event: 'delta', data: { text: 'Баскычты басканга чейин' } }, { event: 'done', data: {} }]);
     });
 
+    test('a surely Kyrgyz message: the model is told its language on a Russian page; the price is in Cyrillic (B-112)', async () => {
+        const told = async (content: string) => {
+            sent.length = 0;
+            await (await chat({ messages: [{ role: 'user', content: 'Биринчисине жазып коюңуз' }, { role: 'assistant', content: 'Даяр' }, { role: 'user', content }], locale: 'ru' })).text();
+            return JSON.stringify(sent[0].messages).includes('Write the whole answer in Kyrgyz');
+        };
+        expect([await told('Рахмат! Мени жаздыңызбы?'), await told('Спасибо, а на завтра можно?')]).toEqual([true, false]);
+        replies([{ text: ['Чач кыркуу: 60 мүнөт, 700 som'] }]);
+        expect((await events(await chat()))[0]).toEqual({ event: 'delta', data: { text: 'Чач кыркуу: 60 мүнөт, 700 сом' } });
+    });
+
     test('my_bookings: the own bookings go to the page as buttons and the model is told so', async () => {
         const row = { id: BOOKING, start_at: '2030-12-19T04:00:00+00:00', end_at: '2030-12-19T05:00:00+00:00', status: 'confirmed', service: { name_ru: 'Стрижка', name_ky: null, name_en: null } };
         resolveRequestAuthContext.mockResolvedValue({ user: { id: CLIENT }, supabase: { rpc: userRpc, from: jest.fn(() => query([row], [])) } });

@@ -104,6 +104,9 @@ export const MAX_SERVICES_PER_BOOKING = 5;
 /** The dashboard's lead time (useQuickDeskSlots): a slot starts at least 30 minutes from now. */
 export const SLOT_LEAD_MINUTES = 30;
 const SLOT_PAGES_PER_DAY = 3;
+const SLOT_STEP_MS = 30 * 60_000;
+/** How many starts outside the asked time are offered when none is free then. */
+const NEAREST_SLOTS = 4;
 
 export type TimeOfDay = 'morning' | 'afternoon' | 'evening';
 
@@ -297,9 +300,43 @@ async function namesOf(ctx: EngineContext, table: 'staff' | 'branches', ids: str
 
 export type FindSlotsInput = {
     service_ids: string[]; staff_id?: string; branch_id?: string; date_from: string; date_to: string; time_of_day?: TimeOfDay;
+    /** Local HH:MM: starts from time_from on and before time_to; the same time in both is exactly that start. */
+    time_from?: string; time_to?: string;
 };
 
-/** Up to 10 start times (each with the masters free then), 30 minutes apart within a day, from date_from on. */
+type Start = { start_at: string; end_at: string; staff: string[] };
+
+const minutesOf = (time: string) => {
+    const [hours, minutes] = time.split(':').map(Number);
+    return hours * 60 + minutes;
+};
+
+/** How far a local time is from the asked one, in minutes; 0 when it fits. */
+function minutesOutside(time: string, input: FindSlotsInput): number {
+    const at = minutesOf(time);
+    const from = input.time_from ? minutesOf(input.time_from) : 0;
+    const to = input.time_to ? minutesOf(input.time_to) : Infinity;
+    if (at < from) return from - at;
+    // «At three» comes as the same time twice, or with an end that makes no sense.
+    if (input.time_from && to <= from) return at - from;
+    return at < to ? 0 : at - to + 1;
+}
+
+/** The first starts of the list, no two closer than half an hour. */
+function spreadOut(starts: Start[], limit: number): Start[] {
+    const picked: Start[] = [];
+    for (const start of starts) {
+        if (picked.length >= limit) break;
+        const at = Date.parse(start.start_at);
+        if (picked.every((other) => Math.abs(Date.parse(other.start_at) - at) >= SLOT_STEP_MS)) picked.push(start);
+    }
+    return picked;
+}
+
+/**
+ * Up to 10 start times (each with the masters free then), 30 minutes apart within a day, from date_from on. When nothing is free at
+ * the asked time (time_from, time_to): the nearest starts of the first day that has any, with nothing_at_asked_time.
+ */
 export async function findFreeSlots(ctx: EngineContext, input: FindSlotsInput, today: string): Promise<EngineResult> {
     if (input.date_from > input.date_to || daysInclusive(input.date_from, input.date_to) > MAX_SLOT_DAYS) {
         return fail('range_invalid', 'date_from must not be after date_to; at most 14 days.');
@@ -317,13 +354,16 @@ export async function findFreeSlots(ctx: EngineContext, input: FindSlotsInput, t
     const from = input.date_from < today ? today : input.date_from;
     const days = daysInclusive(from, input.date_to);
     const perDay = days > 1 ? 4 : MAX_SLOTS;
-    const picked: Array<{ start_at: string; end_at: string; staff: string[] }> = [];
+    let picked: Start[] = [];
+    let nearest: Start[] = [];
+    let more = false;
     let failed = false;
     for (let i = 0; i < days && picked.length < MAX_SLOTS; i += 1) {
         const day = addDays(from, i);
         const list = input.staff_id || !ctx.anyMasterDay ? await daySlots(ctx, services, day, input.staff_id ?? null) : await ctx.anyMasterDay(day);
         if (!list) { failed = true; break; }
-        const byStart = new Map<string, { start_at: string; end_at: string; staff: string[] }>();
+        const byStart = new Map<string, Start>();
+        const outside = new Map<string, number>();
         for (const slot of list.sort((a, b) => Date.parse(a.start_at) - Date.parse(b.start_at))) {
             const start = Date.parse(slot.start_at);
             if (start < minStart) continue;
@@ -333,18 +373,22 @@ export async function findFreeSlots(ctx: EngineContext, input: FindSlotsInput, t
             const entry = byStart.get(key) ?? { start_at: key, end_at: isoSeconds(Date.parse(slot.end_at)), staff: [] };
             if (!entry.staff.includes(slot.staff_id)) entry.staff.push(slot.staff_id);
             byStart.set(key, entry);
+            outside.set(key, minutesOutside(local.time, input));
         }
-        let taken = 0;
-        let last = -Infinity;
-        for (const entry of byStart.values()) {
-            if (taken >= perDay || picked.length >= MAX_SLOTS) break;
-            const start = Date.parse(entry.start_at);
-            if (start - last < 30 * 60_000) continue;
-            picked.push(entry);
-            last = start;
-            taken += 1;
+        const farther = (start: Start) => outside.get(start.start_at) ?? 0;
+        const fitting = [...byStart.values()].filter((start) => farther(start) === 0);
+        const room = Math.min(perDay, MAX_SLOTS - picked.length);
+        const found = spreadOut(fitting, room + 1);
+        if (found.length > room) more = true;
+        picked.push(...found.slice(0, room));
+        if (picked.length === 0 && nearest.length === 0) {
+            nearest = spreadOut([...byStart.values()].sort((a, b) => farther(a) - farther(b)), NEAREST_SLOTS)
+                .sort((a, b) => Date.parse(a.start_at) - Date.parse(b.start_at));
         }
+        if (picked.length >= MAX_SLOTS && i < days - 1) more = true;
     }
+    const missed = picked.length === 0 && nearest.length > 0;
+    if (missed) picked = nearest;
     if (failed && picked.length === 0) return fail('slots_failed', 'Free time could not be read right now.');
     const staffNames = await namesOf(ctx, 'staff', [...new Set(picked.flatMap((slot) => slot.staff))]);
     const closures = await ctx.closures?.(services.branchId, from) ?? [];
@@ -369,6 +413,7 @@ export async function findFreeSlots(ctx: EngineContext, input: FindSlotsInput, t
                     staff: slot.staff.slice(0, 5).map((id) => ({ id, name: staffNames.get(id) ?? null })),
                 };
             }),
+            ...(missed ? { nothing_at_asked_time: true } : more ? { has_more: true } : {}),
             ...(closedDays.length ? { branch_closed_days: closedDays } : {}),
             ...(failed ? { partial: true } : {}),
         },

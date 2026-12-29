@@ -1,3 +1,4 @@
+import { surelyKyrgyz } from '@/lib/bookingChat/text';
 import { maskWhatsAppPhone, whatsAppAssistantDeployment, whatsAppPhoneHash } from '@/lib/whatsappAssistant/config';
 import { whatsAppAssistantText } from '@/lib/whatsappAssistant/messages';
 import { parseAssistantInbound } from '@/lib/whatsappAssistant/parse';
@@ -106,6 +107,31 @@ describe('commands and language', () => {
         expect(detectLocale('Можно завтра?', 'ky')).toBe('ru');
         expect(detectLocale('Орусча жаз', 'ky')).toBe('ru');
         expect(detectLocale('9:00', 'ky')).toBeNull();
+    });
+
+    test('surely Kyrgyz: only then the model is told the language of its answer (B-112)', () => {
+        for (const text of [
+            // The thirteen questions of 29 December 2026; the first one was answered in Russian.
+            'Рахмат! Мени жаздыңызбы?', 'Саламатсызбы! Эртең түштө маникюрга келсем болобу?', 'Биринчисине жазып коюңуз',
+            'эртен тушто чач алдырсам болобу', 'Канча турат, канча убакыт алат?', 'Жекшембиде кашымды боёткум келет, бош убакыт барбы?',
+            'Эртең саат 13:00гө маникюрга жазып коюңузчу', 'Пятница күнү бош убакыт барбы?', 'Кыргызча жазсам болобу?',
+        ]) expect([text, surelyKyrgyz(['Здравствуйте', text])]).toEqual([text, true]);
+        for (const text of [
+            // Russian with the Kyrgyz words that everybody here uses, and names in Kyrgyz letters.
+            'Салам, можно завтра?', 'Рахмат, а можно на 15:00?', 'Салам, рахмат за стрижку', 'Саламатсызбы, хочу записаться',
+            'Гүлнара', 'Гүлнара Өмүрбекова', 'Запишите меня к Жүзүмкан', 'Мырзабүбү, завтра',
+            // Too little to be sure: the model goes by the conversation.
+            'Ооба', 'Рахмат!', 'Канча?', '15:00', '', 'Could you book me?', 'Мне болот, запишите на завтра',
+        ]) expect([text, surelyKyrgyz([text])]).toEqual([text, false]);
+        expect(surelyKyrgyz([])).toBe(false);
+    });
+
+    test('a wish about the language of the answers outweighs the language of the messages', () => {
+        const kyrgyz = 'Эртең саат канчада бош?';
+        expect(surelyKyrgyz([kyrgyz])).toBe(true);
+        for (const wish of ['Орусча жооп бериңизчи', 'Отвечайте по-русски, пожалуйста', 'Можно на русском?', 'Англисче жазыңыз', 'Please answer in English']) {
+            expect([wish, surelyKyrgyz([wish]), surelyKyrgyz([wish, kyrgyz])]).toEqual([wish, false, false]);
+        }
     });
 
     test('WhatsApp formatting: single-asterisk bold, no headings, clipped on a word', () => {
