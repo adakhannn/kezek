@@ -12,7 +12,7 @@ import { en, ky, ru } from '@/app/_components/i18n/dictionaries';
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { resolveViewerAudience } from '@/lib/clientAudience';
 import { loadHomeBoard, loadHomeFacts, loadHomeKinds } from '@/lib/homeCatalog';
-import { loadHomeFavorites, loadHomeVisit } from '@/lib/homeViewer';
+import { loadHomeViewer } from '@/lib/homeViewer';
 import { getShellViewer } from '@/lib/shellViewer';
 
 // Home «Живые таблички» (docs/design/CLIENT_DESIGN_DIRECTION.md §3.2–§3.4, §5.1).
@@ -22,7 +22,7 @@ jest.mock('@/app/_components/i18n/server', () => ({ getServerLocale: jest.fn(), 
 jest.mock('@/lib/analyticsTrackEvent', () => ({ HomeViewTracker: () => null }));
 jest.mock('@/lib/clientAudience', () => ({ resolveViewerAudience: jest.fn() }));
 jest.mock('@/lib/homeCatalog', () => ({ loadHomeBoard: jest.fn(), loadHomeFacts: jest.fn(), loadHomeKinds: jest.fn() }));
-jest.mock('@/lib/homeViewer', () => ({ loadHomeFavorites: jest.fn(), loadHomeVisit: jest.fn() }));
+jest.mock('@/lib/homeViewer', () => ({ loadHomeViewer: jest.fn() }));
 jest.mock('@/lib/shellViewer', () => ({ getShellViewer: jest.fn() }));
 
 const NO_ROLES = { hasDashboard: false, hasStaff: false, hasAdministrator: false, hasCabinet: true, hasAdmin: false };
@@ -52,8 +52,7 @@ async function homeOf(filters: Record<string, string>, world: Partial<HomeWorld>
     (loadHomeBoard as jest.Mock).mockImplementation(() => boardOf(all));
     (loadHomeKinds as jest.Mock).mockResolvedValue(all.kinds);
     (loadHomeFacts as jest.Mock).mockResolvedValue(all.facts);
-    (loadHomeFavorites as jest.Mock).mockResolvedValue(all.favorites);
-    (loadHomeVisit as jest.Mock).mockResolvedValue(all.visit);
+    (loadHomeViewer as jest.Mock).mockReturnValue({ visit: Promise.resolve(all.visit), favorites: Promise.resolve(all.favorites) });
     return Home({ searchParams: Promise.resolve(filters) });
 }
 

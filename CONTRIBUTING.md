@@ -164,13 +164,18 @@ to a second or two, however small it is, and questions asked together take as lo
   one only when it needs the answer; one that turns out to be needless costs less than a wait;
 - `getBizContextForManagers()` has already found out by what right the cabinet is open: use `canEditBusiness(context)` or
   `context.access === 'owner'` and do not ask the database again ([ADR](docs/BIZ_CONTEXT_RESOLVER_ADR.md));
+- what every page knows about the signed-in person comes from `getViewer()` (`src/lib/viewer.ts`): one question to the
+  database, however many parts of the page want to know. In the browser the same answer is `readViewerAccount()`. A new
+  fact about the person that every page needs goes into `viewer_account()`, one that only the home page needs into
+  `viewer_home()`, and not into a question beside them (W-006). The live database gets it before the site does: an
+  answer without a flag that the site expects is not taken at all, or a cabinet would vanish for everybody in silence;
 - outside the owner's cabinet the first questions go out together with `auth.getUser()`: `getUserAndReadAhead()` in
   `src/lib/callerAhead.ts`. Nobody has confirmed that account yet, so it is for reading only, and only what belongs to it;
 - a page that reads with the visitor's own client shows nothing of it before `auth.getUser()` has named them either:
   «Выйти» on another device ends the session, but the database answers its token for up to an hour more;
 - what is read with the service client before the right to it is known is limited to the caller's own business, and is
   shown only after the check;
-- a client component takes the rules of access from `src/lib/cabinetAccess.ts`: `authContext.ts` is for the server.
+- a client component gets the roles from the page that draws it (`getShellViewer().roles`): `viewer.ts` is for the server.
 
 `src/__tests__/lib/pageTrips.test.tsx` counts how many times in a row the main pages wait. When a number there grows, a
 question has begun to wait for another one: ask them together, or write in the test why it has to wait.

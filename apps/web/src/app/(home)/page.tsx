@@ -7,7 +7,7 @@ import { getServerLocale, getT } from '../_components/i18n/server';
 import { HomeViewTracker } from '@/lib/analyticsTrackEvent';
 import { resolveViewerAudience } from '@/lib/clientAudience';
 import { loadHomeBoard, loadHomeFacts, loadHomeKinds } from '@/lib/homeCatalog';
-import { loadHomeFavorites, loadHomeVisit } from '@/lib/homeViewer';
+import { loadHomeViewer } from '@/lib/homeViewer';
 import { generateAlternates } from '@/lib/seo';
 import { hasWorkspace } from '@/lib/shellAccount';
 import { getShellViewer } from '@/lib/shellViewer';
@@ -51,7 +51,7 @@ export default async function Home({ searchParams }: { searchParams?: Promise<Se
     const page = Math.min(HOME_PAGES_TOGETHER, Math.max(1, Number.parseInt(first(params.page) ?? '1', 10) || 1));
     const { day } = parseHomeDay(first(params.d), now);
 
-    const favorites = loadHomeFavorites();
+    const own = loadHomeViewer();
     const facts = loadHomeFacts();
     // «Для кого» (docs/AUDIENCE_SPLIT.md): the cookie or the profile; links need not carry it. The lists wait for it and not for the visit.
     const lists = resolveViewerAudience().then(({ audience, signedIn }) => ({
@@ -60,7 +60,7 @@ export default async function Home({ searchParams }: { searchParams?: Promise<Se
         kinds: loadHomeKinds(audience, cat),
         board: loadHomeBoard({ audience, q, cat, specialty, page }, day),
     }));
-    const [{ audience, signedIn, kinds, board }, viewer, visit] = await Promise.all([lists, getShellViewer(), loadHomeVisit()]);
+    const [{ audience, signedIn, kinds, board }, viewer, visit] = await Promise.all([lists, getShellViewer(), own.visit]);
 
     return (
         <>
@@ -79,7 +79,7 @@ export default async function Home({ searchParams }: { searchParams?: Promise<Se
                 first={board.first}
                 list={board.list}
                 times={board.times}
-                favorites={favorites}
+                favorites={own.favorites}
                 facts={facts}
             />
         </>

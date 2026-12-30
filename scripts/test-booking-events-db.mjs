@@ -17,7 +17,8 @@
 // a link), scripts/sql/probe-retire-admin-role.sql (the old role admin) and
 // scripts/sql/probe-a11-step2.sql (the rights of every role after the old keys left the policies), scripts/sql/probe-hidden-services.sql (who reads a switched-off service),
 // scripts/sql/probe-service-logs.sql (the nightly clean-up of the job log, the size of the database),
-// scripts/sql/probe-personal-data-periods.sql (the period of every piece of personal data, what goes with an account), each in a
+// scripts/sql/probe-personal-data-periods.sql (the period of every piece of personal data, what goes with an account),
+// scripts/sql/probe-viewer.sql (what a page is told about the signed-in person), each in a
 // transaction that is rolled back, then two people at once on rows it commits and deletes. Local stack only (the guard of
 // run-sql-tests.mjs); KEZEK_PSQL_DOCKER=<db container> runs psql inside that container. CI: db_bootstrap.
 import { spawn, spawnSync } from 'node:child_process';
@@ -46,7 +47,7 @@ for (const [file, ownTransaction] of [
     ['sql/probe-management-rights.sql', true], ['sql/probe-close-day-later.sql', true], ['sql/probe-booking-author.sql', true],
     ['sql/probe-administrators.sql', true], ['sql/probe-branch-closures.sql', true],
     ['sql/probe-reception-desk.sql', true], ['sql/probe-reception-by-phone.sql', true], ['sql/probe-staff-invitation-link.sql', true], ['sql/probe-retire-manager-role.sql', true], ['sql/probe-retire-admin-role.sql', true], ['sql/probe-a11-step2.sql', true], ['sql/probe-hidden-services.sql', true], ['sql/probe-login-code-delivery.sql', true],
-    ['sql/probe-service-logs.sql', true], ['sql/probe-personal-data-periods.sql', true], ['sql/probe-client-phone.sql', true], ['sql/probe-booking-client-note.sql', true], ['sql/probe-correct-booking-status.sql', true], ['sql/probe-sold-package-name.sql', true], ['sql/probe-queue-and-slots.sql', true],
+    ['sql/probe-service-logs.sql', true], ['sql/probe-personal-data-periods.sql', true], ['sql/probe-client-phone.sql', true], ['sql/probe-booking-client-note.sql', true], ['sql/probe-correct-booking-status.sql', true], ['sql/probe-sold-package-name.sql', true], ['sql/probe-queue-and-slots.sql', true], ['sql/probe-viewer.sql', true],
 ]) {
     const checks = fs.readFileSync(new URL(`./${file}`, import.meta.url), 'utf8');
     const result = spawnSync(command, [...prefix, '-X', '-qAt', '--no-password', '-v', 'ON_ERROR_STOP=1'], {

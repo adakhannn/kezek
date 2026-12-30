@@ -14967,6 +14967,46 @@
       "strict": false,
       "volatility": "s"
     },
+    "public.viewer_account()": {
+      "arguments": "",
+      "body": "07b0f8928a07b0c218dd0b521a80e625",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": true,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "s"
+    },
+    "public.viewer_home()": {
+      "arguments": "",
+      "body": "5bb56f3ac25e1a9dbfd874f080e2c325",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": true,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "s"
+    },
     "public.void_billing_invoice(uuid,text,uuid)": {
       "arguments": "p_invoice uuid, p_reason text, p_actor uuid",
       "body": "f89b51bc4988c8a56cad00f223bbb601",

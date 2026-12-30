@@ -2,8 +2,9 @@
  * E2E: переключение ролей и бизнеса.
  *
  * Покрывает базовые сценарии из docs/ROLE_SWITCHING_TEST_SCENARIOS.md:
+ * - куда человек попадает после входа;
  * - экран `/select-cabinet` для аккаунта с несколькими кабинетами и запоминание выбора;
- * - переключатель RoleAndBusinessSwitcher в шапке.
+ * - переключатель RoleAndBusinessSwitcher в шапке и блок «Для бизнеса» в профиле.
  *
  * Аккаунт E2E_TEST_MULTI_ROLE_EMAIL фикстуры — совладелец бизнеса (роль owner), сотрудник (карточка «E2E Мульти»)
  * и клиент.
@@ -15,7 +16,7 @@ import { signInWithEmailSeed } from './authHelpers';
 import { expectHeaderFitsNarrowPhone } from './headerLayout';
 import { readRequiredEnv, skipIfMissingE2EEnv } from './testEnv';
 
-skipIfMissingE2EEnv('role-switching.spec.ts', ['E2E_TEST_MULTI_ROLE_EMAIL']);
+skipIfMissingE2EEnv('role-switching.spec.ts', ['E2E_TEST_MULTI_ROLE_EMAIL', 'E2E_TEST_STAFF_EMAIL', 'E2E_TEST_CLIENT_EMAIL']);
 
 async function signInMultiRoleUser(page: Page) {
     await signInWithEmailSeed(page, readRequiredEnv('E2E_TEST_MULTI_ROLE_EMAIL'));
@@ -27,6 +28,25 @@ function switcher(page: Page) {
 }
 
 test.describe('Переключение ролей и бизнеса', () => {
+    // «Войти» in the header has no return address: the cabinet is chosen by what the database says about the person (viewer_account).
+    for (const [who, account, cabinet] of [
+        ['клиент остаётся на главной', 'E2E_TEST_CLIENT_EMAIL', '/'],
+        ['у мастера — его работа', 'E2E_TEST_STAFF_EMAIL', '/staff'],
+        ['у совладельца, который ещё и мастер, — бизнес', 'E2E_TEST_MULTI_ROLE_EMAIL', '/dashboard'],
+    ] as const) {
+        test(`после входа открывается свой кабинет: ${who}`, async ({ page }) => {
+            await signInWithEmailSeed(page, readRequiredEnv(account));
+            await page.goto('/auth/sign-in');
+            await expect(page).toHaveURL((url) => url.pathname === cabinet, { timeout: 30_000 });
+        });
+    }
+
+    test('в профиле те же кабинеты, что и в меню', async ({ page }) => {
+        await signInMultiRoleUser(page);
+        await page.goto('/cabinet/profile');
+        await expect(page.getByTestId('cabinet-for-business').getByRole('link')).toHaveText(['Бизнес', 'Работа', 'Подключить бизнес', 'Стать сотрудником']);
+    });
+
     test('экран выбора кабинета предлагает все кабинеты и запоминает выбор', async ({ page }) => {
         await signInMultiRoleUser(page);
 

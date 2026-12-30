@@ -1,113 +1,87 @@
-﻿import { decideSignInRedirect, type SignInRedirectDeps } from '@/lib/signInRedirectLogic';
-function createDeps(overrides: Partial<SignInRedirectDeps> = {}): SignInRedirectDeps {
-    return {
-        fetchIsSuper: jest.fn().mockResolvedValue(false),
-        fetchCurrentBusinessState: jest.fn().mockResolvedValue(null),
-        setCurrentBusiness: jest.fn().mockResolvedValue(undefined),
-        fetchOwnsBusiness: jest.fn().mockResolvedValue(false),
-        fetchActiveStaff: jest.fn().mockResolvedValue(false),
-        fetchMyRoles: jest.fn().mockResolvedValue([]),
+import { decideSignInRedirect, type CurrentBusinessState } from '@/lib/signInRedirectLogic';
+import type { ViewerAccount } from '@/lib/viewerAccount';
+
+const CLIENT: ViewerAccount = {
+    superAdmin: false, owner: false, staffCard: false, staffRole: false, administrator: false, fullName: 'Айгуль', telegram: false, audience: null,
+};
+
+/** A person who has just signed in; `account` is null when it could not be read. */
+function signedIn(account: Partial<ViewerAccount> | null, state: CurrentBusinessState | null = null) {
+    const deps = {
+        fetchAccount: jest.fn(async () => account && { ...CLIENT, ...account }),
+        fetchCurrentBusinessState: jest.fn(async () => state),
+        setCurrentBusiness: jest.fn(async (_bizId: string) => {}),
         warn: jest.fn(),
-        ...overrides,
     };
+    return { ...deps, goesTo: (fallback = '/') => decideSignInRedirect(deps, fallback, 'user-1') };
 }
+const EVERY_ROLE = { superAdmin: true, owner: true, administrator: true, staffCard: true, staffRole: true };
+
 describe('signInRedirectLogic', () => {
-    test.each(['staff', 'owner', 'superadmin'])('preserves explicit booking destination for %s', async (role) => {
-        const deps = createDeps({
-            fetchIsSuper: jest.fn().mockResolvedValue(role === 'superadmin'),
-            fetchOwnsBusiness: jest.fn().mockResolvedValue(role === 'owner'),
-            fetchActiveStaff: jest.fn().mockResolvedValue(role === 'staff'),
-        });
-        const destination = '/b/test-business/booking?step=5&day=2026-10-12&service=1';
-        await expect(decideSignInRedirect(deps, destination, 'user-1')).resolves.toBe(destination);
-        expect(deps.fetchIsSuper).not.toHaveBeenCalled();
-        expect(deps.fetchCurrentBusinessState).not.toHaveBeenCalled();
+    test.each([
+        '/b/test-business/booking?step=5&day=2026-10-12&service=1',
+        '/auth/callback-mobile?state=1',
+        '/custom',
+    ])('the page the person came from is kept whatever their roles are, and nothing is asked: %s', async (destination) => {
+        const person = signedIn(EVERY_ROLE);
+        await expect(person.goesTo(destination)).resolves.toBe(destination);
+        expect(person.fetchAccount).not.toHaveBeenCalled();
+        expect(person.fetchCurrentBusinessState).not.toHaveBeenCalled();
     });
 
-    test('does not treat an unsafe fallback as an explicit destination', async () => {
-        const deps = createDeps({ fetchActiveStaff: jest.fn().mockResolvedValue(true) });
-        await expect(decideSignInRedirect(deps, '//evil.example/path', 'user-1')).resolves.toBe('/staff');
+    test('a foreign address is no destination', async () => {
+        await expect(signedIn({ staffCard: true }).goesTo('//evil.example/path')).resolves.toBe('/staff');
+        await expect(signedIn({}).goesTo('https://evil.example/after-login')).resolves.toBe('/');
     });
 
-    test('preserves the sanitized mobile callback path', async () => {
-        const deps = createDeps();
-        await expect(decideSignInRedirect(deps, '/auth/callback-mobile?state=1', 'user-1')).resolves.toBe('/auth/callback-mobile?state=1');
-    });
-    test('returns admin route for super admin', async () => {
-        const deps = createDeps({
-            fetchIsSuper: jest.fn().mockResolvedValue(true),
-        });
-        await expect(decideSignInRedirect(deps, '/', 'user-1')).resolves.toBe('/admin');
-    });
-    test('an administrator of a salon opens their cabinet before the master one, and a failed read goes on', async () => {
-        const fetchActiveStaff = jest.fn().mockResolvedValue(true);
-        await expect(decideSignInRedirect(createDeps({ fetchAdministrator: jest.fn().mockResolvedValue(true), fetchActiveStaff }), '/', 'user-1')).resolves.toBe('/administrator');
-        await expect(decideSignInRedirect(createDeps({ fetchAdministrator: jest.fn().mockRejectedValue(new Error('down')), fetchActiveStaff }), '/', 'user-1')).resolves.toBe('/staff');
-    });
-    test('routes to dashboard for a single current business and syncs it when needed', async () => {
-        const setCurrentBusiness = jest.fn().mockResolvedValue(undefined);
-        const deps = createDeps({
-            fetchCurrentBusinessState: jest.fn().mockResolvedValue({
-                currentBizId: null,
-                businesses: [{ id: 'biz-1' }],
-            }),
-            setCurrentBusiness,
-        });
-        await expect(decideSignInRedirect(deps, '/', 'user-1')).resolves.toBe('/dashboard');
-        expect(setCurrentBusiness).toHaveBeenCalledWith('biz-1');
-    });
-    test('routes to business selector when multiple businesses are available', async () => {
-        const deps = createDeps({
-            fetchCurrentBusinessState: jest.fn().mockResolvedValue({
-                currentBizId: 'biz-1',
-                businesses: [{ id: 'biz-1' }, { id: 'biz-2' }],
-            }),
-        });
-        await expect(decideSignInRedirect(deps, '/', 'user-1')).resolves.toBe('/select-business');
-    });
-    test('falls back to owner rule when current business state fails', async () => {
-        const warn = jest.fn();
-        const deps = createDeps({
-            fetchCurrentBusinessState: jest.fn().mockRejectedValue(new Error('boom')),
-            fetchOwnsBusiness: jest.fn().mockResolvedValue(true),
-            warn,
-        });
-        await expect(decideSignInRedirect(deps, '/', 'user-1')).resolves.toBe('/dashboard');
-        expect(warn).toHaveBeenCalled();
-    });
-    test('routes to staff area for active staff record', async () => {
-        const deps = createDeps({
-            fetchActiveStaff: jest.fn().mockResolvedValue(true),
-        });
-        await expect(decideSignInRedirect(deps, '/', 'user-1')).resolves.toBe('/staff');
-    });
-    test('uses role fallback when no direct ownership or staff record exists', async () => {
-        const deps = createDeps({
-            fetchMyRoles: jest.fn().mockResolvedValue(['owner']),
-        });
-        await expect(decideSignInRedirect(deps, '/', 'user-1')).resolves.toBe('/dashboard');
-    });
-    test('the retired role admin (20261231510000) opens no business cabinet', async () => {
-        const deps = createDeps({
-            fetchMyRoles: jest.fn().mockResolvedValue(['admin']),
-        });
-        await expect(decideSignInRedirect(deps, '/', 'user-1')).resolves.not.toBe('/dashboard');
-    });
-    test('the retired role manager opens no business cabinet', async () => {
-        const deps = createDeps({
-            fetchMyRoles: jest.fn().mockResolvedValue(['manager']),
-        });
-        await expect(decideSignInRedirect(deps, '/custom', 'user-1')).resolves.toBe('/custom');
-    });
-    test('returns provided fallback when no rule matches', async () => {
-        const deps = createDeps();
-        await expect(decideSignInRedirect(deps, '/custom', 'user-1')).resolves.toBe('/custom');
+    test.each<[string, string, Partial<ViewerAccount>, number]>([
+        ['the platform admin', '/admin', EVERY_ROLE, 1],
+        ['an owner before their other cabinets', '/dashboard', { ...EVERY_ROLE, superAdmin: false }, 2],
+        ['an administrator who is a master too', '/administrator', { administrator: true, staffCard: true, staffRole: true }, 1],
+        ['a master with a card', '/staff', { staffCard: true }, 1],
+        ['a master without a card', '/staff', { staffRole: true }, 1],
+        ['a client', '/', {}, 1],
+    ])('%s goes to %s', async (_who, cabinet, account, questions) => {
+        const person = signedIn(account);
+        await expect(person.goesTo()).resolves.toBe(cabinet);
+        // One question, however many cabinets there are to choose from; only an owner is asked about their businesses.
+        expect(person.fetchAccount.mock.calls).toEqual([['user-1']]);
+        expect(person.fetchAccount.mock.calls.length + person.fetchCurrentBusinessState.mock.calls.length).toBe(questions);
+        expect(person.setCurrentBusiness).not.toHaveBeenCalled();
     });
 
-    test('sanitizes unsafe external fallback when no role rule matches', async () => {
-        const deps = createDeps();
-        await expect(
-            decideSignInRedirect(deps, 'https://evil.example/after-login', 'user-1'),
-        ).resolves.toBe('/');
+    test.each<[string, string | null, string[]]>([
+        ['nothing has been chosen yet', null, ['biz-1']],
+        ['the choice is a business they manage no longer', 'biz-old', ['biz-1']],
+        ['it is chosen already', 'biz-1', []],
+    ])('the only business is the one that opens: %s', async (_name, currentBizId, chosen) => {
+        const person = signedIn({ owner: true }, { currentBizId, businesses: [{ id: 'biz-1' }] });
+        await expect(person.goesTo()).resolves.toBe('/dashboard');
+        expect(person.setCurrentBusiness.mock.calls.flat()).toEqual(chosen);
+    });
+
+    test('an owner of several businesses is asked which one', async () => {
+        const person = signedIn({ owner: true }, { currentBizId: null, businesses: [{ id: 'biz-1' }, { id: 'biz-2' }] });
+        await expect(person.goesTo()).resolves.toBe('/select-business');
+        expect(person.setCurrentBusiness).not.toHaveBeenCalled();
+    });
+
+    test('an owner opens the cabinet even if their businesses could not be read or chosen', async () => {
+        const unread = signedIn({ owner: true });
+        unread.fetchCurrentBusinessState.mockRejectedValue(new Error('down'));
+        await expect(unread.goesTo()).resolves.toBe('/dashboard');
+        expect(unread.warn).toHaveBeenCalledWith('fetchCurrentBusinessState failed', expect.any(Error));
+
+        const unsaved = signedIn({ owner: true }, { currentBizId: null, businesses: [{ id: 'biz-1' }] });
+        unsaved.setCurrentBusiness.mockRejectedValue(new Error('down'));
+        await expect(unsaved.goesTo()).resolves.toBe('/dashboard');
+        await new Promise((resolve) => { setImmediate(resolve); });
+        expect(unsaved.warn).toHaveBeenCalledWith('setCurrentBusiness failed', expect.any(Error));
+    });
+
+    test('an account that could not be read stays on the home page', async () => {
+        const unread = signedIn(null);
+        await expect(unread.goesTo()).resolves.toBe('/');
+        expect(unread.fetchCurrentBusinessState).not.toHaveBeenCalled();
     });
 });

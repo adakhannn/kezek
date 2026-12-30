@@ -1,6 +1,8 @@
-import { MANAGER_ROLE_KEYS } from './userRoleProfile';
-
 import type { DbTableClient } from '@/lib/supabaseTypes';
+
+// The business-wide role admin was retired (20261231510000, audit A11) and manager before it: only an owner by the role manages.
+// The app's contract (mobileManagerService) still types the role 'owner' | 'admin'; the site only ever produces 'owner'.
+export const MANAGER_ROLE_KEYS = new Set(['owner']);
 
 /** A read the access decision depends on failed; callers must not guess another business. */
 export class BusinessAccessReadError extends Error {

@@ -2,39 +2,24 @@ import { redirect } from 'next/navigation';
 
 import { SelectCabinetClient, type CabinetOption } from './SelectCabinetClient';
 
-import { countAvailableCabinetTypes, getUserRoleProfile } from '@/lib/authContext';
-import { createSupabaseServerClient } from '@/lib/supabaseHelpers';
+import type { ShellRoles } from '@/lib/shellAccount';
+import { getShellViewer } from '@/lib/shellViewer';
 
 export const dynamic = 'force-dynamic';
 
+const CABINETS: Array<[role: keyof ShellRoles, option: CabinetOption]> = [
+    ['hasAdmin', { path: '/admin', labelKey: 'selectCabinet.optionAdmin' }],
+    ['hasDashboard', { path: '/dashboard', labelKey: 'selectCabinet.optionDashboard' }],
+    ['hasAdministrator', { path: '/administrator', labelKey: 'selectCabinet.optionAdministrator' }],
+    ['hasStaff', { path: '/staff', labelKey: 'selectCabinet.optionStaff' }],
+    ['hasCabinet', { path: '/cabinet', labelKey: 'selectCabinet.optionCabinet' }],
+];
+
 export default async function SelectCabinetPage() {
-    const supabase = await createSupabaseServerClient();
-
-    const profile = await getUserRoleProfile(supabase);
-    if (!profile) {
+    const viewer = await getShellViewer();
+    const options = viewer.status === 'signed-in' ? CABINETS.filter(([role]) => viewer.roles[role]).map(([, option]) => option) : [];
+    if (options.length < 2) {
         redirect('/');
-    }
-
-    const count = countAvailableCabinetTypes(profile);
-    if (count < 2) {
-        redirect('/');
-    }
-
-    const options: CabinetOption[] = [];
-    if (profile.canAdmin) {
-        options.push({ path: '/admin', labelKey: 'selectCabinet.optionAdmin' });
-    }
-    if (profile.canDashboard) {
-        options.push({ path: '/dashboard', labelKey: 'selectCabinet.optionDashboard' });
-    }
-    if (profile.canAdminister) {
-        options.push({ path: '/administrator', labelKey: 'selectCabinet.optionAdministrator' });
-    }
-    if (profile.canStaff) {
-        options.push({ path: '/staff', labelKey: 'selectCabinet.optionStaff' });
-    }
-    if (profile.canCabinet) {
-        options.push({ path: '/cabinet', labelKey: 'selectCabinet.optionCabinet' });
     }
 
     return <SelectCabinetClient options={options} />;

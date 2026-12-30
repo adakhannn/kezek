@@ -5,7 +5,7 @@ import { redirect } from 'next/navigation';
 import ProfilePageClient from './ProfilePageClient';
 
 import { getT } from '@/app/_components/i18n/server';
-import { createSupabaseServerClient } from '@/lib/supabaseHelpers';
+import { getShellViewer } from '@/lib/shellViewer';
 
 export async function generateMetadata(): Promise<Metadata> {
     const t = await getT();
@@ -16,13 +16,10 @@ export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
 export default async function ProfilePage() {
-    const supabase = await createSupabaseServerClient();
+    // The header has asked the same: the page waits for nothing of its own.
+    const viewer = await getShellViewer();
+    if (viewer.status !== 'signed-in') redirect('/auth/sign-in');
 
-    const { data: auth } = await supabase.auth.getUser();
-    if (!auth.user?.id) {
-        redirect('/auth/sign-in');
-    }
-
-    return <ProfilePageClient />;
+    return <ProfilePageClient roles={viewer.roles} />;
 }
 

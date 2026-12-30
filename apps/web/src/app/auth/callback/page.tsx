@@ -72,7 +72,7 @@ function AuthCallbackContent() {
                         
                         // Теперь используем постоянный баннер вместо модального окна
                         
-                        const targetPath = await decideRedirect(nextParam, user?.id);
+                        const targetPath = await decideRedirect(nextParam, user.id);
                         logDebug('Callback', 'Session set from hash, redirecting', { targetPath });
                         setStatus('success');
                         // Принудительно обновляем страницу для обновления хедера
@@ -90,11 +90,7 @@ function AuthCallbackContent() {
                         try {
                             const { data: sessionData, error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
                             if (!exchangeError && sessionData?.session) {
-                                const { data: { user } } = await supabase.auth.getUser();
-                                
-                                // Теперь используем постоянный баннер вместо модального окна
-                                
-                                const targetPath = await decideRedirect(nextParam, user?.id);
+                                const targetPath = await decideRedirect(nextParam, sessionData.session.user.id);
                                 logDebug('Callback', 'Code exchanged successfully, redirecting', { targetPath });
                                 setStatus('success');
                                 // Принудительно обновляем страницу для обновления хедера
@@ -119,11 +115,8 @@ function AuthCallbackContent() {
                     const { data: { session }, error: sessionError } = await supabase.auth.getSession();
                     
                     if (session && !sessionError) {
-                        const { data: { user } } = await supabase.auth.getUser();
-                        
-                        // Теперь используем постоянный баннер вместо модального окна
-                        
-                        const targetPath = await decideRedirect(nextParam, user?.id);
+                        // The session says whose it is; the database checks its token before it answers about anybody.
+                        const targetPath = await decideRedirect(nextParam, session.user.id);
                         logDebug('Callback', 'Session found, redirecting', { targetPath });
                         setStatus('success');
                         // Принудительно обновляем страницу для обновления хедера

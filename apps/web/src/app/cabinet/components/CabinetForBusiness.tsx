@@ -1,13 +1,10 @@
 'use client';
 
-import { useEffect, useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import Link from '@/components/ui/IntentLink';
-import { hasBusinessDashboardAccess } from '@/lib/cabinetAccess';
-import { supabase } from '@/lib/supabaseClient';
-
-type Access = { dashboard: boolean; staff: boolean; admin: boolean };
+import type { ShellRoles } from '@/lib/shellAccount';
 
 const ICON = 'h-5 w-5 shrink-0';
 
@@ -33,38 +30,11 @@ function Row({ href, icon, label, testId, accent }: { href: string; icon: ReactN
 
 /**
  * «Для бизнеса» at the end of the profile (client design §4.6, the app's CabinetWorkspacesBlock):
- * the account's other cabinets, then «Подключить бизнес» and «Стать сотрудником».
+ * the account's other cabinets in the header's order, then «Подключить бизнес» and «Стать сотрудником».
  * Replaces the «У вас также есть доступ к…» banner.
  */
-export function CabinetForBusiness() {
+export function CabinetForBusiness({ roles }: { roles: ShellRoles }) {
     const { t } = useLanguage();
-    const [access, setAccess] = useState<Access>({ dashboard: false, staff: false, admin: false });
-
-    useEffect(() => {
-        let cancelled = false;
-        (async () => {
-            try {
-                const { data: sessionRes } = await supabase.auth.getSession();
-                if (!sessionRes.session?.user) return;
-                const [{ data: isSuper }, { data: roleKeys }] = await Promise.all([
-                    supabase.rpc('is_super_admin'),
-                    supabase.rpc('my_role_keys'),
-                ]);
-                const roles = Array.isArray(roleKeys) ? (roleKeys as string[]) : [];
-                if (cancelled) return;
-                setAccess({
-                    dashboard: hasBusinessDashboardAccess(!!isSuper, roles.includes('owner')),
-                    staff: roles.includes('staff'),
-                    admin: !!isSuper,
-                });
-            } catch {
-                // The applications stay available; the cabinet links need the roles.
-            }
-        })();
-        return () => {
-            cancelled = true;
-        };
-    }, []);
 
     return (
         <section aria-labelledby="cabinet-for-business-title" data-testid="cabinet-for-business">
@@ -72,7 +42,7 @@ export function CabinetForBusiness() {
                 {t('cabinet.forBusiness.title', 'Для бизнеса')}
             </h2>
             <ul className="divide-y divide-[var(--border-subtle)] overflow-hidden rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)]">
-                {access.dashboard ? (
+                {roles.hasDashboard ? (
                     <Row
                         href="/dashboard"
                         accent
@@ -81,7 +51,16 @@ export function CabinetForBusiness() {
                         icon={<svg className={ICON} fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M3 7h18v12H3zM8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /></svg>}
                     />
                 ) : null}
-                {access.staff ? (
+                {roles.hasAdministrator ? (
+                    <Row
+                        href="/administrator"
+                        accent
+                        testId="cabinet-for-business-administrator"
+                        label={t('header.administratorCabinet', 'Кабинет администратора')}
+                        icon={<svg className={ICON} fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16v14H4zM4 10.5h16M8.5 3.5V8M15.5 3.5V8" /></svg>}
+                    />
+                ) : null}
+                {roles.hasStaff ? (
                     <Row
                         href="/staff"
                         accent
@@ -90,7 +69,7 @@ export function CabinetForBusiness() {
                         icon={<svg className={ICON} fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM12 14a7 7 0 0 0-7 7h14a7 7 0 0 0-7-7Z" /></svg>}
                     />
                 ) : null}
-                {access.admin ? (
+                {roles.hasAdmin ? (
                     <Row
                         href="/admin"
                         accent

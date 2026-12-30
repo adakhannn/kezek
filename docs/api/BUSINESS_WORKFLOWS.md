@@ -83,7 +83,7 @@ Limiter normal/critical означает вызванный preset; read и publ
 | Успех | `data: { isBusinessManager, isStaff, isSuperAdmin }`: владеет бизнесом или совладелец (то же правило, что у кабинета); есть активная карточка сотрудника; супер-админ платформы |
 | Ошибки | 401 auth; 503 service_unavailable, если не прочиталась хотя бы одна роль: неполный ответ не отдаётся |
 
-По ролям приложение решает, какие вкладки показать (аудит M8). Источники: [route](../../apps/web/src/app/api/me/roles/route.ts), [HTTP](../../apps/web/src/lib/myRolesHttpService.ts), [listManagedBusinessRoles](../../apps/web/src/lib/businessManagerAccess.ts).
+По ролям приложение решает, какие вкладки показать (аудит M8). Источники: [route](../../apps/web/src/app/api/me/roles/route.ts), [HTTP](../../apps/web/src/lib/myRolesHttpService.ts), [readViewerAccount](../../apps/web/src/lib/viewerAccount.ts): один вопрос к базе, `viewer_account()`, вместе с проверкой токена (W-006).
 
 ### GET `/api/dashboard/branches/list`
 

@@ -1,11 +1,9 @@
 import { AUDIENCE_STORAGE_KEY, isAudienceChoice, sideOfChoice, type AudienceChoice, type ClientAudience } from '@shared-client/audience';
 import { cookies } from 'next/headers';
-import { unstable_rethrow } from 'next/navigation';
 
-import { getUserAndReadAhead } from '@/lib/callerAhead';
 import { logWarn } from '@/lib/log';
-import { createSupabaseServerClient } from '@/lib/supabaseHelpers';
 import { getServiceClient } from '@/lib/supabaseService';
+import { getViewer } from '@/lib/viewer';
 
 /**
  * «Для кого» on the server (docs/AUDIENCE_SPLIT.md). The side a client picked filters the catalog and
@@ -41,44 +39,30 @@ async function readAudienceCookie(): Promise<AudienceChoice | null> {
     }
 }
 
-const readProfileChoice = async (userId: string) => getServiceClient().from('profiles').select('audience').eq('id', userId).maybeSingle();
-
 /**
  * The viewer's side for a server-rendered catalog page. Any failure falls back to the cookie: the page
- * then filters by what this browser chose instead of failing. The lists of the page wait for the side, so
- * the profile is read together with the check of who this is.
+ * then filters by what this browser chose instead of failing. The side of the profile is known with the
+ * rest of what the header asks about the person (lib/viewer), so it costs no question of its own.
  */
 export async function resolveViewerAudience(): Promise<ViewerAudience> {
     const cookieChoice = await readAudienceCookie();
-    let userId: string | null = null;
-    let profile: Awaited<ReturnType<typeof readProfileChoice>> | null = null;
-    try {
-        const { data, ahead } = await getUserAndReadAhead(await createSupabaseServerClient(), readProfileChoice);
-        userId = data.user?.id ?? null;
-        profile = ahead;
-    } catch (error) {
-        unstable_rethrow(error); // Next.js: cookies read during a prerender
-        logWarn('ClientAudience', 'Could not read the session; using the cookie choice', error);
-        return { audience: sideOfChoice(cookieChoice), signedIn: false };
-    }
-    if (!userId) return { audience: sideOfChoice(cookieChoice), signedIn: false };
-
-    try {
-        const { data, error } = profile ?? await readProfileChoice(userId);
-        if (error) throw error;
-        const profileChoice = data?.audience;
-        if (isAudienceChoice(profileChoice)) return { audience: sideOfChoice(profileChoice), signedIn: true };
-        if (data && cookieChoice) {
+    const viewer = await getViewer();
+    if (viewer.status !== 'signed-in') return { audience: sideOfChoice(cookieChoice), signedIn: false };
+    const { user, account } = viewer;
+    if (account?.audience) return { audience: sideOfChoice(account.audience), signedIn: true };
+    // Of a profile that could not be read nobody knows whether it is empty.
+    if (account && cookieChoice) {
+        try {
             // Sign-in merge: the guest's choice fills an empty profile, never replaces one.
-            const { error: updateError } = await getServiceClient()
+            const { error } = await getServiceClient()
                 .from('profiles')
                 .update({ audience: cookieChoice })
-                .eq('id', userId)
+                .eq('id', user.id)
                 .is('audience', null);
-            if (updateError) logWarn('ClientAudience', 'Could not copy the cookie choice into the profile', updateError);
+            if (error) throw error;
+        } catch (error) {
+            logWarn('ClientAudience', 'Could not copy the cookie choice into the profile', error);
         }
-    } catch (error) {
-        logWarn('ClientAudience', 'Could not read the profile choice; using the cookie', error);
     }
     return { audience: sideOfChoice(cookieChoice), signedIn: true };
 }

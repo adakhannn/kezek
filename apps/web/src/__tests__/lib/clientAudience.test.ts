@@ -5,11 +5,12 @@
 import { cookies } from 'next/headers';
 
 import { resolveViewerAudience } from '@/lib/clientAudience';
-import { createSupabaseServerClient } from '@/lib/supabaseHelpers';
+import { logWarn } from '@/lib/log';
 import { getServiceClient } from '@/lib/supabaseService';
+import { getViewer } from '@/lib/viewer';
 
 jest.mock('next/headers', () => ({ cookies: jest.fn() }));
-jest.mock('@/lib/supabaseHelpers', () => ({ createSupabaseServerClient: jest.fn() }));
+jest.mock('@/lib/viewer', () => ({ getViewer: jest.fn() }));
 jest.mock('@/lib/supabaseService', () => ({ getServiceClient: jest.fn() }));
 jest.mock('@/lib/log', () => ({ logWarn: jest.fn(), logError: jest.fn() }));
 
@@ -17,83 +18,43 @@ function withCookie(value?: string) {
     jest.mocked(cookies).mockResolvedValue({ get: (name: string) => (name === 'kezek_audience' && value ? { value } : undefined) } as never);
 }
 
-function withUser(id: string | null) {
-    jest.mocked(createSupabaseServerClient).mockResolvedValue({
-        auth: { getUser: jest.fn().mockResolvedValue({ data: { user: id ? { id } : null }, error: null }) },
-    } as never);
+function guest(status: 'anonymous' | 'unavailable' = 'anonymous') {
+    jest.mocked(getViewer).mockResolvedValue({ status });
 }
 
-function withProfile(row: { audience: string | null } | null, error: unknown = null) {
-    const updateIs = jest.fn().mockResolvedValue({ error: null });
+/** `account` as it was read with the person; null = it could not be read. */
+function signedIn(account: { audience: string | null } | null) {
+    jest.mocked(getViewer).mockResolvedValue({ status: 'signed-in', user: { id: 'user-1' }, account } as never);
+}
+
+function profiles(error: unknown = null) {
+    const updateIs = jest.fn().mockResolvedValue({ error });
     const updateEq = jest.fn(() => ({ is: updateIs }));
     const update = jest.fn(() => ({ eq: updateEq }));
-    const maybeSingle = jest.fn().mockResolvedValue({ data: row, error });
-    const select = jest.fn(() => ({ eq: () => ({ maybeSingle }) }));
-    jest.mocked(getServiceClient).mockReturnValue({ from: jest.fn(() => ({ select, update })) } as never);
+    jest.mocked(getServiceClient).mockReturnValue({ from: jest.fn(() => ({ update })) } as never);
     return { update, updateEq, updateIs };
 }
 
 beforeEach(() => jest.clearAllMocks());
 
-// The lists of the home page wait for the side (W-005), so the database is not asked a second time after «who is this».
-describe('the choice is read together with the check of who this is', () => {
-    const [ME, STRANGER] = [1, 2].map((n) => `${String(n).repeat(8)}-1111-4111-8111-111111111111`);
-    const CHOICES: Record<string, string> = { [ME]: 'women', [STRANGER]: 'men' };
-
-    function withSession(claimed: string) {
-        const token = `h.${Buffer.from(JSON.stringify({ sub: claimed })).toString('base64url')}.s`;
-        let check: () => void = () => {};
-        const getUser = jest.fn(() => new Promise((resolve) => { check = () => resolve({ data: { user: { id: ME } }, error: null }); }));
-        jest.mocked(createSupabaseServerClient).mockResolvedValue({ auth: { getUser, getSession: async () => ({ data: { session: { access_token: token } } }) } } as never);
-        const read: string[] = [];
-        const eq = (_column: string, id: string) => ({ maybeSingle: async () => { read.push(id); return { data: { audience: CHOICES[id] }, error: null }; } });
-        jest.mocked(getServiceClient).mockReturnValue({ from: () => ({ select: () => ({ eq }) }) } as never);
-        return { read, check: () => check() };
-    }
-    const soon = () => new Promise((resolve) => { setImmediate(resolve); });
-
-    test('and is known with it', async () => {
-        withCookie();
-        const { read, check } = withSession(ME);
-        const viewer = resolveViewerAudience();
-        await soon();
-        expect(read).toEqual([ME]);
-        check();
-        await expect(viewer).resolves.toEqual({ audience: 'women', signedIn: true });
-        expect(read).toEqual([ME]);
-    });
-
-    test('what was read for another account is thrown away', async () => {
-        withCookie();
-        const { read, check } = withSession(STRANGER);
-        const viewer = resolveViewerAudience();
-        await soon();
-        check();
-        await expect(viewer).resolves.toEqual({ audience: 'women', signedIn: true });
-        expect(read).toEqual([STRANGER, ME]);
-    });
-});
-
-test('a guest: the cookie decides; nothing is read from profiles', async () => {
+test.each(['anonymous', 'unavailable'] as const)('a guest (%s): the cookie decides; nothing is asked of profiles', async (status) => {
     withCookie('men');
-    withUser(null);
-    const profile = withProfile(null);
+    guest(status);
 
     expect(await resolveViewerAudience()).toEqual({ audience: 'men', signedIn: false });
     expect(getServiceClient).not.toHaveBeenCalled();
-    expect(profile.update).not.toHaveBeenCalled();
 });
 
 test('a guest without a choice sees everything; an unknown cookie value is ignored', async () => {
     withCookie('kids');
-    withUser(null);
+    guest();
 
     expect(await resolveViewerAudience()).toEqual({ audience: null, signedIn: false });
 });
 
 test('a guest who chose «Всем» (cookie `all`) sees everything', async () => {
     withCookie('all');
-    withUser(null);
+    guest();
 
     expect(await resolveViewerAudience()).toEqual({ audience: null, signedIn: false });
 });
@@ -101,17 +62,16 @@ test('a guest who chose «Всем» (cookie `all`) sees everything', async () =
 // B-098: «Всем» chosen on the phone was overwritten by the side which the laptop still remembered.
 test.each([['women', 'women'], ['all', null]])('a signed-in client: %s of the profile wins over the cookie', async (choice, side) => {
     withCookie('men');
-    withUser('user-1');
-    const profile = withProfile({ audience: choice });
+    signedIn({ audience: choice });
 
     expect(await resolveViewerAudience()).toEqual({ audience: side, signedIn: true });
-    expect(profile.update).not.toHaveBeenCalled();
+    expect(getServiceClient).not.toHaveBeenCalled();
 });
 
 test.each([['women', 'women'], ['all', null]])('sign-in merge: the cookie %s fills an empty profile, only if it is still empty', async (choice, side) => {
     withCookie(choice);
-    withUser('user-1');
-    const profile = withProfile({ audience: null });
+    signedIn({ audience: null });
+    const profile = profiles();
 
     expect(await resolveViewerAudience()).toEqual({ audience: side, signedIn: true });
     expect(profile.update).toHaveBeenCalledWith({ audience: choice });
@@ -121,19 +81,29 @@ test.each([['women', 'women'], ['all', null]])('sign-in merge: the cookie %s fil
 
 test('no cookie and an empty profile: everything, nothing written', async () => {
     withCookie();
-    withUser('user-1');
-    const profile = withProfile({ audience: null });
+    signedIn({ audience: null });
 
     expect(await resolveViewerAudience()).toEqual({ audience: null, signedIn: true });
-    expect(profile.update).not.toHaveBeenCalled();
+    expect(getServiceClient).not.toHaveBeenCalled();
 });
 
-test('a failed profile read falls back to the cookie', async () => {
+test('a profile that could not be read: the cookie decides, and nothing is written, for nobody knows whether it is empty', async () => {
     withCookie('men');
-    withUser('user-1');
-    withProfile(null, { message: 'down' });
+    signedIn(null);
 
     expect(await resolveViewerAudience()).toEqual({ audience: 'men', signedIn: true });
+    expect(getServiceClient).not.toHaveBeenCalled();
+});
+
+test('a failed merge leaves the page with the choice of the cookie', async () => {
+    withCookie('men');
+    signedIn({ audience: null });
+    profiles({ message: 'down' });
+    expect(await resolveViewerAudience()).toEqual({ audience: 'men', signedIn: true });
+
+    jest.mocked(getServiceClient).mockImplementation(() => { throw new Error('no key'); });
+    expect(await resolveViewerAudience()).toEqual({ audience: 'men', signedIn: true });
+    expect(logWarn).toHaveBeenCalledTimes(2);
 });
 
 describe('audienceSwitchUseful (audit U11)', () => {

@@ -1,110 +1,56 @@
-jest.mock('server-only', () => ({}), { virtual: true });
-
-const mockCreateServerClient = jest.fn();
-const mockGetUserRoleProfile = jest.fn();
-jest.mock('@/lib/supabaseHelpers', () => ({ createSupabaseServerClient: () => mockCreateServerClient() }));
-jest.mock('@/lib/authContext', () => ({ readUserRoleProfile: (client: unknown, userId: string) => mockGetUserRoleProfile(client, userId) }));
-jest.mock('next/headers', () => ({ headers: async () => new Headers() }));
-jest.mock('@/lib/log', () => ({ logWarn: jest.fn() }));
-
-import { logWarn } from '@/lib/log';
+/** What the header, its menu and the reminders are told about the person (lib/shellViewer). */
 import { getShellViewer } from '@/lib/shellViewer';
+import { getViewer } from '@/lib/viewer';
+import type { ViewerAccount } from '@/lib/viewerAccount';
 
-type Profile = { full_name: string | null; telegram_id: number | null; telegram_verified: boolean | null } | null;
+jest.mock('server-only', () => ({}), { virtual: true });
+jest.mock('@/lib/viewer', () => ({ getViewer: jest.fn() }));
 
-function client(user: Record<string, unknown> | null, profile: Profile, profileError: unknown = null) {
-    const maybeSingle = jest.fn().mockResolvedValue({ data: profile, error: profileError });
-    const eq = jest.fn(() => ({ maybeSingle }));
-    const select = jest.fn(() => ({ eq }));
-    return {
-        auth: { getUser: jest.fn().mockResolvedValue({ data: { user }, error: null }) },
-        from: jest.fn(() => ({ select })),
-        select,
-    };
-}
-const roleProfile = (overrides: Record<string, unknown> = {}) => ({
-    isSuperAdmin: false, canDashboard: false, canStaff: false, canAdmin: false, canCabinet: true, ...overrides,
-});
+const NOBODY = { hasDashboard: false, hasStaff: false, hasAdministrator: false, hasCabinet: true, hasAdmin: false };
 
-beforeEach(() => jest.clearAllMocks());
-
-test('an invalid Supabase configuration is "unavailable", a missing session is "anonymous"', async () => {
-    mockCreateServerClient.mockRejectedValueOnce(new Error('bad env'));
-    await expect(getShellViewer()).resolves.toEqual({ status: 'unavailable' });
-    expect(logWarn).toHaveBeenCalled();
-
-    mockCreateServerClient.mockResolvedValueOnce(client(null, null));
-    await expect(getShellViewer()).resolves.toEqual({ status: 'anonymous' });
-    expect(mockGetUserRoleProfile).not.toHaveBeenCalled();
-});
-
-test('the signal Next throws for cookies during a prerender is passed on, not logged as an error', async () => {
-    const signal = Object.assign(new Error('Dynamic server usage'), { digest: 'DYNAMIC_SERVER_USAGE' });
-    mockCreateServerClient.mockRejectedValueOnce(signal);
-    await expect(getShellViewer()).rejects.toBe(signal);
-    expect(logWarn).not.toHaveBeenCalled();
-});
-
-test('one profile query gives the label and the reminder; roles come from the role profile', async () => {
-    const supabase = client({ id: 'u1', email: 'u1@example.test' }, { full_name: '  Aida ', telegram_id: null, telegram_verified: null });
-    mockCreateServerClient.mockResolvedValueOnce(supabase);
-    mockGetUserRoleProfile.mockResolvedValueOnce(roleProfile({ canDashboard: true, canStaff: true, canAdminister: true }));
-
-    await expect(getShellViewer()).resolves.toEqual({
+function signedIn(account: Partial<ViewerAccount> | null, user: { id: string; email?: string; phone?: string } = { id: 'u1' }) {
+    jest.mocked(getViewer).mockResolvedValue({
         status: 'signed-in',
-        userId: 'u1',
-        accountLabel: 'Aida',
-        roles: { hasDashboard: true, hasStaff: true, hasCabinet: true, hasAdmin: false, hasAdministrator: true },
-        reminder: 'telegram',
+        user,
+        account: account && { superAdmin: false, owner: false, staffCard: false, staffRole: false, administrator: false, fullName: 'Aida', telegram: true, audience: null, ...account },
     });
-    expect(supabase.from).toHaveBeenCalledTimes(1);
-    expect(supabase.select).toHaveBeenCalledWith('full_name, telegram_id, telegram_verified');
+    return getShellViewer();
+}
+
+test.each(['unavailable', 'anonymous'] as const)('%s is passed on', async (status) => {
+    jest.mocked(getViewer).mockResolvedValue({ status });
+    await expect(getShellViewer()).resolves.toEqual({ status });
 });
 
-test('the name, the reminder and the roles are read while the session is being checked (B-102)', async () => {
-    const id = '11111111-1111-4111-8111-111111111111';
-    const token = `h.${Buffer.from(JSON.stringify({ sub: id })).toString('base64url')}.s`;
-    const supabase = client({ id }, { full_name: 'Aida', telegram_id: 1, telegram_verified: true });
-    let answerAuth: (value: unknown) => void = () => {};
-    Object.assign(supabase.auth, {
-        getSession: jest.fn().mockResolvedValue({ data: { session: { access_token: token } } }),
-        getUser: jest.fn(() => new Promise((resolve) => { answerAuth = resolve; })),
+test('a client has their own cabinet only', async () => {
+    await expect(signedIn({})).resolves.toEqual({ status: 'signed-in', userId: 'u1', accountLabel: 'Aida', roles: NOBODY, reminder: null });
+});
+
+test.each<[string, Partial<ViewerAccount>, Partial<typeof NOBODY>]>([
+    ['an owner or a co-owner', { owner: true }, { hasDashboard: true }],
+    ['a master with a card', { staffCard: true }, { hasStaff: true }],
+    ['a master with the role only', { staffRole: true }, { hasStaff: true }],
+    ['an administrator of a branch', { administrator: true }, { hasAdministrator: true }],
+    ['who owns a place and works in it', { owner: true, staffCard: true, staffRole: true }, { hasDashboard: true, hasStaff: true }],
+    ['the platform admin, who gets no dashboard of a business', { superAdmin: true, owner: true }, { hasAdmin: true }],
+])('the cabinets of %s', async (_name, account, roles) => {
+    await expect(signedIn(account)).resolves.toMatchObject({ roles: { ...NOBODY, ...roles } });
+});
+
+test('the label is the name, else the e-mail, else the phone', async () => {
+    await expect(signedIn({ fullName: null }, { id: 'u2', email: 'u2@example.test', phone: '996500000000' })).resolves.toMatchObject({ accountLabel: 'u2@example.test' });
+    await expect(signedIn({ fullName: null }, { id: 'u2', phone: '996500000000' })).resolves.toMatchObject({ accountLabel: '996500000000' });
+    await expect(signedIn({ fullName: null })).resolves.toMatchObject({ accountLabel: null });
+});
+
+test('one reminder at most: a missing name wins over Telegram; the platform admin gets none', async () => {
+    await expect(signedIn({ telegram: false })).resolves.toMatchObject({ reminder: 'telegram' });
+    await expect(signedIn({ telegram: false, fullName: null })).resolves.toMatchObject({ reminder: 'name' });
+    await expect(signedIn({ telegram: false, fullName: null, superAdmin: true })).resolves.toMatchObject({ reminder: null });
+});
+
+test('an account that could not be read: signed in all the same, no cabinets for now and nothing to be reminded of', async () => {
+    await expect(signedIn(null, { id: 'u6', email: 'u6@example.test' })).resolves.toEqual({
+        status: 'signed-in', userId: 'u6', accountLabel: 'u6@example.test', roles: NOBODY, reminder: null,
     });
-    mockCreateServerClient.mockResolvedValueOnce(supabase);
-    mockGetUserRoleProfile.mockResolvedValue(roleProfile({ canDashboard: true }));
-
-    const pending = getShellViewer();
-    await new Promise((resolve) => setImmediate(resolve));
-    expect(mockGetUserRoleProfile).toHaveBeenCalledWith(supabase, id);
-    expect(supabase.from).toHaveBeenCalledWith('profiles');
-    answerAuth({ data: { user: { id } }, error: null });
-
-    await expect(pending).resolves.toMatchObject({ status: 'signed-in', userId: id, accountLabel: 'Aida', roles: { hasDashboard: true } });
-    expect(mockGetUserRoleProfile).toHaveBeenCalledTimes(1);
-    expect(supabase.from).toHaveBeenCalledTimes(1);
-});
-
-test('a missing name wins over Telegram and the label falls back to e-mail, then phone', async () => {
-    mockCreateServerClient.mockResolvedValueOnce(client({ id: 'u2', email: 'u2@example.test' }, { full_name: ' ', telegram_id: null, telegram_verified: null }));
-    mockGetUserRoleProfile.mockResolvedValueOnce(roleProfile());
-    await expect(getShellViewer()).resolves.toMatchObject({ accountLabel: 'u2@example.test', reminder: 'name' });
-
-    mockCreateServerClient.mockResolvedValueOnce(client({ id: 'u3', phone: '996500000000' }, null));
-    mockGetUserRoleProfile.mockResolvedValueOnce(roleProfile());
-    await expect(getShellViewer()).resolves.toMatchObject({ accountLabel: '996500000000', reminder: 'name' });
-});
-
-test('no reminder for a linked account, the platform admin, or when the profile could not be read', async () => {
-    mockCreateServerClient.mockResolvedValueOnce(client({ id: 'u4' }, { full_name: 'Name', telegram_id: 42, telegram_verified: true }));
-    mockGetUserRoleProfile.mockResolvedValueOnce(roleProfile());
-    await expect(getShellViewer()).resolves.toMatchObject({ reminder: null });
-
-    mockCreateServerClient.mockResolvedValueOnce(client({ id: 'u5' }, { full_name: null, telegram_id: null, telegram_verified: null }));
-    mockGetUserRoleProfile.mockResolvedValueOnce(roleProfile({ isSuperAdmin: true, canAdmin: true }));
-    await expect(getShellViewer()).resolves.toMatchObject({ reminder: null, roles: { hasAdmin: true } });
-
-    mockCreateServerClient.mockResolvedValueOnce(client({ id: 'u6', email: 'u6@example.test' }, null, { message: 'timeout' }));
-    mockGetUserRoleProfile.mockResolvedValueOnce(roleProfile());
-    await expect(getShellViewer()).resolves.toMatchObject({ reminder: null, accountLabel: 'u6@example.test' });
-    expect(logWarn).toHaveBeenCalledWith('ShellViewer', 'Profile lookup failed', { message: 'timeout' });
 });

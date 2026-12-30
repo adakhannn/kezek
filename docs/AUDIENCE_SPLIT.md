@@ -114,8 +114,9 @@ column-level `grant select` для `anon` и `authenticated` (как `descriptio
 - Общие правила для сайта и приложения — [audience.ts](../packages/shared-client/src/audience.ts): `effectiveServiceAudience`,
   `audienceVisibleTo`, `salonSideFor`, `sideForMaster` (выбранный мастер), ключ `AUDIENCE_STORAGE_KEY = 'kezek_audience'`.
 - Сайт читает выбор на сервере при каждом рендере главной, карты и страницы бизнеса
-  ([clientAudience.ts](../apps/web/src/lib/clientAudience.ts)): гость — cookie, вошедший — профиль (читается вместе с проверкой
-  входа: списки ждут сторону). Перенос cookie в пустой профиль делается там же, при первом рендере после входа (условный update
+  ([clientAudience.ts](../apps/web/src/lib/clientAudience.ts)): гость — cookie, вошедший — профиль: сторона приходит с
+  ответом `viewer_account()`, который нужен и шапке ([viewer.ts](../apps/web/src/lib/viewer.ts)), своего вопроса к базе у
+  неё нет. Перенос cookie в пустой профиль делается там же, при первом рендере после входа (условный update
   `where audience is null`), а не в обработчиках входа: так он работает при любом способе входа. Поэтому ссылки каталога
   (страницы, категории) сторону не несут.
 - Владелец: «Для кого ваши услуги» — отдельная форма на /dashboard/settings (`POST /api/dashboard/contact-settings {audience}`);

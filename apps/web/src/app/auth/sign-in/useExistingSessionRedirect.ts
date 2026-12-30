@@ -7,7 +7,7 @@ import { supabase } from '@/lib/supabaseClient';
 
 type UseExistingSessionRedirectOptions = {
     redirectParam: string;
-    decideAndGo: (fallback: string) => Promise<void>;
+    decideAndGo: (fallback: string, userId: string) => Promise<void>;
     /** «Войти под другим аккаунтом» (?switch=1): the account signed in now stays here, only another one is let through. */
     switchAccount?: boolean;
 };
@@ -27,14 +27,14 @@ export function useExistingSessionRedirect({
                 presentUserId = userId;
                 return;
             }
-            if (userId && !(switchAccount && userId === presentUserId)) redirectOnce();
+            if (userId && !(switchAccount && userId === presentUserId)) redirectOnce(userId);
         };
-        const redirectOnce = () => {
+        const redirectOnce = (userId: string) => {
             if (!active || redirectStarted) return;
             // The initial lookup and auth notification can describe the same
             // session. Do not restart its pending navigation/refresh pair.
             redirectStarted = true;
-            void decideAndGo(redirectParam).catch(() => {
+            void decideAndGo(redirectParam, userId).catch(() => {
                 redirectStarted = false;
                 logWarn('SignIn', 'existing-session redirect failed');
             });

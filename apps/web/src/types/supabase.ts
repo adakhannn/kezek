@@ -15390,6 +15390,14 @@ export type Database = {
                 Args: Record<PropertyKey, never>;
                 Returns: boolean;
             };
+            "viewer_account": {
+                Args: Record<PropertyKey, never>;
+                Returns: Json;
+            };
+            "viewer_home": {
+                Args: Record<PropertyKey, never>;
+                Returns: Json;
+            };
             "void_billing_invoice": {
                 Args: {
                     "p_actor": string;

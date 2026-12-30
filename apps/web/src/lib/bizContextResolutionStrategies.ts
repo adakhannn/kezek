@@ -1,8 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
-import { MANAGER_ROLE_KEYS } from './authContext';
 import { BizAccessError } from './authDiagnostics';
-import { managesBusiness } from './businessManagerAccess';
+import { MANAGER_ROLE_KEYS, managesBusiness } from './businessManagerAccess';
 import { logDebug, logError, logWarn } from './log';
 
 /** Диагностика процесса выбора бизнеса для логов и NO_BIZ_ACCESS. */

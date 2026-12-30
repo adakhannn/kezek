@@ -18,7 +18,7 @@ jest.mock('@/app/_components/i18n/server', () => ({ getServerLocale: jest.fn(), 
 jest.mock('@/lib/analyticsTrackEvent', () => ({ HomeViewTracker: () => null }));
 jest.mock('@/lib/clientAudience', () => ({ resolveViewerAudience: jest.fn() }));
 jest.mock('@/lib/homeCatalog', () => ({ loadHomeBoard: jest.fn(), loadHomeFacts: jest.fn(), loadHomeKinds: jest.fn() }));
-jest.mock('@/lib/homeViewer', () => ({ loadHomeFavorites: async () => [], loadHomeVisit: async () => null }));
+jest.mock('@/lib/homeViewer', () => ({ loadHomeViewer: () => ({ visit: Promise.resolve(null), favorites: Promise.resolve([]) }) }));
 jest.mock('@/lib/shellViewer', () => ({ getShellViewer: async () => ({ status: 'anonymous' }) }));
 
 type Viewer = { audience: 'women' | 'men' | null; signedIn: boolean };

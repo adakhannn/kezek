@@ -9,15 +9,14 @@ import { getUserAndReadAhead } from '@/lib/callerAhead';
 import { directionsUrl } from '@/lib/directions';
 import { favoritesEnabled } from '@/lib/favorites/favoritesConfig';
 import { mapFavoriteIds } from '@/lib/favorites/favoritesMappers';
-import { callFavorite, type FavoriteDb } from '@/lib/favorites/favoritesService';
 import { GUEST_VISITS_COOKIE, parseGuestVisits } from '@/lib/guestVisits';
-import { logWarn } from '@/lib/log';
+import { logError, logWarn } from '@/lib/log';
 import { canWaitForDecision, readBookingDayClosed } from '@/lib/scheduling/bookingDayClosed';
 import { getShellViewer } from '@/lib/shellViewer';
 import { createSupabaseServerClient } from '@/lib/supabaseHelpers';
 import { getServiceClient } from '@/lib/supabaseService';
+import type { DbRpcClient } from '@/lib/supabaseTypes';
 import { isActiveEntry, parseMyQueue } from '@/lib/walkInQueue/clientQueueModel';
-import { readClientEntries, type QueueRpcPort } from '@/lib/walkInQueue/walkInQueueService';
 
 /**
  * What the home page knows about the person who opened it: their nearest visit, which hangs first («Вы записаны, сегодня в 16:30»), and the
@@ -26,19 +25,23 @@ import { readClientEntries, type QueueRpcPort } from '@/lib/walkInQueue/walkInQu
  * from the moment the header is known.
  */
 const LIMIT_MS = 2_000;
+class TooLate extends Error {}
 
 /** What has been read; undefined when it could not be read in time. */
 async function known<T>(what: string, read: () => Promise<T>): Promise<T | undefined> {
     let timer: ReturnType<typeof setTimeout> | undefined;
     let over = false;
     const late = getShellViewer().then(() => new Promise<never>((_resolve, reject) => {
-        if (!over) timer = setTimeout(() => reject(new Error(`no answer in ${LIMIT_MS} ms after the header`)), LIMIT_MS);
+        if (!over) timer = setTimeout(() => reject(new TooLate(`no answer in ${LIMIT_MS} ms after the header`)), LIMIT_MS);
     }));
     try {
         return await Promise.race([read(), late]);
     } catch (error) {
         unstable_rethrow(error);
-        logWarn('Home', `${what} is unavailable`, error);
+        // Nobody would tell us that visits and favorites are gone from the page, so a fault raises an alarm. A slow database is no fault, and neither
+        // is a refusal to somebody whose session has not been confirmed.
+        const fault = !(error instanceof TooLate) && (await getShellViewer()).status === 'signed-in';
+        (fault ? logError : logWarn)('Home', `${what} is unavailable`, error);
         return undefined;
     } finally {
         over = true;
@@ -46,11 +49,68 @@ async function known<T>(what: string, read: () => Promise<T>): Promise<T | undef
     }
 }
 
-/** Reads for the signed-in person together with the check of who this is, so the page waits for the database once and not twice. Null for a guest. */
-async function ofSignedIn<T>(read: (userId: string) => Promise<T>): Promise<T | null> {
+type BookingVisit = Extract<HomeVisit, { kind: 'booking' }>;
+type OwnHome = { visit: HomeVisit | null; favorites: string[] };
+
+/** The answer of viewer_home(). */
+type OwnHomeRow = {
+    user_id: string;
+    favorites: unknown;
+    /** Their places in live queues, as walk_in_client_entries gives them. */
+    queue: unknown;
+    /** The nearest booking. A place in the live queue has a booking too, but its time is only an estimate: it is not among these. */
+    visit: {
+        id: string;
+        status: 'hold' | 'confirmed';
+        start_at: string;
+        place: string | null;
+        tz: string | null;
+        master: string | null;
+        address: string | null;
+        lat: number | null;
+        lon: number | null;
+        /** The day has been closed and the salon is deciding what to do with the booking. */
+        day_closed: boolean;
+    } | null;
+};
+
+/** All that the page has to know about its signed-in person, in one question to the database (W-006). */
+async function readOwnHome(supabase: DbRpcClient, userId: string): Promise<OwnHome> {
+    const { data, error } = await supabase.rpc('viewer_home');
+    if (error) throw error;
+    const row = data as OwnHomeRow | null;
+    if (row?.user_id !== userId) throw new Error('viewer_home: the answer is not about who asked');
+    const favorites = mapFavoriteIds(row.favorites).branchIds;
+    const entry = parseMyQueue({ items: row.queue }).find(isActiveEntry);
+    if (entry) return { visit: { kind: 'queue', entry, directions: directionsUrl({ address: entry.branch?.address }) }, favorites };
+    const { visit } = row;
+    if (!visit) return { visit: null, favorites };
+    return {
+        visit: {
+            kind: 'booking',
+            id: visit.id,
+            status: visit.day_closed ? 'dayClosed' : visit.status,
+            startAt: visit.start_at,
+            tz: visit.tz,
+            place: visit.place,
+            master: visit.master,
+            address: visit.address,
+            directions: directionsUrl(visit),
+            guest: false,
+        },
+        favorites,
+    };
+}
+
+/** Null for a guest, undefined when it could not be read in time. */
+async function loadOwnHome(): Promise<OwnHome | null | undefined> {
     try {
-        const { data: { user }, ahead } = await getUserAndReadAhead(await createSupabaseServerClient(), read);
-        return user && (ahead ?? await read(user.id));
+        const supabase = await createSupabaseServerClient();
+        // Read together with the check of who this is, so the page waits for the database once and not twice. In a wrapping: a reading that has
+        // failed is an answer too and is not asked for again.
+        const read = async (userId: string) => ({ home: await known('What the person has here', () => readOwnHome(supabase, userId)) });
+        const { data: { user }, ahead } = await getUserAndReadAhead(supabase, read);
+        return user && (ahead ?? await read(user.id)).home;
     } catch (error) {
         unstable_rethrow(error);
         logWarn('Home', 'Who opened the page is unknown', error);
@@ -58,60 +118,10 @@ async function ofSignedIn<T>(read: (userId: string) => Promise<T>): Promise<T | 
     }
 }
 
-type BookingVisit = Extract<HomeVisit, { kind: 'booking' }>;
-type Place = { address: string | null; lat: number | null; lon: number | null };
-
-function one<T>(value: T | T[] | null | undefined): T | null {
-    return (Array.isArray(value) ? value[0] : value) ?? null;
-}
-
 /** «Закрыть и решить позже»: a client is not told «Вы записаны» for a day the master or the branch does not work. */
 async function withClosedDay(visit: BookingVisit | null): Promise<BookingVisit | null> {
     if (!visit || !canWaitForDecision(visit.status, visit.startAt)) return visit;
     return await readBookingDayClosed(getServiceClient(), visit.id) ? { ...visit, status: 'dayClosed' } : visit;
-}
-
-/** The nearest booking of a signed-in client. A place in the live queue has a booking too, but its time is only an estimate. */
-async function readOwnBooking(userId: string): Promise<BookingVisit | null> {
-    const supabase = await createSupabaseServerClient();
-    const { data, error } = await supabase
-        .from('bookings')
-        .select(`
-      id, status, source, start_at,
-      staff:staff!bookings_staff_id_fkey ( full_name ),
-      branch:branches!bookings_branch_id_fkey ( address, lat, lon ),
-      business:businesses!bookings_biz_id_fkey ( name, tz )
-    `)
-        .eq('client_id', userId)
-        .in('status', ['hold', 'confirmed'])
-        .gte('end_at', new Date().toISOString())
-        .order('start_at', { ascending: true })
-        .limit(10);
-    if (error) throw error;
-    const row = (data ?? []).find(({ source }) => source !== 'walk_in');
-    if (!row) return null;
-    const branch = one(row.branch as Place | Place[] | null);
-    const business = one(row.business as { name: string | null; tz: string | null } | Array<{ name: string | null; tz: string | null }> | null);
-    return withClosedDay({
-        kind: 'booking',
-        id: row.id,
-        status: row.status === 'confirmed' ? 'confirmed' : 'hold',
-        startAt: row.start_at,
-        tz: business?.tz ?? null,
-        place: business?.name ?? null,
-        master: one(row.staff as { full_name: string | null } | Array<{ full_name: string | null }> | null)?.full_name ?? null,
-        address: branch?.address ?? null,
-        directions: directionsUrl(branch ?? {}),
-        guest: false,
-    });
-}
-
-/** Their place in a live queue, waiting or already at the master. */
-async function readOwnQueue(userId: string): Promise<HomeVisit | null | undefined> {
-    const result = await readClientEntries(getServiceClient() as unknown as QueueRpcPort, userId, 'Home');
-    if (!result.ok) return undefined;
-    const entry = parseMyQueue({ items: result.data }).find(isActiveEntry);
-    return entry ? { kind: 'queue', entry, directions: directionsUrl({ address: entry.branch?.address }) } : null;
 }
 
 /** The nearest booking made in this browser without an account, by the same narrow receipt as its page (booking_receipt_public). */
@@ -144,29 +154,20 @@ async function readGuestVisit(): Promise<BookingVisit | null> {
     });
 }
 
-/** The visit that hangs first on the home page: the place in a queue, else the nearest booking, else the one made here without an account. */
-export async function loadHomeVisit(): Promise<HomeVisit | null> {
-    const guest = loadGuestVisit();
-    const own = await ofSignedIn((userId) => Promise.all([
-        known('The place in a queue', () => readOwnQueue(userId)),
-        known('The nearest booking', () => readOwnBooking(userId)),
-    ]));
-    const visit = own?.find(Boolean);
-    if (visit) return visit;
-    // The one this browser remembers may be of somebody else: it is shown to who has no visit, not to whose visit could not be read.
-    return own?.includes(undefined) ? null : guest;
-}
-
 export async function loadGuestVisit(): Promise<BookingVisit | null> {
     return await known('The booking of this browser', readGuestVisit) ?? null;
 }
 
-/** The branches a signed-in client has saved («Избранное»). */
-export async function loadHomeFavorites(): Promise<string[]> {
-    if (!favoritesEnabled()) return [];
-    return await ofSignedIn(async (userId) => {
-        const answer = await known('The list of favorites', () =>
-            callFavorite(getServiceClient() as unknown as FavoriteDb, 'favorite_branch_ids', { p_client: userId }, 'HomeFavorites', mapFavoriteIds));
-        return answer?.ok ? answer.data.branchIds : [];
-    }) ?? [];
+/**
+ * The visit that hangs first on the home page: the place in a queue, else the nearest booking, else the one made here without an account. And the
+ * branches that a signed-in client has saved («Избранное»).
+ */
+export function loadHomeViewer(): { visit: Promise<HomeVisit | null>; favorites: Promise<string[]> } {
+    const own = loadOwnHome();
+    const guest = loadGuestVisit();
+    return {
+        // The one this browser remembers may be of somebody else: it is shown to who has no visit, not to whose visit could not be read.
+        visit: own.then((home) => (home === undefined ? null : home?.visit ?? guest)),
+        favorites: favoritesEnabled() ? own.then((home) => home?.favorites ?? []) : Promise.resolve([]),
+    };
 }

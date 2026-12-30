@@ -33,7 +33,7 @@ describe('existing-session redirect signals', () => {
         renderHook(() => useExistingSessionRedirect({ redirectParam: '/terms', decideAndGo }));
         await act(async () => { listener('INITIAL_SESSION', session); });
         expect(decideAndGo).toHaveBeenCalledTimes(1);
-        expect(decideAndGo).toHaveBeenCalledWith('/terms');
+        expect(decideAndGo).toHaveBeenCalledWith('/terms', 'unit-existing-user');
     });
 
     it('does not restart a pending navigation on repeated auth notifications', async () => {
@@ -79,7 +79,7 @@ describe('existing-session redirect signals', () => {
         await act(async () => { listener('INITIAL_SESSION', session); listener('SIGNED_IN', session); listener('TOKEN_REFRESHED', session); });
         expect(decideAndGo).not.toHaveBeenCalled();
         await act(async () => { listener('SIGNED_IN', { user: { id: 'unit-other-user' } } as Parameters<AuthListener>[1]); });
-        expect(decideAndGo).toHaveBeenCalledWith('/admin');
+        expect(decideAndGo).toHaveBeenCalledWith('/admin', 'unit-other-user');
     });
 
     it('«another account» opened by a guest signs in as usual', async () => {
