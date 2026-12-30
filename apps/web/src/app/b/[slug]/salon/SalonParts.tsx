@@ -6,7 +6,9 @@ import { publicReviewRating } from '@shared-client/reviewRating';
 import { sameText } from '@shared-client/sameText';
 import type { VisitLocale } from '@shared-client/visitFormat';
 import { clsx } from 'clsx';
-import { type CSSProperties, useState } from 'react';
+import { type CSSProperties, type ReactNode, useState } from 'react';
+
+import { WhenPresent, type PlaceToCome } from './WhenPresent';
 
 import { RankingBadgeChip } from '@/components/ReviewRating';
 import { Dialog } from '@/components/ui/Dialog';
@@ -15,6 +17,7 @@ import { LinkPendingIndicator } from '@/components/ui/LinkPendingIndicator';
 import { PersonAvatar } from '@/components/ui/PersonAvatar';
 import { SalonThumb } from '@/components/ui/SalonThumb';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
+import { SkeletonWord } from '@/components/ui/Skeleton';
 import { buttonStyles } from '@/components/ui/buttonStyles';
 import { phoneHref, resolvePublicContacts } from '@/lib/businessContacts';
 import type { PublicBranch, PublicBusiness, PublicStaff } from '@/lib/publicBusinessPageData';
@@ -33,16 +36,13 @@ export function SalonIdentity({
     biz,
     reviews,
     opening,
-    onHours,
     t,
 }: {
     biz: PublicBusiness;
     /** «37 отзывов» in the right plural form. */
     reviews: string;
-    /** «Открыто до 20:00» etc., or null when the hours are unknown. */
-    opening: string | null;
-    /** To the hours of the whole week in «Филиалы»; without it the line is plain text. */
-    onHours?: () => void;
+    /** The opening words (OpeningWords), or a bar while they are being asked for. */
+    opening: ReactNode;
     t: Translate;
 }) {
     const [photoOpen, setPhotoOpen] = useState(false);
@@ -75,26 +75,7 @@ export function SalonIdentity({
                     ) : (
                         <span>{t('business.page.newSalon', 'Новое')}</span>
                     )}
-                    {opening ? (
-                        <>
-                            <span aria-hidden="true"> · </span>
-                            {onHours ? (
-                                <button
-                                    type="button"
-                                    onClick={onHours}
-                                    className="kz-tabular relative text-left underline decoration-dotted underline-offset-4 before:absolute before:-inset-x-2 before:-inset-y-[13px] before:content-[''] hover:text-[var(--text-primary)]"
-                                    data-testid="salon-opening"
-                                    suppressHydrationWarning
-                                >
-                                    {opening}
-                                </button>
-                            ) : (
-                                <span className="kz-tabular" data-testid="salon-opening" suppressHydrationWarning>
-                                    {opening}
-                                </span>
-                            )}
-                        </>
-                    ) : null}
+                    {opening}
                 </p>
             </div>
             {biz.cover_url ? (
@@ -110,6 +91,37 @@ export function SalonIdentity({
         </section>
     );
 }
+
+/** «· Открыто до 20:00» after the rating; nothing when the hours are unknown. */
+export function OpeningWords({ text, onHours }: {
+    text: string | null;
+    /** To the hours of the whole week in «Филиалы»; without it the words are plain text. */
+    onHours?: () => void;
+}) {
+    if (!text) return null;
+    return (
+        <>
+            <span aria-hidden="true"> · </span>
+            {onHours ? (
+                <button
+                    type="button"
+                    onClick={onHours}
+                    className="kz-tabular relative text-left underline decoration-dotted underline-offset-4 before:absolute before:-inset-x-2 before:-inset-y-[13px] before:content-[''] hover:text-[var(--text-primary)]"
+                    data-testid="salon-opening"
+                    suppressHydrationWarning
+                >
+                    {text}
+                </button>
+            ) : (
+                <span className="kz-tabular" data-testid="salon-opening" suppressHydrationWarning>
+                    {text}
+                </span>
+            )}
+        </>
+    );
+}
+
+export const OpeningWaiting = () => <><span aria-hidden="true"> · </span><SkeletonWord className="h-3 w-28" /></>;
 
 // ---------- branch switch (§5.2 item 3) ----------
 
@@ -191,6 +203,9 @@ export function PromotionLine({ href, text, more, t }: { href: string; text: str
         </Link>
     );
 }
+
+/** As high as the line itself: what hangs below it stays where it is. */
+export const PromotionWaiting = () => <div className="mt-2 flex min-h-11 items-center py-1" aria-hidden="true"><SkeletonWord className="h-4 w-48" /></div>;
 
 function PromoTag() {
     return (
@@ -289,6 +304,7 @@ export function BranchList({
     biz,
     hours = {},
     closures = {},
+    waitsFor = null,
     today,
     locale,
     formatName,
@@ -299,6 +315,8 @@ export function BranchList({
     /** Weekly working hours by branch; a branch without any gets no lines. */
     hours?: Record<string, WeekHours>;
     closures?: Record<string, ClosurePeriod[]>;
+    /** The hours and the closed days are on their way. */
+    waitsFor?: PlaceToCome | null;
     /** The salon's own calendar day. */
     today: string;
     locale: VisitLocale;
@@ -312,6 +330,8 @@ export function BranchList({
                 const name = formatName(branch.name);
                 const route = branchRouteHref(branch);
                 const phone = resolvePublicContacts(biz, branch).phone;
+                const days = (week: WeekHours | undefined, closed: ClosurePeriod[] | undefined) =>
+                    <BranchHours hours={week} closures={closed} today={today} locale={locale} t={t} />;
                 return (
                     <li key={branch.id} className="rounded-[var(--radius-card)] bg-[var(--surface-card)] p-3" data-testid="branch-row">
                         <div className="flex items-center gap-3">
@@ -340,7 +360,11 @@ export function BranchList({
                                 </a>
                             ) : null}
                         </div>
-                        <BranchHours hours={hours[branch.id]} closures={closures[branch.id]} today={today} locale={locale} t={t} />
+                        {waitsFor ? (
+                            <WhenPresent from={waitsFor} bar={<SkeletonWord className="mt-2 h-3 w-36" />}>
+                                {(page) => days(page?.hours[branch.id], page?.closures[branch.id])}
+                            </WhenPresent>
+                        ) : days(hours[branch.id], closures[branch.id])}
                     </li>
                 );
             })}

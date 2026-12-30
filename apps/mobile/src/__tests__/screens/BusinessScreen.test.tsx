@@ -6,7 +6,7 @@
  */
 import React from 'react';
 import { Linking } from 'react-native';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { addCalendarDays, homeToday } from '@shared-client/homePlates';
 
@@ -660,6 +660,25 @@ describe('BusinessScreen', () => {
         fireEvent.press(await screen.findByTestId('business-service-s-1', {}, { timeout: 5000 }));
         fireEvent.press(screen.getByText('Выбрать время'));
         expect(mockNavigate).toHaveBeenCalledWith('Booking', { slug: 'salon', previewName: 'Salon Aru', branch: 'br-1', service: ['s-1'], day: TOMORROW });
+    });
+
+    test('the name known from the list is there while the page is loading (W-009)', async () => {
+        const opened = (params: Record<string, unknown>) => {
+            mockRouteParams = params;
+            return render(
+                <QueryClientProvider client={createTestQueryClient()}>
+                    <BusinessScreen />
+                </QueryClientProvider>,
+            );
+        };
+        const fromList = opened({ slug: 'salon', previewName: 'Salon Aru' });
+        expect(within(screen.getByTestId('business-page-loading')).getByText('Salon Aru')).toBeTruthy();
+        expect(await screen.findByTestId('business-identity', {}, { timeout: 5000 })).toBeTruthy();
+        fromList.unmount();
+
+        opened({ slug: 'salon' });
+        expect(within(screen.getByTestId('business-page-loading')).queryByText('Salon Aru')).toBeNull();
+        expect(await screen.findByTestId('business-identity', {}, { timeout: 5000 })).toBeTruthy();
     });
 
     test('a failed specialty read keeps the page; every service then sits under one list', async () => {

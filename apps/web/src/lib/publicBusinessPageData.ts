@@ -239,13 +239,15 @@ export async function readPublicBusinessPage(supabase: AnonClient, slug: string)
  * booking flow. A failed read throws and is not kept.
  */
 export const PUBLIC_BUSINESS_TTL_S = 60;
-const readPublicBusinessPageKept = keepAnswer(
+const keptPublicBusinessPage = keepAnswer(
     (slug: string) => readPublicBusinessPage(createSupabaseAnonClient(), slug),
     { name: 'public-business-page-v5', seconds: PUBLIC_BUSINESS_TTL_S, tag: 'public-business-page' },
 );
 
 /**
- * One load per request: generateMetadata and the page both call this, and React's request cache
- * makes the second call reuse the first instead of reading the cache again.
+ * The page data and what was known of the place last time (lib/placePage shows it meanwhile). One load per request: generateMetadata and the page both
+ * ask, and React's request cache makes the second call reuse the first instead of reading the cache again.
  */
-export const loadPublicBusinessPage = cache((slug: string) => readPublicBusinessPageKept(slug));
+export const publicBusinessPageAtHand = cache((slug: string) => keptPublicBusinessPage.atHand(slug));
+
+export const loadPublicBusinessPage = (slug: string): Promise<PublicBusinessPageData | null> => publicBusinessPageAtHand(slug).now;

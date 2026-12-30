@@ -4,8 +4,9 @@ import { audienceSwitchUseful, audienceVisibleTo, salonSideFor, sideForMaster, t
 import { localDayAndMinutes } from '@shared-client/availability';
 import { closedDayText, closureOn } from '@shared-client/branchClosures';
 import { publicReviewRating, reviewCountForm } from '@shared-client/reviewRating';
+import { openedByLink } from '@shared-client/shareLinks';
 import type { VisitLocale } from '@shared-client/visitFormat';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 
 import { ClientBookingChat } from './chat/ClientBookingChat';
 import { useServiceStaff } from './hooks/useBookingData';
@@ -19,11 +20,15 @@ import {
     BranchSwitch,
     MasterFilterChip,
     MastersRow,
+    OpeningWaiting,
+    OpeningWords,
     PromotionLine,
+    PromotionWaiting,
     SalonIdentity,
     SelectionCard,
 } from './salon/SalonParts';
 import { formatServicePrice, ServicePicker } from './salon/ServicePicker';
+import { WhenPresent, type PlaceToCome } from './salon/WhenPresent';
 import {
     canCombine,
     chooseTimeHref,
@@ -76,6 +81,7 @@ export default function BusinessInfo({
     params = NO_PARAMS,
     branchHours = {},
     closures = {},
+    waitsFor = null,
 }: {
     data: Data;
     /** «Для кого» (docs/AUDIENCE_SPLIT.md): the client's side from the cookie or the profile. */
@@ -87,6 +93,11 @@ export default function BusinessInfo({
     branchHours?: Record<string, BranchWeekHours>;
     /** The dates the branches are closed for, from today on. */
     closures?: ClosuresByBranch;
+    /**
+     * The place is shown as it was last known, and this is the present answer on its way (PlaceAtOnce). What a visitor relies on waits for it: the
+     * prices, the promotion, the hours and the closed days.
+     */
+    waitsFor?: PlaceToCome | null;
 }) {
     const { biz, branches, services, staff, promotions = [] } = data;
     const { t, locale: rawLocale } = useLanguage();
@@ -97,26 +108,23 @@ export default function BusinessInfo({
     const hasActiveBranches = branches.length > 0;
 
     // ---------- the choice ----------
-    const [branchId, setBranchId] = useState<string>(() => {
-        // A link with services but no branch opens on the branch of the first of them.
-        const fromService = !params.branch && params.services.length
-            ? services.find((service) => service.id === params.services[0])?.branch_id ?? null
-            : null;
-        return defaultBranchId(branches, params.branch ?? fromService, locale, services) ?? '';
-    });
+    // The link is looked up in what is known of the place now, not once: a master who has moved is opened where they work. (The links on posters and in
+    // profiles are short and do not say where that is.) What the visitor picks comes before it, and whatever they pick holds the branch.
+    const byLink = openedByLink(params, { branches, staff });
+    const [pickedBranch, setPickedBranch] = useState<string | null>(null);
+    const [pickedMaster, setPickedMaster] = useState<string | null>();
+    // A link with services but no branch opens on the branch of the first of them.
+    const fromService = byLink.branch ? null : services.find((service) => service.id === params.services[0])?.branch_id ?? null;
+    const branchId = defaultBranchId(branches, branches.some((branch) => branch.id === pickedBranch) ? pickedBranch : byLink.branch ?? fromService, locale, services) ?? '';
     const [selected, setSelected] = useState<string[]>(() => params.services);
-    const [staffFilter, setStaffFilter] = useState<string | null>(() =>
-        params.staff && staff.some((person) => person.id === params.staff) ? params.staff : null);
+    const staffFilter = pickedMaster === undefined ? byLink.staff : pickedMaster;
     const [today] = useState(() => homeToday());
     const [panelDay, setPanelDay] = useState(() => parseHomeDay(params.day).day);
 
     // ---------- who does what (the flow's rules, bookingSelection.ts) ----------
     const links = useServiceStaff(biz.id, staff).data ?? null;
     const windowLocations = useBookingWindowLocations(biz.id, today, addCalendarDays(today, 13));
-    const staffAtBranch = useMemo(
-        () => (branchId ? salonStaffAtBranch(staff, branchId, windowLocations.answer?.locations ?? []) : []),
-        [staff, branchId, windowLocations.answer],
-    );
+    const staffAtBranch = branchId ? salonStaffAtBranch(staff, branchId, windowLocations.answer?.locations ?? []) : [];
     const activeStaffFilter = staffFilter && staffAtBranch.some((person) => person.id === staffFilter) ? staffFilter : null;
     const rules: SelectionRules = { links, staffAtBranch, staffId: activeStaffFilter };
 
@@ -138,19 +146,24 @@ export default function BusinessInfo({
     const groups = groupServicesBySpecialty(listed, params.specialty);
 
     const toggleService = (serviceId: string) => {
+        setPickedBranch(branchId);
         setSelected(choice.includes(serviceId) ? choice.filter((id) => id !== serviceId) : [...choice, serviceId]);
     };
     const changeBranch = (next: string) => {
         if (next === branchId) return;
         setSelected(mapServicesToBranch(choice, services, next));
-        setBranchId(next);
+        setPickedBranch(next);
+    };
+    const pickMaster = (staffId: string | null) => {
+        setPickedBranch(branchId);
+        setPickedMaster(staffId);
     };
     const chooseMaster = (staffId: string) => {
         if (staffId === activeStaffFilter) {
-            setStaffFilter(null);
+            pickMaster(null);
             return;
         }
-        setStaffFilter(staffId);
+        pickMaster(staffId);
         scrollToSection('services');
     };
 
@@ -172,24 +185,42 @@ export default function BusinessInfo({
     // ---------- identity ----------
     const rating = publicReviewRating(biz);
     const reviews = t(`ratings.reviews.${reviewCountForm(rating.count, locale)}`, '{count}').replace('{count}', String(rating.count));
-    let opening = openingState(branchHours[branchId], biz.tz ?? 'Asia/Bishkek');
-    // The hours table and the masters' schedules can disagree; free time today wins over «выходной».
-    if (opening?.kind === 'closedToday' && currentAnswer && currentAnswer.day === today && currentAnswer.branch.freeCount > 0) opening = null;
-    // A branch closed for dates (a holiday, a repair) comes before its usual hours.
     const salonDay = localDayAndMinutes(new Date(), biz.tz ?? 'Asia/Bishkek')?.day ?? today;
-    const closedNow = closureOn(closures[branchId], salonDay);
-    const openingLine = closedNow ? closedDayText(closedNow, salonDay, salonDay, visitLocale, t) : opening ? openingText(opening, t) : null;
+    const openingWords = (hours: Record<string, BranchWeekHours>, closed: ClosuresByBranch) => {
+        // A branch closed for dates (a holiday, a repair) comes before its usual hours.
+        const closedNow = closureOn(closed[branchId], salonDay);
+        let opening = closedNow ? null : openingState(hours[branchId], biz.tz ?? 'Asia/Bishkek');
+        // The hours table and the masters' schedules can disagree; free time today wins over «выходной».
+        if (opening?.kind === 'closedToday' && currentAnswer && currentAnswer.day === today && currentAnswer.branch.freeCount > 0) opening = null;
+        const text = closedNow ? closedDayText(closedNow, salonDay, salonDay, visitLocale, t) : opening ? openingText(opening, t) : null;
+        return <OpeningWords text={text} onHours={hasActiveBranches ? () => scrollToSection('branches') : undefined} />;
+    };
+    const opening = waitsFor
+        ? <WhenPresent from={waitsFor} bar={<OpeningWaiting />}>{(page) => openingWords(page?.hours ?? {}, page?.closures ?? {})}</WhenPresent>
+        : openingWords(branchHours, closures);
 
     // ---------- promotions of the branch ----------
-    const branchPromotions = promotions.filter((promotion) => promotion.branch_id === branchId);
-    const firstPromotion = branchPromotions[0] ?? null;
+    const promotionOf = (all: readonly PublicBusinessPromotion[]) => {
+        const here = all.filter((promotion) => promotion.branch_id === branchId);
+        return here.length ? (
+            <PromotionLine
+                href={`/b/${encodeURIComponent(biz.slug)}/promotions`}
+                text={getPromotionDescription(here[0], t, locale)}
+                more={here.length > 1}
+                t={t}
+            />
+        ) : null;
+    };
+    const promotion = waitsFor
+        ? <WhenPresent from={waitsFor} bar={promotionOf(promotions) ? <PromotionWaiting /> : null}>{(page) => promotionOf(page?.data.promotions ?? [])}</WhenPresent>
+        : promotionOf(promotions);
 
     // ---------- the action ----------
     const totals = selectionTotals(chosen);
     const countLabel = choice.length
         ? t(`booking.flow.services.${bookingCountForm(choice.length, locale)}`, '{count}').replace('{count}', String(choice.length))
         : null;
-    const priceText = chosen.length && (totals.from > 0 || totals.to > 0)
+    const priceText = !waitsFor && chosen.length && (totals.from > 0 || totals.to > 0)
         ? formatServicePrice({ price_from: totals.from || null, price_to: totals.to || null }, locale, t)
         : null;
     const names = chosen.map((service) => getServiceName(service, locale)).join(', ');
@@ -216,7 +247,7 @@ export default function BusinessInfo({
                         {/* The heart (favorites CONTRACT §5A): hidden while the feature is off. */}
                         <div className="flex items-start gap-2">
                             <div className="min-w-0 flex-1">
-                                <SalonIdentity biz={biz} reviews={reviews} opening={openingLine} onHours={hasActiveBranches ? () => scrollToSection('branches') : undefined} t={t} />
+                                <SalonIdentity biz={biz} reviews={reviews} opening={opening} t={t} />
                             </div>
                             <BusinessFavoriteButton branches={branches} formatName={formatName} />
                         </div>
@@ -252,14 +283,7 @@ export default function BusinessInfo({
                             {choice.length === 0 && !salonSide && !nothingToBook ? (
                                 <p className="kz-type-caption mt-2 text-[var(--text-muted)]" data-testid="panel-pick-hint">{t('business.panel.pickHint')}</p>
                             ) : null}
-                            {firstPromotion ? (
-                                <PromotionLine
-                                    href={`/b/${encodeURIComponent(biz.slug)}/promotions`}
-                                    text={getPromotionDescription(firstPromotion, t, locale)}
-                                    more={branchPromotions.length > 1}
-                                    t={t}
-                                />
-                            ) : null}
+                            {promotion}
                         </div>
                     )}
 
@@ -289,9 +313,10 @@ export default function BusinessInfo({
                                     locale={locale}
                                     t={t}
                                     masterChip={masterName ? (
-                                        <MasterFilterChip name={masterName} onClear={() => setStaffFilter(null)} t={t} />
+                                        <MasterFilterChip name={masterName} onClear={() => pickMaster(null)} t={t} />
                                     ) : null}
                                     empty={masterName ? t('business.master.noServices') : t('business.services.empty')}
+                                    waitsFor={waitsFor}
                                 />
                             )}
                         </section>
@@ -323,7 +348,7 @@ export default function BusinessInfo({
                             <h2 id="salon-branches-title" className="kz-type-headline text-[var(--text-primary)]">
                                 {t('business.info.branches', 'Филиалы')}
                             </h2>
-                            <BranchList branches={branches} biz={biz} hours={branchHours} closures={closures} today={salonDay} locale={visitLocale} formatName={formatName} t={t} />
+                            <BranchList branches={branches} biz={biz} hours={branchHours} closures={closures} waitsFor={waitsFor} today={salonDay} locale={visitLocale} formatName={formatName} t={t} />
                         </section>
                     ) : null}
 

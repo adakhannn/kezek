@@ -160,9 +160,11 @@ export function useBranchPromotions(branchId: string | null, timeZone?: string |
  */
 export function useServiceStaff(bizId: string, staff: readonly { id: string; service_ids?: readonly string[] }[]) {
     const staffIds = staff.map((person) => person.id).sort();
+    const known = linksOfStaff(staff);
     return useQuery<Array<{ service_id: string; staff_id: string; is_active: boolean }>>({
-        queryKey: ['service-staff', bizId, staffIds.join(',')],
-        initialData: () => linksOfStaff(staff),
+        // With the links themselves: a page that brings others (a refresh, the present answer after the one of last time) is not held back by the first.
+        queryKey: ['service-staff', bizId, staffIds.join(','), known?.map((link) => `${link.staff_id}:${link.service_id}`).sort().join(',') ?? null],
+        initialData: known,
         queryFn: async () => {
             if (staffIds.length === 0) return [];
 

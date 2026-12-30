@@ -1,24 +1,18 @@
-import { openedByLink } from '@shared-client/shareLinks';
-import { resolveBusinessTimeZone } from '@shared-client/timezone';
-import { formatInTimeZone } from 'date-fns-tz';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { JSX } from 'react';
 
-import BusinessInfo from './BusinessInfo';
-import { BusinessNotReady } from './BusinessNotReady';
+import { PlaceAtOnce, type PresentPlace } from './PlaceAtOnce';
 import { parseSalonParams } from './salon/salonModel';
 
 import { getT, getServerLocale } from '@/app/_components/i18n/server';
 import { BusinessPageViewTracker } from '@/lib/analyticsTrackEvent';
 import { resolveViewerAudience } from '@/lib/clientAudience';
-import { loadBranchWeekHours } from '@/lib/publicBranchHours';
+import { openPlacePage, type PlacePage } from '@/lib/placePage';
 import { loadPublicBusinessPage } from '@/lib/publicBusinessPageData';
 import { viewerManagesBusiness } from '@/lib/publicBusinessViewer';
-import { readClosuresAhead } from '@/lib/scheduling/branchClosuresPublic';
 import { generateAlternates, getBaseUrl, placeRobots } from '@/lib/seo';
 import { salonPreviewImage, socialPreview } from '@/lib/socialPreview';
-import { getServiceClient } from '@/lib/supabaseService';
 
 export async function generateMetadata({
     params,
@@ -58,6 +52,11 @@ export async function generateMetadata({
     };
 }
 
+/** Package 3: of a place nobody can book yet the page says only that, and its owner gets the way to the launch steps. */
+async function withManager(page: PlacePage): Promise<PresentPlace> {
+    return page.data.bookable ? page : { ...page, isManager: await viewerManagesBusiness(page.data.biz.id) };
+}
+
 export default async function Page({
     params,
     searchParams,
@@ -66,49 +65,28 @@ export default async function Page({
     searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }): Promise<JSX.Element> {
     const { slug } = await params;
-    const data = await loadPublicBusinessPage(slug);
+    // The link's branch, specialty, day, master and services (direction C §4.2).
+    const link = parseSalonParams((await searchParams) ?? {});
+    // «Для кого» (docs/AUDIENCE_SPLIT.md): the page opens by a direct link whatever the side; services
+    // are filtered for it and a salon for the other side shows a hint with a switch.
+    const [opened, viewer] = await Promise.all([openPlacePage(slug, link), resolveViewerAudience()]);
 
-    if (!data) {
+    if (!opened) {
         // A real 404 for search engines and link previews; ./not-found.tsx renders the same state.
         notFound();
     }
 
-    // Package 3: nobody can book this business yet. A calm «getting ready» state instead of empty
-    // sections; the owner previews it and gets the way to the launch steps.
-    if (!data.bookable) {
-        return (
-            <>
-                <BusinessPageViewTracker bizId={data.biz.id} />
-                <BusinessNotReady biz={data.biz} isManager={await viewerManagesBusiness(data.biz.id)} />
-            </>
-        );
-    }
-
-    // «Для кого» (docs/AUDIENCE_SPLIT.md): the page opens by a direct link whatever the side; services
-    // are filtered for it and a salon for the other side shows a hint with a switch.
-    // The opening line (direction C §5.2) and the link's branch, specialty, day, master and services.
-    const branchIds = data.branches.map((branch) => branch.id);
-    const today = formatInTimeZone(new Date(), resolveBusinessTimeZone(data.biz.tz), 'yyyy-MM-dd');
-    const [viewer, branchHours, closures, query] = await Promise.all([
-        resolveViewerAudience(),
-        loadBranchWeekHours(data.biz.id, branchIds),
-        readClosuresAhead(getServiceClient(), branchIds, today),
-        searchParams ?? Promise.resolve({}),
-    ]);
-
-    const link = parseSalonParams(query);
+    const known = opened.last ?? opened.present.data;
 
     return (
         <>
-            <BusinessPageViewTracker bizId={data.biz.id} />
-            <BusinessInfo
-                data={data}
+            <BusinessPageViewTracker bizId={known.biz.id} />
+            <PlaceAtOnce
+                present={opened.last ? opened.present.then((page) => page && withManager(page)) : await withManager(opened.present)}
+                last={opened.last}
                 viewerAudience={viewer.audience}
                 signedIn={viewer.signedIn}
-                // The links on posters and in profiles are short and do not say where the master works.
-                params={{ ...link, ...openedByLink(link, data) }}
-                branchHours={branchHours}
-                closures={closures}
+                params={link}
             />
         </>
     );

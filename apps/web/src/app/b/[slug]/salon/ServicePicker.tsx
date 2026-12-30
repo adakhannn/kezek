@@ -2,9 +2,11 @@
 
 import type { CSSProperties, ReactNode } from 'react';
 
+import { WhenPresent, type PlaceToCome } from './WhenPresent';
 import type { ServiceGroup } from './salonModel';
 
 import { ServiceToggleRow } from '@/components/ui/ServiceToggleRow';
+import { SkeletonWord } from '@/components/ui/Skeleton';
 import { getServiceName } from '@/lib/i18nHelpers';
 import type { PublicService } from '@/lib/publicBusinessPageData';
 
@@ -37,6 +39,7 @@ export function ServicePicker({
     t,
     masterChip,
     empty,
+    waitsFor = null,
 }: {
     groups: ReadonlyArray<ServiceGroup<PublicService>>;
     selected: readonly string[];
@@ -48,10 +51,20 @@ export function ServicePicker({
     masterChip?: ReactNode;
     /** Shown instead of the rows when the branch (or the master) has no services. */
     empty: string;
+    /** The services are those of last time: their prices come with the present answer. */
+    waitsFor?: PlaceToCome | null;
 }) {
     const labelled = groups.length > 1;
     // The enter stagger counts rows across groups (first six only).
     const offsets = groups.map((_, groupIndex) => groups.slice(0, groupIndex).reduce((sum, group) => sum + group.services.length, 0));
+    const priceOf = (service: PublicService): ReactNode => (waitsFor ? (
+        <WhenPresent from={waitsFor} bar={<SkeletonWord className="h-4 w-16" />}>
+            {(page) => {
+                const present = page?.data.services.find((item) => item.id === service.id);
+                return present ? formatServicePrice(present, locale, t) : null;
+            }}
+        </WhenPresent>
+    ) : formatServicePrice(service, locale, t));
     return (
         <div className="space-y-1.5">
             {masterChip}
@@ -76,7 +89,7 @@ export function ServicePicker({
                                     <ServiceToggleRow
                                         name={getServiceName(service, locale)}
                                         duration={t('business.page.minutes', '{count} мин').replace('{count}', String(service.duration_min))}
-                                        price={formatServicePrice(service, locale, t)}
+                                        price={priceOf(service)}
                                         selected={selected.includes(service.id)}
                                         disabled={!allowed}
                                         disabledCaption={t('business.services.notCombinable')}

@@ -3,7 +3,7 @@ import { GET } from '@/app/api/public/salons/[slug]/hours/route';
 
 jest.mock('next/cache', () => ({ unstable_cache: (load: unknown) => load }));
 jest.mock('@/lib/publicBusinessPageData', () => ({ loadPublicBusinessPage: jest.fn() }));
-jest.mock('@/lib/scheduling/branchClosuresPublic', () => ({ readClosuresAhead: jest.fn(async () => ({})) }));
+jest.mock('@/lib/scheduling/branchClosuresPublic', () => ({ ...jest.requireActual('@/lib/scheduling/branchClosuresPublic'), askClosuresAhead: jest.fn(async () => ({})) }));
 jest.mock('@/lib/supabaseService', () => ({ getServiceClient: jest.fn() }));
 jest.mock('@/lib/supabaseHelpers', () => ({ createSupabaseAnonClient: jest.fn() }));
 jest.mock('@/lib/cookies', () => ({ getLocaleFromCookieServer: jest.fn(async () => null) }));
@@ -15,7 +15,7 @@ jest.mock('@/lib/rateLimit', () => ({
 }));
 
 const { loadPublicBusinessPage } = jest.requireMock('@/lib/publicBusinessPageData');
-const { readClosuresAhead } = jest.requireMock('@/lib/scheduling/branchClosuresPublic');
+const { askClosuresAhead } = jest.requireMock('@/lib/scheduling/branchClosuresPublic');
 const { getServiceClient } = jest.requireMock('@/lib/supabaseService');
 
 function database(rows: unknown[] | null) {
@@ -31,7 +31,7 @@ beforeEach(() => {
     // 20:00 UTC on the 24th is already the 25th in Bishkek.
     jest.useFakeTimers({ now: new Date('2026-12-24T20:00:00Z'), doNotFake: ['setTimeout', 'clearTimeout', 'setImmediate', 'nextTick', 'queueMicrotask'] });
     loadPublicBusinessPage.mockResolvedValue({ biz: { id: 'biz-1', tz: 'Asia/Bishkek' }, branches: [{ id: 'b1' }, { id: 'b2' }] });
-    readClosuresAhead.mockResolvedValue({ b2: [{ from: '2026-12-31', to: '2027-01-02', note: 'С праздником' }] });
+    askClosuresAhead.mockResolvedValue({ b2: [{ from: '2026-12-31', to: '2027-01-02', note: 'С праздником' }] });
     database([
         { branch_id: 'b1', day_of_week: 1, intervals: [{ start: '09:00', end: '20:00' }], breaks: [{ start: '13:00', end: '14:00' }] },
         { branch_id: 'b1', day_of_week: 2, intervals: [{ start: '09:00', end: '20:00' }], breaks: [] },
@@ -55,7 +55,14 @@ test('answers the week and the closed dates of every active branch, kept by the 
             ],
         },
     });
-    expect(readClosuresAhead).toHaveBeenCalledWith(expect.anything(), ['b1', 'b2'], '2026-12-25');
+    expect(askClosuresAhead).toHaveBeenCalledWith(expect.anything(), ['b1', 'b2'], '2026-12-25');
+});
+
+test('closed dates that could not be read do not take the hours away', async () => {
+    askClosuresAhead.mockRejectedValue(new Error('the database is down'));
+    const { data } = await (await get('salon')).json();
+    expect(data.branches.map((branch: { closures: unknown[] }) => branch.closures)).toEqual([[], []]);
+    expect(data.branches[0].week[2]).toEqual([{ start: '09:00', end: '20:00' }]);
 });
 
 test('hours that could not be read are not kept', async () => {

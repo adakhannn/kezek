@@ -395,7 +395,8 @@ export default function BookingForm({ data }: { data: Data }) {
 
     // The choice as the flow can book it, once everything it depends on is known: services offered at the
     // branch (none left → the salon page), a master who does them all (else «Любой мастер»).
-    let leaveForServices = noServicesLink || rebookVerdict === 'business_page';
+    // A link whose branch has closed names no other place to book (B-122).
+    let leaveForServices = noServicesLink || rebookVerdict === 'business_page' || (restoredFromStorage && !branchId);
     if (flowReady && !leaveForServices) {
         const valid = serviceIds.filter((id) => servicesAtBranch.some((service) => service.id === id));
         if (valid.length === 0) leaveForServices = true;

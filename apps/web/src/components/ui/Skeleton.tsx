@@ -21,6 +21,11 @@ export function Skeleton({ className, circle = false, ...props }: SkeletonProps)
     );
 }
 
+/** A word that is still being asked for, in a line of text or in place of one: a bar of about its length. */
+export function SkeletonWord({ className }: { className?: string }) {
+    return <span aria-hidden="true" className={clsx('kz-skeleton inline-block rounded-[4px] bg-[var(--surface-raised)] align-middle', className)} />;
+}
+
 export function SkeletonText({ lines = 3, className }: { lines?: number; className?: string }) {
     return (
         <div className={clsx('space-y-2', className)}>

@@ -52,9 +52,10 @@ export function AvailabilityPanel({
     let body: ReactNode;
     if (state.kind === 'loading') {
         body = (
+            // As high as the strip with its axis and the sentence under it: the page does not move when they come.
             <div aria-hidden="true" data-testid="availability-panel-loading">
                 <Skeleton className="h-7 w-full rounded-[4px]" />
-                <Skeleton className="mt-3 h-4 w-3/5 rounded-[4px]" />
+                <Skeleton className="mb-1 mt-7 h-4 w-3/5 rounded-[4px]" />
             </div>
         );
     } else if (state.kind === 'error') {

@@ -166,6 +166,12 @@ test('a link without services goes to the salon page', async () => {
     expect(screen.queryByTestId('booking-step-title')).toBeNull();
 });
 
+test('a link to a branch that has closed goes to the salon page and does not wait for ever (B-122)', async () => {
+    openLink('branch=branch-9&service=svc-9');
+    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith('/b/test-biz#services'));
+    expect(screen.queryByTestId('booking-step-title')).toBeNull();
+});
+
 test('«Время» → «Проверка» → «Записаться»: one button per time, the summary bar, no other dialog', async () => {
     openLink(`branch=branch-1&service=svc-1&day=${today}`);
     expect(title()).toBe('Время');

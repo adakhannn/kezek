@@ -1,6 +1,7 @@
 'use client';
 
 import { clsx } from 'clsx';
+import type { ReactNode } from 'react';
 
 /**
  * A service on the salon page (client design §3.5): name, duration, price and a 40 px «+» that
@@ -11,8 +12,8 @@ type ServiceToggleRowProps = {
     name: string;
     /** Formatted duration, e.g. «1 ч 30 мин». */
     duration?: string | null;
-    /** Formatted price, e.g. «600–900 сом». */
-    price?: string | null;
+    /** Formatted price, e.g. «600–900 сом»; an element while it is still being asked for, and then the row is not read out with one. */
+    price?: ReactNode;
     selected: boolean;
     onToggle: () => void;
     /** Not combinable with the current choice. */
@@ -32,7 +33,7 @@ export function ServiceToggleRow({
     disabledCaption,
     className,
 }: ServiceToggleRowProps) {
-    const base = [name, duration, price].filter(Boolean).join(', ');
+    const base = [name, duration, typeof price === 'string' ? price : null].filter(Boolean).join(', ');
     const label = disabled && disabledCaption ? `${base}. ${disabledCaption}` : base;
     const on = selected && !disabled;
     return (

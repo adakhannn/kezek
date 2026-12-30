@@ -143,7 +143,7 @@ export default function BusinessScreen() {
                     <View style={styles.identity}>
                         <SkeletonBlock width={72} height={72} radius={12} />
                         <View style={styles.identityText}>
-                            <SkeletonBlock width="70%" height={22} />
+                            {previewName ? <Text style={styles.title} numberOfLines={2}>{previewName}</Text> : <SkeletonBlock width="70%" height={22} />}
                             <SkeletonBlock width="50%" height={13} />
                         </View>
                     </View>
