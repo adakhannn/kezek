@@ -73,8 +73,8 @@ export type HomeBoardProps = {
 
 /**
  * The board of the home page (direction §5.1): the day sign, the places as plates on two ropes, the call for one's own master and the
- * invitation for a business. The places of last time hang at once; the present list takes their place together with its times, so the
- * plates hang before their times do and change once.
+ * invitation for a business. The places of last time hang at once, and the saved ones go up when they are known. The present list takes
+ * their place in one go, together with its times.
  */
 export function HomeBoard(props: HomeBoardProps) {
     const { t } = useLanguage();
@@ -198,7 +198,7 @@ function TimedPlates(props: KnownListProps) {
         <BoardPlates
             {...props}
             day={day}
-            shownDay={waiting ? settled : day.day}
+            shownDay={waiting && response ? settled : day.day}
             response={response}
             loading={waiting && !response}
             stale={waiting && Boolean(response)}

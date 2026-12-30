@@ -358,6 +358,14 @@ describe('the day', () => {
         expect(timeOf('aig').textContent).toBe(`10:00${ru['home.row.tomorrow']}`);
     });
 
+    it('chosen before any time is known: the plates lead to the day of the sign', async () => {
+        mockRequests({ '/api/public/availability': () => new Promise(() => undefined) });
+        await openHome('/', { times: { availability: null, queues: [] } });
+        await act(async () => { fireEvent.click(day('tomorrow')); });
+        expect(timeOf('aig').getAttribute('data-kind')).toBe('loading');
+        expect(plates().every((plate) => plate.getAttribute('href')!.endsWith(`d=${TOMORROW}`))).toBe(true);
+    });
+
     it('a chosen day without free time is named', async () => {
         await openHome('/?d=2026-12-10', { times: { availability: answer(TIMES.businesses.slice(0, 1), '2026-12-10'), queues: [] }, list: listOf(ALTYNAI) });
         expect(loadHomeBoard).toHaveBeenCalledWith(expect.anything(), '2026-12-10');
