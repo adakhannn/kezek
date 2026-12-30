@@ -73,7 +73,7 @@
 | [bizContextResolver](../apps/web/src/lib/bizContextResolver.ts) | Проверка входа, общий порядок, ошибки входа |
 | [bizContextResolutionStrategies](../apps/web/src/lib/bizContextResolutionStrategies.ts) | Чтение выбора и ролей (`readManagerBusinessRows`), сам выбор (`chooseManagerBusiness`) |
 | [bizContextRuntimeHelpers](../apps/web/src/lib/bizContextRuntimeHelpers.ts) | Служебный клиент (без ключа — клиент человека и его RLS), вопрос `is_super_admin`, сводка для `diagnostics` |
-| [callerAhead](../apps/web/src/lib/callerAhead.ts) | Чтение заранее, пока проверяется вход; тем же пользуются шапка, кабинет администратора и «Мои записи» |
+| [callerAhead](../apps/web/src/lib/callerAhead.ts) | Чтение заранее, пока проверяется вход; тем же пользуются шапка, главная, «Для кого», кабинет администратора и «Мои записи» |
 | [businessManagerAccess](../apps/web/src/lib/businessManagerAccess.ts) | Правило «управляет бизнесом» |
 | [managerAccess](../apps/web/src/lib/managerAccess.ts) | Что можно по праву, с которым открыт кабинет |
 | [currentBusinessService](../apps/web/src/lib/currentBusinessService.ts) | Список бизнесов и сохранение выбора |

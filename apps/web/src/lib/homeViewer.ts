@@ -5,6 +5,7 @@ import { unstable_rethrow } from 'next/navigation';
 
 import type { HomeVisit } from '@/app/_components/home/homeModel';
 import { receiptSalon } from '@/lib/bookingReceipt';
+import { getUserAndReadAhead } from '@/lib/callerAhead';
 import { directionsUrl } from '@/lib/directions';
 import { favoritesEnabled } from '@/lib/favorites/favoritesConfig';
 import { mapFavoriteIds } from '@/lib/favorites/favoritesMappers';
@@ -12,7 +13,7 @@ import { callFavorite, type FavoriteDb } from '@/lib/favorites/favoritesService'
 import { GUEST_VISITS_COOKIE, parseGuestVisits } from '@/lib/guestVisits';
 import { logWarn } from '@/lib/log';
 import { canWaitForDecision, readBookingDayClosed } from '@/lib/scheduling/bookingDayClosed';
-import type { ShellViewer } from '@/lib/shellViewer';
+import { getShellViewer } from '@/lib/shellViewer';
 import { createSupabaseServerClient } from '@/lib/supabaseHelpers';
 import { getServiceClient } from '@/lib/supabaseService';
 import { isActiveEntry, parseMyQueue } from '@/lib/walkInQueue/clientQueueModel';
@@ -20,23 +21,40 @@ import { readClientEntries, type QueueRpcPort } from '@/lib/walkInQueue/walkInQu
 
 /**
  * What the home page knows about the person who opened it: their nearest visit, which hangs first («Вы записаны, сегодня в 16:30»), and the
- * places they have saved, which come first in the list. Both are extras: who cannot be answered in time sees the page without them.
+ * places they have saved, which come first in the list. Both are extras: who cannot be answered in time sees the page without them. The page
+ * waits for its header all the same, and after a quiet while the database needs a second or two for that alone (B-105), so the time is counted
+ * from the moment the header is known.
  */
 const LIMIT_MS = 2_000;
 
-async function orNull<T>(what: string, read: () => Promise<T | null>): Promise<T | null> {
+/** What has been read; undefined when it could not be read in time. */
+async function known<T>(what: string, read: () => Promise<T>): Promise<T | undefined> {
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const late = new Promise<never>((_resolve, reject) => {
-        timer = setTimeout(() => reject(new Error(`no answer in ${LIMIT_MS} ms`)), LIMIT_MS);
-    });
+    let over = false;
+    const late = getShellViewer().then(() => new Promise<never>((_resolve, reject) => {
+        if (!over) timer = setTimeout(() => reject(new Error(`no answer in ${LIMIT_MS} ms after the header`)), LIMIT_MS);
+    }));
     try {
         return await Promise.race([read(), late]);
     } catch (error) {
         unstable_rethrow(error);
         logWarn('Home', `${what} is unavailable`, error);
-        return null;
+        return undefined;
     } finally {
+        over = true;
         clearTimeout(timer);
+    }
+}
+
+/** Reads for the signed-in person together with the check of who this is, so the page waits for the database once and not twice. Null for a guest. */
+async function ofSignedIn<T>(read: (userId: string) => Promise<T>): Promise<T | null> {
+    try {
+        const { data: { user }, ahead } = await getUserAndReadAhead(await createSupabaseServerClient(), read);
+        return user && (ahead ?? await read(user.id));
+    } catch (error) {
+        unstable_rethrow(error);
+        logWarn('Home', 'Who opened the page is unknown', error);
+        return null;
     }
 }
 
@@ -89,9 +107,9 @@ async function readOwnBooking(userId: string): Promise<BookingVisit | null> {
 }
 
 /** Their place in a live queue, waiting or already at the master. */
-async function readOwnQueue(userId: string): Promise<HomeVisit | null> {
+async function readOwnQueue(userId: string): Promise<HomeVisit | null | undefined> {
     const result = await readClientEntries(getServiceClient() as unknown as QueueRpcPort, userId, 'Home');
-    if (!result.ok) return null;
+    if (!result.ok) return undefined;
     const entry = parseMyQueue({ items: result.data }).find(isActiveEntry);
     return entry ? { kind: 'queue', entry, directions: directionsUrl({ address: entry.branch?.address }) } : null;
 }
@@ -127,25 +145,28 @@ async function readGuestVisit(): Promise<BookingVisit | null> {
 }
 
 /** The visit that hangs first on the home page: the place in a queue, else the nearest booking, else the one made here without an account. */
-export async function loadHomeVisit(viewer: ShellViewer): Promise<HomeVisit | null> {
-    if (viewer.status === 'signed-in') {
-        const [queue, booking] = await Promise.all([
-            orNull('The place in a queue', () => readOwnQueue(viewer.userId)),
-            orNull('The nearest booking', () => readOwnBooking(viewer.userId)),
-        ]);
-        if (queue || booking) return queue ?? booking;
-    }
-    return loadGuestVisit();
+export async function loadHomeVisit(): Promise<HomeVisit | null> {
+    const guest = loadGuestVisit();
+    const own = await ofSignedIn((userId) => Promise.all([
+        known('The place in a queue', () => readOwnQueue(userId)),
+        known('The nearest booking', () => readOwnBooking(userId)),
+    ]));
+    const visit = own?.find(Boolean);
+    if (visit) return visit;
+    // The one this browser remembers may be of somebody else: it is shown to who has no visit, not to whose visit could not be read.
+    return own?.includes(undefined) ? null : guest;
 }
 
-export function loadGuestVisit(): Promise<BookingVisit | null> {
-    return orNull('The booking of this browser', readGuestVisit);
+export async function loadGuestVisit(): Promise<BookingVisit | null> {
+    return await known('The booking of this browser', readGuestVisit) ?? null;
 }
 
 /** The branches a signed-in client has saved («Избранное»). */
-export async function loadHomeFavorites(viewer: ShellViewer): Promise<string[]> {
-    if (viewer.status !== 'signed-in' || !favoritesEnabled()) return [];
-    const answer = await orNull('The list of favorites', () =>
-        callFavorite(getServiceClient() as unknown as FavoriteDb, 'favorite_branch_ids', { p_client: viewer.userId }, 'HomeFavorites', mapFavoriteIds));
-    return answer?.ok ? answer.data.branchIds : [];
+export async function loadHomeFavorites(): Promise<string[]> {
+    if (!favoritesEnabled()) return [];
+    return await ofSignedIn(async (userId) => {
+        const answer = await known('The list of favorites', () =>
+            callFavorite(getServiceClient() as unknown as FavoriteDb, 'favorite_branch_ids', { p_client: userId }, 'HomeFavorites', mapFavoriteIds));
+        return answer?.ok ? answer.data.branchIds : [];
+    }) ?? [];
 }

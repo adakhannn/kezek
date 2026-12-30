@@ -1,11 +1,11 @@
 /** @jest-environment jsdom */
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 
-import { NOW, WORLD, listOf, mockRequests, jsonAnswer, openAddress, router } from '@/__tests__/helpers/homePage';
+import { NOW, WORLD, boardOf, listOf, mockRequests, jsonAnswer, openAddress, router } from '@/__tests__/helpers/homePage';
 import Home from '@/app/(home)/page';
 import { ru } from '@/app/_components/i18n/dictionaries';
 import { resolveViewerAudience } from '@/lib/clientAudience';
-import { loadHomeFacts, loadHomeKinds, loadHomeList, loadHomeTimes } from '@/lib/homeCatalog';
+import { loadHomeBoard, loadHomeFacts, loadHomeKinds } from '@/lib/homeCatalog';
 
 // «Для кого» on the home page (docs/AUDIENCE_SPLIT.md; direction §5.1): nobody is asked first, «Кому: всем» is the last of the filters.
 jest.mock('next/navigation', () => jest.requireActual('@/__tests__/helpers/homePage').navigation);
@@ -17,7 +17,7 @@ jest.mock('@/app/_components/i18n/LanguageProvider', () => {
 jest.mock('@/app/_components/i18n/server', () => ({ getServerLocale: jest.fn(), getT: jest.fn() }));
 jest.mock('@/lib/analyticsTrackEvent', () => ({ HomeViewTracker: () => null }));
 jest.mock('@/lib/clientAudience', () => ({ resolveViewerAudience: jest.fn() }));
-jest.mock('@/lib/homeCatalog', () => ({ loadHomeFacts: jest.fn(), loadHomeKinds: jest.fn(), loadHomeList: jest.fn(), loadHomeTimes: jest.fn() }));
+jest.mock('@/lib/homeCatalog', () => ({ loadHomeBoard: jest.fn(), loadHomeFacts: jest.fn(), loadHomeKinds: jest.fn() }));
 jest.mock('@/lib/homeViewer', () => ({ loadHomeFavorites: async () => [], loadHomeVisit: async () => null }));
 jest.mock('@/lib/shellViewer', () => ({ getShellViewer: async () => ({ status: 'anonymous' }) }));
 
@@ -36,8 +36,7 @@ afterEach(() => {
 
 async function openHome(viewer: Partial<Viewer>, address = '/', list = WORLD.list) {
     (resolveViewerAudience as jest.Mock).mockResolvedValue({ audience: null, signedIn: false, ...viewer });
-    (loadHomeList as jest.Mock).mockResolvedValue(list);
-    (loadHomeTimes as jest.Mock).mockResolvedValue(WORLD.times);
+    (loadHomeBoard as jest.Mock).mockImplementation(() => boardOf({ ...WORLD, list }));
     (loadHomeKinds as jest.Mock).mockResolvedValue(WORLD.kinds);
     (loadHomeFacts as jest.Mock).mockResolvedValue(WORLD.facts);
     const page = await Home({ searchParams: Promise.resolve(openAddress(address)) });
@@ -55,7 +54,7 @@ async function choose(side: 'women' | 'men' | 'all') {
 
 it('the first visit is not a question: everybody is shown, and the choice is kept in the browser', async () => {
     await openHome({});
-    expect(loadHomeList).toHaveBeenCalledWith(expect.objectContaining({ audience: null }));
+    expect(loadHomeBoard).toHaveBeenCalledWith(expect.objectContaining({ audience: null }), expect.anything());
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(chip().textContent).toBe(ru['home.who.all']);
 
@@ -70,8 +69,7 @@ it('the first visit is not a question: everybody is shown, and the choice is kep
 
 it('a known side narrows the list; «Всем» is saved in the profile too', async () => {
     await openHome({ audience: 'men', signedIn: true });
-    expect(loadHomeList).toHaveBeenCalledWith(expect.objectContaining({ audience: 'men' }));
-    expect(loadHomeTimes).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ audience: 'men' }));
+    expect(loadHomeBoard).toHaveBeenCalledWith(expect.objectContaining({ audience: 'men' }), expect.anything());
 
     await choose('all');
     expect(global.fetch).toHaveBeenCalledWith('/api/profile/audience', expect.objectContaining({ method: 'POST', body: JSON.stringify({ audience: 'all' }) }));

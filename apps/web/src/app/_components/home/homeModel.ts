@@ -81,7 +81,20 @@ export function availabilityUrl({ ids, day, specialty, audience }: AvailabilityQ
 /** The free time that comes with the page: for its day, and the places whose live queue takes people now. */
 export type HomeTimes = { availability: AvailabilityResponse | null; queues: string[] };
 
+/** Free time told longer ago than this is not shown; a page left open is read again when somebody comes back to it. */
+export const HOME_TIMES_STALE_MS = 5 * 60_000;
+
 export type HomeList = { ok: true; salons: HomeSalon[]; total: number } | { ok: false };
+
+/** What hangs on the board until the present list has come with its times: the places of last time. */
+export type HomeFirst = {
+    salons: HomeSalon[];
+    total: number;
+    /** The free time told last for the day of the page: the plates hang in its order. */
+    times: AvailabilityResponse | null;
+    /** It was told a moment ago, so the time itself is shown too. */
+    fresh: boolean;
+};
 
 /** The client's own visit, the first sign of the page: their place in a live queue or their nearest booking. */
 export type HomeVisit =

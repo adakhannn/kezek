@@ -81,7 +81,7 @@ test('the nearest time hangs first, then places without a known time, then those
     expect(plateIds()).toEqual(['bravo', 'alpha', 'charlie', 'echo', 'delta']);
 
     const call = api.mock.calls.find(([endpoint]) => endpoint.startsWith(TIMES))!;
-    expect(decodeURIComponent(call[0])).toBe(`${TIMES}?day=${TODAY}&biz=echo,delta,charlie,alpha,bravo`);
+    expect(decodeURIComponent(call[0])).toBe(`${TIMES}?day=${TODAY}&biz=alpha,bravo,charlie,delta,echo`);
     expect(call[1]).toEqual({ skipAuth: true });
 });
 

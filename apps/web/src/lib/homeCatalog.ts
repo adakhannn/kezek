@@ -4,16 +4,18 @@ import type { SpecialtySlug } from '@shared-client/rankings';
 import {
     HOME_PAGE_SIZE,
     HOME_PAGES_TOGETHER,
+    HOME_TIMES_STALE_MS,
     byPage,
     joinAvailability,
     type HomeFacts,
+    type HomeFirst,
     type HomeKind,
     type HomeList,
     type HomeSalon,
     type HomeTimes,
     type MobileHomeDto,
 } from '@/app/_components/home/homeModel';
-import { keepAnswer } from '@/lib/keepAnswer';
+import { inTime, keepAnswer, type AtHand, type Kept } from '@/lib/keepAnswer';
 import { logWarn } from '@/lib/log';
 import { loadPublicAvailability, type AvailabilityResponse } from '@/lib/publicAvailability';
 import { loadCatalogPage, type CatalogBusinessRow } from '@/lib/publicCatalog';
@@ -31,6 +33,13 @@ import type { DbQueryClient } from '@/lib/supabaseTypes';
 export const HOME_CATALOG_TTL_S = 120;
 /** Free time goes stale sooner; the same minute as the CDN keeps the browser's request. */
 const HOME_TIMES_TTL_S = 60;
+/**
+ * How old a kept answer may be to be shown for the second the present one takes: after a quiet while the database is slow to answer (B-105).
+ * After a day too much may have changed.
+ */
+const AT_ONCE_MS = 24 * 60 * 60_000;
+/** An open queue is a mark on the plates: the times and the places that are known wait for it no longer than this. */
+const QUEUES_LATE_MS = 1000;
 /** The buttons over the list: the kinds with the most places. */
 const HOME_KINDS_MAX = 12;
 /** What the catalogue function answers at once, and how many such answers the kinds are counted from. */
@@ -163,32 +172,40 @@ async function readOpenQueues(ids: string[]): Promise<string[]> {
 
 const keptPage = keepAnswer(readHomeCatalog, { name: 'home-catalog-v3', seconds: HOME_CATALOG_TTL_S, tag: 'home-catalog' });
 const keptKinds = keepAnswer(readHomeKinds, { name: 'home-kinds-v1', seconds: HOME_CATALOG_TTL_S, tag: 'home-catalog' });
-const keptTimes = keepAnswer(readHomeTimes, { name: 'home-times-v1', seconds: HOME_TIMES_TTL_S, tag: 'home-catalog' });
 const keptFacts = keepAnswer(readHomeFacts, { name: 'home-facts-v2', seconds: HOME_CATALOG_TTL_S, tag: 'home-catalog' });
-const keptQueues = keepAnswer(readOpenQueues, { name: 'home-queues-v1', seconds: HOME_TIMES_TTL_S, tag: 'home-catalog' });
+// Both are about this moment: an older answer is not told even when the database fails, and an open queue is promised for its own minute only.
+const keptTimes = keepAnswer(readHomeTimes, { name: 'home-times-v1', seconds: HOME_TIMES_TTL_S, oldSeconds: HOME_TIMES_STALE_MS / 1000, tag: 'home-catalog' });
+const keptQueues = keepAnswer(readOpenQueues, { name: 'home-queues-v1', seconds: HOME_TIMES_TTL_S, oldSeconds: HOME_TIMES_TTL_S, tag: 'home-catalog' });
 
-/** Pages 1…`page` of the list as one: «Показать ещё» only adds plates. A failure is an answer too: the front of the page stays. */
-export async function loadHomeList(query: HomeCatalogQuery): Promise<HomeList> {
-    try {
-        const upTo = Math.min(Math.max(1, query.page), HOME_PAGES_TOGETHER);
-        const pages = await Promise.all(Array.from({ length: upTo }, (_, index) => keptPage({ ...query, page: index + 1 })));
-        // A place can move between two pages that were read at different moments.
-        const salons = new Map(pages.flatMap((page) => page.salons).map((salon) => [salon.id, salon]));
-        return { ok: true, total: pages[0].total, salons: [...salons.values()] };
-    } catch (error) {
-        logWarn('Home', 'Marketplace data is unavailable', error);
-        return { ok: false };
-    }
+/** The kept answer, if it may be shown until the present one has come. */
+const atOnce = <Answer>(kept: Kept<Answer> | null): Answer | null => (kept && Date.now() - kept.readAt < AT_ONCE_MS ? kept.answer : null);
+
+/** One question of a page is asked once. Next reads an expired answer anew for the first who asks; the second would start a reading of their own. */
+function askOnce<Query, Answer>(answers: { atHand: (query: Query) => AtHand<Answer> }): (query: Query) => AtHand<Answer> {
+    const asked = new Map<string, AtHand<Answer>>();
+    return (query) => {
+        const key = JSON.stringify(query);
+        const answer = asked.get(key) ?? answers.atHand(query);
+        asked.set(key, answer);
+        return answer;
+    };
+}
+
+/** The pages of the list as one: «Показать ещё» only adds plates. A place can move between two pages that were read at different moments. */
+function oneList(pages: readonly HomeCatalog[]): HomeCatalog {
+    const salons = new Map(pages.flatMap((page) => page.salons).map((salon) => [salon.id, salon]));
+    return { total: pages[0].total, salons: [...salons.values()] };
 }
 
 /**
- * The kinds are a filter, not content: a failed read hides them only. `cat`, the chosen one, is among them even when no place has it any
- * more: the filter that is on can be seen and taken off.
+ * The kinds are a filter, not content: a failed read hides them only, and after a quiet while the first visitor gets those of last time and
+ * does not wait. `cat`, the chosen one, is among them even when no place has it any more: the filter that is on can be seen and taken off.
  */
 export async function loadHomeKinds(audience: ClientAudience | null, cat: string | null): Promise<HomeKind[]> {
     let kinds: HomeKind[] = [];
     try {
-        kinds = await keptKinds(audience);
+        const { kept, now } = keptKinds.atHand(audience);
+        kinds = atOnce(await kept) ?? await now;
         if (!cat || kinds.some((kind) => kind.slug === cat)) return kinds;
         const labels = await loadPublicCategoryLabels(createSupabaseAnonClient(), [cat]);
         return [{ slug: cat, name: labels[cat] ?? cat }, ...kinds];
@@ -208,39 +225,95 @@ export async function loadHomeFacts(): Promise<HomeFacts> {
     }
 }
 
-/** The places whose live queue takes people at this moment; a mark on the plate, so what could not be read is not claimed. */
-async function loadOpenQueues(salons: readonly HomeSalon[]): Promise<string[]> {
+/** Whose live queue takes people at this moment is a question to the places whose clients may queue themselves. */
+const withQueue = (salons: readonly HomeSalon[]): string[] => salons.filter((salon) => salon.liveQueue).map((salon) => salon.id).sort();
+
+/** What could not be read in time is not claimed. */
+async function openQueues({ now }: AtHand<string[]>): Promise<string[]> {
     try {
-        return await keptQueues(salons.filter((salon) => salon.liveQueue).map((salon) => salon.id).sort());
+        return await inTime(now, QUEUES_LATE_MS);
     } catch (error) {
         logWarn('Home', 'Open queues are unavailable', error);
         return [];
     }
 }
 
-/**
- * The free time of the page's day, sent with the page: on a slow line the second request of the browser came seconds later. Null when it
- * could not be read: the browser asks once more, and without an answer the plates hang without a time.
- */
-export async function loadHomeTimes(list: HomeList, { day, specialty, audience }: Omit<TimesQuery, 'ids'>): Promise<HomeTimes> {
-    if (!list.ok || list.salons.length === 0) return { availability: null, queues: [] };
-    const [parts, queues] = await Promise.all([
-        Promise.all(byPage(list.salons.map((salon) => salon.id)).map((ids) =>
-            keptTimes({ ids: [...ids].sort(), day, specialty, audience }).catch((error: unknown) => {
+/** The free time of one day and the open queues, for the places of a list. */
+function timesOf(filters: Omit<TimesQuery, 'ids'>) {
+    const askTimes = askOnce(keptTimes);
+    const askQueues = askOnce(keptQueues);
+    const ask = (salons: readonly HomeSalon[]) => ({
+        parts: byPage(salons.map((salon) => salon.id)).map((ids) => askTimes({ ids: [...ids].sort(), ...filters })),
+        queues: askQueues(withQueue(salons)),
+    });
+    return {
+        /** What was told last. From here on the present answer for these places is on its way. */
+        async last(salons: readonly HomeSalon[]): Promise<Pick<HomeFirst, 'times' | 'fresh'>> {
+            const known = await Promise.all(ask(salons).parts.map((part) => part.kept));
+            return {
+                times: joinAvailability(known.map(atOnce)),
+                fresh: known.every((part) => part !== null && Date.now() - part.readAt < HOME_TIMES_STALE_MS),
+            };
+        },
+        /**
+         * Sent with the page: on a slow line the second request of the browser came seconds later. Null when it could not be read: the browser
+         * asks once more, and without an answer the plates hang without a time.
+         */
+        async now(salons: readonly HomeSalon[]): Promise<HomeTimes> {
+            const { parts, queues } = ask(salons);
+            const answers = await Promise.all(parts.map((part) => part.now.catch((error: unknown) => {
                 logWarn('Home', 'Free time is unavailable', error);
                 return null;
-            }))),
-        loadOpenQueues(list.salons),
-    ]);
-    return { availability: joinAvailability(parts), queues };
+            })));
+            return { availability: joinAvailability(answers), queues: await openQueues(queues) };
+        },
+    };
+}
+
+/**
+ * Pages 1…`page` of the list with the free time of `day`. After a quiet while the database needs a second for the present list, so `first`
+ * brings the places of last time at once: they hang on the board until the present ones are there. A failure of the list is an answer too:
+ * the front of the page stays. None of the three rejects.
+ */
+export function loadHomeBoard(query: HomeCatalogQuery, day: string): { first: Promise<HomeFirst | null>; list: Promise<HomeList>; times: Promise<HomeTimes> } {
+    const upTo = Math.min(Math.max(1, query.page), HOME_PAGES_TOGETHER);
+    const pages = Array.from({ length: upTo }, (_, index) => keptPage.atHand({ ...query, page: index + 1 }));
+    const free = timesOf({ day, specialty: query.specialty, audience: query.audience });
+
+    const list = Promise.all(pages.map((page) => page.now)).then(
+        (known): HomeList => ({ ok: true, ...oneList(known) }),
+        (error: unknown): HomeList => {
+            logWarn('Home', 'Marketplace data is unavailable', error);
+            return { ok: false };
+        },
+    );
+    const times = list.then((present): HomeTimes | Promise<HomeTimes> =>
+        (present.ok && present.salons.length > 0 ? free.now(present.salons) : { availability: null, queues: [] }));
+
+    const first = Promise.all(pages.map((page) => page.kept)).then(async (kept): Promise<HomeFirst | null> => {
+        const known = kept.map(atOnce).filter((page) => page !== null);
+        const last = known.length === upTo ? oneList(known) : null;
+        // Nearly always these are the places of the present list too, so their times are read beside it and not after it.
+        if (last && last.salons.length > 0) return { ...last, ...await free.last(last.salons) };
+        // «Никого нет» is said by the present list only.
+        const present = await list;
+        return present.ok && present.salons.length > 0
+            ? { salons: present.salons, total: present.total, ...await free.last(present.salons) }
+            : null;
+    });
+    return { first, list, times };
 }
 
 /** One page of the home screen of the app, from the same kept answers as the website. The app asks the free times apart. A list that cannot be read throws. */
 export async function loadMobileHome({ audience, q, cat, page }: Omit<HomeCatalogQuery, 'specialty'>): Promise<MobileHomeDto> {
-    const [{ total, salons }, kinds, facts] = await Promise.all([
-        keptPage({ audience, q, cat, specialty: null, page }),
+    const list = keptPage.atHand({ audience, q, cat, specialty: null, page });
+    const askQueues = askOnce(keptQueues);
+    // The queues are read beside the list, for the places of last time, and not after it.
+    void list.kept.then((last) => last && askQueues(withQueue(last.answer.salons)));
+    const [{ total, salons, queues }, kinds, facts] = await Promise.all([
+        list.now.then(async (present) => ({ ...present, queues: await openQueues(askQueues(withQueue(present.salons))) })),
         loadHomeKinds(audience, cat),
         loadHomeFacts(),
     ]);
-    return { total, salons, queues: await loadOpenQueues(salons), kinds, facts };
+    return { total, salons, queues, kinds, facts };
 }

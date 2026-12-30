@@ -429,16 +429,17 @@ Copy is ru / ky / en; existing strings are kept unless a new text is given. New 
 - The kind, the day and the words live while the app is open; there is no address to write them into. A pull down reads everything again.
 - «Позовите его» opens the phone's share sheet; «Подробнее» opens the page for businesses on the website, in the language of the app.
 - The list comes with one answer, [`GET /api/mobile/home`](../api/CLIENT_AND_AUTH_FLOWS.md), the free times with another, a page of 20 at a time.
+- The places of last time are kept on the phone ([lastHome](../../apps/mobile/src/screens/home/lastHome.ts)): they hang from the first moment, and their free times are asked beside the list. A start without a connection says so and shows none.
 
 The rules both homes follow are one code: days, order of the plates, the note under the day sign, how many plates are shown at first ([homePlates](../../packages/shared-client/src/homePlates.ts)); the icons of the kinds are [categoryIcons](../../packages/shared-client/src/categoryIcons.ts).
 
 **What stays off the page:** the strip of free hours and the heart (both are on the salon page), «Новое» on a place without reviews, tiles of services, sections «Свободно сегодня» / «Позже», «Рядом», «Лучшие мастера», «Вы недавно смотрели». The map button leads to «Рядом».
 
-**Data:** the server sends the front at once and the rest as it becomes known: kinds, list, free times, facts ([homeCatalog](../../apps/web/src/lib/homeCatalog.ts), kept for one or two minutes for everybody), the own visit and the favourites of this person ([homeViewer](../../apps/web/src/lib/homeViewer.ts), at most 2 s). So the plates hang before their times do. Another day is asked by the browser (`GET /api/public/availability`), other words or filters by the server. Every catalogue page of 20 is ordered by itself, so «Показать ещё» moves nothing above.
+**Data:** the server sends the front at once and the rest as it becomes known: kinds, list, free times, facts ([homeCatalog](../../apps/web/src/lib/homeCatalog.ts), kept for one or two minutes for everybody), the own visit and the favourites of this person ([homeViewer](../../apps/web/src/lib/homeViewer.ts), at most 2 s after the header). So the plates hang before their times do. The first visitor after a quiet while does not wait for a new list either: the places of last time (at most a day old) hang at once, the favourites first and then in the order of their last times. The time and «Акция» are shown when they were told at most five minutes ago; otherwise the plate has a waiting time and leads to the first branch, on the day of the sign. «Живая очередь» comes with the present answer only. The present places take their place in one go, with their times (W-005). Another day is asked by the browser (`GET /api/public/availability`), other words or filters by the server. Every catalogue page of 20 is ordered by itself, so «Показать ещё» moves nothing above.
 
 **States:**
 
-- Loading: the front works at once, up to 6 waiting plates in the final shape; another list → the present one stays and is dimmed.
+- Loading: the front works at once; the places of last time with waiting times, or up to 6 waiting plates in the final shape when nothing is kept; another list → the present one stays and is dimmed.
 - The day is over: the page stands on tomorrow by itself with «Сегодня свободного времени уже нет. Показываем завтра.»; the day was chosen by hand → «… Ниже ближайшее.» / «На этот день свободного времени нет. Ниже ближайшее.», and the plates show their next day.
 - Nobody: §3.4 for words; «Пока никого нет» + what is chosen + «Показать все»; for a side alone «Для мужчин здесь пока ничего нет».
 - The list failed: «Не удалось загрузить список» + «Повторить» in place of the plates; the day sign, the call and the invitation stay. The times failed: plates in the order of the catalogue with «Записаться».

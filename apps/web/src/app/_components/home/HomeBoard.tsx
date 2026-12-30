@@ -3,7 +3,7 @@
 import type { ClientAudience } from '@shared-client/audience';
 import type { SpecialtySlug } from '@shared-client/rankings';
 import { clsx } from 'clsx';
-import { Suspense, use, useEffect, useId, useRef, useState } from 'react';
+import { Suspense, use, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 
 import { useLanguage } from '../i18n/LanguageProvider';
 
@@ -25,6 +25,7 @@ import {
     salonRowHref,
     type HomeDay,
     type HomeFacts,
+    type HomeFirst,
     type HomeKind,
     type HomeList,
     type HomeSalon,
@@ -35,8 +36,11 @@ import { useDayTimes } from './useDayTimes';
 import type { AvailabilityResponse } from '@/lib/publicAvailability';
 
 const WAITING_PLATES = 6;
+const NONE_SAVED: ReadonlySet<string> = new Set();
 
 export type HomeBoardProps = {
+    /** The places of last time. */
+    first: Promise<HomeFirst | null>;
     list: Promise<HomeList>;
     times: Promise<HomeTimes>;
     /** The branches a signed-in client has saved. */
@@ -69,7 +73,8 @@ export type HomeBoardProps = {
 
 /**
  * The board of the home page (direction §5.1): the day sign, the places as plates on two ropes, the call for one's own master and the
- * invitation for a business. The page sends the list and the times as they become known, so the plates hang before their times do.
+ * invitation for a business. The places of last time hang at once; the present list takes their place together with its times, so the
+ * plates hang before their times do and change once.
  */
 export function HomeBoard(props: HomeBoardProps) {
     const { t } = useLanguage();
@@ -77,12 +82,13 @@ export function HomeBoard(props: HomeBoardProps) {
     // Late in the evening the page has moved to tomorrow; the next list is expected to do the same while it is on its way.
     const [evening, setEvening] = useState(false);
     const expected = props.chosen ?? ownHomeDay(evening, homeToday(props.now));
+    const waiting = <><DaySwitch value={expected} onChange={props.onDay} now={props.now} /><PlatesWaiting /></>;
     return (
         <div className={styles.wrap}>
             <section className={styles.board} aria-labelledby={titleId} data-testid="home-board">
                 <h2 id={titleId} className="sr-only">{t('home.board.title')}</h2>
-                <Suspense fallback={<><DaySwitch value={expected} onChange={props.onDay} now={props.now} /><PlatesWaiting /></>}>
-                    <BoardList {...props} expected={expected} onEvening={setEvening} />
+                <Suspense fallback={waiting}>
+                    <FirstBoard {...props} expected={expected} waiting={waiting} onEvening={setEvening} />
                 </Suspense>
             </section>
         </div>
@@ -101,7 +107,52 @@ export function PlatesWaiting() {
     );
 }
 
-type BoardListProps = HomeBoardProps & { expected: HomeDay; onEvening: (evening: boolean) => void };
+type BoardListProps = HomeBoardProps & { expected: HomeDay; listKey: string; onEvening: (evening: boolean) => void };
+
+function FirstBoard({ waiting, ...props }: Omit<BoardListProps, 'listKey'> & { waiting: ReactNode }) {
+    const first = use(props.first);
+    const listKey = [props.audience, props.cat, props.specialty, props.q].join('|');
+    return (
+        <Suspense key={listKey} fallback={first ? <FirstPlates {...props} first={first} listKey={listKey} /> : waiting}>
+            <BoardList {...props} listKey={listKey} />
+        </Suspense>
+    );
+}
+
+type FirstPlatesProps = Omit<BoardListProps, 'first'> & { first: HomeFirst };
+
+/** The places as they were last known, the saved ones first. While those are being read the places hang without them. */
+function FirstPlates(props: FirstPlatesProps) {
+    return (
+        <Suspense fallback={<LastPlates {...props} saved={NONE_SAVED} />}>
+            <SavedLastPlates {...props} />
+        </Suspense>
+    );
+}
+
+function SavedLastPlates(props: FirstPlatesProps) {
+    return <LastPlates {...props} saved={new Set(use(props.favorites))} />;
+}
+
+/** In the order of that time. The time itself is shown only when it was told a moment ago. */
+function LastPlates({ first, saved, ...props }: FirstPlatesProps & { saved: ReadonlySet<string> }) {
+    const today = homeToday(props.now);
+    // Another day may have been chosen since the page was asked for.
+    const response = first.times?.day === (props.chosen?.day ?? today) ? first.times : null;
+    const day = !props.chosen && response ? ownHomeDay(opensOnTomorrow(response, today), today) : props.expected;
+    return (
+        <BoardPlates
+            {...props}
+            salons={first.salons}
+            total={first.total}
+            favorites={saved}
+            day={day}
+            shownDay={day.day}
+            response={response}
+            loading={!first.fresh || !response}
+        />
+    );
+}
 
 function BoardList(props: BoardListProps) {
     const list = use(props.list);
@@ -119,16 +170,10 @@ function BoardList(props: BoardListProps) {
             </>
         );
     }
-    const listKey = [props.audience, props.cat, props.specialty, props.q].join('|');
-    const board = { ...props, salons: list.salons, total: list.total, listKey };
-    return (
-        <Suspense key={listKey} fallback={<BoardPlates {...board} favorites={undefined} day={props.expected} shownDay={props.expected.day} response={null} loading />}>
-            <TimedPlates {...board} />
-        </Suspense>
-    );
+    return <TimedPlates {...props} salons={list.salons} total={list.total} />;
 }
 
-type KnownListProps = BoardListProps & { salons: HomeSalon[]; total: number; listKey: string };
+type KnownListProps = BoardListProps & { salons: HomeSalon[]; total: number };
 
 function TimedPlates(props: KnownListProps) {
     const { salons, chosen, specialty, audience, onEvening } = props;
@@ -167,14 +212,15 @@ function TimedPlates(props: KnownListProps) {
 /** How many plates of a list were opened, so that Back from a place returns to the same ones. In the browser only. */
 const openedPlates = new Map<string, number>();
 
-type BoardPlatesProps = Omit<KnownListProps, 'favorites'> & {
+type BoardPlatesProps = Omit<KnownListProps, 'first' | 'favorites'> & {
     day: HomeDay;
     /** The day of the plates; behind `day` while its times are on their way. */
     shownDay: string;
     response: AvailabilityResponse | null;
+    /** The times are on their way; `response` is then what was told last time. */
     loading?: boolean;
     stale?: boolean;
-    favorites?: ReadonlySet<string>;
+    favorites: ReadonlySet<string>;
     queues?: ReadonlySet<string>;
 };
 
@@ -183,7 +229,10 @@ function BoardPlates({
     loading = false, stale = false, moving, adding, invite, onDay, onPage,
 }: BoardPlatesProps) {
     const { t } = useLanguage();
-    const rows = homeRows(salons, response, favorites);
+    const known = homeRows(salons, response, favorites);
+    // A waiting plate takes only its place from the times of last time: the branch and «Акция» they name are of that moment. It leads to the
+    // day of the sign.
+    const rows = loading ? homeRows(known.map((row) => row.salon), null, favorites) : known;
     // A link to a later page has asked for all of them.
     const [count, setCount] = useState(() => openedPlates.get(listKey) ?? (page > 1 ? rows.length : firstPlates(total)));
     const shown = rows.slice(0, count);

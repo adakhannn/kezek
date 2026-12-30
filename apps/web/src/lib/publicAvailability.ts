@@ -314,9 +314,15 @@ export async function loadPublicAvailability({
     now?: Date;
     timeoutMs?: number;
 }): Promise<{ ok: true; data: AvailabilityResponse } | AvailabilityFailure> {
-    const businessesRead = query.slug
-        ? await db.from('businesses').select('id, tz').eq('slug', query.slug).eq('is_approved', true).limit(1)
-        : await db.from('businesses').select('id, tz').in('id', query.bizIds ?? []).eq('is_approved', true);
+    const readBranches = (bizIds: string[]) => db.from('branches').select('id, biz_id, name')
+        .in('biz_id', bizIds).eq('is_active', true).order('name', { ascending: true }).order('id', { ascending: true });
+    // Every step waits for the database once more, and after a quiet while each of them is slow (B-105): what is known is asked together.
+    const [businessesRead, branchesAhead] = await Promise.all([
+        query.slug
+            ? db.from('businesses').select('id, tz').eq('slug', query.slug).eq('is_approved', true).limit(1)
+            : db.from('businesses').select('id, tz').in('id', query.bizIds ?? []).eq('is_approved', true),
+        query.bizIds ? readBranches(query.bizIds) : null,
+    ]);
     if (businessesRead.error) return { ok: false, status: 500, error: 'internal', message: AVAILABILITY_MESSAGES.loadFailed, cause: businessesRead.error };
     const found = (businessesRead.data ?? []) as BusinessRow[];
     // The answer keeps the order of `biz`; unknown or unapproved ids are left out.
@@ -327,10 +333,10 @@ export async function loadPublicAvailability({
     if (!businesses.length) return { ok: true, data: { day: query.day, generatedAt: now.toISOString(), businesses: [] } };
 
     const bizIds = businesses.map((row) => row.id);
-    const branchesRead = await db.from('branches').select('id, biz_id, name')
-        .in('biz_id', bizIds).eq('is_active', true).order('name', { ascending: true }).order('id', { ascending: true });
+    const branchesRead = branchesAhead ?? await readBranches(bizIds);
     if (branchesRead.error) return { ok: false, status: 500, error: 'internal', message: AVAILABILITY_MESSAGES.loadFailed, cause: branchesRead.error };
-    const activeBranches = (branchesRead.data ?? []) as BranchRow[];
+    // Asked beside the businesses, the branches of an unapproved one are among them.
+    const activeBranches = ((branchesRead.data ?? []) as BranchRow[]).filter((branch) => bizIds.includes(branch.biz_id));
     if (query.branchId && !activeBranches.some((branch) => branch.id === query.branchId)) {
         return { ok: false, status: 404, error: 'not_found', message: AVAILABILITY_MESSAGES.notFound };
     }
@@ -342,15 +348,27 @@ export async function loadPublicAvailability({
         if (list.length < AVAILABILITY_BRANCHES_PER_BUSINESS) list.push(branch);
         branchesByBiz.set(branch.biz_id, list);
     }
-    const branchIds = [...branchesByBiz.values()].flat().map((branch) => branch.id);
+    const jobs = [...branchesByBiz.values()].flat();
+    const branchIds = jobs.map((branch) => branch.id);
 
     const today = todayInCalendarTz(now);
-    const [hoursRead, promotionsRead, closures] = await Promise.all([
+    const lookaheadDays = Math.min(AVAILABILITY_LOOKAHEAD_DAYS, 1 + daysBetween(query.day, addDays(today, AVAILABILITY_LOOKAHEAD_DAYS - 1)));
+    const [hoursRead, promotionsRead, closures, results] = await Promise.all([
         branchIds.length
             ? db.from('branch_working_hours').select('branch_id, intervals, breaks').in('branch_id', branchIds).eq('day_of_week', weekdayOf(query.day))
             : Promise.resolve({ data: [], error: null }),
         db.from('branch_promotions').select('biz_id, branch_id, promotion_type, params, valid_from, valid_to').in('biz_id', bizIds).eq('is_active', true),
         readClosuresAhead(db, branchIds, query.day),
+        mapLimit(jobs, AVAILABILITY_CONCURRENCY, (branch) => callBranchStarts(db, {
+            branchId: branch.id,
+            from: query.day,
+            days: Math.max(1, lookaheadDays),
+            serviceIds: query.serviceIds,
+            specialty: query.specialty,
+            audience: query.audience,
+            staffId: query.staffId,
+            stopAtFirst: true,
+        }, timeoutMs)),
     ]);
     if (hoursRead.error) return { ok: false, status: 500, error: 'internal', message: AVAILABILITY_MESSAGES.loadFailed, cause: hoursRead.error };
     const hoursByBranch = new Map<string, HoursInterval[]>();
@@ -375,19 +393,6 @@ export async function loadPublicAvailability({
     const promoBiz = new Set(activeBranches.filter((branch) => promoBranches.has(branch.id)).map((branch) => branch.biz_id));
 
     const tzByBiz = new Map(businesses.map((row) => [row.id, resolveBusinessTimeZone(row.tz)]));
-    const lookaheadDays = Math.min(AVAILABILITY_LOOKAHEAD_DAYS, 1 + daysBetween(query.day, addDays(today, AVAILABILITY_LOOKAHEAD_DAYS - 1)));
-    const jobs = [...branchesByBiz.values()].flat();
-    const results = await mapLimit(jobs, AVAILABILITY_CONCURRENCY, (branch) => callBranchStarts(db, {
-        branchId: branch.id,
-        from: query.day,
-        days: Math.max(1, lookaheadDays),
-        serviceIds: query.serviceIds,
-        specialty: query.specialty,
-        audience: query.audience,
-        staffId: query.staffId,
-        stopAtFirst: true,
-    }, timeoutMs));
-
     if (results.some((result) => !result.ok && result.kind === 'missing')) {
         return { ok: false, status: 503, error: 'service_unavailable', message: AVAILABILITY_MESSAGES.unavailable, reported: false };
     }

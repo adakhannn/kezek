@@ -1,19 +1,22 @@
 /** What the home page reads for everybody (lib/homeCatalog): the list, the kinds of service, the free time and the facts. */
-import { loadHomeFacts, loadHomeKinds, loadHomeList, loadHomeTimes, loadMobileHome, readHomeCatalog, readHomeKinds } from '@/lib/homeCatalog';
+import { loadHomeBoard, loadHomeFacts, loadHomeKinds, loadMobileHome, readHomeCatalog, readHomeKinds } from '@/lib/homeCatalog';
 import { logWarn } from '@/lib/log';
 import { loadPublicAvailability } from '@/lib/publicAvailability';
 import { createSupabaseAnonClient } from '@/lib/supabaseHelpers';
 import { getServiceClient } from '@/lib/supabaseService';
 
-jest.mock('next/cache', () => ({ unstable_cache: (read: unknown) => read }));
+jest.mock('next/cache', () => jest.requireActual('@/__tests__/helpers/nextCache').cacheLikeNext());
 jest.mock('@/lib/log', () => ({ logWarn: jest.fn(), logError: jest.fn(), logDebug: jest.fn() }));
 jest.mock('@/lib/publicAvailability', () => ({ loadPublicAvailability: jest.fn() }));
 jest.mock('@/lib/supabaseHelpers', () => ({ createSupabaseAnonClient: jest.fn() }));
 jest.mock('@/lib/supabaseService', () => ({ getServiceClient: jest.fn() }));
 
+const { state: next } = jest.requireMock('next/cache');
+
 type Row = Record<string, unknown>;
 type Reply = { data: unknown; error: unknown };
 const QUERY = { audience: null, q: '', cat: null, specialty: null, page: 1 } as const;
+const DAY = '2026-12-08';
 
 const business = (id: string, categories: string[] | null, extra: Row = {}): Row => ({
     id, slug: `${id}-slug`, name: id.toUpperCase(), address: null, phones: null, categories, review_avg: null, review_count: null, logo_url: null,
@@ -32,8 +35,10 @@ function table(reply: Reply) {
 }
 
 function setup({ rows = [] as Row[], total, catalog, branches = { data: [], error: null }, businesses = { data: [], error: null }, billing = { data: { launched_at: null }, error: null }, masters = {} as Record<string, unknown[] | Error> }: {
-    rows?: Row[]; total?: number; catalog?: (args: Row) => Reply; branches?: Reply; businesses?: Reply; billing?: Reply; masters?: Record<string, unknown[] | Error>;
+    rows?: Row[]; total?: number; catalog?: (args: Row) => Reply | Promise<Reply>; branches?: Reply; businesses?: Reply; billing?: Reply; masters?: Record<string, unknown[] | Error>;
 } = {}) {
+    // Another world: nothing is kept of the previous one.
+    next.clear();
     const rpc = jest.fn(async (_name: string, args: Row): Promise<Reply> => catalog?.(args) ?? {
         data: { total: total ?? rows.length, rows: rows.slice(Number(args.p_offset), Number(args.p_offset) + Number(args.p_limit)) }, error: null,
     });
@@ -85,15 +90,18 @@ describe('the list', () => {
         const { rpc } = setup({
             catalog: ({ p_offset }) => ({ data: { total: 41, rows: p_offset === 0 ? [business('a', null), business('b', null)] : [business('b', null), business('c', null)] }, error: null }),
         });
-        const list = await loadHomeList({ ...QUERY, page: 2 });
+        const list = await loadHomeBoard({ ...QUERY, page: 2 }, DAY).list;
         expect(list.ok && [list.total, ...list.salons.map(({ id }) => id)]).toEqual([41, 'a', 'b', 'c']);
         expect(rpc.mock.calls.map(([, args]) => args.p_offset)).toEqual([0, 20]);
     });
 
     test('a failure is an answer: the rest of the page stays', async () => {
         setup({ catalog: () => ({ data: null, error: { message: 'down' } }) });
-        await expect(loadHomeList(QUERY)).resolves.toEqual({ ok: false });
-        expect(logWarn).toHaveBeenCalled();
+        const { first, list, times } = loadHomeBoard(QUERY, DAY);
+        await expect(list).resolves.toEqual({ ok: false });
+        await expect(first).resolves.toBeNull();
+        await expect(times).resolves.toEqual({ availability: null, queues: [] });
+        expect(logWarn).toHaveBeenCalledTimes(1);
     });
 });
 
@@ -117,38 +125,221 @@ describe('the kinds of service', () => {
 });
 
 describe('the free time', () => {
-    const day = '2026-12-08';
-    const places = (count: number, liveQueue: (index: number) => boolean = () => false) => ({
-        ok: true as const, total: count,
-        salons: Array.from({ length: count }, (_, index) => ({
-            id: `p${String(index).padStart(2, '0')}`, slug: 's', name: 'n', address: null, kind: null, review_avg: null, review_count: 0, liveQueue: liveQueue(index), branches: [],
-        })),
-    });
-    const FILTERS = { day, specialty: null, audience: null } as const;
+    const places = (count: number) => Array.from({ length: count }, (_, index) => business(`p${String(index).padStart(2, '0')}`, null));
+    const queues = (...ids: string[]): Reply => ({ data: ids.map((id) => ({ id, walk_in_queue_mode: 'clients' })), error: null });
+    const nothingFree = { ok: true, data: { day: DAY, generatedAt: 'now', businesses: [] } };
 
     test('twenty places a question; a page that failed leaves its places without a time', async () => {
-        setup();
+        setup({ rows: places(25) });
         (loadPublicAvailability as jest.Mock).mockImplementation(async ({ query }: { query: { bizIds: string[] } }) => (query.bizIds.length === 20
-            ? { ok: true, data: { day, generatedAt: 'now', businesses: query.bizIds.map((bizId) => ({ bizId })) } }
+            ? { ok: true, data: { day: DAY, generatedAt: 'now', businesses: query.bizIds.map((bizId) => ({ bizId })) } }
             : { ok: false, status: 503, message: 'down' }));
-        const { availability } = await loadHomeTimes(places(25), FILTERS);
+        const { availability } = await loadHomeBoard({ ...QUERY, page: 2 }, DAY).times;
         expect(availability?.businesses).toHaveLength(20);
-        expect((loadPublicAvailability as jest.Mock).mock.calls.map(([{ query }]) => query.bizIds.length)).toEqual([20, 5]);
+        expect((loadPublicAvailability as jest.Mock).mock.calls.map(([{ query }]) => [query.day, query.bizIds.length])).toEqual([[DAY, 20], [DAY, 5]]);
+    });
+
+    test('is that of the chosen side and specialty: an answer for one side is not given to the other', async () => {
+        setup({ rows: places(1) });
+        (loadPublicAvailability as jest.Mock).mockResolvedValue(nothingFree);
+        for (const audience of ['men', 'women'] as const) await loadHomeBoard({ ...QUERY, audience, specialty: 'hair' }, DAY).times;
+        expect((loadPublicAvailability as jest.Mock).mock.calls.map(([{ query }]) => query)).toEqual(['men', 'women'].map((audience) =>
+            expect.objectContaining({ audience, specialty: 'hair', day: DAY, bizIds: ['p00'] })));
     });
 
     test('a queue is open while somebody takes people from it; nobody else is asked about', async () => {
-        const { queueRpc } = setup({ masters: { p00: [{ staff_id: 's' }], p01: [] } });
-        (loadPublicAvailability as jest.Mock).mockResolvedValue({ ok: true, data: { day, generatedAt: 'now', businesses: [] } });
-        await expect(loadHomeTimes(places(3, (index) => index < 2), FILTERS)).resolves.toMatchObject({ queues: ['p00'] });
+        const { queueRpc } = setup({ rows: places(3), businesses: queues('p00', 'p01'), masters: { p00: [{ staff_id: 's' }], p01: [] } });
+        (loadPublicAvailability as jest.Mock).mockResolvedValue(nothingFree);
+        await expect(loadHomeBoard(QUERY, DAY).times).resolves.toMatchObject({ queues: ['p00'] });
         expect(queueRpc.mock.calls).toEqual([['walk_in_masters_today', { p_biz: 'p00' }], ['walk_in_masters_today', { p_biz: 'p01' }]]);
     });
 
     test('what could not be read is not claimed', async () => {
-        setup({ masters: { p00: new Error('down') } });
+        setup({ rows: places(1), businesses: queues('p00'), masters: { p00: new Error('down') } });
         (loadPublicAvailability as jest.Mock).mockRejectedValue(new Error('down'));
-        await expect(loadHomeTimes(places(1, () => true), FILTERS)).resolves.toEqual({ availability: null, queues: [] });
-        await expect(loadHomeTimes({ ok: false }, FILTERS)).resolves.toEqual({ availability: null, queues: [] });
-        await expect(loadHomeTimes(places(0), FILTERS)).resolves.toEqual({ availability: null, queues: [] });
+        await expect(loadHomeBoard(QUERY, DAY).times).resolves.toEqual({ availability: null, queues: [] });
+        setup();
+        await expect(loadHomeBoard(QUERY, DAY).times).resolves.toEqual({ availability: null, queues: [] });
+    });
+});
+
+// B-105, W-005: after some minutes of quiet every answer of the database takes long, and the list with its times needs several of them.
+describe('the first visitor after a quiet while', () => {
+    const HOUR_MS = 60 * 60_000;
+    const told = (bizIds: readonly string[], startAt: string) =>
+        ({ day: DAY, businesses: bizIds.map((bizId) => ({ bizId, nearest: { branchId: `${bizId}1`, day: DAY, startAt } })) });
+
+    /** A database that answers after `takes`; the places and the free time change between two visits. */
+    function world() {
+        const now = { places: ['a', 'b'], startAt: 'morning', takes: 0, fails: false };
+        const answer = async <T>(value: T): Promise<T> => {
+            if (now.takes) await new Promise((resolve) => { setTimeout(resolve, now.takes); });
+            if (now.fails) throw new Error('the database is away');
+            return value;
+        };
+        const { rpc, queueRpc } = setup({
+            catalog: () => answer({ data: { total: now.places.length, rows: now.places.map((id) => business(id, ['massazh'])) }, error: null }),
+            businesses: { data: [{ id: 'a', walk_in_queue_mode: 'clients' }], error: null },
+            masters: { a: [{ staff_id: 's' }] },
+        });
+        (loadPublicAvailability as jest.Mock).mockImplementation(({ query }: { query: { bizIds: string[] } }) =>
+            answer({ ok: true, data: { generatedAt: 'then', ...told(query.bizIds, now.startAt) } }));
+        return { now, rpc, queueRpc };
+    }
+    const askedTimes = () => (loadPublicAvailability as jest.Mock).mock.calls.map(([{ query }]) => query.bizIds.join());
+    /** What a promise has given by now. */
+    const seen = <T>(promise: Promise<T>) => {
+        const box: { value?: T } = {};
+        void promise.then((value) => { box.value = value; });
+        return box;
+    };
+    const visit = async () => {
+        const board = loadHomeBoard(QUERY, DAY);
+        await Promise.all([board.first, board.list, board.times]);
+    };
+    const pass = (ms: number) => jest.advanceTimersByTimeAsync(ms);
+
+    // The clock goes on from test to test: a reading that failed is remembered for half a minute.
+    let clock = Date.parse(`${DAY}T03:00:00Z`);
+    beforeEach(() => {
+        clock += 7 * 24 * HOUR_MS;
+        jest.useFakeTimers({ now: clock });
+    });
+    afterEach(() => { jest.useRealTimers(); });
+
+    test('sees the places of last time at once; the present ones come with their times, which are read beside the list and once', async () => {
+        const { now, queueRpc } = world();
+        await visit();
+        jest.setSystemTime(Date.now() + 3 * HOUR_MS);
+        Object.assign(now, { startAt: 'noon', takes: 1000 });
+
+        const board = loadHomeBoard(QUERY, DAY);
+        const [first, list, times] = [seen(board.first), seen(board.list), seen(board.times)];
+        await pass(0);
+        expect(first.value).toMatchObject({ salons: [{ id: 'a' }, { id: 'b' }], total: 2, times: told(['a', 'b'], 'morning'), fresh: false });
+        expect(list.value).toBeUndefined();
+        expect(queueRpc).toHaveBeenCalledTimes(2);
+
+        await pass(1000);
+        expect(list.value).toMatchObject({ ok: true, total: 2 });
+        expect(times.value).toMatchObject({ availability: told(['a', 'b'], 'noon'), queues: ['a'] });
+        expect(askedTimes()).toEqual(['a,b', 'a,b']);
+        expect(queueRpc).toHaveBeenCalledTimes(2);
+    });
+
+    test('other places by now: they come in the place of the old ones, with times of their own', async () => {
+        const { now } = world();
+        await visit();
+        jest.setSystemTime(Date.now() + 3 * HOUR_MS);
+        Object.assign(now, { places: ['b', 'c'], takes: 1000 });
+        const board = loadHomeBoard(QUERY, DAY);
+        const [list, times] = [seen(board.list), seen(board.times)];
+        await expect(board.first).resolves.toMatchObject({ salons: [{ id: 'a' }, { id: 'b' }] });
+        await pass(1000);
+        expect(list.value).toMatchObject({ salons: [{ id: 'b' }, { id: 'c' }] });
+        expect(times.value).toBeUndefined();
+        await pass(1000);
+        expect(times.value?.availability).toMatchObject(told(['b', 'c'], 'morning'));
+        expect(askedTimes()).toEqual(['a,b', 'a,b', 'b,c']);
+    });
+
+    test('a time told four minutes ago is shown too, one told six minutes ago is not', async () => {
+        const { now } = world();
+        await visit();
+        now.takes = 1000;
+        jest.setSystemTime(Date.now() + 4 * 60_000);
+        await expect(loadHomeBoard(QUERY, DAY).first).resolves.toMatchObject({ fresh: true });
+        // A request of its own, two minutes later, before anybody has got a new answer.
+        jest.setSystemTime(Date.now() + 2 * 60_000);
+        await expect(loadHomeBoard(QUERY, DAY).first).resolves.toMatchObject({ fresh: false });
+    });
+
+    test('places of the day before yesterday are not shown: the page waits for the present ones', async () => {
+        const { now } = world();
+        await visit();
+        jest.setSystemTime(Date.now() + 25 * HOUR_MS);
+        Object.assign(now, { places: ['b'], takes: 1000 });
+        const first = seen(loadHomeBoard(QUERY, DAY).first);
+        await pass(999);
+        expect(first.value).toBeUndefined();
+        await pass(2);
+        expect(first.value).toMatchObject({ salons: [{ id: 'b' }], times: null, fresh: false });
+    });
+
+    test('nobody last time is not «никого нет» now', async () => {
+        const { now } = world();
+        now.places = [];
+        await visit();
+        jest.setSystemTime(Date.now() + HOUR_MS);
+        Object.assign(now, { places: ['c'], takes: 1000 });
+        const first = seen(loadHomeBoard(QUERY, DAY).first);
+        await pass(999);
+        expect(first.value).toBeUndefined();
+        await pass(2);
+        expect(first.value).toMatchObject({ salons: [{ id: 'c' }] });
+    });
+
+    test('the database is away: the places of last time stay, a time or a queue of an hour ago is not told', async () => {
+        const { now, queueRpc } = world();
+        await visit();
+        jest.setSystemTime(Date.now() + HOUR_MS);
+        now.fails = true;
+        queueRpc.mockRejectedValue(new Error('the database is away'));
+        const board = loadHomeBoard(QUERY, DAY);
+        await expect(board.first).resolves.toMatchObject({ fresh: false });
+        await expect(board.list).resolves.toMatchObject({ ok: true, salons: [{ id: 'a' }, { id: 'b' }] });
+        await expect(board.times).resolves.toEqual({ availability: null, queues: [] });
+    });
+
+    test('the database has been away for four minutes: the time of then is still told, the queue of then is not promised', async () => {
+        const { now, queueRpc } = world();
+        await visit();
+        jest.setSystemTime(Date.now() + 4 * 60_000);
+        now.fails = true;
+        queueRpc.mockRejectedValue(new Error('the database is away'));
+        await expect(loadHomeBoard(QUERY, DAY).times).resolves.toMatchObject({ availability: told(['a', 'b'], 'morning'), queues: [] });
+    });
+
+    test('times that are known wait for the mark of an open queue a second and no longer', async () => {
+        const { queueRpc } = world();
+        await visit();
+        jest.setSystemTime(Date.now() + HOUR_MS);
+        queueRpc.mockReturnValue(new Promise(() => undefined));
+        const times = seen(loadHomeBoard(QUERY, DAY).times);
+        await pass(999);
+        expect(times.value).toBeUndefined();
+        await pass(2);
+        expect(times.value).toMatchObject({ availability: told(['a', 'b'], 'morning'), queues: [] });
+    });
+
+    test('the kinds of last time do for a day, the next visitor gets the new ones', async () => {
+        const { now, rpc } = world();
+        await loadHomeKinds(null, null);
+        jest.setSystemTime(Date.now() + HOUR_MS);
+        now.takes = 1000;
+        const kinds = seen(loadHomeKinds(null, null));
+        await pass(0);
+        expect(kinds.value).toEqual([{ slug: 'massazh', name: 'Массаж' }]);
+        expect(rpc).toHaveBeenCalledTimes(2);
+        jest.setSystemTime(Date.now() + 25 * HOUR_MS);
+        const later = seen(loadHomeKinds(null, null));
+        await pass(0);
+        expect(later.value).toBeUndefined();
+    });
+
+    test('the answer for the app has only present places; their queues are read beside the list', async () => {
+        const { now, queueRpc } = world();
+        const page = { audience: null, q: '', cat: null, page: 1 };
+        await loadMobileHome(page);
+        jest.setSystemTime(Date.now() + HOUR_MS);
+        Object.assign(now, { places: ['a', 'c'], takes: 1000 });
+        const home = seen(loadMobileHome(page));
+        await pass(0);
+        expect(queueRpc).toHaveBeenCalledTimes(2);
+        expect(home.value).toBeUndefined();
+        await pass(1000);
+        expect(home.value).toMatchObject({ salons: [{ id: 'a' }, { id: 'c' }], queues: ['a'] });
+        expect(queueRpc).toHaveBeenCalledTimes(2);
     });
 });
 

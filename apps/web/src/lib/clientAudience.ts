@@ -2,6 +2,7 @@ import { AUDIENCE_STORAGE_KEY, isAudienceChoice, sideOfChoice, type AudienceChoi
 import { cookies } from 'next/headers';
 import { unstable_rethrow } from 'next/navigation';
 
+import { getUserAndReadAhead } from '@/lib/callerAhead';
 import { logWarn } from '@/lib/log';
 import { createSupabaseServerClient } from '@/lib/supabaseHelpers';
 import { getServiceClient } from '@/lib/supabaseService';
@@ -40,17 +41,21 @@ async function readAudienceCookie(): Promise<AudienceChoice | null> {
     }
 }
 
+const readProfileChoice = async (userId: string) => getServiceClient().from('profiles').select('audience').eq('id', userId).maybeSingle();
+
 /**
  * The viewer's side for a server-rendered catalog page. Any failure falls back to the cookie: the page
- * then filters by what this browser chose instead of failing.
+ * then filters by what this browser chose instead of failing. The lists of the page wait for the side, so
+ * the profile is read together with the check of who this is.
  */
 export async function resolveViewerAudience(): Promise<ViewerAudience> {
     const cookieChoice = await readAudienceCookie();
     let userId: string | null = null;
+    let profile: Awaited<ReturnType<typeof readProfileChoice>> | null = null;
     try {
-        const supabase = await createSupabaseServerClient();
-        const { data } = await supabase.auth.getUser();
+        const { data, ahead } = await getUserAndReadAhead(await createSupabaseServerClient(), readProfileChoice);
         userId = data.user?.id ?? null;
+        profile = ahead;
     } catch (error) {
         unstable_rethrow(error); // Next.js: cookies read during a prerender
         logWarn('ClientAudience', 'Could not read the session; using the cookie choice', error);
@@ -59,14 +64,13 @@ export async function resolveViewerAudience(): Promise<ViewerAudience> {
     if (!userId) return { audience: sideOfChoice(cookieChoice), signedIn: false };
 
     try {
-        const admin = getServiceClient();
-        const { data, error } = await admin.from('profiles').select('audience').eq('id', userId).maybeSingle();
+        const { data, error } = profile ?? await readProfileChoice(userId);
         if (error) throw error;
         const profileChoice = data?.audience;
         if (isAudienceChoice(profileChoice)) return { audience: sideOfChoice(profileChoice), signedIn: true };
         if (data && cookieChoice) {
             // Sign-in merge: the guest's choice fills an empty profile, never replaces one.
-            const { error: updateError } = await admin
+            const { error: updateError } = await getServiceClient()
                 .from('profiles')
                 .update({ audience: cookieChoice })
                 .eq('id', userId)

@@ -35,6 +35,45 @@ function withProfile(row: { audience: string | null } | null, error: unknown = n
 
 beforeEach(() => jest.clearAllMocks());
 
+// The lists of the home page wait for the side (W-005), so the database is not asked a second time after «who is this».
+describe('the choice is read together with the check of who this is', () => {
+    const [ME, STRANGER] = [1, 2].map((n) => `${String(n).repeat(8)}-1111-4111-8111-111111111111`);
+    const CHOICES: Record<string, string> = { [ME]: 'women', [STRANGER]: 'men' };
+
+    function withSession(claimed: string) {
+        const token = `h.${Buffer.from(JSON.stringify({ sub: claimed })).toString('base64url')}.s`;
+        let check: () => void = () => {};
+        const getUser = jest.fn(() => new Promise((resolve) => { check = () => resolve({ data: { user: { id: ME } }, error: null }); }));
+        jest.mocked(createSupabaseServerClient).mockResolvedValue({ auth: { getUser, getSession: async () => ({ data: { session: { access_token: token } } }) } } as never);
+        const read: string[] = [];
+        const eq = (_column: string, id: string) => ({ maybeSingle: async () => { read.push(id); return { data: { audience: CHOICES[id] }, error: null }; } });
+        jest.mocked(getServiceClient).mockReturnValue({ from: () => ({ select: () => ({ eq }) }) } as never);
+        return { read, check: () => check() };
+    }
+    const soon = () => new Promise((resolve) => { setImmediate(resolve); });
+
+    test('and is known with it', async () => {
+        withCookie();
+        const { read, check } = withSession(ME);
+        const viewer = resolveViewerAudience();
+        await soon();
+        expect(read).toEqual([ME]);
+        check();
+        await expect(viewer).resolves.toEqual({ audience: 'women', signedIn: true });
+        expect(read).toEqual([ME]);
+    });
+
+    test('what was read for another account is thrown away', async () => {
+        withCookie();
+        const { read, check } = withSession(STRANGER);
+        const viewer = resolveViewerAudience();
+        await soon();
+        check();
+        await expect(viewer).resolves.toEqual({ audience: 'women', signedIn: true });
+        expect(read).toEqual([STRANGER, ME]);
+    });
+});
+
 test('a guest: the cookie decides; nothing is read from profiles', async () => {
     withCookie('men');
     withUser(null);

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
-import { keepPreviousData, useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import {
     HOME_PAGE_SIZE,
     HOME_PLATES_STEP,
@@ -9,7 +9,6 @@ import {
     homeRows,
     homeToday,
     parseHomeDay,
-    type HomeFacts,
     type HomeKind,
     type HomeRow,
 } from '@shared-client/homePlates';
@@ -21,21 +20,23 @@ import { useScreenFocused } from '../../hooks/useScreenFocused';
 import { trackMobileEvent } from '../../lib/analytics';
 import { useFavoriteIds } from '../favorites/useFavorites';
 
-import { fetchHomePage, type HomeFilters, type HomePage } from './homeApi';
+import { NO_FACTS, fetchHomePage, type HomeFilters, type HomePage } from './homeApi';
 import { useHomeVisit } from './homeVisit';
+import { keepHome, lastHome } from './lastHome';
 import { HOME_TIMES_ROOT, useDayTimes } from './useDayTimes';
 
-/** What could not be read is not promised. */
-const NO_FACTS: HomeFacts = { queueExists: false, free: false };
 const HOME_LIST_ROOT = 'home';
 const LIST_STALE_MS = 60_000;
 
 export type HomePlate = { row: HomeRow; /** Its free time is on the way. */ loading: boolean };
 
+const keyOf = ({ audience, kind, q }: HomeFilters) => [audience, kind, q].join('|');
+
 /**
  * The data of «Живые таблички» (direction §5.1). The words, the kind and the day live in memory; the side is the client's own choice for
  * the whole app. The list comes by pages of 20 and the free times of every page are asked apart (`useDayTimes`). While another list is on
- * its way the present one stays, dimmed, with the filters it was read for.
+ * its way the present one stays, dimmed, with the filters it was read for. At the start of the app the places of last time hang until the
+ * first list is there (`lastHome`), and their free times are asked beside it.
  */
 export function useHome() {
     const client = useQueryClient();
@@ -55,14 +56,24 @@ export function useHome() {
     const chosen = useMemo(() => (picked && picked >= today ? parseHomeDay(picked, new Date(`${today}T06:00:00Z`)) : null), [picked, today]);
     const wanted: HomeFilters = useMemo(() => ({ audience, kind, q }), [audience, kind, q]);
 
+    const [last] = useState(lastHome);
+    const kept = useMemo(
+        (): InfiniteData<HomePage, number> | undefined => (ready && last?.filters.audience === audience ? { pages: [last], pageParams: [1] } : undefined),
+        [audience, last, ready],
+    );
     const list = useInfiniteQuery({
         queryKey: [HOME_LIST_ROOT, audience, kind, q] as const,
         // The stored side first: no list of everybody that is replaced a moment later.
         enabled: ready,
         initialPageParam: 1,
-        queryFn: ({ pageParam }) => fetchHomePage(wanted, pageParam),
+        queryFn: async ({ pageParam }) => {
+            const page = await fetchHomePage(wanted, pageParam);
+            // The list everybody begins from.
+            if (pageParam === 1 && !kind && !q) keepHome(page);
+            return page;
+        },
         getNextPageParam: (last: HomePage, all: HomePage[]) => (all.length * HOME_PAGE_SIZE < last.total ? all.length + 1 : undefined),
-        placeholderData: keepPreviousData,
+        placeholderData: (previous) => previous ?? kept,
         staleTime: LIST_STALE_MS,
     });
     // Without a connection the next list does not come: the present one must not stand for it.
@@ -83,7 +94,8 @@ export function useHome() {
     const [knownKinds, setKnownKinds] = useState<readonly HomeKind[] | null>(null);
     if (first && first.kinds !== knownKinds) setKnownKinds(first.kinds);
 
-    const ids = useMemo(() => pages.map((page) => page.salons.map((salon) => salon.id)), [pages]);
+    // Sorted: the same places in another order than last time are the same question.
+    const ids = useMemo(() => pages.map((page) => page.salons.map((salon) => salon.id).sort()), [pages]);
     const times = useDayTimes({ pages: ids, chosen, today, audience: filters.audience });
 
     const plates = useMemo(
@@ -97,7 +109,7 @@ export function useHome() {
         [chosen, pages, today],
     );
 
-    const listKey = [filters.audience, filters.kind, filters.q].join('|');
+    const listKey = keyOf(filters);
     const total = first?.total ?? 0;
     const shown = plates.slice(0, opened[listKey] ?? firstPlates(total));
     const { hasNextPage, fetchNextPage, isFetchingNextPage, isFetchNextPageError, refetch } = list;
@@ -168,8 +180,8 @@ export function useHome() {
         plates: shown,
         total,
         queues,
-        /** Something newer is on its way. */
-        dimmed: list.isPlaceholderData || times.stale,
+        /** What was chosen last is on its way: the plates are of other filters or of another day. */
+        dimmed: listKey !== keyOf(wanted) || times.stale,
         failed: !data && (list.isError || paused),
         waiting: !data && !list.isError && !paused,
         busy: list.isFetching,

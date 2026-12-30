@@ -1,7 +1,7 @@
 import { localDayAndMinutes } from '@shared-client/availability';
 import { useMemo, useSyncExternalStore } from 'react';
 
-import type { HomeFacts, HomeList, HomeSalon, HomeTimes, HomeVisit } from '@/app/_components/home/homeModel';
+import type { HomeFacts, HomeFirst, HomeList, HomeSalon, HomeTimes, HomeVisit } from '@/app/_components/home/homeModel';
 import type { AvailabilityResponse, BusinessAvailability } from '@/lib/publicAvailability';
 
 /** Stand-ins for the tests of the home page «Живые таблички»: the router, invented places and their free time. */
@@ -76,12 +76,14 @@ export const TIMES = answer([
 ]);
 
 export type HomeWorld = {
+    /** The places of last time; left out: nothing was kept, so the first plates are those of the list. */
+    first?: HomeFirst | null;
     list: HomeList | Promise<HomeList>;
     times: HomeTimes | Promise<HomeTimes>;
     kinds: Array<{ slug: string; name: string }>;
     facts: HomeFacts;
-    favorites: string[];
-    visit: HomeVisit | null;
+    favorites: string[] | Promise<string[]>;
+    visit: HomeVisit | null | Promise<HomeVisit | null>;
 };
 
 export const listOf = (...salons: HomeSalon[]): HomeList => ({ ok: true, salons, total: salons.length });
@@ -94,6 +96,17 @@ export const WORLD: HomeWorld = {
     favorites: [],
     visit: null,
 };
+
+/** What `loadHomeBoard` answers in this world. */
+export function boardOf({ first, list, times }: Pick<HomeWorld, 'first' | 'list' | 'times'>) {
+    const present = Promise.resolve(list);
+    return {
+        first: first !== undefined ? Promise.resolve(first) : present.then((known): HomeFirst | null =>
+            (known.ok && known.salons.length > 0 ? { salons: known.salons, total: known.total, times: null, fresh: false } : null)),
+        list: present,
+        times: Promise.resolve(times),
+    };
+}
 
 export const jsonAnswer = (status: number, value: unknown) => ({ ok: status < 400, status, json: async () => value }) as unknown as Response;
 

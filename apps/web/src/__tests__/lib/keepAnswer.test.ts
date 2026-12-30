@@ -2,30 +2,10 @@ import { unstable_cache } from 'next/cache';
 
 import { keepAnswer } from '@/lib/keepAnswer';
 
-const mockEntries = new Map<string, { at: number; json: string }>();
-const mockBehind: Promise<unknown>[] = [];
-const mockNext = { readsBehind: true };
-
-// unstable_cache as Next.js 16 does it (dist/server/web/spec-extension/unstable-cache.js): «If the entry is stale we return it but
-// revalidate the entry in the background. If the entry is missing or invalid we generate a new entry and return it.» The reading behind
-// is left out when the same request has already started one.
-jest.mock('next/cache', () => ({
-    unstable_cache: (read: (...args: unknown[]) => Promise<unknown>, keys: string[], options: { revalidate: number }) =>
-        async (...args: unknown[]) => {
-            const key = JSON.stringify([keys, args]);
-            const store = async () => {
-                const value = await read(...args);
-                mockEntries.set(key, { at: Date.now(), json: JSON.stringify(value) });
-                return value;
-            };
-            const entry = mockEntries.get(key);
-            if (!entry) return store();
-            if (Date.now() - entry.at > options.revalidate * 1000 && mockNext.readsBehind) mockBehind.push(store().catch(() => undefined));
-            return JSON.parse(entry.json);
-        },
-}));
+jest.mock('next/cache', () => jest.requireActual('@/__tests__/helpers/nextCache').cacheLikeNext());
 jest.mock('@/lib/log', () => ({ logWarn: jest.fn() }));
 
+const { state: next } = jest.requireMock('next/cache');
 const { logWarn } = jest.requireMock('@/lib/log');
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -54,9 +34,7 @@ async function shownAfter(load: (slug: string) => Promise<string>, ms: number) {
 
 beforeEach(() => {
     jest.useFakeTimers({ now: new Date('2026-12-27T06:00:00Z') });
-    mockEntries.clear();
-    mockBehind.length = 0;
-    mockNext.readsBehind = true;
+    next.clear();
     logWarn.mockClear();
 });
 afterEach(() => jest.useRealTimers());
@@ -90,7 +68,7 @@ describe('keepAnswer', () => {
         state.price = '310';
         jest.setSystemTime(Date.now() + DAY_MS);
         expect(await load('salon')).toBe('salon: 310');
-        await Promise.all(mockBehind);
+        await Promise.all(next.behind);
         expect(await load('salon')).toBe('salon: 310');
         expect(state.calls).toBe(2);
     });
@@ -100,7 +78,7 @@ describe('keepAnswer', () => {
         const load = keep(read);
         await load('salon');
         state.price = '310';
-        mockNext.readsBehind = false;
+        next.readsBehind = false;
         jest.setSystemTime(Date.now() + DAY_MS);
         expect(await load('salon')).toBe('salon: 310');
     });
@@ -129,6 +107,47 @@ describe('keepAnswer', () => {
         expect(logWarn).toHaveBeenCalledTimes(1);
     });
 
+    test('an answer about this very moment serves a database that fails only while it is young; then nothing is claimed', async () => {
+        const { state, read } = base('14:00');
+        const load = keepAnswer(read, { name: 'moment', seconds: 60, oldSeconds: 300, tag: 'test' });
+        await load('salon');
+        state.fails = true;
+        jest.setSystemTime(Date.now() + 299_000);
+        expect(await load('salon')).toBe('salon: 14:00');
+        jest.setSystemTime(Date.now() + 2000);
+        await expect(load('salon')).rejects.toThrow('the database is away');
+        state.fails = false;
+        expect(await load('salon')).toBe('salon: 14:00');
+    });
+
+    test('a failure of a moment ago does not refuse those who cannot be told the old answer: they wait for the new one, two seconds at most', async () => {
+        const { state, read } = base('14:00');
+        const load = keepAnswer(read, { name: 'refused', seconds: 60, oldSeconds: 300, tag: 'test' });
+        for (const slug of ['salon', 'other', 'third']) await load(slug);
+        jest.setSystemTime(Date.now() + 600_000);
+        state.fails = true;
+        await expect(load('salon')).rejects.toThrow('the database is away');
+
+        // The database is back, and nobody has to wait half a minute to hear of it. The reading that Next has started is the only one.
+        Object.assign(state, { fails: false, price: '15:00', calls: 0 });
+        jest.setSystemTime(Date.now() + 2000);
+        expect(await load('other')).toBe('other: 15:00');
+        expect(state.calls).toBe(1);
+
+        state.takes = DAY_MS;
+        const refused = jest.fn();
+        void load('third').catch(refused);
+        await jest.advanceTimersByTimeAsync(1900);
+        expect(refused).not.toHaveBeenCalled();
+        await jest.advanceTimersByTimeAsync(200);
+        expect(refused).toHaveBeenCalledWith(new Error('no answer in 2000 ms'));
+
+        // Nor does that refusal prolong the half a minute: after it somebody waits the whole time again, for a database that is only slow.
+        await jest.advanceTimersByTimeAsync(26_000);
+        state.takes = 3000;
+        expect((await shownAfter(load, 3000))()).toBe('salon: 15:00');
+    });
+
     test('a silent database holds one visitor for eight seconds and nobody else for the next half a minute', async () => {
         const { state, read } = base('300');
         const load = keep(read);
@@ -144,6 +163,57 @@ describe('keepAnswer', () => {
         state.takes = 0;
         await jest.advanceTimersByTimeAsync(30_000);
         expect((await shownAfter(load, 0))()).toBe('salon: 310');
+    });
+
+    describe('atHand: what is kept, for a page that shows it until the new answer has come', () => {
+        test('after a quiet day: the answer of yesterday at once, with its age, and the new one when it is read; one reading for both', async () => {
+            const { state, read } = base('300');
+            const load = keep(read);
+            await load('salon');
+            const readAt = Date.now();
+            Object.assign(state, { price: '310', takes: 2000 });
+            jest.setSystemTime(Date.now() + DAY_MS);
+            const { kept, now } = load.atHand('salon');
+            expect(await kept).toEqual({ readAt, answer: 'salon: 300' });
+            await jest.advanceTimersByTimeAsync(2000);
+            expect(await now).toBe('salon: 310');
+            expect(state.calls).toBe(2);
+        });
+
+        test('nothing kept: that is known at once, the first reading is not waited for', async () => {
+            const { state, read } = base('300');
+            state.takes = 2000;
+            const { kept, now } = keep(read).atHand('salon');
+            let known: unknown = 'nothing yet';
+            void kept.then((answer) => { known = answer; });
+            await jest.advanceTimersByTimeAsync(1);
+            expect(known).toBeNull();
+            await jest.advanceTimersByTimeAsync(2000);
+            expect(await now).toBe('salon: 300');
+        });
+
+        test('within its time both are the same answer', async () => {
+            const { state, read } = base('300');
+            const load = keep(read);
+            await load('salon');
+            const { kept, now } = load.atHand('salon');
+            expect((await kept)?.answer).toBe('salon: 300');
+            expect(await now).toBe('salon: 300');
+            expect(state.calls).toBe(1);
+        });
+
+        test('a first reading that fails: nothing is kept, and only who waits for the new answer hears of it', async () => {
+            const { state, read } = base('300');
+            state.fails = true;
+            const unheard = jest.fn();
+            process.on('unhandledRejection', unheard);
+            const { kept } = keep(read).atHand('salon');
+            expect(await kept).toBeNull();
+            await expect(keep(read).atHand('salon').now).rejects.toThrow('the database is away');
+            await new Promise((resolve) => { jest.requireActual<typeof import('node:timers')>('node:timers').setImmediate(resolve); });
+            process.off('unhandledRejection', unheard);
+            expect(unheard).not.toHaveBeenCalled();
+        });
     });
 
     test('a first reading that fails throws and is not kept', async () => {

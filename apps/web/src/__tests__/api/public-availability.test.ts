@@ -260,6 +260,43 @@ describe('GET /api/public/availability', () => {
         expect(fake.rpcCalls.every((call) => !('p_viewer' in call.args))).toBe(true);
     });
 
+    // B-105: after a quiet while every answer of the database takes long, so the number of steps is what a client waits for.
+    test('two steps to the database: what does not need an earlier answer is asked together', async () => {
+        const known: string[] = [];
+        const askedWith: Record<string, string[]> = {};
+        const slowly = (name: string, reply: Result) => {
+            askedWith[name] = [...known].sort();
+            return new Promise<Result>((resolve) => { setTimeout(() => { known.push(name); resolve(reply); }, 5); });
+        };
+        const tables = baseTables();
+        const chain = (table: string) => {
+            const query: Record<string, unknown> = {};
+            for (const method of ['select', 'eq', 'in', 'order', 'limit']) query[method] = () => query;
+            query.then = (resolve: (value: Result) => unknown, reject: (reason: unknown) => unknown) => slowly(table, tables[table]).then(resolve, reject);
+            return query;
+        };
+        const rpc = (name: string) => {
+            const reply = slowly(name, { data: [], error: null });
+            return Object.assign(reply, { abortSignal: () => reply });
+        };
+        (getServiceClient as jest.Mock).mockReturnValue({ from: chain, rpc });
+        expect((await availabilityGET(request(`/api/public/availability?day=${TODAY}&biz=${BIZ_A}`))).status).toBe(200);
+        const both = ['branches', 'businesses'];
+        expect(askedWith).toEqual({
+            businesses: [], branches: [], branch_working_hours: both, branch_promotions: both, branch_closures_ahead: both, get_public_branch_times_v1: both,
+        });
+    });
+
+    test('a business that is not approved stays out with its branches, though they are asked beside it', async () => {
+        const tables = baseTables();
+        tables.businesses = { data: [{ id: BIZ_A, tz: 'Asia/Bishkek' }], error: null };
+        const fake = fakeClient(tables, () => ({ data: [], error: null }));
+        (getServiceClient as jest.Mock).mockReturnValue(fake.client);
+        const body = await (await availabilityGET(request(`/api/public/availability?day=${TODAY}&biz=${BIZ_A},${BIZ_B}`))).json();
+        expect(body.data.businesses.map((item: { bizId: string }) => item.bizId)).toEqual([BIZ_A]);
+        expect(fake.rpcCalls.map((call) => call.args.p_branch_id)).toEqual([BRANCH_A1, BRANCH_A2]);
+    });
+
     test('unknown slug → 404; unknown branch of the salon → 404', async () => {
         const tables = baseTables();
         tables.businesses = { data: [], error: null };

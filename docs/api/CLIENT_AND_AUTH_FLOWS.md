@@ -257,7 +257,7 @@ Limiter: `public/shared` = 10 / 60 секунд, `publicRead` = 300 / 60 сек�
 <!-- api-contract: GET /api/mobile/home -->
 ### GET `/api/mobile/home`
 
-Главная приложения одним ответом: страница списка, кнопки «Вид услуги» и то, что экран может обещать (28.12.2026, [как устроена главная](../design/CLIENT_DESIGN_DIRECTION.md#51-home)). Собирается из тех же запомненных ответов, что главная сайта. Свободное время приложение спрашивает отдельно: `GET /api/public/availability`, по одному запросу на страницу списка. Источники: [route](../../apps/web/src/app/api/mobile/home/route.ts) → [HTTP](../../apps/web/src/lib/mobileHomeHttpService.ts) → [homeCatalog](../../apps/web/src/lib/homeCatalog.ts); `MobileHomeDto` в [homePlates](../../packages/shared-client/src/homePlates.ts).
+Главная приложения одним ответом: страница списка, кнопки «Вид услуги» и то, что экран может обещать (28.12.2026, [как устроена главная](../design/CLIENT_DESIGN_DIRECTION.md#51-home)). Собирается из тех же запомненных ответов, что главная сайта. Свободное время приложение спрашивает отдельно: `GET /api/public/availability`, по одному запросу на страницу списка. Первую страницу без вида услуги и слов оно хранит на телефоне и при следующем запуске показывает, пока не пришёл ответ (30.12.2026, W-005). Источники: [route](../../apps/web/src/app/api/mobile/home/route.ts) → [HTTP](../../apps/web/src/lib/mobileHomeHttpService.ts) → [homeCatalog](../../apps/web/src/lib/homeCatalog.ts); `MobileHomeDto` в [homePlates](../../packages/shared-client/src/homePlates.ts).
 
 | Аспект | Контракт |
 | --- | --- |

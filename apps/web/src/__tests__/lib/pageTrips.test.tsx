@@ -8,6 +8,7 @@ import type { ReactElement } from 'react';
 
 import { createTripMock, type RecordedQuery } from '../api/testHelpers';
 
+import Home from '@/app/(home)/page';
 import AdministratorMessagesPage from '@/app/administrator/messages/page';
 import AdministratorPage from '@/app/administrator/page';
 import AdministratorQueuePage from '@/app/administrator/queue/page';
@@ -30,6 +31,7 @@ import MasterLayout from '@/app/staff/layout';
 import MasterHome from '@/app/staff/page';
 import MasterSchedulePage from '@/app/staff/schedule/page';
 import { LoadFailedNotice } from '@/components/LoadFailedNotice';
+import { resolveViewerAudience } from '@/lib/clientAudience';
 import { getShellViewer } from '@/lib/shellViewer';
 
 jest.mock('server-only', () => ({}), { virtual: true });
@@ -38,6 +40,8 @@ jest.mock('next/cache', () => ({ unstable_cache: (read: unknown) => read }));
 jest.mock('next/headers', () => ({ headers: async () => new Headers(), cookies: async () => ({ get: () => undefined, getAll: () => [] }) }));
 jest.mock('next/navigation', () => ({ ...jest.requireActual('next/navigation'), notFound: () => { throw new Error('not found'); }, redirect: (to: string) => { throw new Error(`redirect to ${to}`); } }));
 jest.mock('@/app/_components/i18n/server', () => ({ getServerLocale: async () => 'ru', getT: () => (key: string) => key }));
+// The lists of the home page are sent after it: the page itself waits for none of them.
+jest.mock('@/lib/homeCatalog', () => ({ loadHomeBoard: () => ({}), loadHomeKinds: jest.fn(), loadHomeFacts: jest.fn() }));
 jest.mock('@/lib/log', () => ({ logError: jest.fn(), logWarn: jest.fn(), logDebug: jest.fn() }));
 jest.mock('@/lib/supabaseHelpers', () => ({ createSupabaseServerClient: jest.fn(), createSupabaseAdminClient: jest.fn(), createSupabaseAnonClient: jest.fn() }));
 jest.mock('@/lib/supabaseService', () => ({ getServiceClient: jest.fn() }));
@@ -102,6 +106,10 @@ test.each<[string, number, () => Promise<unknown>, Parameters<typeof open>?]>([
     ['a booking, opened by its client', 2, () => BookingPage(params(BOOKING)), [{ bookings: rows(visit) }]],
     ['a booking, opened by the team', 2, () => BookingPage(params(BOOKING)), [{ bookings: rows({ ...visit, client_id: OTHER }) }, { booking_history: { created_at: '2026-12-28T04:00:00Z' } }]],
     ['the header over every page', 1, () => getShellViewer()],
+    ['the side a client has chosen', 1, () => resolveViewerAudience(), [{ profiles: rows({ audience: 'men' }) }]],
+    ['the home page of a client', 1, () => Home({}), [{}, { walk_in_client_entries: [] }]],
+    // Whether the day of a visit has been closed under it is a question about that visit.
+    ['the home page of a client who has a visit', 2, () => Home({}), [{ bookings: rows(visit) }, { walk_in_client_entries: [] }]],
 ])('%s: %i', async (_name, waits, page, args = []) => {
     const { trips } = open(...args);
     const element = await page() as ReactElement;

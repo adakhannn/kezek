@@ -6,7 +6,7 @@ import { getServerLocale, getT } from '../_components/i18n/server';
 
 import { HomeViewTracker } from '@/lib/analyticsTrackEvent';
 import { resolveViewerAudience } from '@/lib/clientAudience';
-import { loadHomeFacts, loadHomeKinds, loadHomeList, loadHomeTimes } from '@/lib/homeCatalog';
+import { loadHomeBoard, loadHomeFacts, loadHomeKinds } from '@/lib/homeCatalog';
 import { loadHomeFavorites, loadHomeVisit } from '@/lib/homeViewer';
 import { generateAlternates } from '@/lib/seo';
 import { hasWorkspace } from '@/lib/shellAccount';
@@ -39,7 +39,8 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /**
  * Home «Живые таблички» (direction §5.1). Only who is looking is waited for: the side and the client's own visit decide what the page starts
- * with. The list, the free time, the kinds of service and the rest are sent as they become known.
+ * with. The places of last time are there at once; the present list, the free time and the rest are sent as they become known. Nothing is
+ * asked for later than it can be: after a quiet while the database is slow to answer every question.
  */
 export default async function Home({ searchParams }: { searchParams?: Promise<SearchParams> }) {
     const params = (await searchParams) ?? {};
@@ -50,13 +51,16 @@ export default async function Home({ searchParams }: { searchParams?: Promise<Se
     const page = Math.min(HOME_PAGES_TOGETHER, Math.max(1, Number.parseInt(first(params.page) ?? '1', 10) || 1));
     const { day } = parseHomeDay(first(params.d), now);
 
-    // «Для кого» (docs/AUDIENCE_SPLIT.md): the cookie or the profile; links need not carry it.
-    const [{ audience, signedIn }, viewer, visit] = await Promise.all([
-        resolveViewerAudience(),
-        getShellViewer(),
-        getShellViewer().then(loadHomeVisit),
-    ]);
-    const list = loadHomeList({ audience, q, cat, specialty, page });
+    const favorites = loadHomeFavorites();
+    const facts = loadHomeFacts();
+    // «Для кого» (docs/AUDIENCE_SPLIT.md): the cookie or the profile; links need not carry it. The lists wait for it and not for the visit.
+    const lists = resolveViewerAudience().then(({ audience, signedIn }) => ({
+        audience,
+        signedIn,
+        kinds: loadHomeKinds(audience, cat),
+        board: loadHomeBoard({ audience, q, cat, specialty, page }, day),
+    }));
+    const [{ audience, signedIn, kinds, board }, viewer, visit] = await Promise.all([lists, getShellViewer(), loadHomeVisit()]);
 
     return (
         <>
@@ -71,11 +75,12 @@ export default async function Home({ searchParams }: { searchParams?: Promise<Se
                 signedIn={signedIn}
                 visit={visit}
                 invite={viewer.status !== 'signed-in' || !hasWorkspace(viewer.roles)}
-                kinds={loadHomeKinds(audience, cat)}
-                list={list}
-                times={list.then((places) => loadHomeTimes(places, { day, specialty, audience }))}
-                favorites={loadHomeFavorites(viewer)}
-                facts={loadHomeFacts()}
+                kinds={kinds}
+                first={board.first}
+                list={board.list}
+                times={board.times}
+                favorites={favorites}
+                facts={facts}
             />
         </>
     );

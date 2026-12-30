@@ -1,5 +1,5 @@
 import type { ClientAudience } from '@shared-client/audience';
-import type { MobileHomeDto } from '@shared-client/homePlates';
+import type { HomeFacts, MobileHomeDto } from '@shared-client/homePlates';
 
 import { apiRequest } from '../../lib/api';
 
@@ -7,6 +7,9 @@ export type HomeFilters = { audience: ClientAudience | null; kind: string | null
 
 /** A page of the list with the filters it was read for: while another list is on its way, the present one keeps its own. */
 export type HomePage = MobileHomeDto & { filters: HomeFilters };
+
+/** What could not be read is not promised. */
+export const NO_FACTS: HomeFacts = { queueExists: false, free: false };
 
 /** GET /api/mobile/home: up to 20 places with what the screen says around them. Without the Authorization header, so the CDN answers for everybody. */
 export async function fetchHomePage(filters: HomeFilters, page: number): Promise<HomePage> {

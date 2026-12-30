@@ -13,20 +13,19 @@ import { HomeFront } from './HomeFront';
 import { HomeVisitCard } from './HomeVisitCard';
 import { HowItWorks } from './HowItWorks';
 import {
+    HOME_TIMES_STALE_MS,
     chosenHomeDay,
     homeDayParam,
     homeHref,
     type HomeDay,
     type HomeFacts,
     type HomeFilters,
+    type HomeFirst,
     type HomeKind,
     type HomeList,
     type HomeTimes,
     type HomeVisit,
 } from './homeModel';
-
-/** Free time told longer ago than this is asked again when somebody comes back to the page. */
-const STALE_MS = 5 * 60_000;
 
 export type HomeViewProps = {
     /** The moment the server made the page. */
@@ -41,6 +40,8 @@ export type HomeViewProps = {
     /** The invitation for a business; not for who has a workspace. */
     invite: boolean;
     kinds: Promise<HomeKind[]>;
+    /** The places of last time, for the moment the present list takes. */
+    first: Promise<HomeFirst | null>;
     list: Promise<HomeList>;
     times: Promise<HomeTimes>;
     /** The branches a signed-in client has saved. */
@@ -52,7 +53,7 @@ export type HomeViewProps = {
  * Home «Живые таблички» (direction §5.1): the violet front with the search, then the board where every place hangs with its nearest free
  * time. The filters live in the address; the day changes without the server, everything else asks it for another list.
  */
-export function HomeView({ now: moment, q, cat, specialty, page, audience: side, signedIn, visit, invite, kinds, list, times, favorites, facts }: HomeViewProps) {
+export function HomeView({ now: moment, q, cat, specialty, page, audience: side, signedIn, visit, invite, kinds, first, list, times, favorites, facts }: HomeViewProps) {
     const router = useRouter();
     const now = useMemo(() => new Date(moment), [moment]);
     const dayParam = useSearchParams().get('d');
@@ -73,7 +74,7 @@ export function HomeView({ now: moment, q, cat, specialty, page, audience: side,
     useEffect(() => {
         const since = Date.now();
         const onVisible = () => {
-            if (document.visibilityState === 'visible' && Date.now() - since > STALE_MS) router.refresh();
+            if (document.visibilityState === 'visible' && Date.now() - since > HOME_TIMES_STALE_MS) router.refresh();
         };
         document.addEventListener('visibilitychange', onVisible);
         return () => document.removeEventListener('visibilitychange', onVisible);
@@ -126,6 +127,7 @@ export function HomeView({ now: moment, q, cat, specialty, page, audience: side,
                 onAudience={() => setSheetOpen(true)}
             />
             <HomeBoard
+                first={first}
                 list={list}
                 times={times}
                 favorites={favorites}

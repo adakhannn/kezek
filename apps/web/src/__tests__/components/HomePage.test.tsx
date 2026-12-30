@@ -1,16 +1,17 @@
 /** @jest-environment jsdom */
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { startTransition } from 'react';
 
 import {
-    AIGERIM, ALTYNAI, NOW, NUR, TIMES, TODAY, TOMORROW, WORLD, answer, free, jsonAnswer, listOf, mockRequests, openAddress, place, router,
+    AIGERIM, ALTYNAI, NOW, NUR, TIMES, TODAY, TOMORROW, WORLD, answer, boardOf, free, jsonAnswer, listOf, mockRequests, openAddress, place, router,
     type HomeWorld,
 } from '@/__tests__/helpers/homePage';
 import Home from '@/app/(home)/page';
-import type { HomeList, HomeTimes, HomeVisit } from '@/app/_components/home/homeModel';
+import type { HomeFirst, HomeList, HomeTimes, HomeVisit } from '@/app/_components/home/homeModel';
 import { en, ky, ru } from '@/app/_components/i18n/dictionaries';
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { resolveViewerAudience } from '@/lib/clientAudience';
-import { loadHomeFacts, loadHomeKinds, loadHomeList, loadHomeTimes } from '@/lib/homeCatalog';
+import { loadHomeBoard, loadHomeFacts, loadHomeKinds } from '@/lib/homeCatalog';
 import { loadHomeFavorites, loadHomeVisit } from '@/lib/homeViewer';
 import { getShellViewer } from '@/lib/shellViewer';
 
@@ -20,7 +21,7 @@ jest.mock('@/app/_components/i18n/LanguageProvider', () => ({ useLanguage: jest.
 jest.mock('@/app/_components/i18n/server', () => ({ getServerLocale: jest.fn(), getT: jest.fn() }));
 jest.mock('@/lib/analyticsTrackEvent', () => ({ HomeViewTracker: () => null }));
 jest.mock('@/lib/clientAudience', () => ({ resolveViewerAudience: jest.fn() }));
-jest.mock('@/lib/homeCatalog', () => ({ loadHomeFacts: jest.fn(), loadHomeKinds: jest.fn(), loadHomeList: jest.fn(), loadHomeTimes: jest.fn() }));
+jest.mock('@/lib/homeCatalog', () => ({ loadHomeBoard: jest.fn(), loadHomeFacts: jest.fn(), loadHomeKinds: jest.fn() }));
 jest.mock('@/lib/homeViewer', () => ({ loadHomeFavorites: jest.fn(), loadHomeVisit: jest.fn() }));
 jest.mock('@/lib/shellViewer', () => ({ getShellViewer: jest.fn() }));
 
@@ -46,16 +47,21 @@ afterEach(() => {
     jest.restoreAllMocks();
 });
 
-async function openHome(address = '/', world: Partial<HomeWorld> = {}) {
+async function homeOf(filters: Record<string, string>, world: Partial<HomeWorld>) {
     const all = { ...WORLD, ...world };
-    (loadHomeList as jest.Mock).mockImplementation(async () => all.list);
-    (loadHomeTimes as jest.Mock).mockImplementation(async () => all.times);
+    (loadHomeBoard as jest.Mock).mockImplementation(() => boardOf(all));
     (loadHomeKinds as jest.Mock).mockResolvedValue(all.kinds);
     (loadHomeFacts as jest.Mock).mockResolvedValue(all.facts);
     (loadHomeFavorites as jest.Mock).mockResolvedValue(all.favorites);
     (loadHomeVisit as jest.Mock).mockResolvedValue(all.visit);
-    const page = await Home({ searchParams: Promise.resolve(openAddress(address)) });
-    await act(async () => { render(page); });
+    return Home({ searchParams: Promise.resolve(filters) });
+}
+
+async function openHome(address = '/', world: Partial<HomeWorld> = {}) {
+    const page = await homeOf(openAddress(address), world);
+    let view!: ReturnType<typeof render>;
+    await act(async () => { view = render(page); });
+    return view;
 }
 
 const plates = () => screen.queryAllByTestId('salon-plate');
@@ -169,6 +175,131 @@ describe('the plates', () => {
     });
 });
 
+describe('the places of last time', () => {
+    const LAST: HomeFirst = { salons: [ALTYNAI, AIGERIM, NUR], total: 3, times: TIMES, fresh: false };
+
+    it('hang at once in the order of that time, which itself is not told; the present ones take their place in one go', async () => {
+        const list = later<HomeList>();
+        const times = later<HomeTimes>();
+        await openHome('/', { first: LAST, list: list.promise, times: times.promise });
+        expect(screen.queryByTestId('home-loading')).toBeNull();
+        expect(names()).toEqual(['aig', 'nur', 'alt']);
+        for (const slug of names()) expect(timeOf(slug!).getAttribute('data-kind')).toBe('loading');
+        // An offer of an hour ago is not told either, nor the queue of that moment.
+        expect(screen.queryByTestId('plate-promo')).toBeNull();
+        expect(screen.queryByTestId('plate-queue')).toBeNull();
+        expect(plates()[0].querySelector('.sr-only')?.textContent).not.toContain('16:15');
+        expect(screen.getByTestId('home-plates').getAttribute('aria-busy')).toBe('true');
+
+        // One place is gone and another has come: the board waits for the times and changes once.
+        const saltanat = place('sal', 'Салтанат');
+        await list.come(listOf(saltanat, AIGERIM, NUR));
+        expect(names()).toEqual(['aig', 'nur', 'alt']);
+        await times.come({ availability: answer([free('sal', '2026-12-08T10:00:00Z'), ...TIMES.businesses.slice(1)]), queues: [] });
+        expect(names()).toEqual(['sal', 'aig', 'nur']);
+        expect(timeOf('aig').textContent).toContain('16:15');
+        expect(screen.getByTestId('home-plates').getAttribute('aria-busy')).toBeNull();
+    });
+
+    it('the favorites come first among them too', async () => {
+        await openHome('/', { first: LAST, times: later<HomeTimes>().promise, favorites: ['alt-b'] });
+        expect(names()).toEqual(['alt', 'aig', 'nur']);
+    });
+
+    it('while the favorites are being read the places hang without them', async () => {
+        const favorites = later<string[]>();
+        await openHome('/', { first: LAST, times: later<HomeTimes>().promise, favorites: favorites.promise });
+        expect(screen.queryByTestId('home-loading')).toBeNull();
+        expect(names()).toEqual(['aig', 'nur', 'alt']);
+        await favorites.come(['alt-b']);
+        expect(names()).toEqual(['alt', 'aig', 'nur']);
+    });
+
+    it('a waiting plate does not lead to the branch and the day of the time it does not tell', async () => {
+        const two = { ...AIGERIM, branches: [...AIGERIM.branches, { id: 'aig-c', name: 'Юг', address: 'Ош, улица Навои, 2' }] };
+        const last = answer([{ ...free('aig', '2026-12-09T08:00:00Z'), nearest: { branchId: 'aig-c', day: TOMORROW, startAt: '2026-12-09T08:00:00Z' } }, free('nur', '2026-12-08T10:00:00Z')]);
+        const times = later<HomeTimes>();
+        await openHome('/', { first: { salons: [two, NUR], total: 2, times: last, fresh: false }, list: listOf(two, NUR), times: times.promise });
+        expect(names()).toEqual(['nur', 'aig']);
+        expect(plates()[1].getAttribute('href')).toBe('/b/aig?branch=aig-b&d=2026-12-08');
+        expect(plates()[1].textContent).not.toContain('Навои');
+        await times.come({ availability: last, queues: [] });
+        expect(plates()[1].getAttribute('href')).toBe('/b/aig?branch=aig-c&d=2026-12-09');
+        expect(plates()[1].textContent).toContain('Навои');
+    });
+
+    it('with a time told a moment ago they are whole at once', async () => {
+        const times = later<HomeTimes>();
+        await openHome('/', { first: { ...LAST, fresh: true }, times: times.promise });
+        expect(timeOf('aig').textContent).toContain('16:15');
+        expect(screen.getByTestId('plate-promo')).toBeTruthy();
+        await times.come({ availability: answer([free('aig', '2026-12-08T11:00:00Z'), ...TIMES.businesses.filter((item) => item.bizId !== 'aig')]), queues: ['alt'] });
+        expect(timeOf('aig').textContent).toContain('17:00');
+        expect(screen.getByTestId('plate-queue')).toBeTruthy();
+        expect(global.fetch).not.toHaveBeenCalled();
+    });
+
+    it('today was over already: the day sign stands on tomorrow from the start', async () => {
+        const times = later<HomeTimes>();
+        const over = answer([free('aig', '2026-12-09T04:00:00Z'), free('nur', '2026-12-09T08:00:00Z'), free('alt', '2026-12-11T03:00:00Z')]);
+        await openHome('/', { first: { ...LAST, times: over }, times: times.promise });
+        expect(day('tomorrow').getAttribute('aria-pressed')).toBe('true');
+        // The plates lead where the sign says.
+        expect(plates()[0].getAttribute('href')).toBe('/b/aig?branch=aig-b&d=2026-12-09');
+        expect(screen.queryByTestId('home-note')).toBeNull();
+        await times.come({ availability: over, queues: [] });
+        expect(day('tomorrow').getAttribute('aria-pressed')).toBe('true');
+        expect(screen.getByTestId('home-note').textContent).toBe(ru['home.note.tomorrowInstead']);
+    });
+
+    it('another day chosen before the present ones came: the times of the first day are not shown for it', async () => {
+        const times = later<HomeTimes>();
+        mockRequests({ '/api/public/availability': () => jsonAnswer(200, { ok: true, data: answer([free('aig', '2026-12-09T05:00:00Z'), ...TIMES.businesses.filter((item) => item.bizId !== 'aig')], TOMORROW) }) });
+        await openHome('/', { first: { ...LAST, fresh: true }, times: times.promise });
+        await act(async () => { fireEvent.click(day('tomorrow')); });
+        expect(day('tomorrow').getAttribute('aria-pressed')).toBe('true');
+        expect(timeOf('aig').getAttribute('data-kind')).toBe('loading');
+        await times.come(WORLD.times as HomeTimes);
+        await wait(0);
+        expect(timeOf('aig').textContent).toBe(`с 11:00${ru['home.plate.book']}`);
+    });
+
+    it.each([
+        ['«никого нет» is said by the present list', listOf(), 'home-nobody'],
+        ['a list that could not be read says so', { ok: false } as HomeList, 'home-failed'],
+    ])('%s', async (_what, present, message) => {
+        const list = later<HomeList>();
+        await openHome('/?q=место', { first: LAST, list: list.promise, times: { availability: null, queues: [] } });
+        expect(names()).toHaveLength(3);
+        expect(screen.queryByTestId(message)).toBeNull();
+        await list.come(present);
+        expect(names()).toHaveLength(0);
+        expect(screen.getByTestId(message)).toBeTruthy();
+    });
+
+    it('another filter has places of its own: they hang at once instead of those of the former one', async () => {
+        const view = await openHome();
+        const times = later<HomeTimes>();
+        const others = await homeOf({ cat: 'massazh' }, { first: { ...LAST, salons: [NUR], total: 1 }, list: listOf(NUR), times: times.promise });
+        await act(async () => { startTransition(() => { view.rerender(others); }); });
+        expect(names()).toEqual(['nur']);
+        expect(timeOf('nur').getAttribute('data-kind')).toBe('loading');
+        await times.come(WORLD.times as HomeTimes);
+        expect(timeOf('nur').getAttribute('data-kind')).toBe('later');
+    });
+
+    it('a page read again keeps its plates until the new ones are there, whatever was kept', async () => {
+        const view = await openHome();
+        const times = later<HomeTimes>();
+        const again = await homeOf({}, { first: { ...LAST, salons: [NUR], total: 1 }, times: times.promise });
+        await act(async () => { startTransition(() => { view.rerender(again); }); });
+        expect(names()).toEqual(['aig', 'nur', 'alt']);
+        expect(timeOf('aig').textContent).toContain('16:15');
+        await times.come({ availability: answer([free('nur', '2026-12-08T10:00:00Z'), ...TIMES.businesses.filter((item) => item.bizId !== 'nur')]), queues: [] });
+        expect(names()).toEqual(['nur', 'aig', 'alt']);
+    });
+});
+
 describe('the day', () => {
     it('another day is asked once and kept in the address; the plates wait for it as they were', async () => {
         const tomorrow = later<Response>();
@@ -229,7 +360,7 @@ describe('the day', () => {
 
     it('a chosen day without free time is named', async () => {
         await openHome('/?d=2026-12-10', { times: { availability: answer(TIMES.businesses.slice(0, 1), '2026-12-10'), queues: [] }, list: listOf(ALTYNAI) });
-        expect(loadHomeTimes).toHaveBeenCalledWith(expect.anything(), { day: '2026-12-10', specialty: null, audience: null });
+        expect(loadHomeBoard).toHaveBeenCalledWith(expect.anything(), '2026-12-10');
         expect(screen.getByTestId('home-note').textContent).toBe(ru['home.note.noneThatDay']);
     });
 
@@ -255,7 +386,7 @@ describe('what to look for', () => {
 
     it('the chosen kind is pressed and read by the server', async () => {
         await openHome('/?cat=massazh');
-        expect(loadHomeList).toHaveBeenCalledWith({ audience: null, q: '', cat: 'massazh', specialty: null, page: 1 });
+        expect(loadHomeBoard).toHaveBeenCalledWith({ audience: null, q: '', cat: 'massazh', specialty: null, page: 1 }, TODAY);
         const chosen = screen.getByRole('button', { name: 'Массаж' });
         expect(chosen.getAttribute('aria-pressed')).toBe('true');
         await act(async () => { fireEvent.click(chosen); });
@@ -270,7 +401,7 @@ describe('what to look for', () => {
 
     it('an old link with a specialty still works: it is read, seen and can be taken off', async () => {
         await openHome('/?specialty=nails&q=гель');
-        expect(loadHomeList).toHaveBeenCalledWith(expect.objectContaining({ specialty: 'nails', q: 'гель' }));
+        expect(loadHomeBoard).toHaveBeenCalledWith(expect.objectContaining({ specialty: 'nails', q: 'гель' }), TODAY);
         expect(plates()[0].getAttribute('href')).toContain('s=nails');
         await act(async () => { fireEvent.click(screen.getByTestId('specialty-chip')); });
         expect(router.push).toHaveBeenLastCalledWith(`/?q=${encodeURIComponent('гель')}`, { scroll: false });
@@ -366,7 +497,7 @@ describe('a long list', () => {
     it('a link to a later page opens all of them, and past the last page the search is offered', async () => {
         const salons = Array.from({ length: 100 }, (_, index) => place(`h${index}`, `Место ${index}`));
         await openHome('/?page=9', { list: { ok: true, salons, total: 130 }, times: { availability: null, queues: [] } });
-        expect(loadHomeList).toHaveBeenCalledWith(expect.objectContaining({ page: 5 }));
+        expect(loadHomeBoard).toHaveBeenCalledWith(expect.objectContaining({ page: 5 }), TODAY);
         expect(plates()).toHaveLength(100);
         expect(screen.queryByTestId('home-more')).toBeNull();
         expect(screen.getByTestId('home-plates').textContent).toContain('Показано 100 из 130');
@@ -461,8 +592,18 @@ describe('the client\'s own visit', () => {
     });
 });
 
+it('the lists are asked for as soon as the side is known: the visit takes longer', async () => {
+    const visit = later<HomeVisit | null>();
+    const page = homeOf({}, { visit: visit.promise });
+    await act(async () => {});
+    expect(loadHomeBoard).toHaveBeenCalledTimes(1);
+    expect(loadHomeKinds).toHaveBeenCalledTimes(1);
+    await visit.come(null);
+    await expect(page).resolves.toBeTruthy();
+});
+
 it('today is the date in Bishkek and goes to the times of the page', async () => {
     await openHome();
-    expect(loadHomeTimes).toHaveBeenCalledWith(WORLD.list, { day: TODAY, specialty: null, audience: null });
+    expect(loadHomeBoard).toHaveBeenCalledWith({ audience: null, q: '', cat: null, specialty: null, page: 1 }, TODAY);
     expect(names()).toContain(NUR.slug);
 });
