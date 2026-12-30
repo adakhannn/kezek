@@ -67,7 +67,7 @@ const PERIODS: ReadonlyArray<[LegalKey, LegalKey]> = [
     ['legal.privacy.periods.backups.label', 'legal.privacy.periods.backups.text'],
 ];
 const RIGHTS: readonly LegalKey[] = ['legal.privacy.s6.i1', 'legal.privacy.s6.i2', 'legal.privacy.s6.i3', 'legal.privacy.s6.i4'];
-const COOKIE_TYPES: readonly LegalKey[] = ['legal.privacy.s7.i1', 'legal.privacy.s7.i2', 'legal.privacy.s7.guest', 'legal.privacy.s7.i3', 'legal.privacy.s7.desk', 'legal.privacy.s7.i4'];
+const COOKIE_TYPES: readonly LegalKey[] = ['legal.privacy.s7.i1', 'legal.privacy.s7.i2', 'legal.privacy.s7.guest', 'legal.privacy.s7.viewer', 'legal.privacy.s7.kept', 'legal.privacy.s7.i3', 'legal.privacy.s7.desk', 'legal.privacy.s7.i4'];
 
 export default async function PrivacyPage() {
     const { locale, t } = await getLegalT();

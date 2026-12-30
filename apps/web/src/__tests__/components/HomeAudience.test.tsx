@@ -18,8 +18,8 @@ jest.mock('@/app/_components/i18n/server', () => ({ getServerLocale: jest.fn(), 
 jest.mock('@/lib/analyticsTrackEvent', () => ({ HomeViewTracker: () => null }));
 jest.mock('@/lib/clientAudience', () => ({ resolveViewerAudience: jest.fn() }));
 jest.mock('@/lib/homeCatalog', () => ({ loadHomeBoard: jest.fn(), loadHomeFacts: jest.fn(), loadHomeKinds: jest.fn() }));
-jest.mock('@/lib/homeViewer', () => ({ loadHomeViewer: () => ({ visit: Promise.resolve(null), favorites: Promise.resolve([]) }) }));
-jest.mock('@/lib/shellViewer', () => ({ getShellViewer: async () => ({ status: 'anonymous' }) }));
+jest.mock('@/lib/homeViewer', () => ({ loadHomeViewer: () => ({ visit: Promise.resolve(null), expected: Promise.resolve(null), favorites: Promise.resolve([]) }) }));
+jest.mock('@/lib/viewerAtHand', () => ({ getViewerAtHand: async () => ({ viewer: { status: 'anonymous' } }) }));
 
 type Viewer = { audience: 'women' | 'men' | null; signedIn: boolean };
 
@@ -63,8 +63,8 @@ it('the first visit is not a question: everybody is shown, and the choice is kep
     expect(chip().textContent).toBe(ru['home.who.men']);
     expect(document.cookie).toContain('kezek_audience=men');
     expect(router.refresh).toHaveBeenCalledTimes(1);
-    // A guest has no profile to save to.
-    expect(global.fetch).not.toHaveBeenCalled();
+    // A guest has no profile to save to: the server only writes the same cookie once more, for an iPhone (B-118).
+    expect(jest.mocked(global.fetch).mock.calls.map(([url]) => url)).toEqual(['/api/keep-cookies']);
 });
 
 it('a known side narrows the list; «Всем» is saved in the profile too', async () => {

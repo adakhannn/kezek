@@ -1,73 +1,43 @@
-import { createServerClient } from '@supabase/ssr';
-import { cookies } from 'next/headers';
-import { NextResponse } from 'next/server';
+import { after, NextResponse } from 'next/server';
 
-import { sanitizeAuthReturnPath } from '@/lib/authReturnUrl';
 import { getLocalAuthPublicOrigin } from '@/lib/localAuthPublicOrigin';
 import { logWarn } from '@/lib/log';
+import { createSignInClient } from '@/lib/signInClient';
+import { signInDestination } from '@/lib/signInDestination';
 import { createSupabaseAdminClient } from '@/lib/supabaseHelpers';
 import { syncNotificationEmailsFromUser } from '@/lib/userNotificationEmailService';
 
 export const dynamic = 'force-dynamic';
 
-function signInErrorUrl(origin: string, code: string) {
-    const url = new URL('/auth/sign-in', origin);
-    url.searchParams.set('error', code);
-    return url;
-}
-
+/** Back from Google: the code becomes a session, and the person goes straight to their cabinet or to the page they came from. */
 export async function GET(request: Request) {
-    const requestUrl = new URL(request.url);
-    const publicOrigin = getLocalAuthPublicOrigin(request.url);
-    const code = requestUrl.searchParams.get('code');
-    const nextPath = sanitizeAuthReturnPath(requestUrl.searchParams.get('next'));
+    const { searchParams } = new URL(request.url);
+    const origin = getLocalAuthPublicOrigin(request.url);
+    const refuse = (error: string) => {
+        const url = new URL('/auth/sign-in', origin);
+        url.searchParams.set('error', error);
+        return NextResponse.redirect(url);
+    };
 
-    if (!code) {
-        return NextResponse.redirect(signInErrorUrl(publicOrigin, 'no_code'));
-    }
+    const code = searchParams.get('code');
+    if (!code) return refuse('no_code');
+    if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) return refuse('oauth_config_error');
 
-    const callbackUrl = new URL('/auth/callback', publicOrigin);
-    callbackUrl.searchParams.set('next', nextPath);
-    let response = NextResponse.redirect(callbackUrl);
+    const { supabase, keepSession } = await createSignInClient();
+    const { data, error } = await supabase.auth.exchangeCodeForSession(code);
+    if (error) return refuse('oauth_exchange_failed');
 
-    const cookieStore = await cookies();
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-    if (!supabaseUrl || !supabaseAnonKey) {
-        return NextResponse.redirect(signInErrorUrl(publicOrigin, 'oauth_config_error'));
-    }
-
-    const supabase = createServerClient(supabaseUrl, supabaseAnonKey, {
-        cookies: {
-            get(name: string) {
-                return cookieStore.get(name)?.value;
-            },
-            set(name: string, value: string, options?: Parameters<typeof response.cookies.set>[2]) {
-                response.cookies.set(name, value, options);
-            },
-            remove(name: string, options?: Parameters<typeof response.cookies.set>[2]) {
-                response.cookies.set(name, '', options);
-            },
-        },
-    });
-
-    const { error } = await supabase.auth.exchangeCodeForSession(code);
-    if (error) {
-        response = NextResponse.redirect(
-            signInErrorUrl(publicOrigin, 'oauth_exchange_failed'),
-        );
-    } else {
-        const {
-            data: { user },
-        } = await supabase.auth.getUser();
-        if (user) {
-            try {
-                await syncNotificationEmailsFromUser(createSupabaseAdminClient(), user);
-            } catch (syncError) {
-                logWarn('GoogleAuth', 'Failed to sync notification emails', syncError);
-            }
+    const target = await signInDestination(supabase, data.user.id, searchParams.get('next'));
+    const rememberAddresses = async () => {
+        try {
+            await syncNotificationEmailsFromUser(createSupabaseAdminClient(), data.user);
+        } catch (syncError) {
+            logWarn('GoogleAuth', 'Failed to sync notification emails', syncError);
         }
-    }
+    };
+    // «Профиль» lists the addresses, and who has just linked Google looks for the new one there. Nobody else waits for them.
+    if (target.startsWith('/cabinet/profile')) await rememberAddresses();
+    else after(rememberAddresses);
 
-    return response;
+    return keepSession(NextResponse.redirect(new URL(target, origin)));
 }

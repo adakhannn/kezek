@@ -5,7 +5,7 @@ import { useEffect } from 'react';
 
 import { adoptLocale } from './i18n/LanguageProvider';
 
-import { hasSessionCookie, onAuthChange } from '@/lib/browserSession';
+import { hasSessionCookie, makeSessionLast, onAuthChange } from '@/lib/browserSession';
 import { getLocaleFromCookie } from '@/lib/cookies';
 import { isLocale, syncPreferredLocaleForUser, type Locale } from '@/lib/preferredLocaleSync';
 
@@ -67,7 +67,10 @@ export function AuthStatusUpdater() {
             if (event === 'INITIAL_SESSION' || !initialized) {
                 initialized = true;
                 lastUserId = currentUserId;
-                if (currentUserId && !openedSignedIn) queueRefresh();
+                if (currentUserId && !openedSignedIn) {
+                    void makeSessionLast();
+                    queueRefresh();
+                }
                 void syncLocale(currentUserId);
                 return;
             }
@@ -75,6 +78,7 @@ export function AuthStatusUpdater() {
             if (event === 'SIGNED_IN' || event === 'SIGNED_OUT') {
                 if (lastUserId !== currentUserId) {
                     lastUserId = currentUserId;
+                    if (currentUserId) void makeSessionLast();
                     // One refresh for both: it waits for the account's language, and an adopted one restarts the timer.
                     queueRefresh(LOCALE_WAIT_MS);
                     void syncLocale(currentUserId).finally(() => {
@@ -83,6 +87,8 @@ export function AuthStatusUpdater() {
                 }
                 return;
             }
+
+            if (event === 'TOKEN_REFRESHED') void makeSessionLast();
 
             if (event === 'USER_UPDATED') {
                 lastUserId = currentUserId;

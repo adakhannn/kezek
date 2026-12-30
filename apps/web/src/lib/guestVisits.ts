@@ -1,3 +1,5 @@
+import { readCookie, writeLastingCookie } from './lastingCookies';
+
 /**
  * The bookings made in this browser without an account. A guest had nothing but the link of the booking page, so the way back to «Когда
  * мне приходить?» was lost with the tab. The cookie keeps only the ids of the bookings and when each ends; the home page and «Мои записи»
@@ -21,18 +23,15 @@ export function parseGuestVisits(value: string | null | undefined, now: number =
     }).slice(-MAX_VISITS);
 }
 
-function readVisits(): GuestVisit[] {
-    const prefix = `${GUEST_VISITS_COOKIE}=`;
-    return parseGuestVisits(document.cookie.split('; ').find((part) => part.startsWith(prefix))?.slice(prefix.length));
-}
+/** Until when (ms) the cookie is worth keeping; 0 for one that holds no visit. */
+export const guestVisitsKeptUntil = (value: string | null | undefined): number => Math.max(0, ...parseGuestVisits(value).map(({ endsAt }) => endsAt + KEEP_AFTER_END_MS));
+
+const readVisits = (): GuestVisit[] => parseGuestVisits(readCookie(GUEST_VISITS_COOKIE));
 
 function writeVisits(visits: readonly GuestVisit[]): void {
     const kept = visits.slice(-MAX_VISITS);
-    const until = Math.max(0, ...kept.map(({ endsAt }) => endsAt + KEEP_AFTER_END_MS));
     const value = kept.map(({ id, endsAt }) => `${id}~${Math.ceil(endsAt / 1000)}`).join('.');
-    const maxAge = Math.max(0, Math.ceil((until - Date.now()) / 1000));
-    const secure = window.location.protocol === 'https:' ? '; Secure' : '';
-    document.cookie = `${GUEST_VISITS_COOKIE}=${value}; path=/; max-age=${maxAge}; SameSite=Lax${secure}`;
+    writeLastingCookie(GUEST_VISITS_COOKIE, value, (guestVisitsKeptUntil(value) - Date.now()) / 1000);
 }
 
 /**

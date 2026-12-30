@@ -118,12 +118,15 @@ export function TelegramBotLogin({ redirectTo = '/' }: { redirectTo?: string }) 
         if (busyRef.current || !attempt || !state.account) return;
         busyRef.current = true; setBusy(true); setError('');
         try {
-            await requestLogin({ action: 'finish', token: attempt.token, telegramId: state.account.id }, t);
+            // The server knows whose cabinet to open; the page the person came from goes with the question.
+            const { redirect } = await requestLogin({ action: 'finish', token: attempt.token, telegramId: state.account.id, redirect: redirectTo }, t);
             saveAttempt(null);
-            if (alive.current) window.location.assign(safeTelegramLoginRedirect(redirectTo, window.location.origin));
+            // The button stays busy until the next page opens: the attempt has been used, and a second press would be told that it is closed.
+            if (alive.current) window.location.assign(safeTelegramLoginRedirect(redirect || redirectTo, window.location.origin));
         } catch (e) {
-            if (alive.current) { setError(e instanceof Error ? e.message : t('auth.botLogin.error')); setState({ status: 'failed' }); }
-        } finally { busyRef.current = false; if (alive.current) setBusy(false); }
+            busyRef.current = false;
+            if (alive.current) { setBusy(false); setError(e instanceof Error ? e.message : t('auth.botLogin.error')); setState({ status: 'failed' }); }
+        }
     }
     return <>
         <button type="button" className={authMethodClass} onClick={start} disabled={busy}><TelegramIcon />{t('auth.signIn.telegram', 'Продолжить с Telegram')}</button>

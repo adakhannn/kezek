@@ -2,11 +2,11 @@
 
 Статус: автоматически построенная карта исходников. Генератор читает TypeScript AST и локальные re-export; приложение и handlers не выполняются.
 
-В текущем дереве: **408 route-файлов, 492 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
+В текущем дереве: **410 route-файлов, 494 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
 
 Для каждой пары есть один api-contract marker в тематическом справочнике. Это контроль полноты навигации; факты контракта сверены чтением исходников, runtime NOT_RUN.
 
-Контрольная сумма 1024 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `ea56e501a7ba703e87cf7d9f36108af51adc0d2ecc0ece5596d4b3fa0cf0d04d`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
+Контрольная сумма 1032 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `71d8eddb67dbc49e7e8f3e54c8d5e86f6dc52414d1b1f00cccc00edcd5b55050`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
 
 [Руководство API](../../API_DOCUMENTATION.md) объясняет границы контрактов. Колонка «Делегирование» содержит вызванные из route функции с префиксом run и re-export; это указатель чтения, не полный граф вызовов или доказательство авторизации.
 
@@ -107,6 +107,7 @@
 | `/api/administrator/queue/staff/[staffId]/call-next` | POST | [route](../../apps/web/src/app/api/administrator/queue/staff/[staffId]/call-next/route.ts) | [runAdministratorQueueCallNextHttp](../../apps/web/src/lib/administrator/deskHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/auth/connections/unlink` | POST | [route](../../apps/web/src/app/api/auth/connections/unlink/route.ts) | Внутри route; читать исходник | [справочник](CLIENT_AND_AUTH_FLOWS.md) |
 | `/api/auth/mobile-exchange` | GET, POST | [route](../../apps/web/src/app/api/auth/mobile-exchange/route.ts) | [runMobileExchangeGetHttp, runMobileExchangePostHttp](../../apps/web/src/lib/mobileExchangeHttpService.ts) | [справочник](AUTH_AND_INTEGRATIONS.md) |
+| `/api/auth/renew` | POST | [route](../../apps/web/src/app/api/auth/renew/route.ts) | [runSessionRenewalHttp](../../apps/web/src/lib/sessionRenewalHttpService.ts) | [справочник](AUTH_AND_INTEGRATIONS.md) |
 | `/api/auth/sign-out` | POST | [route](../../apps/web/src/app/api/auth/sign-out/route.ts) | [runAuthSignOutHttp](../../apps/web/src/lib/authSignOutHttpService.ts) | [справочник](AUTH_AND_INTEGRATIONS.md) |
 | `/api/auth/telegram/link` | POST | [route](../../apps/web/src/app/api/auth/telegram/link/route.ts) | [runTelegramLinkHttp](../../apps/web/src/lib/telegramLinkHttpService.ts) | [справочник](AUTH_AND_INTEGRATIONS.md) |
 | `/api/auth/telegram/login` | POST | [route](../../apps/web/src/app/api/auth/telegram/login/route.ts) | [runTelegramLoginHttp](../../apps/web/src/lib/telegramLoginHttpService.ts) | [справочник](AUTH_AND_INTEGRATIONS.md) |
@@ -283,6 +284,7 @@
 | `/api/dashboard/weekly-digest` | GET, PUT | [route](../../apps/web/src/app/api/dashboard/weekly-digest/route.ts) | [runWeeklyDigestReadHttp, runWeeklyDigestWriteHttp](../../apps/web/src/lib/weeklyDigest/weeklyDigestHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/funnel-events` | POST | [route](../../apps/web/src/app/api/funnel-events/route.ts) | [runFunnelEventsHttp](../../apps/web/src/lib/funnelEventsHttpService.ts) | [справочник](OPERATIONS_AND_TELEMETRY.md) |
 | `/api/health` | GET | [route](../../apps/web/src/app/api/health/route.ts) | Внутри route; читать исходник | [справочник](OPERATIONS_AND_TELEMETRY.md) |
+| `/api/keep-cookies` | POST | [route](../../apps/web/src/app/api/keep-cookies/route.ts) | [runKeepCookiesHttp](../../apps/web/src/lib/keepCookiesHttpService.ts) | [справочник](AUTH_AND_INTEGRATIONS.md) |
 | `/api/me/business-sections` | GET | [route](../../apps/web/src/app/api/me/business-sections/route.ts) | [runMemberSectionsHttp](../../apps/web/src/lib/sections/sectionsHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/me/current-business` | GET, POST | [route](../../apps/web/src/app/api/me/current-business/route.ts) | [runGetCurrentBusinessHttp, runSetCurrentBusinessHttp](../../apps/web/src/lib/currentBusinessHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/me/current-staff` | POST | [route](../../apps/web/src/app/api/me/current-staff/route.ts) | [runSetCurrentStaffHttp](../../apps/web/src/lib/currentStaffHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |

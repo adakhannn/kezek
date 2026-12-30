@@ -4,13 +4,15 @@
  */
 import { cookies } from 'next/headers';
 
-import { resolveViewerAudience } from '@/lib/clientAudience';
+import { readAudienceChoice, resolveViewerAudience } from '@/lib/clientAudience';
 import { logWarn } from '@/lib/log';
 import { getServiceClient } from '@/lib/supabaseService';
 import { getViewer } from '@/lib/viewer';
+import { getViewerAtHand } from '@/lib/viewerAtHand';
 
 jest.mock('next/headers', () => ({ cookies: jest.fn() }));
 jest.mock('@/lib/viewer', () => ({ getViewer: jest.fn() }));
+jest.mock('@/lib/viewerAtHand', () => ({ getViewerAtHand: jest.fn() }));
 jest.mock('@/lib/supabaseService', () => ({ getServiceClient: jest.fn() }));
 jest.mock('@/lib/log', () => ({ logWarn: jest.fn(), logError: jest.fn() }));
 
@@ -18,13 +20,19 @@ function withCookie(value?: string) {
     jest.mocked(cookies).mockResolvedValue({ get: (name: string) => (name === 'kezek_audience' && value ? { value } : undefined) } as never);
 }
 
+/** The page has waited for the truth. */
+function person(viewer: unknown) {
+    jest.mocked(getViewer).mockResolvedValue(viewer as never);
+    jest.mocked(getViewerAtHand).mockResolvedValue({ viewer, memory: null } as never);
+}
+
 function guest(status: 'anonymous' | 'unavailable' = 'anonymous') {
-    jest.mocked(getViewer).mockResolvedValue({ status });
+    person({ status });
 }
 
 /** `account` as it was read with the person; null = it could not be read. */
 function signedIn(account: { audience: string | null } | null) {
-    jest.mocked(getViewer).mockResolvedValue({ status: 'signed-in', user: { id: 'user-1' }, account } as never);
+    person({ status: 'signed-in', user: { id: 'user-1' }, account });
 }
 
 function profiles(error: unknown = null) {
@@ -104,6 +112,27 @@ test('a failed merge leaves the page with the choice of the cookie', async () =>
     jest.mocked(getServiceClient).mockImplementation(() => { throw new Error('no key'); });
     expect(await resolveViewerAudience()).toEqual({ audience: 'men', signedIn: true });
     expect(logWarn).toHaveBeenCalledTimes(2);
+});
+
+// W-007: the page does not wait for the profile; what follows it asks for the choice again and copies the cookie then.
+test.each([['women', 'men', 'women'], ['all', 'men', null], [null, 'men', 'men'], [null, undefined, null]] as const)(
+    'drawn from memory: %s that it remembers, %s in the cookie → %s, and nothing is waited for or written', async (remembered, cookie, side) => {
+        withCookie(cookie);
+        jest.mocked(getViewer).mockReturnValue(new Promise(() => undefined));
+        jest.mocked(getViewerAtHand).mockResolvedValue({ viewer: { status: 'signed-in' }, memory: { audience: remembered } } as never);
+
+        expect(await resolveViewerAudience()).toEqual({ audience: side, signedIn: true });
+        expect(getServiceClient).not.toHaveBeenCalled();
+    });
+
+test('the choice itself, for the browser to remember: the one of the profile, else of the cookie', async () => {
+    withCookie('men');
+    signedIn({ audience: 'all' });
+    expect(await readAudienceChoice()).toBe('all');
+    signedIn({ audience: null });
+    const { update } = profiles();
+    expect(await readAudienceChoice()).toBe('men');
+    expect(update).toHaveBeenCalledWith({ audience: 'men' });
 });
 
 describe('audienceSwitchUseful (audit U11)', () => {

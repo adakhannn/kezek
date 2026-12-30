@@ -13,7 +13,8 @@ import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { resolveViewerAudience } from '@/lib/clientAudience';
 import { loadHomeBoard, loadHomeFacts, loadHomeKinds } from '@/lib/homeCatalog';
 import { loadHomeViewer } from '@/lib/homeViewer';
-import { getShellViewer } from '@/lib/shellViewer';
+import { getViewerAtHand } from '@/lib/viewerAtHand';
+import { VISIT_AHEAD_COOKIE, rememberVisitAhead, visitAheadUntil } from '@/lib/viewerMemory';
 
 // Home «Живые таблички» (docs/design/CLIENT_DESIGN_DIRECTION.md §3.2–§3.4, §5.1).
 jest.mock('next/navigation', () => jest.requireActual('@/__tests__/helpers/homePage').navigation);
@@ -23,9 +24,12 @@ jest.mock('@/lib/analyticsTrackEvent', () => ({ HomeViewTracker: () => null }));
 jest.mock('@/lib/clientAudience', () => ({ resolveViewerAudience: jest.fn() }));
 jest.mock('@/lib/homeCatalog', () => ({ loadHomeBoard: jest.fn(), loadHomeFacts: jest.fn(), loadHomeKinds: jest.fn() }));
 jest.mock('@/lib/homeViewer', () => ({ loadHomeViewer: jest.fn() }));
-jest.mock('@/lib/shellViewer', () => ({ getShellViewer: jest.fn() }));
+jest.mock('@/lib/viewerAtHand', () => ({ getViewerAtHand: jest.fn() }));
 
 const NO_ROLES = { hasDashboard: false, hasStaff: false, hasAdministrator: false, hasCabinet: true, hasAdmin: false };
+const ME = '11111111-1111-4111-8111-111111111111';
+const signIn = (roles: Partial<typeof NO_ROLES> = {}) =>
+    (getViewerAtHand as jest.Mock).mockResolvedValue({ viewer: { status: 'signed-in', userId: ME, accountLabel: 'А', reminder: null, roles: { ...NO_ROLES, ...roles } } });
 
 function setupLocale(locale: 'ru' | 'ky' | 'en' = 'ru') {
     const dictionary = { ru, ky, en }[locale] as Record<string, string>;
@@ -39,7 +43,8 @@ beforeEach(() => {
     setupLocale();
     mockRequests();
     (resolveViewerAudience as jest.Mock).mockResolvedValue({ audience: null, signedIn: false });
-    (getShellViewer as jest.Mock).mockResolvedValue({ status: 'anonymous' });
+    (getViewerAtHand as jest.Mock).mockResolvedValue({ viewer: { status: 'anonymous' } });
+    document.cookie = `${VISIT_AHEAD_COOKIE}=; path=/; max-age=0`;
 });
 
 afterEach(() => {
@@ -52,7 +57,7 @@ async function homeOf(filters: Record<string, string>, world: Partial<HomeWorld>
     (loadHomeBoard as jest.Mock).mockImplementation(() => boardOf(all));
     (loadHomeKinds as jest.Mock).mockResolvedValue(all.kinds);
     (loadHomeFacts as jest.Mock).mockResolvedValue(all.facts);
-    (loadHomeViewer as jest.Mock).mockReturnValue({ visit: Promise.resolve(all.visit), favorites: Promise.resolve(all.favorites) });
+    (loadHomeViewer as jest.Mock).mockReturnValue({ visit: Promise.resolve(all.visit), expected: Promise.resolve(all.expected), favorites: Promise.resolve(all.favorites) });
     return Home({ searchParams: Promise.resolve(filters) });
 }
 
@@ -527,7 +532,7 @@ describe('for businesses', () => {
     });
 
     it('who has a workspace is not invited', async () => {
-        (getShellViewer as jest.Mock).mockResolvedValue({ status: 'signed-in', userId: 'u', accountLabel: 'А', reminder: null, roles: { ...NO_ROLES, hasStaff: true } });
+        signIn({ hasStaff: true });
         await openHome();
         expect(screen.queryByTestId('home-invite')).toBeNull();
     });
@@ -596,6 +601,87 @@ describe('the client\'s own visit', () => {
         await wait(15_000);
         await waitFor(() => expect(screen.queryByTestId('home-visit')).toBeNull());
         expect(router.refresh).toHaveBeenCalled();
+    });
+
+    // W-007: the page does not wait for the visit, and nothing moves when it comes.
+    describe('while nobody knows which visit it is', () => {
+        const title = () => screen.getByRole('heading', { level: 1 }).textContent;
+
+        it('one is expected: its place is kept, everything else is there, and what is typed meanwhile stays', async () => {
+            const known = later<HomeVisit | null>();
+            await openHome('/', { visit: known.promise, expected: true });
+            expect(screen.getByTestId('home-visit-waiting')).toBeTruthy();
+            expect(title()).toBe(ru['home.titleAgain']);
+            expect(names()).toEqual(['aig', 'nur', 'alt']);
+            const search = screen.getByTestId<HTMLInputElement>('home-search');
+            fireEvent.change(search, { target: { value: 'стриж' } });
+
+            await known.come(visit);
+            expect(screen.queryByTestId('home-visit-waiting')).toBeNull();
+            expect(screen.getByTestId('home-visit').textContent).toContain('Сегодня в 16:30');
+            expect(title()).toBe(ru['home.titleAgain']);
+            expect(screen.getByTestId('home-search')).toBe(search);
+            expect(search.value).toBe('стриж');
+        });
+
+        it('one is expected and there is none any more: the page is the ordinary one', async () => {
+            const known = later<HomeVisit | null>();
+            await openHome('/', { visit: known.promise, expected: true });
+            await known.come(null);
+            expect(screen.queryByTestId('home-visit-waiting')).toBeNull();
+            expect(screen.queryByTestId('home-visit')).toBeNull();
+            expect(title()).toBe(ru['home.title']);
+        });
+
+        it('none is expected: the ordinary page at once, and a visit booked elsewhere still comes', async () => {
+            const known = later<HomeVisit | null>();
+            await openHome('/', { visit: known.promise, expected: false });
+            expect(screen.queryByTestId('home-visit-waiting')).toBeNull();
+            expect(title()).toBe(ru['home.title']);
+            await known.come(visit);
+            expect(screen.getByTestId('home-visit')).toBeTruthy();
+            expect(title()).toBe(ru['home.titleAgain']);
+        });
+
+        it('nothing to go by: the page waits for the visit itself', async () => {
+            const known = later<HomeVisit | null>();
+            const page = homeOf(openAddress('/'), { visit: known.promise, expected: null });
+            const ready = jest.fn();
+            void page.then(ready);
+            await act(async () => {});
+            expect(ready).not.toHaveBeenCalled();
+            await known.come(visit);
+            render(await page);
+            expect(screen.getByTestId('home-visit')).toBeTruthy();
+        });
+    });
+
+    describe('for the next time the browser remembers', () => {
+        const LATER = Date.parse('2026-12-10T10:00:00Z');
+        const remembered = () => document.cookie.split('; ').find((part) => part.startsWith(`${VISIT_AHEAD_COOKIE}=`));
+        const until = () => visitAheadUntil(decodeURIComponent(remembered()?.slice(VISIT_AHEAD_COOKIE.length + 1) ?? ''), ME);
+
+        it('that a visit is ahead', async () => {
+            signIn();
+            await openHome('/', { visit });
+            expect(until()).toBe(Date.parse(visit.startAt) + 60 * 60_000);
+        });
+
+        it.each<[string, HomeVisit | null | undefined, number]>([
+            ['none is any more', null, 0],
+            ['nobody could tell: what is remembered stays', undefined, LATER],
+        ])('%s', async (_name, answered, expected) => {
+            signIn();
+            rememberVisitAhead(ME, LATER);
+            await openHome('/', { visit: answered });
+            expect(screen.queryByTestId('home-visit')).toBeNull();
+            expect(until()).toBe(expected);
+        });
+
+        it('nothing for a guest: their booking has a cookie of its own', async () => {
+            await openHome('/', { visit: { ...visit, guest: true } });
+            expect(remembered()).toBeUndefined();
+        });
     });
 });
 

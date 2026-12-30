@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { memo, useEffect, useRef, useState } from 'react';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
+import { useSignInRedirectDecision } from '@/app/auth/sign-in/useSignInRedirectDecision';
 import { TelegramAccountSwitchHelp } from '@/components/auth/TelegramAccountSwitchHelp';
 import { clearTelegramAuthFragment } from '@/lib/clearTelegramAuthFragment';
 import {logError} from '@/lib/log';
@@ -47,6 +48,7 @@ function TelegramLoginWidgetComponent({
     requestAccess = 'write',
 }: TelegramLoginWidgetProps) {
     const router = useRouter();
+    const { decideRedirect } = useSignInRedirectDecision({ router });
     const { t } = useLanguage();
     const containerRef = useRef<HTMLDivElement | null>(null);
     const [loading, setLoading] = useState(false);
@@ -105,7 +107,6 @@ function TelegramLoginWidgetComponent({
                 // успешный ответ: { ok: true, data: { ...payload }, ...additionalFields }
                 // Для этого виджета нам важно корректно вытащить payload:
                 type TelegramLoginPayload = TelegramAuthData & {
-                    redirect?: string;
                     accessToken?: string;
                     refreshToken?: string;
                 };
@@ -123,39 +124,22 @@ function TelegramLoginWidgetComponent({
 
                 // Сервер выдаёт короткоживущую сессию проверенного Telegram-пользователя
                 // (без смены пароля и без передачи учётных данных).
-                if (payload.accessToken && payload.refreshToken) {
-                    const { supabase } = await import('@/lib/supabaseClient');
-                    const { error: sessionError } = await supabase.auth.setSession({
-                        access_token: payload.accessToken,
-                        refresh_token: payload.refreshToken,
-                    });
-
-                    if (sessionError) {
-                        throw new Error(sessionError.message);
-                    }
-
-                    // Обновляем серверные компоненты и даём кукам установиться
-                    router.refresh();
-                    await new Promise((resolve) => setTimeout(resolve, 100));
-                } else {
+                if (!payload.accessToken || !payload.refreshToken) {
                     throw new Error(t('auth.telegramWidget.sessionError', 'Не удалось подготовить сессию'));
+                }
+                const { supabase } = await import('@/lib/supabaseClient');
+                const { data: session, error: sessionError } = await supabase.auth.setSession({
+                    access_token: payload.accessToken,
+                    refresh_token: payload.refreshToken,
+                });
+                if (sessionError || !session.user) {
+                    throw new Error(sessionError?.message || t('auth.telegramWidget.sessionError', 'Не удалось подготовить сессию'));
                 }
 
                 onSuccessRef.current?.();
 
-                const redirectTo = redirectToRef.current;
-                // Для mobile callback всегда приоритизируем redirect из URL страницы входа.
-                const forceRedirectTo = typeof redirectTo === 'string' && redirectTo.startsWith('/auth/callback-mobile');
-                const targetUrl = forceRedirectTo ? redirectTo : (payload.redirect || redirectTo);
-
-                // Для корректного обновления серверного хедера после входа
-                // выполняем полноценную навигацию браузера, чтобы куки и
-                // серверные компоненты гарантированно были в актуальном состоянии.
-                if (typeof window !== 'undefined') {
-                    window.location.assign(targetUrl);
-                } else {
-                    router.push(targetUrl);
-                }
+                // The page the person came from, else their cabinet. A full load, so the header is the one of who has just signed in.
+                window.location.assign(await decideRedirect(redirectToRef.current, session.user.id));
             } catch (e) {
                 const msg = e instanceof Error ? e.message : t('auth.telegramWidget.unknownError', 'Неизвестная ошибка');
                 // Ожидаемые сообщения не логируем в консоль как ошибку — пользователь видит их на экране
@@ -205,7 +189,7 @@ function TelegramLoginWidgetComponent({
             container.innerHTML = '';
             delete w[callbackName];
         };
-    }, [size, cornerRadius, requestAccess, router, currentHostname, widgetReloadKey]); // Убрали onSuccess, onError, redirectTo из зависимостей
+    }, [size, cornerRadius, requestAccess, decideRedirect, currentHostname, widgetReloadKey]); // Убрали onSuccess, onError, redirectTo из зависимостей
 
     const isLocalhost =
         currentHostname === 'localhost' || currentHostname === '127.0.0.1';

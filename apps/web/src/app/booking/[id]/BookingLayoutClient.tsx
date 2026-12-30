@@ -34,6 +34,7 @@ import { logError } from '@/lib/log';
 import { rebookBookingPath } from '@/lib/rebookPreset';
 import { formatDateInTz, getBusinessTimezone, toLabel } from '@/lib/time';
 import { transliterate } from '@/lib/transliterate';
+import { bookingAheadUntil, forgetVisitAhead, rememberVisitAhead } from '@/lib/viewerMemory';
 
 /**
  * Who opened the page:
@@ -71,6 +72,8 @@ type BookingLayoutProps = {
     /** businesses.tz of the booking; NULL or unknown means Asia/Bishkek (ARCH-11). */
     timeZone?: string | null;
     viewer?: BookingViewer;
+    /** The signed-in client of the booking: their browser remembers that the home page has a visit to show (lib/viewerMemory). */
+    clientId?: string | null;
     /**
      * A visit from the live queue (docs/WALK_IN_QUEUE.md): its time is an estimate that moves with the queue. While it is ahead the client
      * follows and leaves it in «Моя очередь»; nothing to reschedule or to put in a calendar.
@@ -151,6 +154,7 @@ export default function BookingLayoutClient({
     subscriptionApplied,
     timeZone,
     viewer = 'guest',
+    clientId = null,
     walkIn = false,
     created = false,
     salonName = null,
@@ -209,19 +213,26 @@ export default function BookingLayoutClient({
     // start; then, or for a booking with a benefit, only the business does.
     const actions = clientBookingActions({ status, startAt, promotionApplied, subscriptionApplied });
     const isClient = viewer === 'client';
-    const inQueue = isClient && walkIn && (status === 'hold' || status === 'confirmed');
+    const live = status === 'hold' || status === 'confirmed';
+    const inQueue = isClient && walkIn && live;
     const canCancel = isClient && !inQueue && canCancelStatus(status as BookingStatus) && actions.canCancel;
     const canReschedule = isClient && !walkIn && actions.canReschedule && !!(ids?.bizId && ids.branchId && ids.staffId);
     const completed = status === 'paid';
     const canReview = isClient && completed;
     // Still ahead: «Сохраните запись» of a guest, «Добавить в календарь» of a client.
-    const ahead = (status === 'hold' || status === 'confirmed') && !actions.started;
+    const ahead = live && !actions.started;
     // The link of «Вы записаны» may be opened again later: a cancelled or finished visit is not greeted.
     const greeted = created && ahead;
     const guestVisitEndsAt = viewer === 'guest' && ahead ? (endAt ?? startAt).getTime() : null;
     useEffect(() => {
         if (guestVisitEndsAt !== null) rememberGuestVisit({ id: bookingId, endsAt: guestVisitEndsAt }, greeted);
     }, [bookingId, greeted, guestVisitEndsAt]);
+    const expectedUntil = bookingAheadUntil(startAt);
+    useEffect(() => {
+        if (!clientId) return;
+        if (live) rememberVisitAhead(clientId, expectedUntil);
+        else forgetVisitAhead(clientId, expectedUntil);
+    }, [clientId, expectedUntil, live]);
     const keepBooking = viewer === 'guest' && ahead ? <GuestKeepBooking bookingId={bookingId} shareTitle={[salonName?.trim(), date, time].filter(Boolean).join(', ')} /> : null;
     const serviceIds = visitServices.map((service) => service.id).filter((id): id is string => !!id);
     // A completed visit goes to «Время» with the same master and services (the W4 rebook entry).

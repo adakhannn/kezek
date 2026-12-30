@@ -1,34 +1,19 @@
 import { getSupabaseUrl } from '@/lib/env';
-import { logDebug, logError } from '@/lib/log';
-import { STAFF_SELECTION_COOKIE } from '@/lib/staffSelection';
+import { cookiesOfThePersonTaken } from '@/lib/keptCookies';
+import { logWarn } from '@/lib/log';
 import type { DbAuthClient } from '@/lib/supabaseTypes';
 
-export async function invalidateUserRefreshTokens(params: {
-  userClient: DbAuthClient;
-  admin: DbAuthClient;
-}) {
-  const {
-    data: { user },
-  } = await params.userClient.auth.getUser();
-
-  if (!user) {
-    return { userId: null };
-  }
-
-  try {
-    const authAdmin = params.admin.auth.admin as {
-      invalidateRefreshTokens?: (userId: string) => Promise<unknown>;
-    };
-
-    if (authAdmin.invalidateRefreshTokens) {
-      await authAdmin.invalidateRefreshTokens(user.id).catch(() => {});
-      logDebug('AuthSignOut', 'Invalidated refresh tokens for user', { userId: user.id });
-    }
-  } catch (err) {
-    logError('AuthSignOut', 'Error invalidating tokens', err);
-  }
-
-  return { userId: user.id };
+/**
+ * Ends the session at Supabase Auth, as `supabase.auth.signOut()` of the browser does: all sessions of the account. The browser asks as well, but it
+ * leaves its pages while it asks, and the session of a request that was called off could still be renewed. Whatever comes back, the browser forgets it.
+ */
+export async function endSession({ userClient, admin }: { userClient: DbAuthClient; admin: DbAuthClient }): Promise<void> {
+  // A session that has run out is renewed first: only a token that still works can end it.
+  const { data: { session } } = await userClient.auth.getSession();
+  if (!session) return;
+  const { error } = await admin.auth.admin.signOut(session.access_token);
+  // 401, 403 and 404: it is over already, the browser was quicker.
+  if (error && ![401, 403, 404].includes(error.status ?? 0)) logWarn('AuthSignOut', 'The session was not ended', error);
 }
 
 export function clearSupabaseAuthCookies<T extends {
@@ -49,8 +34,8 @@ export function clearSupabaseAuthCookies<T extends {
     response.cookies.set(name, '', { expires: new Date(0), path: '/' });
     response.cookies.set(name, '', { expires: new Date(0), path: '/', domain: undefined });
   });
-  // The next person on a shared browser must not inherit the chosen staff card (ARCH-02).
-  response.cookies.set(STAFF_SELECTION_COOKIE, '', { expires: new Date(0), path: '/' });
+  // The answer to the page has taken them already (middleware.ts); a tab that is still open may have written some of them since.
+  for (const { name, value, options } of cookiesOfThePersonTaken()) response.cookies.set(name, value, options);
 
   return response;
 }

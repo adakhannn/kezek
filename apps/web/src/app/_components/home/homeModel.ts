@@ -6,6 +6,7 @@ import { parseHomeDay, type HomeDay, type HomeRow, type HomeSalon } from '@share
 import { isSpecialtySlug, type SpecialtySlug } from '@shared-client/rankings';
 
 import type { AvailabilityResponse } from '@/lib/publicAvailability';
+import { bookingAheadUntil } from '@/lib/viewerMemory';
 import type { ClientQueueEntry } from '@/lib/walkInQueue/clientQueueModel';
 
 export * from '@shared-client/homePlates';
@@ -113,3 +114,13 @@ export type HomeVisit =
         /** Made in this browser without an account: it can be taken off the page. */
         guest: boolean;
     };
+
+/** The answer about the visit, or the promise of it; undefined when nobody could say. */
+export type HomeVisitAnswer = HomeVisit | null | undefined | Promise<HomeVisit | null | undefined>;
+
+export const homeVisitId = (visit: HomeVisit): string => (visit.kind === 'queue' ? visit.entry.id : visit.id);
+
+const QUEUE_MS = 3 * 60 * 60_000;
+/** Until when to expect this visit on the page again. How long a queue takes nobody knows, but not the whole day. */
+export const homeVisitUntil = (visit: HomeVisit, now: number = Date.now()): number =>
+    visit.kind === 'queue' ? now + QUEUE_MS : bookingAheadUntil(visit.startAt);

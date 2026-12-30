@@ -13,16 +13,18 @@ import { GUEST_VISITS_COOKIE, parseGuestVisits } from '@/lib/guestVisits';
 import { logError, logWarn } from '@/lib/log';
 import { canWaitForDecision, readBookingDayClosed } from '@/lib/scheduling/bookingDayClosed';
 import { getShellViewer } from '@/lib/shellViewer';
+import { isSignedOutAnswer } from '@/lib/supabaseAuthRecovery';
 import { createSupabaseServerClient } from '@/lib/supabaseHelpers';
 import { getServiceClient } from '@/lib/supabaseService';
 import type { DbRpcClient } from '@/lib/supabaseTypes';
+import { getViewerAtHand } from '@/lib/viewerAtHand';
+import { VISIT_AHEAD_COOKIE, visitAheadUntil } from '@/lib/viewerMemory';
 import { isActiveEntry, parseMyQueue } from '@/lib/walkInQueue/clientQueueModel';
 
 /**
  * What the home page knows about the person who opened it: their nearest visit, which hangs first («Вы записаны, сегодня в 16:30»), and the
- * places they have saved, which come first in the list. Both are extras: who cannot be answered in time sees the page without them. The page
- * waits for its header all the same, and after a quiet while the database needs a second or two for that alone (B-105), so the time is counted
- * from the moment the header is known.
+ * places they have saved, which come first in the list. Both are extras: who cannot be answered in time sees the page without them. After a quiet
+ * while the database needs a second or two to say who the person is (B-105), so the time is counted from the moment that is known.
  */
 const LIMIT_MS = 2_000;
 class TooLate extends Error {}
@@ -102,19 +104,20 @@ async function readOwnHome(supabase: DbRpcClient, userId: string): Promise<OwnHo
     };
 }
 
-/** Null for a guest, undefined when it could not be read in time. */
+/** Null for a guest, undefined when nobody could say who this is or what they have here. */
 async function loadOwnHome(): Promise<OwnHome | null | undefined> {
     try {
         const supabase = await createSupabaseServerClient();
         // Read together with the check of who this is, so the page waits for the database once and not twice. In a wrapping: a reading that has
         // failed is an answer too and is not asked for again.
         const read = async (userId: string) => ({ home: await known('What the person has here', () => readOwnHome(supabase, userId)) });
-        const { data: { user }, ahead } = await getUserAndReadAhead(supabase, read);
-        return user && (ahead ?? await read(user.id)).home;
+        const { data: { user }, error, ahead } = await getUserAndReadAhead(supabase, read);
+        if (user) return (ahead ?? await read(user.id)).home;
+        return error && !isSignedOutAnswer(error) ? undefined : null;
     } catch (error) {
         unstable_rethrow(error);
         logWarn('Home', 'Who opened the page is unknown', error);
-        return null;
+        return undefined;
     }
 }
 
@@ -158,16 +161,25 @@ export async function loadGuestVisit(): Promise<BookingVisit | null> {
     return await known('The booking of this browser', readGuestVisit) ?? null;
 }
 
+/** Whether this browser expects a visit on the page (lib/viewerMemory); null when it knows nothing about the person, or when nobody has to wait. */
+async function expectsVisit(): Promise<boolean | null> {
+    const store = await cookies();
+    if (parseGuestVisits(store.get(GUEST_VISITS_COOKIE)?.value).some(({ endsAt }) => endsAt > Date.now())) return true;
+    const { memory } = await getViewerAtHand();
+    return memory && visitAheadUntil(store.get(VISIT_AHEAD_COOKIE)?.value, memory.userId) > Date.now();
+}
+
 /**
- * The visit that hangs first on the home page: the place in a queue, else the nearest booking, else the one made here without an account. And the
- * branches that a signed-in client has saved («Избранное»).
+ * The visit that hangs first on the home page: the place in a queue, else the nearest booking, else the one made here without an account (undefined
+ * when it could not be read). Whether to expect one. And the branches that a signed-in client has saved («Избранное»).
  */
-export function loadHomeViewer(): { visit: Promise<HomeVisit | null>; favorites: Promise<string[]> } {
+export function loadHomeViewer(): { visit: Promise<HomeVisit | null | undefined>; expected: Promise<boolean | null>; favorites: Promise<string[]> } {
     const own = loadOwnHome();
     const guest = loadGuestVisit();
     return {
         // The one this browser remembers may be of somebody else: it is shown to who has no visit, not to whose visit could not be read.
-        visit: own.then((home) => (home === undefined ? null : home?.visit ?? guest)),
+        visit: own.then((home) => (home === undefined ? undefined : home?.visit ?? guest)),
+        expected: expectsVisit(),
         favorites: favoritesEnabled() ? own.then((home) => home?.favorites ?? []) : Promise.resolve([]),
     };
 }

@@ -74,7 +74,6 @@ export const serverAuthKy = {
     'server.auth.botLoginTelegramNotLinked': 'Бул Telegram Kelchi профилине али туташа элек. Башка ыкма менен кирип, Telegramды жеке кабинетте туташтырыңыз.',
     'server.auth.botLoginRequestClosed': 'Суроонун мөөнөтү бүттү, ал жокко чыгарылды же мурунтан эле колдонулган. Кирүүнү кайра баштаңыз.',
     'server.auth.botLoginProfileUnknown': 'Профилди аныктоо мүмкүн болгон жок.',
-    'server.auth.botLoginProfileUnavailable': 'Бул профиль үчүн кирүү жеткиликсиз. Башка ыкма менен кириңиз.',
     'server.auth.botLoginFailed': 'Кирүүнү аягына чыгаруу мүмкүн болгон жок. Жаңы суроо түзүңүз же башка ыкма менен кириңиз.',
 
     // Sign-out, profile, phone and the retired WhatsApp sign-in.

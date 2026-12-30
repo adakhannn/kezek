@@ -2,19 +2,19 @@ import { NextRequest } from 'next/server';
 import { runTelegramWebLoginHttp, WEB_LOGIN_COOKIE } from '@/lib/telegramWebLoginHttpService';
 import { createWebLogin, readWebLogin, transitionWebLogin } from '@/lib/telegramWebLoginService';
 import { createAccountForNewTelegram } from '@/lib/telegramLoginService';
+import { signInBrowser } from '@/lib/verifiedIdentitySession';
+import { viewerAnswer } from '@/__tests__/helpers/viewerAnswer';
 const mockGetUser = jest.fn();
-const mockGenerate = jest.fn();
-const mockGetTarget = jest.fn();
-const mockVerify = jest.fn();
-jest.mock('@/lib/env', () => ({ getSupabaseUrl: () => 'https://example.supabase.co', getSupabaseAnonKey: () => 'anon' }));
+const rpc = jest.fn();
 const mockLimits: Record<string, unknown>[] = [];
 jest.mock('@/lib/rateLimit', () => ({
     routeRateLimit: (keyPrefix: string, c: object) => ({ ...c, keyPrefix }),
     withRateLimit: (_: unknown, limit: Record<string, unknown>, fn: () => unknown) => { mockLimits.push(limit); return fn(); },
 }));
 jest.mock('@/lib/supabaseHelpers', () => ({ createSupabaseServerClient: () => ({ auth: { getUser: mockGetUser } }) }));
-jest.mock('@/lib/supabaseService', () => ({ getServiceClient: () => ({ auth: { admin: { getUserById: mockGetTarget, generateLink: mockGenerate } } }) }));
-jest.mock('@supabase/ssr', () => ({ createServerClient: () => ({ auth: { verifyOtp: mockVerify } }) }));
+jest.mock('@/lib/supabaseService', () => ({ getServiceClient: () => ({}) }));
+jest.mock('@/lib/verifiedIdentitySession', () => ({ signInBrowser: jest.fn() }));
+jest.mock('@/lib/log', () => ({ logError: jest.fn(), logWarn: jest.fn() }));
 jest.mock('@/lib/telegramLoginService', () => ({ createAccountForNewTelegram: jest.fn() }));
 jest.mock('@/lib/telegramWebLoginService', () => ({
     WEB_LOGIN_TOKEN: /^[A-Za-z0-9_-]{32}$/, webLoginSecret: () => 's'.repeat(32),
@@ -32,9 +32,11 @@ describe('browser-bound Telegram login API', () => {
         mockGetUser.mockResolvedValue({ data: { user: null } });
         (createWebLogin as jest.Mock).mockResolvedValue({ token, botDeepLink: `https://t.me/test_bot?start=kw1_${token}` });
         (transitionWebLogin as jest.Mock).mockResolvedValue({ user_id: 'user1', status: 'consumed' });
-        mockGetTarget.mockResolvedValue({ data: { user: { id: 'user1', email: 'test@example.com' } } });
-        mockGenerate.mockResolvedValue({ data: { user: { id: 'user1' }, properties: { hashed_token: 'private-token' } } });
-        mockVerify.mockResolvedValue({ data: { user: { id: 'user1' }, session: { access_token: 'private-session' } } });
+        rpc.mockResolvedValue({ data: viewerAnswer('user1', { owner: false, staff_card: true }), error: null });
+        jest.mocked(signInBrowser).mockResolvedValue({
+            supabase: { rpc } as never,
+            keepSession: (response) => { response.cookies.set('sb-session', 'private-session'); return response; },
+        });
     });
     afterEach(() => { process.env = original; });
     test('fails closed when disabled', async () => {
@@ -76,7 +78,7 @@ describe('browser-bound Telegram login API', () => {
             (transitionWebLogin as jest.Mock).mockResolvedValue({ error });
             expect((await runTelegramWebLoginHttp(request('finish', true, undefined, { telegramId: 123 }))).status).toBe(409);
         }
-        expect(mockGenerate).not.toHaveBeenCalled();
+        expect(signInBrowser).not.toHaveBeenCalled();
     });
     test('a Telegram new to Kelchi gets an account and is signed in', async () => {
         (transitionWebLogin as jest.Mock).mockResolvedValueOnce({ error: 'not_linked' }).mockResolvedValueOnce({ user_id: 'user1', status: 'consumed' });
@@ -100,18 +102,34 @@ describe('browser-bound Telegram login API', () => {
             expect((await runTelegramWebLoginHttp(request('finish', true, undefined, { telegramId: 123 }))).status).toBe(409);
         }
         expect(createAccountForNewTelegram).toHaveBeenCalledTimes(1);
-        expect(mockGenerate).not.toHaveBeenCalled();
+        expect(signInBrowser).not.toHaveBeenCalled();
     });
     test('mints server-side session for exactly the consumed profile, no tokens in JSON', async () => {
         const res = await runTelegramWebLoginHttp(request('finish', true, undefined, { telegramId: 123 }));
         expect(res.status).toBe(200);
-        expect(mockGenerate).toHaveBeenCalledWith({ type: 'magiclink', email: 'test@example.com' });
-        expect(mockVerify).toHaveBeenCalledWith({ type: 'magiclink', token_hash: 'private-token' });
-        expect(await res.json()).toEqual({ ok: true, data: { status: 'signed_in' } });
+        expect(jest.mocked(signInBrowser).mock.calls).toEqual([['user1']]);
+        const cookies = res.headers.getSetCookie().join('\n');
+        expect(cookies).toContain('sb-session=private-session');
+        // The attempt is over: its secret leaves the browser with the same answer.
+        expect(cookies).toMatch(new RegExp(`${WEB_LOGIN_COOKIE}=;.*Max-Age=0`));
+        expect(res.headers.get('cache-control')).toBe('no-store');
+        expect(await res.json()).toEqual({ ok: true, data: { status: 'signed_in', redirect: '/staff' } });
     });
-    test('fails if the email resolves to a different user', async () => {
-        mockGenerate.mockResolvedValue({ data: { user: { id: 'wrong' }, properties: { hashed_token: 'private-token' } } });
-        expect((await runTelegramWebLoginHttp(request('finish', true, undefined, { telegramId: 123 }))).status).toBe(503);
-        expect(mockVerify).not.toHaveBeenCalled();
+    test.each<[string, unknown, string, number]>([
+        ['the page they came from', '/b/e2e-salon/booking?step=5', '/b/e2e-salon/booking?step=5', 0],
+        ['no page: their cabinet', '/', '/staff', 1],
+        ['a page of the site before this change, which names none', undefined, '/staff', 1],
+        ['a foreign address', 'https://evil.example/', '/staff', 1],
+        ['not an address at all', { evil: 1 }, '/staff', 1],
+    ])('says where the person goes: %s (B-117)', async (_name, redirect, place, questions) => {
+        const res = await runTelegramWebLoginHttp(request('finish', true, undefined, { telegramId: 123, redirect }));
+        expect((await res.json()).data.redirect).toBe(place);
+        expect(rpc).toHaveBeenCalledTimes(questions);
+    });
+    test('a session that could not be opened is not a sign-in', async () => {
+        jest.mocked(signInBrowser).mockRejectedValue(new Error('Sign-in session unavailable'));
+        const res = await runTelegramWebLoginHttp(request('finish', true, undefined, { telegramId: 123 }));
+        expect(res.status).toBe(503);
+        expect(res.headers.getSetCookie()).toEqual([]);
     });
 });

@@ -1,7 +1,9 @@
 import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
 
+import { signInDestination } from '@/lib/signInDestination';
 import { createSupabaseServerClient } from '@/lib/supabaseHelpers';
+import { signInBrowser } from '@/lib/verifiedIdentitySession';
 import { appChallengeFromReturnPath, appErrorFromRedirect, appReturnUrl } from '@/lib/yandexAppReturn';
 import { runYandexAuthCallbackRoute } from '@/lib/yandexAuthCallbackRouteService';
 import { getYandexPublicOrigin } from '@/lib/yandexOAuthConfig';
@@ -48,13 +50,19 @@ export async function runYandexAuthCallbackHttp(req: Request): Promise<NextRespo
         const attempt = await consumeYandexOAuthState(state, flow, linkUserId ?? null);
         if (!attempt) return reject('yandex_state');
         if (flow === 'sign_in') appCodeChallenge = appChallengeFromReturnPath(attempt.returnPath);
-        requestUrl.searchParams.set('redirect', attempt.returnPath);
         const result = await runYandexAuthCallbackRoute({
             requestUrl: requestUrl.toString(),
             env: process.env,
             linkUserId,
             ...(appCodeChallenge ? { appCodeChallenge } : {}),
         });
+        if ('signedInUserId' in result) {
+            // The app gets a grant, never a session.
+            if (appCodeChallenge) return reject('yandex_failed');
+            const { supabase, keepSession } = await signInBrowser(result.signedInUserId);
+            const target = await signInDestination(supabase, result.signedInUserId, attempt.returnPath);
+            return clearStateCookies(keepSession(NextResponse.redirect(new URL(target, publicOrigin))));
+        }
         if (appCodeChallenge && !result.redirectUrl.startsWith('kezek:')) return reject(appErrorFromRedirect(result.redirectUrl));
         return clearStateCookies(NextResponse.redirect(result.redirectUrl));
     } catch {

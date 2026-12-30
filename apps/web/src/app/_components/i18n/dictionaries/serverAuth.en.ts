@@ -74,7 +74,6 @@ export const serverAuthEn = {
     'server.auth.botLoginTelegramNotLinked': 'This Telegram is not connected to a Kelchi profile yet. Sign in another way and connect Telegram in your account.',
     'server.auth.botLoginRequestClosed': 'The request has expired, was cancelled or has already been used. Start signing in again.',
     'server.auth.botLoginProfileUnknown': 'Could not identify the profile.',
-    'server.auth.botLoginProfileUnavailable': 'Sign-in is not available for this profile. Sign in another way.',
     'server.auth.botLoginFailed': 'Could not complete sign-in. Create a new request or sign in another way.',
 
     // Sign-out, profile, phone and the retired WhatsApp sign-in.

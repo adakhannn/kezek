@@ -7,7 +7,7 @@ import { en, ky, ru } from '@/app/_components/i18n/dictionaries';
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { getT } from '@/app/_components/i18n/server';
 import { hasWorkspace, type ShellRoles } from '@/lib/shellAccount';
-import { getShellViewer } from '@/lib/shellViewer';
+import { getViewerAtHand } from '@/lib/viewerAtHand';
 
 // The bar at the bottom of a phone and the links of the wide header (docs/design/CLIENT_DESIGN_DIRECTION.md §4.7, §5.1).
 let pathname = '/';
@@ -16,7 +16,7 @@ jest.mock('next/cache', () => ({ unstable_noStore: jest.fn() }));
 jest.mock('@/app/_components/i18n/LanguageProvider', () => ({ useLanguage: jest.fn() }));
 jest.mock('@/app/_components/i18n/server', () => ({ getServerLocale: jest.fn(), getT: jest.fn() }));
 jest.mock('@/app/_components/RoleAndBusinessSwitcher', () => ({ RoleAndBusinessSwitcher: () => null }));
-jest.mock('@/lib/shellViewer', () => ({ getShellViewer: jest.fn() }));
+jest.mock('@/lib/viewerAtHand', () => ({ getViewerAtHand: jest.fn() }));
 
 const CLIENT: ShellRoles = { hasDashboard: false, hasStaff: false, hasAdministrator: false, hasCabinet: true, hasAdmin: false };
 const translate = (dictionary: object) => (key: string, fallback?: string) => (dictionary as Record<string, string>)[key] ?? fallback ?? key;
@@ -59,7 +59,7 @@ describe('the bar of a phone', () => {
 
 describe('the wide header', () => {
     async function links(viewer: unknown) {
-        (getShellViewer as jest.Mock).mockResolvedValue(viewer);
+        (getViewerAtHand as jest.Mock).mockResolvedValue({ viewer });
         (getT as jest.Mock).mockResolvedValue(translate(ru));
         const view = render(<>{await HeaderLinks()}</>);
         const found = screen.queryAllByRole('link').map((link) => link.getAttribute('href'));

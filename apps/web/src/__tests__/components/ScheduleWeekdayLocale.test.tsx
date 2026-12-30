@@ -39,8 +39,8 @@ describe('schedule weekday locale', () => {
         }
         fireEvent.click(screen.getByRole('button', { name: 'ru', exact: true }));
         await screen.findByLabelText('Понедельник: Рабочий день');
-        // The only write is the language choice saved for notifications (FE-10).
-        expect((global.fetch as jest.Mock).mock.calls.filter(([url]) => url !== '/api/profile/locale').every(([, options]) => !options?.method)).toBe(true);
+        // The only writes are of the language choice: for notifications (FE-10) and for the next visit (B-118).
+        expect((global.fetch as jest.Mock).mock.calls.filter(([url]) => !['/api/profile/locale', '/api/keep-cookies'].includes(url)).every(([, options]) => !options?.method)).toBe(true);
     });
 
     it('keeps the loaded week across a locale switch without publishing', async () => {
@@ -59,7 +59,7 @@ describe('schedule weekday locale', () => {
         fireEvent.click(screen.getByRole('button', { name: 'ky', exact: true }));
         expect(((await screen.findByLabelText('Дүйшөмбү: Башталышы')) as HTMLInputElement).value).toBe('09:00');
         expect((screen.getByLabelText('Дүйшөмбү: Аякташы') as HTMLInputElement).value).toBe('18:00');
-        // The only write is the language choice saved for notifications (FE-10).
-        expect((global.fetch as jest.Mock).mock.calls.filter(([url]) => url !== '/api/profile/locale').every(([, options]) => !options?.method)).toBe(true);
+        // The only writes are of the language choice: for notifications (FE-10) and for the next visit (B-118).
+        expect((global.fetch as jest.Mock).mock.calls.filter(([url]) => !['/api/profile/locale', '/api/keep-cookies'].includes(url)).every(([, options]) => !options?.method)).toBe(true);
     });
 });

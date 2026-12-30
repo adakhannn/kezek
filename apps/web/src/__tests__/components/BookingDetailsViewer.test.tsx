@@ -68,6 +68,7 @@ test('the booking client gets the client view with the end, branch and package',
     getUser.mockResolvedValue({ data: { user: { id: 'client-1' } } });
     const props = await pageProps();
     expect(props.viewer).toBe('client');
+    expect(props.clientId).toBe('client-1');
     expect(props.endAt?.toISOString()).toBe('2026-11-27T05:00:00.000Z');
     expect(props.branch).toEqual({ name: 'Филиал Центр', address: 'ул. Ленина, 1', lat: null, lon: null });
     expect(props.subscriptionApplied).toEqual({ plan_id: 'p-1' });
@@ -113,6 +114,8 @@ test('anyone else who reads it through RLS (a master, a manager) gets the staff 
     getUser.mockResolvedValue({ data: { user: { id: 'staff-user' } } });
     const props = await pageProps();
     expect(props.viewer).toBe('staff');
+    // Their own browser must not expect the visit of a client.
+    expect(props.clientId).toBeNull();
     expect(props.review).toBeNull();
     expect(props.teamList).toBeNull();
 });

@@ -1,3 +1,4 @@
+import { fetchKeepingSession } from '@shared-client/busyAuth';
 import {
     createSupabaseProxyFetch,
     forgetSupabaseRoute,
@@ -7,6 +8,7 @@ import {
 } from '@shared-client/supabaseProxy';
 import Constants from 'expo-constants';
 
+import { secureSessionStorage } from './secureSessionStorage';
 import { createSupabaseFetch, SUPABASE_REQUEST_TIMEOUT_MS } from './supabaseFetch';
 
 /**
@@ -31,16 +33,23 @@ export function appSupabaseProxyFetch(config: SupabaseProxyConfig | null = appSu
     return config ? createSupabaseProxyFetch(config, (input, init) => fetch(input, init)) : null;
 }
 
+/** When the access token of the session that the app keeps ends (ms), under the key that supabase-js gives it; 0 without a session. */
+async function accessEndsAt(): Promise<number> {
+    const url = appSupabaseUrl();
+    const kept = url ? await secureSessionStorage.getItem(`sb-${new URL(url).hostname.split('.')[0]}-auth-token`) : null;
+    return kept ? ((JSON.parse(kept) as { expires_at?: number }).expires_at ?? 0) * 1000 : 0;
+}
+
 /**
  * The `fetch` of the app's Supabase client: every request ends within a bound (R25-30) and, with a proxy configured,
  * goes direct first (audit A3). A request that hit the bound is never repeated, a write may have reached the server;
- * it only makes the next request check the direct address again.
+ * it only makes the next request check the direct address again. A busy Supabase Auth signs nobody out (B-119).
  */
 export function appSupabaseClientFetch(config: SupabaseProxyConfig | null, timeoutMs = SUPABASE_REQUEST_TIMEOUT_MS): typeof fetch {
     const proxyFetch = appSupabaseProxyFetch(config);
-    return proxyFetch
+    return fetchKeepingSession(proxyFetch
         ? createSupabaseFetch(timeoutMs, proxyFetch, () => forgetSupabaseRoute(config))
-        : createSupabaseFetch(timeoutMs);
+        : createSupabaseFetch(timeoutMs), accessEndsAt);
 }
 
 let cachedConfig: SupabaseProxyConfig | null | undefined;

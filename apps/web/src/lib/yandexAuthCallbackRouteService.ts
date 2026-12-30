@@ -2,6 +2,7 @@ import { logWarn } from '@/lib/log';
 import { getServiceClient } from '@/lib/supabaseService';
 import { runYandexOAuthCallback } from '@/lib/yandexAuthCallbackService';
 import type {
+    YandexOAuthOutcome,
     YandexUserInfo,
 } from '@/lib/yandexAuthCallbackService';
 import { getYandexCallbackUrl, getYandexOAuthCredentials, getYandexPublicOrigin } from '@/lib/yandexOAuthConfig';
@@ -11,10 +12,7 @@ type Failure = {
     redirectUrl: string;
 };
 
-type Success = {
-    ok: true;
-    redirectUrl: string;
-};
+type Success = { ok: true } & YandexOAuthOutcome;
 
 export type YandexAuthCallbackRouteResult = Failure | Success;
 
@@ -42,7 +40,6 @@ export async function runYandexAuthCallbackRoute({
     const { searchParams } = new URL(requestUrl);
     const code = searchParams.get('code');
     const error = searchParams.get('error');
-    const redirectTo = searchParams.get('redirect') || '/';
 
     const origin = getYandexPublicOrigin(requestUrl, env);
     const redirectUri = getYandexCallbackUrl(requestUrl, env);
@@ -116,13 +113,9 @@ export async function runYandexAuthCallbackRoute({
         admin,
         yandexUser,
         origin,
-        redirectTo,
         linkUserId,
         ...(appCodeChallenge ? { appCodeChallenge } : {}),
     });
 
-    return {
-        ok: true,
-        redirectUrl: result.redirectUrl,
-    };
+    return { ok: true, ...result };
 }

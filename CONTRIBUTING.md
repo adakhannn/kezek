@@ -175,7 +175,10 @@ to a second or two, however small it is, and questions asked together take as lo
   «Выйти» on another device ends the session, but the database answers its token for up to an hour more;
 - what is read with the service client before the right to it is known is limited to the caller's own business, and is
   shown only after the check;
-- a client component gets the roles from the page that draws it (`getShellViewer().roles`): `viewer.ts` is for the server.
+- a client component gets the roles from the page that draws it (`getShellViewer().roles`): `viewer.ts` is for the server;
+- a page opened anew begins with what the browser remembers of the person, and the answer of the database follows it:
+  `getViewerAtHand()` in `src/lib/viewerAtHand.ts` (W-007). That is for drawing only. Whatever decides what a person may see
+  or do asks `getViewer()` or `getShellViewer()`; `viewerAtHand.test.ts` lists the files that may draw from the memory.
 
 `src/__tests__/lib/pageTrips.test.tsx` counts how many times in a row the main pages wait. When a number there grows, a
 question has begun to wait for another one: ask them together, or write in the test why it has to wait.
@@ -183,14 +186,23 @@ question has begun to wait for another one: ask them together, or write in the t
 The header and whatever else every page loads does not import `@/lib/supabaseClient` directly (62 KB before the page
 works): `onAuthChange()` and `hasSessionCookie()` are in `src/lib/browserSession.ts`, one-off calls use `await import()`.
 
+A cookie that has to outlive the visit is written in the browser with `writeLastingCookie()` and has its line in
+`src/lib/keptCookies.ts`: an iPhone forgets in a week whatever a page has written with `document.cookie`, so the server keeps
+a copy beside it (B-118). A cookie that only the server reads is set by the server, `HttpOnly`. Name every new one in the
+privacy policy (`legal.privacy.s7.*`, [draft](docs/legal/PRIVACY_DRAFT.md)).
+
 Supabase clients in `apps/web` come from the factories (enforced by ESLint):
 
-- `createSupabaseServerClient()` — the caller's cookie session (RLS applies);
+- `createSupabaseServerClient()` — the caller's cookie session (RLS applies), one client for a whole page;
+- `createSignInClient()` — for a route that signs a browser in: the session goes into the cookies of its own answer, and
+  `signInDestination()` says where to go (W-008);
+- `renewSession()` — the only place on the server that renews a session for the browser. Only a clear answer that the session is
+  over signs a person out, never a busy or silent Supabase Auth ([how it works](docs/SIGN_IN.md#как-вход-продлевается));
 - `createSupabaseAdminClient()` / `getServiceClient()` — service role, bypasses RLS: only after the caller's permission is checked, never in client components.
   A page checks the person itself, before its first read: the check of its layout does not protect it, because Next renders
   the two apart and puts everything the page has read into the answer (`pagesCheckThemselves.test.ts` looks after it);
 - `SUPABASE_SERVICE_ROLE_KEY` is read only by `src/lib/env.ts`; use `isSupabaseServiceRoleConfigured()` for presence checks;
-- `src/app/**` must not import `@supabase/ssr` or `createClient` directly (the Google OAuth callback, which writes auth cookies, is the documented exception).
+- `src/app/**` must not import `@supabase/ssr` or `createClient` directly.
 
 ## Documentation Rules
 

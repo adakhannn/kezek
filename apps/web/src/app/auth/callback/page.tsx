@@ -10,8 +10,16 @@ import { FullScreenStatus } from '@/app/_components/FullScreenStatus';
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { useSignInRedirectDecision } from '@/app/auth/sign-in/useSignInRedirectDecision';
 import { sanitizeAuthReturnPath } from '@/lib/authReturnUrl';
+import { makeSessionLast } from '@/lib/browserSession';
 import {logDebug, logError, logWarn} from '@/lib/log';
 import { supabase } from '@/lib/supabaseClient';
+
+/** The session was opened by this page, and leaving it calls off its questions: the server writes the session once more before that (B-118). */
+const SERVER_PATIENCE_MS = 2_000;
+async function leaveFor(path: string) {
+    await Promise.race([makeSessionLast(), new Promise((resolve) => setTimeout(resolve, SERVER_PATIENCE_MS))]);
+    window.location.replace(path);
+}
 
 function AuthCallbackContent() {
     const router = useRouter();
@@ -75,11 +83,7 @@ function AuthCallbackContent() {
                         const targetPath = await decideRedirect(nextParam, user.id);
                         logDebug('Callback', 'Session set from hash, redirecting', { targetPath });
                         setStatus('success');
-                        // Принудительно обновляем страницу для обновления хедера
-                        router.refresh();
-                        // Небольшая задержка для установки cookies
-                        await new Promise(resolve => setTimeout(resolve, 200));
-                        window.location.replace(targetPath);
+                        await leaveFor(targetPath);
                         return;
                     }
 
@@ -93,11 +97,7 @@ function AuthCallbackContent() {
                                 const targetPath = await decideRedirect(nextParam, sessionData.session.user.id);
                                 logDebug('Callback', 'Code exchanged successfully, redirecting', { targetPath });
                                 setStatus('success');
-                                // Принудительно обновляем страницу для обновления хедера
-                                router.refresh();
-                                // Небольшая задержка для установки cookies
-                                await new Promise(resolve => setTimeout(resolve, 100));
-                                window.location.replace(targetPath);
+                                await leaveFor(targetPath);
                                 return;
                             } else {
                                 logWarn('Callback', 'exchangeCodeForSession error', exchangeError);
@@ -119,11 +119,7 @@ function AuthCallbackContent() {
                         const targetPath = await decideRedirect(nextParam, session.user.id);
                         logDebug('Callback', 'Session found, redirecting', { targetPath });
                         setStatus('success');
-                        // Принудительно обновляем страницу для обновления хедера
-                        router.refresh();
-                        // Небольшая задержка для установки cookies
-                        await new Promise(resolve => setTimeout(resolve, 100));
-                        window.location.replace(targetPath);
+                        await leaveFor(targetPath);
                         return;
                     }
 
@@ -150,7 +146,7 @@ function AuthCallbackContent() {
 
             checkSession();
         })();
-    }, [router, searchParams, decideRedirect]);
+    }, [searchParams, decideRedirect]);
 
     if (status === 'error') {
         return (

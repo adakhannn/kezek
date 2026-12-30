@@ -1,6 +1,7 @@
-import { isUuid } from '@shared-client/validation';
 import type { SupabaseClient, UserResponse } from '@supabase/supabase-js';
 import { headers } from 'next/headers';
+
+import { tokenUserId } from '@/lib/heldSession';
 
 type AuthClient = Pick<SupabaseClient, 'auth'>;
 
@@ -17,20 +18,8 @@ export async function readBearerToken(): Promise<string | null> {
     return token || null;
 }
 
-/**
- * The account that the caller's token names. Nobody has checked the token yet: the answer only tells what is worth reading ahead and never decides
- * what the caller may see. Null without a session and for a token that cannot be read.
- */
 async function readClaimedUserId(supabase: AuthClient): Promise<string | null> {
-    try {
-        const token = await readBearerToken() ?? (await supabase.auth.getSession()).data.session?.access_token;
-        const payload = token?.split('.')[1];
-        if (!payload) return null;
-        const { sub } = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as { sub?: unknown };
-        return typeof sub === 'string' && isUuid(sub) ? sub : null;
-    } catch {
-        return null;
-    }
+    return tokenUserId(await readBearerToken() ?? (await supabase.auth.getSession()).data.session?.access_token);
 }
 
 /**

@@ -67,9 +67,7 @@ describe('yandexAuthCallbackRouteService', () => {
                 }),
             });
 
-        (runYandexOAuthCallback as jest.Mock).mockResolvedValue({
-            redirectUrl: 'https://kezek.kg/auth/callback#token',
-        });
+        (runYandexOAuthCallback as jest.Mock).mockResolvedValue({ signedInUserId: 'user-1' });
 
         const result = await runYandexAuthCallbackRoute({
             requestUrl: 'http://localhost/api/auth/yandex/callback?code=oauth-code',
@@ -87,17 +85,13 @@ describe('yandexAuthCallbackRouteService', () => {
             expect.objectContaining({
                 admin,
                 origin: 'http://localhost',
-                redirectTo: '/',
             }),
         );
         const tokenRequest = (fetchImpl as jest.Mock).mock.calls[0];
         expect(String(tokenRequest[1].body)).toContain(
             'redirect_uri=http%3A%2F%2Flocalhost%2Fauth%2Fcallback-yandex',
         );
-        expect(result).toEqual({
-            ok: true,
-            redirectUrl: 'https://kezek.kg/auth/callback#token',
-        });
+        expect(result).toEqual({ ok: true, signedInUserId: 'user-1' });
     });
 
     test('redirects safely when token exchange fails', async () => {

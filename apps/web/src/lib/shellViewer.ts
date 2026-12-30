@@ -3,15 +3,11 @@ import 'server-only';
 import { cache } from 'react';
 
 import { hasBusinessDashboardAccess } from '@/lib/cabinetAccess';
-import type { ShellRoles } from '@/lib/shellAccount';
-import { getViewer } from '@/lib/viewer';
-
-/** Which reminder banner the shell shows: a missing name first, then Telegram notifications. */
-export type ShellReminder = 'name' | 'telegram' | null;
+import type { ShellReminder, ShellRoles } from '@/lib/shellAccount';
+import { getViewer, type Viewer } from '@/lib/viewer';
 
 export type ShellViewer =
-    | { status: 'unavailable' }
-    | { status: 'anonymous' }
+    | Exclude<Viewer, { status: 'signed-in' }>
     | {
           status: 'signed-in';
           userId: string;

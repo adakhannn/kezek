@@ -8,7 +8,7 @@ import { getT } from './i18n/server';
 import Link from '@/components/ui/IntentLink';
 import { buttonStyles } from '@/components/ui/buttonStyles';
 import { hasWorkspace, type ShellAccount } from '@/lib/shellAccount';
-import { getShellViewer } from '@/lib/shellViewer';
+import { getViewerAtHand } from '@/lib/viewerAtHand';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,7 +19,7 @@ const HEADER_LINK =
 export async function HeaderLinks() {
     noStore();
 
-    const viewer = await getShellViewer();
+    const { viewer } = await getViewerAtHand();
     if (viewer.status === 'unavailable') return null;
     const t = await getT();
     return (
@@ -40,7 +40,7 @@ export async function HeaderLinks() {
 export async function AuthStatusServer() {
     noStore();
 
-    const viewer = await getShellViewer();
+    const { viewer } = await getViewerAtHand();
     const t = await getT();
     if (viewer.status === 'unavailable') {
         return (

@@ -1,5 +1,7 @@
 import { createBrowserClient } from '@supabase/ssr';
 
+import { readHeldSession } from './heldSession';
+import { readCookie } from './lastingCookies';
 import { logWarnSafe } from './logSafe';
 import { browserSupabaseClientOptions } from './supabaseProxyClient';
 
@@ -30,13 +32,8 @@ if (!hasValidBrowserConfig && typeof window !== 'undefined') {
     );
 }
 
-// R25-31: with NEXT_PUBLIC_SUPABASE_PROXY_URL set, requests go through our /sb proxy while the client URL
-// (and so the session cookie name) stays the project's own. Unset: no options, as before.
-const proxyOptions = hasValidBrowserConfig ? browserSupabaseClientOptions() : undefined;
+const accessEndsAt = async () => (await readHeldSession(readCookie, resolvedSupabaseUrl))?.expiresAt ?? 0;
 
-export const supabase = proxyOptions
-    ? createBrowserClient(resolvedSupabaseUrl, resolvedSupabaseAnonKey, proxyOptions)
-    : createBrowserClient(
-        resolvedSupabaseUrl,
-        resolvedSupabaseAnonKey,
-    );
+// R25-31: with NEXT_PUBLIC_SUPABASE_PROXY_URL set, requests go through our /sb proxy while the client URL
+// (and so the session cookie name) stays the project's own. Unset: straight to the project.
+export const supabase = createBrowserClient(resolvedSupabaseUrl, resolvedSupabaseAnonKey, browserSupabaseClientOptions(accessEndsAt));

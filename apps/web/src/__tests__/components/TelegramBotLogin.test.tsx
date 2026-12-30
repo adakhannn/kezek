@@ -53,6 +53,48 @@ describe('Telegram bot browser login', () => {
         await act(async () => { render(<TelegramBotLogin />); });
         expect(screen.queryByRole('dialog')).toBeNull();
     });
+    test.each([
+        ['their cabinet, which the server knows', '/', '/staff', '/staff'],
+        ['the page they came from', '/b/e2e-salon/booking?step=5', '/b/e2e-salon/booking?step=5', '/b/e2e-salon/booking?step=5'],
+        ['the page they came from, if the server is older and names none', '/b/e2e-salon', undefined, '/b/e2e-salon'],
+    ])('the person goes to %s (B-117)', async (_name, redirectTo, redirect, place) => {
+        const location = Object.getOwnPropertyDescriptor(window, 'location')!;
+        const assign = jest.fn();
+        Object.defineProperty(window, 'location', { configurable: true, value: { origin: 'https://kelchi.kg', assign } });
+        const answers: Record<string, object> = {
+            create: { token: 't'.repeat(32), botDeepLink: 'https://t.me/test_bot?start=kw1_test', code: 'ABC123', expiresAt: new Date(Date.now() + 300000).toISOString() },
+            status: { status: 'approved', account: { id: 123, name: 'Test account' } },
+            finish: { status: 'signed_in', redirect },
+        };
+        global.fetch = jest.fn(async (_, options) => ({ ok: true, json: async () => ({ ok: true, data: answers[JSON.parse(options?.body as string).action] }) }) as Response);
+        try {
+            render(<TelegramBotLogin redirectTo={redirectTo} />);
+            await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'auth.signIn.telegram' })); });
+            await act(async () => { jest.advanceTimersByTime(1600); });
+            await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'auth.botLogin.finish' })); });
+            const finish = (fetch as jest.Mock).mock.calls.map(([, o]) => JSON.parse(o.body)).find(({ action }) => action === 'finish');
+            expect(finish).toEqual({ action: 'finish', token: 't'.repeat(32), telegramId: 123, redirect: redirectTo });
+            expect(assign.mock.calls).toEqual([[place]]);
+            // The next page is on its way: a second press would only be told that the attempt is closed.
+            expect(screen.getByRole<HTMLButtonElement>('button', { name: 'auth.botLogin.finish' }).disabled).toBe(true);
+        } finally {
+            Object.defineProperty(window, 'location', location);
+        }
+    });
+    test('a refused sign-in can be tried again', async () => {
+        const answer = global.fetch as jest.Mock;
+        const usual = answer.getMockImplementation()!;
+        answer.mockImplementation(async (address, options) => (JSON.parse(options.body).action === 'finish'
+            ? { ok: false, json: async () => ({ ok: false, message: 'Запрос закрыт' }) }
+            : usual(address, options)));
+        render(<TelegramBotLogin />);
+        await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'auth.signIn.telegram' })); });
+        await act(async () => { jest.advanceTimersByTime(1600); });
+        await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'auth.botLogin.finish' })); });
+        expect(screen.getByRole('alert').textContent).toBe('Запрос закрыт');
+        await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'auth.botLogin.new' })); });
+        expect(screen.getByText('ABC123')).toBeTruthy();
+    });
     test('blocks external redirect destinations, including protocol-relative and backslash forms', () => {
         for (const value of ['https://evil.test/', '//evil.test/', '\\\\evil.test/', 'javascript:alert(1)']) {
             expect(safeTelegramLoginRedirect(value, 'https://kezek.test')).toBe('/');

@@ -29,32 +29,31 @@ type Failure = {
     status: number;
 };
 
+type CurrentBusiness = {
+    ok: true;
+    data: {
+        currentBizId: string | null;
+        businesses: BusinessListItem[];
+    };
+};
+
+const signedOut: Failure = { ok: false, error: 'auth', message: 'Не авторизован', status: 401 };
+
 export async function getCurrentBusinessState({
     supabase,
     admin,
 }: {
     supabase: DbAuthClient;
     admin: DbTableClient;
-}): Promise<
-    | {
-          ok: true;
-          data: {
-              currentBizId: string | null;
-              businesses: BusinessListItem[];
-          };
-      }
-    | Failure
-> {
+}): Promise<CurrentBusiness | Failure> {
     const {
         data: { user },
     } = await supabase.auth.getUser();
+    return user ? readCurrentBusiness(admin, user.id) : signedOut;
+}
 
-    if (!user) {
-        return { ok: false, error: 'auth', message: 'Не авторизован', status: 401 };
-    }
-
-    const userId = user.id;
-
+/** The businesses of a person whom the caller has already confirmed, and the one that opens. */
+export async function readCurrentBusiness(admin: DbTableClient, userId: string): Promise<CurrentBusiness | Failure> {
     const [
         { data: current, error: currentError },
         { data: ownedBusinesses, error: ownedError },
@@ -129,16 +128,16 @@ export async function setCurrentBusinessState({
     const {
         data: { user },
     } = await supabase.auth.getUser();
-
-    if (!user) {
-        return { ok: false, error: 'auth', message: 'Не авторизован', status: 401 };
-    }
+    if (!user) return signedOut;
 
     if (!bizId) {
         return { ok: false, error: 'validation', message: 'bizId обязателен', status: 400 };
     }
+    return saveCurrentBusiness(admin, user.id, bizId);
+}
 
-    const userId = user.id;
+/** The choice of a person whom the caller has already confirmed; whether they manage this business is checked here. */
+export async function saveCurrentBusiness(admin: DbTableClient, userId: string, bizId: string): Promise<{ ok: true } | Failure> {
     let access: Awaited<ReturnType<typeof managerAccessToBusiness>>;
     try {
         access = await managerAccessToBusiness(admin, userId, bizId);

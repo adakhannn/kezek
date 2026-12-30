@@ -7,6 +7,7 @@ import { visitText } from '@/app/_components/home/visitText';
 import { en, ky, ru } from '@/app/_components/i18n/dictionaries';
 import BookingLayoutClient from '@/app/booking/[id]/BookingLayoutClient';
 import BookingsPageClient from '@/app/cabinet/bookings/BookingsPageClient';
+import { VISIT_AHEAD_COOKIE, rememberVisitAhead } from '@/lib/viewerMemory';
 
 // A visit booked without an account (lib/guestVisits): the booking page remembers it, «Мои записи» and the home page lead back to it.
 jest.mock('next/navigation', () => ({ useRouter: () => ({ refresh: jest.fn(), push: jest.fn(), replace: jest.fn() }), usePathname: () => '/', useSearchParams: () => new URLSearchParams() }));
@@ -83,5 +84,23 @@ describe('the page of the booking', () => {
         for (const other of [{ created: false }, { viewer: 'client' }, { status: 'cancelled' }] as Array<Partial<ComponentProps<typeof BookingLayoutClient>>>) {
             expect(layout(other)).not.toContain(visit.id);
         }
+    });
+
+    // W-007: the home page then keeps a place for the visit and does not wait for the database.
+    test('tells the home page of its client whether to expect the visit', () => {
+        const ME = '11111111-1111-4111-8111-111111111111';
+        const LATER = Date.parse('2027-01-05T10:00:00Z');
+        const expected = `${VISIT_AHEAD_COOKIE}=${ME}~${Date.parse('2026-12-28T11:30:00Z') / 1000}`;
+        document.cookie = `${VISIT_AHEAD_COOKIE}=; path=/; max-age=0`;
+        expect(layout({ viewer: 'staff' })).not.toContain(VISIT_AHEAD_COOKIE);
+        expect(layout({})).not.toContain(VISIT_AHEAD_COOKIE);
+        expect(layout({ viewer: 'client', clientId: ME })).toContain(expected);
+        // It has begun: the home page shows it until its end.
+        jest.setSystemTime(new Date('2026-12-28T10:40:00Z'));
+        expect(layout({ viewer: 'client', clientId: ME })).toContain(expected);
+        expect(layout({ viewer: 'client', clientId: ME, status: 'cancelled' })).not.toContain(ME);
+
+        rememberVisitAhead(ME, LATER);
+        expect(layout({ viewer: 'client', clientId: ME, status: 'cancelled' })).toContain(`${ME}~${LATER / 1000}`);
     });
 });

@@ -1,9 +1,11 @@
 import { AUDIENCE_STORAGE_KEY, isAudienceChoice, sideOfChoice, type AudienceChoice, type ClientAudience } from '@shared-client/audience';
 import { cookies } from 'next/headers';
+import { cache } from 'react';
 
 import { logWarn } from '@/lib/log';
 import { getServiceClient } from '@/lib/supabaseService';
 import { getViewer } from '@/lib/viewer';
+import { getViewerAtHand } from '@/lib/viewerAtHand';
 
 /**
  * «Для кого» on the server (docs/AUDIENCE_SPLIT.md). The side a client picked filters the catalog and
@@ -14,7 +16,7 @@ import { getViewer } from '@/lib/viewer';
  *   * a signed-in client: profiles.audience with the same values, written by POST /api/profile/audience (the
  *     switch calls it too, so cookie and profile move together).
  * `all` is «Всем», chosen on purpose; nothing there means that nothing was chosen (B-098).
- * The merge on sign-in happens here, on the first server render of a catalog page after sign-in: when
+ * The merge on sign-in happens here, on the first server render of a page after sign-in: when
  * the profile has no choice and the cookie has one, the cookie value is written into the empty profile
  * (a conditional update, so a choice made meanwhile elsewhere is never overwritten). When the profile
  * already has a choice, the profile wins. Doing it on render needs no sign-in hook for every login path
@@ -40,16 +42,16 @@ async function readAudienceCookie(): Promise<AudienceChoice | null> {
 }
 
 /**
- * The viewer's side for a server-rendered catalog page. Any failure falls back to the cookie: the page
- * then filters by what this browser chose instead of failing. The side of the profile is known with the
- * rest of what the header asks about the person (lib/viewer), so it costs no question of its own.
+ * What the viewer has chosen: the profile wins, else this browser. Any failure falls back to the cookie: the page then filters by what this browser
+ * chose instead of failing. The side of the profile is known with the rest of what the header asks about the person (lib/viewer), so it costs no
+ * question of its own.
  */
-export async function resolveViewerAudience(): Promise<ViewerAudience> {
+export const readAudienceChoice = cache(async (): Promise<AudienceChoice | null> => {
     const cookieChoice = await readAudienceCookie();
     const viewer = await getViewer();
-    if (viewer.status !== 'signed-in') return { audience: sideOfChoice(cookieChoice), signedIn: false };
+    if (viewer.status !== 'signed-in') return cookieChoice;
     const { user, account } = viewer;
-    if (account?.audience) return { audience: sideOfChoice(account.audience), signedIn: true };
+    if (account?.audience) return account.audience;
     // Of a profile that could not be read nobody knows whether it is empty.
     if (account && cookieChoice) {
         try {
@@ -64,5 +66,12 @@ export async function resolveViewerAudience(): Promise<ViewerAudience> {
             logWarn('ClientAudience', 'Could not copy the cookie choice into the profile', error);
         }
     }
-    return { audience: sideOfChoice(cookieChoice), signedIn: true };
+    return cookieChoice;
+});
+
+/** The viewer's side for a server-rendered catalog page, without waiting when the browser remembers the person: ViewerMemory corrects it. */
+export async function resolveViewerAudience(): Promise<ViewerAudience> {
+    const { viewer, memory } = await getViewerAtHand();
+    const choice = memory ? memory.audience ?? await readAudienceCookie() : await readAudienceChoice();
+    return { audience: sideOfChoice(choice), signedIn: viewer.status === 'signed-in' };
 }

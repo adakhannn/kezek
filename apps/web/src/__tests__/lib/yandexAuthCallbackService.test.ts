@@ -1,13 +1,11 @@
 import { runYandexOAuthCallback } from '@/lib/yandexAuthCallbackService';
-import { issueSessionForVerifiedUser } from '@/lib/verifiedIdentitySession';
-jest.mock('@/lib/verifiedIdentitySession', () => ({ issueSessionForVerifiedUser: jest.fn(async () => ({ accessToken: 'access', refreshToken: 'refresh' })) }));
 jest.mock('@/lib/mobileExchangeService', () => ({ ...jest.requireActual('@/lib/mobileExchangeService'), issueMobileSessionGrant: jest.fn(async () => ({ code: 'grant' })) }));
 import { issueMobileSessionGrant } from '@/lib/mobileExchangeService';
 import { createMockSupabase } from '../api/testHelpers';
 
 describe('yandexAuthCallbackService', () => {
     beforeEach(() => { jest.clearAllMocks(); });
-    test('builds callback redirect for existing user', async () => {
+    test('names the account of an existing user, for whom the answer opens a session', async () => {
         const admin = createMockSupabase();
         const updateProfile = jest.fn().mockReturnThis();
         admin.rpc.mockResolvedValue({ data: null, error: null });
@@ -65,13 +63,10 @@ describe('yandexAuthCallbackService', () => {
                 default_email: 'test@yandex.ru',
             },
             origin: 'https://kezek.kg',
-            redirectTo: '/',
             randomHex: () => 'temp-password',
         });
 
-        expect(result.redirectUrl).toContain('/auth/callback?next=%2F');
-        expect(result.redirectUrl).toContain('#access_token=access&refresh_token=refresh');
-        expect(issueSessionForVerifiedUser).toHaveBeenCalledWith('existing-user-id');
+        expect(result).toEqual({ signedInUserId: 'existing-user-id' });
         expect(admin.auth.admin?.updateUserById).not.toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ password: expect.anything() }));
         expect((admin as unknown as { auth: { signInWithPassword: jest.Mock } }).auth.signInWithPassword).not.toHaveBeenCalled();
         expect(updateProfile).toHaveBeenCalledWith({
@@ -139,11 +134,10 @@ describe('yandexAuthCallbackService', () => {
                 default_email: 'test@yandex.ru',
             },
             origin: 'https://kezek.kg',
-            redirectTo: '/',
             randomHex: () => 'temp-password',
         });
 
-        expect(result.redirectUrl).toContain('/auth/sign-in?error=');
+        expect(result).toEqual({ redirectUrl: expect.stringContaining('/auth/sign-in?error=') });
     });
 
     test('links Yandex to the authenticated user without creating a second session', async () => {
@@ -178,16 +172,14 @@ describe('yandexAuthCallbackService', () => {
             admin: admin as any,
             yandexUser: { id: '123', login: 'linked-user' },
             origin: 'https://kezek.kg',
-            redirectTo: '/',
             linkUserId: 'current-user',
         });
 
-        expect(result.redirectUrl).toBe('https://kezek.kg/cabinet/profile?linked=yandex');
+        expect(result).toEqual({ redirectUrl: 'https://kezek.kg/cabinet/profile?linked=yandex' });
         expect(updateUserById).toHaveBeenCalledWith('current-user', expect.objectContaining({
             user_metadata: expect.objectContaining({ yandex_id: '123' }),
         }));
         expect((admin as any).auth.signInWithPassword).not.toHaveBeenCalled();
-        expect(issueSessionForVerifiedUser).not.toHaveBeenCalled();
     });
     describe('an e-mail that already has an account (ARCH-03)', () => {
         function setup(accounts: Array<{ id: string }>) {
@@ -219,7 +211,6 @@ describe('yandexAuthCallbackService', () => {
             admin,
             yandexUser: { id: '777', login: 'owner', default_email: 'Owner@Yandex.ru' },
             origin: 'https://kezek.kg',
-            redirectTo: '/',
             randomHex: () => 'temp-password',
         });
 
@@ -229,8 +220,7 @@ describe('yandexAuthCallbackService', () => {
             const result = await run(admin);
 
             expect(admin.rpc).toHaveBeenCalledWith('find_accounts_by_contact', { p_email: 'Owner@Yandex.ru' });
-            expect(issueSessionForVerifiedUser).toHaveBeenCalledWith('confirmed-user');
-            expect(result.redirectUrl).toContain('#access_token=access');
+            expect(result).toEqual({ signedInUserId: 'confirmed-user' });
             expect(tables).not.toContain('auth_users_view');
         });
 
@@ -240,8 +230,7 @@ describe('yandexAuthCallbackService', () => {
             const result = await run(admin, 'c'.repeat(64));
 
             expect(issueMobileSessionGrant).toHaveBeenCalledWith({ userId: 'confirmed-user', codeChallenge: 'c'.repeat(64) });
-            expect(issueSessionForVerifiedUser).not.toHaveBeenCalled();
-            expect(result.redirectUrl).toBe('kezek://auth/yandex?code=grant');
+            expect(result).toEqual({ redirectUrl: 'kezek://auth/yandex?code=grant' });
         });
 
         test('the app is told that the address is taken by a code it can translate', async () => {
@@ -250,7 +239,7 @@ describe('yandexAuthCallbackService', () => {
             const result = await run(admin, 'c'.repeat(64));
 
             expect(issueMobileSessionGrant).not.toHaveBeenCalled();
-            expect(result.redirectUrl).toBe('kezek://auth/yandex?error=email_taken');
+            expect(result).toEqual({ redirectUrl: 'kezek://auth/yandex?error=email_taken' });
         });
 
         test('an account that never confirmed the address is not joined', async () => {
@@ -258,8 +247,7 @@ describe('yandexAuthCallbackService', () => {
 
             const result = await run(admin);
 
-            expect(issueSessionForVerifiedUser).not.toHaveBeenCalled();
-            expect(result.redirectUrl).toMatch(/\/auth\/sign-in\?error=email_taken$/);
+            expect(result).toEqual({ redirectUrl: expect.stringMatching(/\/auth\/sign-in\?error=email_taken$/) });
         });
     });
 });

@@ -1,8 +1,10 @@
 import { createClient } from '@supabase/supabase-js';
+import { createSignInClient } from '@/lib/signInClient';
 import { getServiceClient } from '@/lib/supabaseService';
-import { issueSessionForVerifiedUser } from '@/lib/verifiedIdentitySession';
+import { issueSessionForVerifiedUser, signInBrowser } from '@/lib/verifiedIdentitySession';
 jest.mock('@supabase/supabase-js', () => ({ createClient: jest.fn() }));
 jest.mock('@/lib/supabaseService', () => ({ getServiceClient: jest.fn() }));
+jest.mock('@/lib/signInClient', () => ({ createSignInClient: jest.fn() }));
 const id = '00000000-0000-4000-8000-000000000001';
 const getUserById = jest.fn();
 const updateUserById = jest.fn();
@@ -34,4 +36,15 @@ test.each(['lookup', 'link', 'session'])('rejects identity mismatch at %s', asyn
     if (stage === 'session') verifyOtp.mockResolvedValue({ data: { user: { id: 'different' }, session: { access_token: 'wrong', refresh_token: 'wrong' } }, error: null });
     await expect(issueSessionForVerifiedUser(id)).rejects.toThrow('unavailable');
     if (stage !== 'session') expect(verifyOtp).not.toHaveBeenCalled();
+});
+test('a browser gets the session in its own client, whose answer keeps it, and only for this very account (W-008)', async () => {
+    const own = jest.fn(async () => ({ data: { user: { id }, session: { access_token: 'access', refresh_token: 'refresh' } }, error: null as unknown }));
+    const browser = { supabase: { auth: { verifyOtp: own } }, keepSession: jest.fn() };
+    jest.mocked(createSignInClient).mockResolvedValue(browser as never);
+    expect(await signInBrowser(id)).toBe(browser);
+    expect(own.mock.calls).toEqual([[{ type: 'magiclink', token_hash: 'internal-hash' }]]);
+    expect(verifyOtp).not.toHaveBeenCalled();
+    own.mockResolvedValue({ data: { user: { id: 'different' }, session: { access_token: 'wrong', refresh_token: 'wrong' } }, error: null });
+    await expect(signInBrowser(id)).rejects.toThrow('unavailable');
+    expect(browser.keepSession).not.toHaveBeenCalled();
 });

@@ -15,8 +15,9 @@ export type SignInRedirectDeps = {
 };
 
 /**
- * Where to go after a sign-in: to the cabinet of the person, a client to the home page. The person is looking at «Вы входите…» meanwhile, so it takes
- * one question (viewer_account), an owner two: six were asked one after another, and a client waited for all of them (W-006).
+ * Where to go after a sign-in: to the cabinet of the person, a client to the home page. The person waits meanwhile, so it takes one question
+ * (viewer_account), an owner two: six were asked one after another, and a client waited for all of them (W-006). The server asks them when it is the one
+ * that signs the person in (signInDestination), the browser only when it got the session itself.
  */
 export async function decideSignInRedirect(deps: SignInRedirectDeps, fallback: string, userId: string): Promise<string> {
     const destination = sanitizeAuthReturnPath(fallback);
@@ -44,9 +45,9 @@ async function ownerCabinet(deps: SignInRedirectDeps): Promise<string> {
     }
     const [only, another] = state?.businesses ?? [];
     if (another) return '/select-business';
-    // The saved choice may be a business that they manage no longer: the cabinet would refuse it.
+    // The saved choice may be a business that they manage no longer: the cabinet would refuse it, so the new one is saved before it opens.
     if (only && only.id !== state?.currentBizId) {
-        void deps.setCurrentBusiness(only.id).catch((error: unknown) => deps.warn('setCurrentBusiness failed', error));
+        await deps.setCurrentBusiness(only.id).catch((error: unknown) => deps.warn('setCurrentBusiness failed', error));
     }
     return '/dashboard';
 }

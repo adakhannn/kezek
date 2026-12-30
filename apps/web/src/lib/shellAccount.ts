@@ -8,6 +8,9 @@ export type ShellRoles = {
     hasAdmin: boolean;
 };
 
+/** Which reminder banner the shell shows: a missing name first, then Telegram notifications. */
+export type ShellReminder = 'name' | 'telegram' | null;
+
 /** What the client parts of the header need about the signed-in account. */
 export type ShellAccount = {
     userId: string;

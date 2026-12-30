@@ -6,7 +6,7 @@ import { SignOutDialog } from './SignOutDialog';
 import { LanguageSwitcher } from './i18n/LanguageSwitcher';
 
 import type { ShellAccount } from '@/lib/shellAccount';
-import { getShellViewer } from '@/lib/shellViewer';
+import { getViewerAtHand } from '@/lib/viewerAtHand';
 
 /**
  * A 64 px bar on the page surface with a hairline (client design §4.7); on the home page it is the top of the violet front. From
@@ -15,7 +15,7 @@ import { getShellViewer } from '@/lib/shellViewer';
  * inside the burger: a visitor who cannot read the page would not look for it there.
  */
 export async function AppShellHeader() {
-    const viewer = await getShellViewer();
+    const { viewer } = await getViewerAtHand();
     const account: ShellAccount | null = viewer.status === 'signed-in'
         ? { userId: viewer.userId, label: viewer.accountLabel, roles: viewer.roles }
         : null;

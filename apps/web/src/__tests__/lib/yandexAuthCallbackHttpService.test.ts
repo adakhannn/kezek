@@ -5,7 +5,13 @@ jest.mock('next/headers', () => ({ cookies: jest.fn() }));
 jest.mock('@/lib/supabaseHelpers', () => ({ createSupabaseServerClient: jest.fn() }));
 jest.mock('@/lib/yandexOAuthState', () => ({ consumeYandexOAuthState: jest.fn() }));
 jest.mock('@/lib/yandexOAuthConfig', () => ({ getYandexPublicOrigin: () => 'https://example.invalid' }));
+jest.mock('@/lib/verifiedIdentitySession', () => ({ signInBrowser: jest.fn() }));
+jest.mock('@/lib/log', () => ({ logWarn: jest.fn() }));
 
+import { NextResponse } from 'next/server';
+
+import { viewerAnswer } from '@/__tests__/helpers/viewerAnswer';
+import { signInBrowser } from '@/lib/verifiedIdentitySession';
 import { runYandexAuthCallbackRoute } from '@/lib/yandexAuthCallbackRouteService';
 import { cookies } from 'next/headers';
 import { createSupabaseServerClient } from '@/lib/supabaseHelpers';
@@ -14,6 +20,7 @@ import { runYandexAuthCallbackHttp } from '@/lib/yandexAuthCallbackHttpService';
 
 describe('yandexAuthCallbackHttpService', () => {
     const state = 'a'.repeat(64);
+    const rpc = jest.fn();
     const cookieValues = new Map<string, string>();
     const request = (query = `state=${state}&code=code`) => new Request(`https://example.invalid/api/auth/yandex/callback?${query}`);
     beforeEach(() => {
@@ -22,18 +29,39 @@ describe('yandexAuthCallbackHttpService', () => {
         cookieValues.set('kezek_yandex_sign_in_state', state);
         jest.mocked(cookies).mockResolvedValue({ get: (name: string) => ({ value: cookieValues.get(name) }) } as never);
         jest.mocked(consumeYandexOAuthState).mockResolvedValue({ returnPath: '/cabinet' });
-        jest.mocked(runYandexAuthCallbackRoute).mockResolvedValue({ ok: true, redirectUrl: 'https://example.invalid/auth/callback' });
+        jest.mocked(runYandexAuthCallbackRoute).mockResolvedValue({ ok: true, signedInUserId: 'user-1' });
+        rpc.mockResolvedValue({ data: viewerAnswer('user-1', { staff_card: true }), error: null });
+        jest.mocked(signInBrowser).mockResolvedValue({
+            supabase: { rpc } as never,
+            keepSession: (response: NextResponse) => { response.cookies.set('sb-session', 'mine'); return response; },
+        });
     });
 
     test('consumes the browser-bound state before exchange and trusts only the saved return path', async () => {
         const response = await runYandexAuthCallbackHttp(request(`state=${state}&code=code&redirect=https://attacker.invalid`));
         expect(consumeYandexOAuthState).toHaveBeenCalledWith(state, 'sign_in', null);
         expect(jest.mocked(consumeYandexOAuthState).mock.invocationCallOrder[0]).toBeLessThan(jest.mocked(runYandexAuthCallbackRoute).mock.invocationCallOrder[0]);
-        const input = jest.mocked(runYandexAuthCallbackRoute).mock.calls[0][0];
-        expect(new URL(input.requestUrl).searchParams.get('redirect')).toBe('/cabinet');
+        expect(jest.mocked(signInBrowser).mock.calls).toEqual([['user-1']]);
         expect(response.status).toBe(307);
-        expect(response.headers.get('location')).toBe('https://example.invalid/auth/callback');
+        expect(response.headers.get('location')).toBe('https://example.invalid/cabinet');
+        expect(response.cookies.get('sb-session')?.value).toBe('mine');
         expect(response.cookies.get('kezek_yandex_sign_in_state')?.value).toBe('');
+        expect(rpc).not.toHaveBeenCalled();
+    });
+
+    test('who came from nowhere in particular goes straight to their cabinet, and no token is in the address (W-008)', async () => {
+        jest.mocked(consumeYandexOAuthState).mockResolvedValue({ returnPath: '/' });
+        const response = await runYandexAuthCallbackHttp(request());
+        expect(response.headers.get('location')).toBe('https://example.invalid/staff');
+        expect(response.cookies.get('sb-session')?.value).toBe('mine');
+        expect(rpc.mock.calls).toEqual([['viewer_account']]);
+    });
+
+    test('a session that could not be opened is a refusal, and nothing of it is in the answer', async () => {
+        jest.mocked(signInBrowser).mockRejectedValue(new Error('Sign-in session unavailable'));
+        const response = await runYandexAuthCallbackHttp(request());
+        expect(response.headers.get('location')).toBe('https://example.invalid/auth/sign-in?error=yandex_unavailable');
+        expect(response.cookies.get('sb-session')).toBeUndefined();
     });
 
     test.each(['code=code', `code=code&state=${'b'.repeat(64)}`, 'code=code&state=malformed'])('rejects missing/foreign/malformed state without exchange: %s', async query => {
@@ -94,10 +122,14 @@ describe('yandexAuthCallbackHttpService', () => {
             expect(response.headers.get('location')).toBe(`kezek://auth/yandex?error=${code}`);
         });
 
-        test('a session address of the site is never handed to the app', async () => {
-            jest.mocked(runYandexAuthCallbackRoute).mockResolvedValue({ ok: true, redirectUrl: 'https://example.invalid/auth/callback#access_token=secret' });
+        test.each([
+            ['an address of the site', { redirectUrl: 'https://example.invalid/cabinet/profile?linked=yandex' }],
+            ['a session', { signedInUserId: 'user-1' }],
+        ])('%s is never handed to the app', async (_name, outcome) => {
+            jest.mocked(runYandexAuthCallbackRoute).mockResolvedValue({ ok: true, ...outcome });
             const response = await runYandexAuthCallbackHttp(request());
             expect(response.headers.get('location')).toBe('kezek://auth/yandex?error=yandex_failed');
+            expect(signInBrowser).not.toHaveBeenCalled();
         });
 
         test('an unexpected failure is told to the app', async () => {

@@ -2,7 +2,7 @@
 import { viewerAnswer } from '@/__tests__/helpers/viewerAnswer';
 import { logError, logWarn } from '@/lib/log';
 import { createSupabaseServerClient } from '@/lib/supabaseHelpers';
-import { getViewer } from '@/lib/viewer';
+import { getViewer, isViewerKnown } from '@/lib/viewer';
 
 jest.mock('server-only', () => ({}), { virtual: true });
 jest.mock('next/headers', () => ({ headers: async () => new Headers() }));
@@ -73,7 +73,10 @@ test.each([
 });
 
 test('a session that has been ended is refused by the database too, and that is no alarm', async () => {
-    open([new Error('USER_SESSION_REVOKED')], { user: null });
+    const { getUser } = open([new Error('USER_SESSION_REVOKED')], { user: null });
+    await expect(getViewer()).resolves.toEqual({ status: 'anonymous' });
+    // «Session not found», an account that has been deleted or closed: Supabase Auth has said so, and nobody has to wonder.
+    getUser.mockResolvedValueOnce({ data: { user: null }, error: Object.assign(new Error('User is banned'), { name: 'AuthApiError', status: 403, code: 'user_banned' }) });
     await expect(getViewer()).resolves.toEqual({ status: 'anonymous' });
     expect(logError).not.toHaveBeenCalled();
 });
@@ -89,10 +92,19 @@ test('a session that could not be checked shows nothing of what was read ahead',
     const { getUser } = open([row({ owner: true })]);
     const busy = Object.assign(new Error('busy'), { status: 429 });
     getUser.mockResolvedValueOnce({ data: { user: null }, error: busy });
-    await expect(getViewer()).resolves.toEqual({ status: 'anonymous' });
+    await expect(getViewer()).resolves.toEqual({ status: 'anonymous', unsure: true });
     getUser.mockRejectedValueOnce(busy);
-    await expect(getViewer()).resolves.toEqual({ status: 'anonymous' });
+    await expect(getViewer()).resolves.toEqual({ status: 'anonymous', unsure: true });
     expect(jest.mocked(logWarn).mock.calls).toEqual([['Viewer', 'Supabase user lookup failed', busy], ['Viewer', 'Supabase user lookup failed', busy]]);
+});
+
+test('known is who has been told of: neither a failed check nor an unread account is (W-007)', () => {
+    const user = { id: ME } as never;
+    expect(isViewerKnown({ status: 'signed-in', user, account: known })).toBe(true);
+    expect(isViewerKnown({ status: 'anonymous' })).toBe(true);
+    expect(isViewerKnown({ status: 'signed-in', user, account: null })).toBe(false);
+    expect(isViewerKnown({ status: 'anonymous', unsure: true })).toBe(false);
+    expect(isViewerKnown({ status: 'unavailable' })).toBe(false);
 });
 
 test('an invalid Supabase configuration is «unavailable»; the signal Next throws for cookies during a prerender is passed on', async () => {

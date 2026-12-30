@@ -10,13 +10,13 @@ import { useAudienceChoice } from '../AudienceControls';
 import { AudienceSheet } from './AudienceMenu';
 import { HomeBoard } from './HomeBoard';
 import { HomeFront } from './HomeFront';
-import { HomeVisitCard } from './HomeVisitCard';
 import { HowItWorks } from './HowItWorks';
 import {
     HOME_TIMES_STALE_MS,
     chosenHomeDay,
     homeDayParam,
     homeHref,
+    homeVisitUntil,
     type HomeDay,
     type HomeFacts,
     type HomeFilters,
@@ -24,8 +24,10 @@ import {
     type HomeKind,
     type HomeList,
     type HomeTimes,
-    type HomeVisit,
+    type HomeVisitAnswer,
 } from './homeModel';
+
+import { rememberVisitAhead } from '@/lib/viewerMemory';
 
 export type HomeViewProps = {
     /** The moment the server made the page. */
@@ -36,7 +38,11 @@ export type HomeViewProps = {
     page: number;
     audience: ClientAudience | null;
     signedIn: boolean;
-    visit: HomeVisit | null;
+    /** The account of who is signed in, for what the browser remembers about them. */
+    viewerId: string | null;
+    visit: HomeVisitAnswer;
+    /** While the visit is not known: whether to keep its place. */
+    visitExpected: boolean;
     /** The invitation for a business; not for who has a workspace. */
     invite: boolean;
     kinds: Promise<HomeKind[]>;
@@ -53,7 +59,7 @@ export type HomeViewProps = {
  * Home «Живые таблички» (direction §5.1): the violet front with the search, then the board where every place hangs with its nearest free
  * time. The filters live in the address; the day changes without the server, everything else asks it for another list.
  */
-export function HomeView({ now: moment, q, cat, specialty, page, audience: side, signedIn, visit, invite, kinds, first, list, times, favorites, facts }: HomeViewProps) {
+export function HomeView({ now: moment, q, cat, specialty, page, audience: side, signedIn, viewerId, visit, visitExpected, invite, kinds, first, list, times, favorites, facts }: HomeViewProps) {
     const router = useRouter();
     const now = useMemo(() => new Date(moment), [moment]);
     const dayParam = useSearchParams().get('d');
@@ -80,6 +86,19 @@ export function HomeView({ now: moment, q, cat, specialty, page, audience: side,
         return () => document.removeEventListener('visibilitychange', onVisible);
     }, [moment, router]);
 
+    // The next time the page is opened it knows beforehand whether to keep a place for a visit.
+    useEffect(() => {
+        if (!viewerId) return;
+        let mounted = true;
+        (async () => {
+            const known = await visit;
+            if (mounted && known !== undefined) rememberVisitAhead(viewerId, known && homeVisitUntil(known));
+        })().catch(() => {
+            // The page was cut off before the answer came: what is remembered stays.
+        });
+        return () => { mounted = false; };
+    }, [viewerId, visit]);
+
     /** Another list. The search corrects itself word by word, so it takes the place of the previous address. */
     const go = useCallback((filters: Omit<HomeFilters, 'day'>, how: 'push' | 'replace') => {
         setAdding(Boolean(filters.page));
@@ -100,11 +119,10 @@ export function HomeView({ now: moment, q, cat, specialty, page, audience: side,
         go({ q: query }, 'push');
     };
 
-    const visitId = visit?.kind === 'queue' ? visit.entry.id : visit?.id ?? null;
-    const onVisitGone = useCallback(() => {
-        setGoneVisit(visitId);
+    const onVisitGone = useCallback((id: string) => {
+        setGoneVisit(id);
         refresh();
-    }, [refresh, visitId]);
+    }, [refresh]);
 
     const kept = Object.fromEntries(Object.entries({ cat, s: specialty, d: chosen ? homeDayParam(chosen) : null })
         .filter((entry): entry is [string, string] => entry[1] !== null));
@@ -120,7 +138,11 @@ export function HomeView({ now: moment, q, cat, specialty, page, audience: side,
                 audienceSaving={saving}
                 audienceFailed={failed}
                 kept={kept}
-                visit={visit && visitId !== goneVisit ? <HomeVisitCard key={visitId} visit={visit} now={now} onGone={onVisitGone} /> : null}
+                now={now}
+                visit={visit}
+                visitExpected={visitExpected}
+                goneVisit={goneVisit}
+                onVisitGone={onVisitGone}
                 onSearch={search}
                 onKind={(slug) => go({ cat: slug, specialty, q }, 'push')}
                 onSpecialtyOff={() => go({ cat, q }, 'push')}

@@ -1,5 +1,7 @@
 import { AUDIENCE_STORAGE_KEY, isClientAudience, type AudienceChoice, type ClientAudience } from '@shared-client/audience';
 
+import { writeLastingCookie } from './lastingCookies';
+
 const MAX_AGE_SECONDS = 365 * 24 * 60 * 60;
 
 /** The guest's catalog side from the kezek_audience cookie (browser only). */
@@ -25,9 +27,7 @@ export function readAudienceCookie(): ClientAudience | null {
 export function writeAudienceCookie(value: AudienceChoice | null): void {
     if (typeof document === 'undefined') return;
     try {
-        document.cookie = value
-            ? `${AUDIENCE_STORAGE_KEY}=${value}; path=/; max-age=${MAX_AGE_SECONDS}; SameSite=Lax`
-            : `${AUDIENCE_STORAGE_KEY}=; path=/; max-age=0; SameSite=Lax`;
+        writeLastingCookie(AUDIENCE_STORAGE_KEY, value ?? '', value ? MAX_AGE_SECONDS : 0);
     } catch {
         // ignore
     }

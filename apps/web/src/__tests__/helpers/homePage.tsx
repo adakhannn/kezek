@@ -83,7 +83,9 @@ export type HomeWorld = {
     kinds: Array<{ slug: string; name: string }>;
     facts: HomeFacts;
     favorites: string[] | Promise<string[]>;
-    visit: HomeVisit | null | Promise<HomeVisit | null>;
+    visit: HomeVisit | null | undefined | Promise<HomeVisit | null>;
+    /** Whether the browser expects a visit; null: it knows nothing, so the page waits for the answer. */
+    expected: boolean | null;
 };
 
 export const listOf = (...salons: HomeSalon[]): HomeList => ({ ok: true, salons, total: salons.length });
@@ -95,6 +97,7 @@ export const WORLD: HomeWorld = {
     facts: { queueExists: true, free: true },
     favorites: [],
     visit: null,
+    expected: null,
 };
 
 /** What `loadHomeBoard` answers in this world. */

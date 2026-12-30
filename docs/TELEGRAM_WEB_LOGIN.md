@@ -1,6 +1,6 @@
 # Telegram bot login с привязкой к браузеру
 
-Статус: текущий протокол по исходникам, сверка 2026-11-01. Runtime, deployed schema, flags и provider configuration: `NOT_RUN` / не установлены этой сверкой. Владелец: authentication / operations.
+Статус: текущий протокол по исходникам, сверка 2026-11-01, шаг 7 — 2026-12-31. Runtime, deployed schema, flags и provider configuration: `NOT_RUN` / не установлены этой сверкой. Владелец: authentication / operations.
 
 Этот документ сохраняет протокол browser bot login. Старые сведения о сервере, tunnel URL, локальном flag и применении миграции относились к сессии сентября 2026 и не являются текущим состоянием окружения. Они не задают очередь работ или разрешение на повторный запуск — [WEB handoff](WEB_AGENT_HANDOFF.md).
 
@@ -24,7 +24,7 @@ Flow входит в профиль с verified Telegram binding. **С 21.12.202
 4. Первый Telegram actor занимает attempt; другой actor не может подтвердить её. Бот показывает код сравнения и предупреждение подтверждать только самостоятельно начатый вход. Code — визуальная подсказка, не credential для входа.
 5. Status требует исходные browser cookie и token. Telegram account раскрывается только для approved attempt; затем исходный браузер передаёт `finish` и подтверждённый `telegramId`.
 6. [SQL transition](../supabase/migrations_archive/20260917130000_telegram_web_login_attempts.sql) блокирует строку `FOR UPDATE`, проверяет browser hash, actor, статус, TTL и актуальную verified связь в `profiles`. После успешного finish помечает attempt consumed и возвращает user ID. Повторный finish закрытой attempt отклоняется.
-7. HTTP service получает Auth user, вызывает `generateLink` и `verifyOtp`, проверяет совпадение user ID, затем прикрепляет cookies сессии к ответу. `generateLink` в этом пути не отправляет email. JSON возвращает `{ok:true,data:{status:"signed_in"}}`, не session tokens. Cookie attempt очищается.
+7. HTTP service получает Auth user, вызывает `generateLink` и `verifyOtp`, проверяет совпадение user ID, узнаёт, куда человеку идти ([после входа](SIGN_IN.md#после-входа); страницу, с которой он пришёл, браузер передаёт в `redirect`), и прикрепляет cookies сессии к ответу. `generateLink` в этом пути не отправляет email. JSON возвращает `{ok:true,data:{status:"signed_in",redirect:"/staff"}}`, не session tokens. Cookie attempt очищается.
 
 Начатую attempt (token, код сравнения, ссылка на бота, срок) страница держит в `sessionStorage` вкладки (`kezek_telegram_login`) и после перезагрузки продолжает её: телефон выгружает страницу, пока человек в Telegram, а внутри Instagram ссылка на бота открывается на её месте. Одним token войти нельзя: сервер требует и HttpOnly cookie этого браузера. Запись удаляется после входа, отмены, истечения срока и нового create.
 

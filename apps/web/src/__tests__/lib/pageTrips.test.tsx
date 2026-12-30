@@ -10,6 +10,7 @@ import { createTripMock, type RecordedQuery } from '../api/testHelpers';
 
 import { viewerAnswer } from '@/__tests__/helpers/viewerAnswer';
 import Home from '@/app/(home)/page';
+import { ViewerMemory } from '@/app/_components/ViewerMemory';
 import AdministratorMessagesPage from '@/app/administrator/messages/page';
 import AdministratorPage from '@/app/administrator/page';
 import AdministratorQueuePage from '@/app/administrator/queue/page';
@@ -36,6 +37,8 @@ import MasterSchedulePage from '@/app/staff/schedule/page';
 import { LoadFailedNotice } from '@/components/LoadFailedNotice';
 import { resolveViewerAudience } from '@/lib/clientAudience';
 import { getShellViewer } from '@/lib/shellViewer';
+import { getViewerAtHand } from '@/lib/viewerAtHand';
+import { VIEWER_COOKIE, viewerToText } from '@/lib/viewerMemory';
 
 jest.mock('server-only', () => ({}), { virtual: true });
 // In a render on the server React keeps the answer of a cached function until the page is done; the build of React that Jest loads does not.
@@ -51,7 +54,10 @@ jest.mock('react', () => ({
 }));
 // A kept answer that has to be read again counts as a question like any other.
 jest.mock('next/cache', () => ({ unstable_cache: (read: unknown) => read }));
-jest.mock('next/headers', () => ({ headers: async () => new Headers(), cookies: async () => ({ get: () => undefined, getAll: () => [] }) }));
+jest.mock('next/headers', () => ({
+    headers: async () => mockRequest.headers,
+    cookies: async () => ({ get: (name: string) => (mockRequest.cookies[name] ? { name, value: mockRequest.cookies[name] } : undefined), getAll: () => [] }),
+}));
 jest.mock('next/navigation', () => ({ ...jest.requireActual('next/navigation'), notFound: () => { throw new Error('not found'); }, redirect: (to: string) => { throw new Error(`redirect to ${to}`); } }));
 jest.mock('@/app/_components/i18n/server', () => ({ getServerLocale: async () => 'ru', getT: () => (key: string) => key }));
 // The lists of the home page are sent after it: the page itself waits for none of them.
@@ -61,6 +67,7 @@ jest.mock('@/lib/supabaseHelpers', () => ({ createSupabaseServerClient: jest.fn(
 jest.mock('@/lib/supabaseService', () => ({ getServiceClient: jest.fn() }));
 
 const mockKept: Array<{ read: unknown; args: unknown[]; answer: unknown }> = [];
+const mockRequest = { headers: new Headers(), cookies: {} as Record<string, string> };
 const { logError, logWarn } = jest.requireMock('@/lib/log');
 const [USER, BIZ, BRANCH, STAFF, OTHER, BOOKING] = [1, 2, 3, 4, 5, 6].map((n) => `${String(n).repeat(8)}-1111-4111-8111-111111111111`);
 const business = {
@@ -103,7 +110,9 @@ const anyBranch = { searchParams: Promise.resolve({}) };
 beforeEach(() => {
     jest.clearAllMocks();
     mockKept.length = 0;
+    Object.assign(mockRequest, { headers: new Headers(), cookies: {} });
 });
+afterEach(() => jest.useRealTimers());
 
 test.each<[string, number, () => Promise<unknown>, Parameters<typeof open>?]>([
     ['the home of the cabinet', 2, () => DashboardHome(), [{}, { review_request_stats: { asked: 0, answered: 0 } }]],
@@ -153,4 +162,32 @@ test.each<[string, string[], () => Promise<unknown>]>([
     await page();
     expect(logWarn).not.toHaveBeenCalled();
     expect(trips.map((trip) => trip.filter((name) => name !== 'auth.getUser').sort())).toEqual([questions]);
+});
+
+/**
+ * Even one question takes from a third of a second to a second after a quiet while. So who has been here before waits for none of them: the page opened
+ * anew is drawn from what the browser remembers, and the answers follow it (W-007).
+ */
+test.each<[string, () => Promise<unknown>]>([
+    ['the header, the bar and the reminder', () => getViewerAtHand()],
+    ['the side a client has chosen', () => resolveViewerAudience()],
+    ['the home page', () => Home({})],
+    ['what follows the page', () => ViewerMemory()],
+])('with the memory of the browser nothing is waited for: %s', async (_name, page) => {
+    // The clock of the database stands still: it does not answer at all.
+    jest.useFakeTimers({ doNotFake: ['setImmediate', 'queueMicrotask', 'nextTick'] });
+    const waitedFor = async (cookies: Record<string, string>) => {
+        mockKept.length = 0;
+        Object.assign(mockRequest, { headers: new Headers({ 'sec-fetch-dest': 'document' }), cookies });
+        open({}, viewer);
+        const still = new Promise((resolve) => { setImmediate(resolve, 'the database'); });
+        return Promise.race([page().then(() => 'nothing'), still]);
+    };
+    const session = JSON.stringify({ access_token: `h.${Buffer.from(JSON.stringify({ sub: USER })).toString('base64url')}.s` });
+    const memory = viewerToText({
+        userId: USER, accountLabel: 'Клиент', reminder: null, audience: null,
+        roles: { hasDashboard: false, hasStaff: false, hasAdministrator: false, hasCabinet: true, hasAdmin: false },
+    });
+    await expect(waitedFor({ 'sb-test-auth-token': session })).resolves.toBe('the database');
+    await expect(waitedFor({ 'sb-test-auth-token': session, [VIEWER_COOKIE]: memory })).resolves.toBe('nothing');
 });

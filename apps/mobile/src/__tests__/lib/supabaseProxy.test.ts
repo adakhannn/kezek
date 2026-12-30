@@ -1,5 +1,6 @@
 import { createSupabaseProxyFetch, resetSupabaseRoutesForTests, SUPABASE_PROXY_STATUS_HEADER } from '@shared-client/supabaseProxy';
 
+import { secureSessionStorage } from '../../lib/secureSessionStorage';
 import {
     appSupabaseClientFetch,
     appSupabaseProxyConfig,
@@ -7,6 +8,8 @@ import {
     displayStorageUrl,
     resetSupabaseProxyCacheForTests,
 } from '../../lib/supabaseProxy';
+
+jest.mock('../../lib/secureSessionStorage', () => ({ secureSessionStorage: { getItem: jest.fn(async () => null) } }));
 
 const SUPABASE = 'https://project-ref.supabase.co';
 const PROXY = 'https://kelchi.kg/sb';
@@ -71,6 +74,26 @@ describe('app Supabase proxy (R25-31)', () => {
         }
         expect(base.mock.calls.map(([url]) => String(url))).toEqual([HEALTH, `${PROXY}/auth/v1/token?grant_type=refresh_token`]);
         expect((base.mock.calls[1] as unknown as [string, RequestInit])[1].signal).toBeDefined();
+    });
+
+    test('a busy Supabase Auth ends no session: its refusal to renew is asked again, a code asked for too often is not (B-119)', async () => {
+        const realFetch = global.fetch;
+        global.fetch = jest.fn(async () => new Response('{}', { status: 429 })) as unknown as typeof fetch;
+        try {
+            process.env[URL_ENV] = SUPABASE;
+            const client = appSupabaseClientFetch(null);
+            const renew = async () => (await client(`${SUPABASE}/auth/v1/token?grant_type=refresh_token`, { method: 'POST' })).status;
+            expect(await renew()).toBe(503);
+            // With a token that still works the library keeps the session itself, and no screen waits for the renewal.
+            for (const [endsIn, status] of [[-60, 503], [60, 429]]) {
+                jest.mocked(secureSessionStorage.getItem).mockResolvedValueOnce(JSON.stringify({ expires_at: Math.floor(Date.now() / 1000) + endsIn }));
+                expect(await renew()).toBe(status);
+            }
+            expect(secureSessionStorage.getItem).toHaveBeenLastCalledWith('sb-project-ref-auth-token');
+            expect((await client(`${SUPABASE}/auth/v1/otp`, { method: 'POST' })).status).toBe(429);
+        } finally {
+            global.fetch = realFetch;
+        }
     });
 
     describe('the app client: direct first, writes never repeated (audit A3)', () => {

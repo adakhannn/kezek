@@ -34,15 +34,15 @@ Limiter: `public/shared` = 10 / 60 секунд, `publicRead` = 300 / 60 сек�
 <!-- api-contract: GET /auth/callback/google -->
 ### GET `/auth/callback/google`
 
-Источники: [route](../../apps/web/src/app/auth/callback/google/route.ts), [sanitizeAuthReturnPath](../../apps/web/src/lib/authReturnUrl.ts), [email sync](../../apps/web/src/lib/userNotificationEmailService.ts).
+Обновлено **2026-12-31** (W-008). Источники: [route](../../apps/web/src/app/auth/callback/google/route.ts), [cookies сессии](../../apps/web/src/lib/signInClient.ts), [куда идти](../../apps/web/src/lib/signInDestination.ts), [sanitizeAuthReturnPath](../../apps/web/src/lib/authReturnUrl.ts), [email sync](../../apps/web/src/lib/userNotificationEmailService.ts).
 
 | Аспект | Контракт |
 | --- | --- |
 | Auth / input | OAuth `code` в query, cookie-контекст code exchange; `next` необязателен и нормализуется в локальный путь, default `/` |
-| Success | Redirect на `/auth/callback?next=...`, auth cookies формируются через Supabase `exchangeCodeForSession` |
-| Errors | Redirect `/auth/sign-in?error=no_code`, `oauth_config_error` или `oauth_exchange_failed`; общего JSON-handler нет |
+| Success | Redirect сразу на `next`, а без него — в кабинет человека (`/admin`, `/dashboard` или `/select-business`, `/administrator`, `/staff`) или на `/`. Cookies сессии (`exchangeCodeForSession`) стоят в том же ответе |
+| Errors | Redirect `/auth/sign-in?error=no_code`, `oauth_config_error` или `oauth_exchange_failed`; общего JSON-handler нет. Роли не прочитались — redirect на `/` |
 | Limiter | Нет |
-| Effects | Обменивает OAuth code, устанавливает/удаляет cookies по ответам Supabase, синхронизирует notification emails найденного пользователя. Ошибка синхронизации логируется и не отменяет redirect. Внешняя конфигурация Google/Supabase не проверена |
+| Effects | Обменивает OAuth code, устанавливает/удаляет cookies по ответам Supabase; единственный бизнес владельца сохраняется как выбранный. Notification emails синхронизируются после ответа, а перед ним — только если человек идёт в `/cabinet/profile` (там он ждёт новый адрес). Ошибка синхронизации логируется и не отменяет redirect. Внешняя конфигурация Google/Supabase не проверена |
 
 <!-- api-contract: GET /api/auth/yandex/start -->
 ### GET `/api/auth/yandex/start`
@@ -78,7 +78,7 @@ Limiter: `public/shared` = 10 / 60 секунд, `publicRead` = 300 / 60 сек�
 | Аспект | Контракт |
 | --- | --- |
 | Auth / input | Обязательный query `state` формата 64 lowercase hex должен совпасть с browser cookie; иначе обмен `code` не начинается. Link дополнительно требует текущую session. БД атомарно потребляет неистёкший state нужного flow и user_id; повтор/просроченный/чужой state не проходит. Query `redirect` заменяется сохраненным серверным return path |
-| Success | Link → redirect `/cabinet/profile?linked=yandex`. Sign-in → redirect `/auth/callback?next=...` с `access_token` и `refresh_token` во fragment. JSON-сессия не возвращается |
+| Success | Link → redirect `/cabinet/profile?linked=yandex`. Sign-in → redirect сразу на сохранённый путь или в кабинет человека, как у Google (с 2026-12-31); cookies сессии стоят в том же ответе, токенов в адресе нет. JSON-сессия не возвращается |
 | Errors | Redirect error: `session_required`, `yandex_state`, `no_code`, `yandex_unavailable`, `yandex_exchange_failed`, `yandex_profile_failed`; link errors `yandex_identity_already_linked` / `yandex_link_failed`. Ошибка state storage или неожиданный отказ callback → `yandex_unavailable`; для новой попытки после consume нужно снова начать OAuth |
 | Limiter | Нет |
 | Effects | После consume обращается к token/profile API Yandex; находит/создаёт пользователя и profile, связывает identity, синхронизирует email. Если email Yandex уже занят, вход присоединяется к существующему аккаунту только когда тот подтвердил этот адрес (`find_accounts_by_contact`, ARCH-03); иначе redirect на вход по email. Sign-in вызывает [verifiedIdentitySession](../../apps/web/src/lib/verifiedIdentitySession.ts): generateLink + verifyOtp без сброса существующего пароля; проверяется целевой user ID. Link не создаёт новую session. Часть profile/email/metadata ошибок только логируется. Callback очищает cookies обеих веток |
@@ -104,9 +104,9 @@ Limiter: `public/shared` = 10 / 60 секунд, `publicRead` = 300 / 60 сек�
 | Аспект | Контракт |
 | --- | --- |
 | Auth / gate | `NEXT_PUBLIC_TELEGRAM_BOT_LOGIN_ENABLED === "true"`; HTTPS public origin и точное совпадение заголовка Origin. `create` / `finish` отклоняют уже вошедшего пользователя. Это отдельный flow от Widget login |
-| Input | JSON `action`: `create`, `status`, `cancel`, `finish`. Для всех кроме create нужны `token` по `[A-Za-z0-9_-]{32}` и соответствующая browser-cookie `__Host-kezek-telegram-login`; finish требует положительный safe integer `telegramId` |
-| Success | `S(...)`: create `{ token, expiresAt: ISO string, code, botDeepLink }`; status `{ status, account: null или {id,name} }`; cancel `{status:"cancelled"}`; finish `{status:"signed_in"}` |
-| Errors | Нестандартный `{ok:false,message}`: 400 input; 401 browser/token; 403 Origin; 404 attempt недоступен браузеру; 409 уже вошёл/attempt closed/not linked/неподходящий профиль; 503 flag/config/storage/session. Limiter имеет собственный общий error envelope |
+| Input | JSON `action`: `create`, `status`, `cancel`, `finish`. Для всех кроме create нужны `token` по `[A-Za-z0-9_-]{32}` и соответствующая browser-cookie `__Host-kezek-telegram-login`; finish требует положительный safe integer `telegramId` и может передать `redirect` — страницу, на которую вернуться (чужой адрес становится `/`) |
+| Success | `S(...)`: create `{ token, expiresAt: ISO string, code, botDeepLink }`; status `{ status, account: null или {id,name} }`; cancel `{status:"cancelled"}`; finish `{status:"signed_in", redirect}`: куда открыть сайт дальше, как у Google (B-117) |
+| Errors | Нестандартный `{ok:false,message}`: 400 input; 401 browser/token; 403 Origin; 404 attempt недоступен браузеру; 409 уже вошёл/attempt closed/not linked/профиль не определён; 503 flag/config/storage/session. Limiter имеет собственный общий error envelope |
 | Limiter | Create — 20 / 15 минут на адрес; status 40 / минуту (в памяти сервера) и cancel/finish 10 / минуту — на cookie этого браузера, плюс адресный backstop ×20: несколько человек за одним Wi-Fi не мешают друг другу |
 | Effects | Create сохраняет hashes token/browser и 5-минутную attempt, ставит Secure HttpOnly SameSite=Strict cookie. Finish вызывает transition RPC, затем generateLink/verifyOtp и устанавливает auth cookies, очищает attempt-cookie. `generateLink` сам не отправляет email. Ошибка session после consume требует новой attempt; успешный consume не откатывается. Ответы handler имеют `Cache-Control: no-store`, `Referrer-Policy: no-referrer` |
 

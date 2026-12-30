@@ -7,6 +7,7 @@ import { useLanguage } from './i18n/LanguageProvider';
 
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { logError } from '@/lib/log';
+import { SIGN_OUT_PAGE } from '@/lib/viewerMemory';
 
 const SIGN_OUT_REQUEST = 'kezek:sign-out-request';
 
@@ -16,7 +17,7 @@ export function requestSignOut() {
 }
 
 function signOutNow() {
-    // Not awaited: /auth/sign-out finishes the job on the server and clears the cookies.
+    // Not awaited: the page of signing out finishes the job on the server and clears the cookies.
     import('@/lib/supabaseClient').then(({ supabase }) => supabase.auth.signOut()).catch((err) => logError('SignOutDialog', 'Error signing out', err));
     try {
         const keys = Object.keys(localStorage).filter((key) => key.startsWith('sb-') || key.includes('supabase') || key.includes('auth'));
@@ -25,7 +26,7 @@ function signOutNow() {
     } catch {
         // Storage can be unavailable in privacy mode.
     }
-    window.location.href = '/auth/sign-out';
+    window.location.href = SIGN_OUT_PAGE;
 }
 
 /** «Выйти из аккаунта?»: one mistaken tap no longer ends the session, as in the app. */

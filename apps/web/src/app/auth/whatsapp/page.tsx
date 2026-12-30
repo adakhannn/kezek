@@ -4,6 +4,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
 
 import { AuthShell } from '../_components/AuthShell';
+import { useSignInRedirectDecision } from '../sign-in/useSignInRedirectDecision';
 
 import {
   exchangeWhatsAppWebSession,
@@ -29,6 +30,7 @@ function WhatsAppAuthContent() {
   const sp = useSearchParams();
   const { t, locale } = useLanguage();
   const redirect = sanitizeAuthReturnPath(sp.get('redirect'));
+  const { decideAndGo } = useSignInRedirectDecision({ router });
 
   const [step, setStep] = useState<Step>('phone');
   const [phone, setPhone] = useState('');
@@ -92,16 +94,15 @@ function WhatsAppAuthContent() {
       const exchangeData = await exchangeWhatsAppWebSession(fetch, payload.exchangeCode, codeVerifier, t);
       setCodeVerifier(null);
 
-      const { error: sessionError } = await supabase.auth.setSession({
+      const { data: session, error: sessionError } = await supabase.auth.setSession({
         access_token: exchangeData.accessToken,
         refresh_token: exchangeData.refreshToken,
       });
-      if (sessionError) {
-        throw new Error(t('auth.whatsapp.error.session', 'Не удалось установить сессию: {error}').replace('{error}', () => sessionError.message));
+      if (sessionError || !session.user) {
+        throw new Error(t('auth.whatsapp.error.session', 'Не удалось установить сессию: {error}').replace('{error}', () => sessionError?.message ?? ''));
       }
 
-      router.refresh();
-      router.push(redirect);
+      await decideAndGo(redirect, session.user.id);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {

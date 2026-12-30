@@ -1,5 +1,8 @@
+import { AUTH_BUSY_STATUSES } from '@shared-client/busyAuth';
+
 type AuthErrorLike = {
     code?: unknown;
+    status?: unknown;
     message?: unknown;
     name?: unknown;
 };
@@ -10,6 +13,13 @@ export function isAuthSessionMissingError(error: unknown): boolean {
             typeof error === 'object' &&
             (error as AuthErrorLike).name === 'AuthSessionMissingError',
     );
+}
+
+/** Supabase Auth has answered that there is no such session or account. A lost connection, a busy and a broken service have not said so. */
+export function isSignedOutAnswer(error: unknown): boolean {
+    if (isAuthSessionMissingError(error)) return true;
+    const status = Number((error as AuthErrorLike | null)?.status);
+    return status >= 400 && status < 500 && !AUTH_BUSY_STATUSES.includes(status);
 }
 
 export function isInvalidRefreshTokenError(error: unknown): boolean {
@@ -23,6 +33,9 @@ export function isInvalidRefreshTokenError(error: unknown): boolean {
     );
 }
 
+/** Of a session, or of a sign-in that is under way. */
 export function isSupabaseAuthCookie(name: string): boolean {
     return /^sb-.+-auth-token(?:-code-verifier)?(?:\.\d+)?$/.test(name);
 }
+
+export const isSessionCookie = (name: string): boolean => /^sb-.+-auth-token(?:\.\d+)?$/.test(name);

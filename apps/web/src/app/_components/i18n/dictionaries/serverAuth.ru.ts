@@ -74,7 +74,6 @@ export const serverAuthRu = {
     'server.auth.botLoginTelegramNotLinked': 'Этот Telegram ещё не подключён к профилю Kelchi. Войдите другим способом и подключите Telegram в личном кабинете.',
     'server.auth.botLoginRequestClosed': 'Запрос истёк, отменён или уже использован. Начните вход заново.',
     'server.auth.botLoginProfileUnknown': 'Не удалось определить профиль.',
-    'server.auth.botLoginProfileUnavailable': 'Вход недоступен для этого профиля. Войдите другим способом.',
     'server.auth.botLoginFailed': 'Не удалось завершить вход. Создайте новый запрос или войдите другим способом.',
 
     // Sign-out, profile, phone and the retired WhatsApp sign-in.

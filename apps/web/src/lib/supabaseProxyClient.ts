@@ -1,3 +1,4 @@
+import { fetchKeepingSession } from '@shared-client/busyAuth';
 import {
     createSupabaseProxyFetch,
     resolveSupabaseProxyConfig,
@@ -18,10 +19,9 @@ export function browserSupabaseProxyConfig(
     return resolveSupabaseProxyConfig(supabaseUrl, proxyUrl, currentOrigin);
 }
 
-/** Options for createBrowserClient: undefined (exactly as before) while the proxy is off. */
-export function browserSupabaseClientOptions(config: SupabaseProxyConfig | null = browserSupabaseProxyConfig()) {
-    if (!config) return undefined;
-    return { global: { fetch: createSupabaseProxyFetch(config, (input, init) => fetch(input, init)) } };
+/** Options for createBrowserClient: straight to the project while the proxy is off, and a busy Supabase Auth signs nobody out (B-119). */
+export function browserSupabaseClientOptions(accessEndsAt: () => Promise<number>, config: SupabaseProxyConfig | null = browserSupabaseProxyConfig()) {
+    return { global: { fetch: fetchKeepingSession(createSupabaseProxyFetch(config, (input, init) => fetch(input, init)), accessEndsAt) } };
 }
 
 /**

@@ -8,6 +8,7 @@
 import { createServerClient } from '@supabase/ssr';
 import { createClient } from '@supabase/supabase-js';
 import { cookies } from 'next/headers';
+import { cache } from 'react';
 
 import { readBearerToken } from './callerAhead';
 import { 
@@ -21,8 +22,11 @@ import type { Database } from '@/types/supabase';
 /**
  * Создает Supabase клиент для серверных компонентов (с cookies)
  * Используется для операций с RLS политиками
+ *
+ * One client for all the parts of a page: a page that begins from memory is not held up for a session that has run out (middleware.ts), so its own
+ * questions renew it, and once is enough for all of them. In a route handler each call makes a client of its own, as React's cache works only in a page.
  */
-export async function createSupabaseServerClient() {
+export const createSupabaseServerClient = cache(async () => {
     // The mobile app calls the same routes with `Authorization: Bearer <access token>` instead of
     // the web session cookie: the caller is then that token, everywhere this client is used.
     const bearer = await readBearerToken();
@@ -39,7 +43,7 @@ export async function createSupabaseServerClient() {
             remove: () => {},
         },
     });
-}
+});
 
 /**
  * An RLS client acting as the Bearer token's user. A header-only client keeps no session, so

@@ -1,15 +1,15 @@
-import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import { NextRequest, NextResponse } from 'next/server';
 
-import { getSupabaseAnonKey, getSupabaseUrl } from '@/lib/env';
 import { getLocalAuthPublicOrigin } from '@/lib/localAuthPublicOrigin';
 import { logError } from '@/lib/log';
 import { routeRateLimit, withRateLimit } from '@/lib/rateLimit';
 import { withLocalizedMessages } from '@/lib/serverMessages';
+import { signInDestination } from '@/lib/signInDestination';
 import { createSupabaseServerClient } from '@/lib/supabaseHelpers';
 import { getServiceClient } from '@/lib/supabaseService';
 import { createAccountForNewTelegram } from '@/lib/telegramLoginService';
 import { createWebLogin, readWebLogin, transitionWebLogin, WEB_LOGIN_TOKEN, webLoginSecret } from '@/lib/telegramWebLoginService';
+import { signInBrowser } from '@/lib/verifiedIdentitySession';
 
 export const WEB_LOGIN_COOKIE = '__Host-kezek-telegram-login';
 const reply = (data: object, status = 200) => NextResponse.json(data, { status, headers: { 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' } });
@@ -70,20 +70,9 @@ export const runTelegramWebLoginHttp = withLocalizedMessages(async function runT
             if (!result.user_id) return fail('Не удалось определить профиль.', 409);
             // The database has atomically consumed this attempt. A failure below
             // requires a fresh attempt: never replay a session or reset passwords.
-            const admin = getServiceClient();
-            const { data: target, error: targetError } = await admin.auth.admin.getUserById(result.user_id);
-            if (targetError || !target.user?.email) return fail('Вход недоступен для этого профиля. Войдите другим способом.', 409);
-            const { data: link, error: linkError } = await admin.auth.admin.generateLink({ type: 'magiclink', email: target.user.email });
-            if (linkError || link.user?.id !== result.user_id || !link.properties?.hashed_token) throw new Error('Session preparation failed');
-            const pendingCookies: { name: string; value: string; options: CookieOptions }[] = [];
-            const session = createServerClient(getSupabaseUrl(), getSupabaseAnonKey(), {
-                cookies: { getAll: () => req.cookies.getAll(), setAll: (cookies: typeof pendingCookies) => { pendingCookies.push(...cookies); } },
-            });
-            // generateLink returns a token, it does not send an email.
-            const { data: verified, error: verifyError } = await session.auth.verifyOtp({ type: 'magiclink', token_hash: link.properties.hashed_token });
-            if (verifyError || !verified.session || verified.user?.id !== result.user_id) throw new Error('Session verification failed');
-            const response = reply({ ok: true, data: { status: 'signed_in' } });
-            for (const cookie of pendingCookies) response.cookies.set(cookie.name, cookie.value, cookie.options);
+            const { supabase, keepSession } = await signInBrowser(result.user_id);
+            const redirect = await signInDestination(supabase, result.user_id, typeof body.redirect === 'string' ? body.redirect : null);
+            const response = keepSession(reply({ ok: true, data: { status: 'signed_in', redirect } }));
             response.cookies.set(WEB_LOGIN_COOKIE, '', { httpOnly: true, secure: true, sameSite: 'strict', path: '/', maxAge: 0 });
             return response;
         } catch (error) {

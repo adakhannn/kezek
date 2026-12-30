@@ -58,8 +58,8 @@ function readClientLocale(fallback: Locale): Locale {
     return isLocale(browser) ? browser : fallback;
 }
 
-function persistLocale(locale: Locale) {
-    setLocaleInCookie(locale);
+function persistLocale(locale: Locale, chosen: boolean) {
+    setLocaleInCookie(locale, chosen);
     try { window.localStorage.setItem(STORAGE_KEY, locale); } catch { /* Keep the current tab usable. */ }
     document.documentElement.lang = locale;
 }
@@ -69,7 +69,7 @@ function persistLocale(locale: Locale) {
  * chose one. Not a choice of this browser: nothing is sent to the profile.
  */
 export function adoptLocale(next: Locale) {
-    persistLocale(next);
+    persistLocale(next, true);
     window.dispatchEvent(new CustomEvent(LOCALE_CHANGED, { detail: next }));
 }
 
@@ -98,7 +98,7 @@ function createLocaleStore(fallback: Locale) {
     };
     const setLocale = (next: Locale) => {
         rememberLocaleChoice(next);
-        persistLocale(next);
+        persistLocale(next, true);
         // The signed-in user's notifications follow the site language (FE-10).
         savePreferredLocale(next);
         transientLocale = readClientLocale(fallback) === next ? null : next;
@@ -142,7 +142,7 @@ export function LanguageProvider({children, initialLocale = defaultLocale, initi
     useEffect(() => {
         // During hydration the rendered locale is still the server snapshot.
         // Persist the actual browser preference, never overwrite it with that snapshot.
-        persistLocale(store.getSnapshot());
+        persistLocale(store.getSnapshot(), false);
     }, [locale, store]);
 
     const value = useMemo<LanguageContextValue>(() => ({

@@ -54,6 +54,8 @@
 
 Цепочка: [route](../../apps/web/src/app/api/auth/sign-out/route.ts) → [HTTP](../../apps/web/src/lib/authSignOutHttpService.ts) → [service](../../apps/web/src/lib/authSignOutService.ts).
 
+Изменено **2026-12-31** (B-121): сервер действительно заканчивает сеанс. Как устроен весь выход — [как человек выходит](../SIGN_IN.md#как-человек-выходит).
+
 - **Auth / input:** читает текущую cookie session; отсутствие пользователя не является ошибкой. Тело и query не используются.
 - **Success:** 200, поля находятся в корне:
 
@@ -62,7 +64,27 @@
 ```
 
 - **Errors / limiter:** только общий exception handler; `none`.
-- **Side effects / ограничения:** удаляет cookies с точными именами `sb-<projectRef>-auth-token` и `sb-<projectRef>-auth-token-code-verifier`. Пытается вызвать необязательный `admin.auth.admin.invalidateRefreshTokens`, если метод доступен; ошибки подавляются. 200 не доказывает отзыв всех refresh tokens, а chunked cookie names этот helper не перечисляет.
+- **Side effects / ограничения:** заканчивает в Supabase Auth все сеансы аккаунта (`admin.auth.admin.signOut(access_token)`; истёкший сначала продлевается). 401, 403 и 404 значат, что браузер успел раньше; другая ошибка оставляет предупреждение `AuthSignOut` в журнале, ответ всё равно 200. Удаляет cookies `sb-<projectRef>-auth-token` и `sb-<projectRef>-auth-token-code-verifier`, `kezek_staff_id` и всё, что браузер помнит о человеке, вместе с копиями `*_kept`; язык остаётся. Части длинной cookie (`.0`, `.1`) стирает сама страница.
+
+<!-- api-contract: POST /api/auth/renew -->
+### POST `/api/auth/renew`
+
+Добавлено **2026-12-31** (W-007, B-118). Цепочка: [route](../../apps/web/src/app/api/auth/renew/route.ts) → [HTTP](../../apps/web/src/lib/sessionRenewalHttpService.ts) → [renewSession](../../apps/web/src/lib/sessionRenewal.ts). Зачем это нужно — [как вход продлевается](../SIGN_IN.md#как-вход-продлевается).
+
+- **Auth / input:** cookies сессии браузера; тело и query не используются. Запрос шлют первые слова страницы, начатой из памяти, и открытая вкладка, когда она сама получила или продлила сессию.
+- **Success:** 204 без тела, `Cache-Control: no-store`. Истёкшая сессия продлена, новые cookies в ответе; действующая записана ещё раз как есть, на 400 дней. Без сессии cookies не меняются.
+- **Errors / limiter:** ясный отказ Supabase Auth («такой сессии нет») — тоже 204, cookies `sb-…` стёрты. Занятый или молчащий Auth — 204 без изменений и предупреждение `SessionRenewal` в журнале. Limiter `none`.
+- **Side effects / ограничения:** не больше одного обмена refresh token. Токенов в теле ответа нет. С чужого сайта запрос бесполезен: cookies `SameSite=Lax` с ним не приходят.
+
+<!-- api-contract: POST /api/keep-cookies -->
+### POST `/api/keep-cookies`
+
+Добавлено **2026-12-31** (B-118). Цепочка: [route](../../apps/web/src/app/api/keep-cookies/route.ts) → [HTTP](../../apps/web/src/lib/keepCookiesHttpService.ts) → [keptCookies](../../apps/web/src/lib/keptCookies.ts). Safari на iPhone через неделю стирает cookies, которые записала страница; то, что пришло ответом сервера, живёт свой срок.
+
+- **Auth / input:** вход не нужен. Читаются cookies `kezek_lang`, `kezek_audience`, `kezek_guest_visit`, `kezek_viewer`, `kezek_visit_ahead`; тело и query не используются. Страница спрашивает только тогда, когда что-то из этого изменила.
+- **Success:** 204 без тела, `Cache-Control: no-store`. Рядом с каждой из этих cookies встаёт копия `<имя>_kept` на тот же срок (HttpOnly, SameSite=Lax, Secure на HTTPS). Такая же копия не переписывается, а копия cookie, которой больше нет, стирается.
+- **Errors / limiter:** только общий exception handler; `none`.
+- **Side effects / ограничения:** в базу ничего не пишется. Другие cookies, прежде всего сессия, не копируются. Возвращает потерянное middleware, до первого слова страницы.
 
 <!-- api-contract: POST /api/auth/mobile-exchange -->
 <!-- api-contract: GET /api/auth/mobile-exchange -->
@@ -92,7 +114,7 @@
 | Method / input | Проверка и limiter | Ответ |
 | --- | --- | --- |
 | POST JSON `{next?}` (строгая схема, `next` ≤512) | Сессия вызывающего: bearer (приложение) или cookie; limiter `normal` | `200 {ok:true,url}` — `<NEXT_PUBLIC_SITE_ORIGIN>/auth/handoff?code=…`; 401 без сессии; 400 схема; 503 без общего хранилища |
-| GET `?code=` (43 символа base64url) | limiter `normal`; код одноразовый | 307 на `/auth/callback?next=…#access_token=…&refresh_token=…` с новой сессией; иначе 307 на `/auth/sign-in?error=handoff_expired|handoff_unavailable|handoff_failed` |
+| GET `?code=` (43 символа base64url) | limiter `normal`; код одноразовый | 307 сразу на `next` или в кабинет человека, cookies новой сессии в том же ответе (с 2026-12-31); иначе 307 на `/auth/sign-in?error=handoff_expired|handoff_unavailable|handoff_failed` |
 
 Код — 32 случайных байта; в Upstash Redis хранится только SHA-256 кода с user ID и санитизированным `next` (`SET NX EX 60`), погашение атомарное (`GETDEL`). В production без Redis функция недоступна (503 / handoff_unavailable), без per-instance fallback. Сессия браузера выпускается заново (generateLink + verifyOtp) и не делит refresh token с приложением: раньше приложение открывало `/auth/callback#access_token=…&refresh_token=…` со своей сессией, и ротация refresh token в Supabase разлогинивала обе стороны. Все ответы: `Cache-Control: no-store`, `Referrer-Policy: no-referrer`.
 

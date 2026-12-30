@@ -1,12 +1,12 @@
 # Политика конфиденциальности Kelchi — черновик
 
-Статус: **черновик для практикующего юриста, 30 декабря 2026 года, не опубликован.** Живые страницы [/privacy](https://kelchi.kg/privacy) и [/data-deletion](https://kelchi.kg/data-deletion) этим файлом не меняются.
+Статус: **черновик для практикующего юриста, 31 декабря 2026 года, не опубликован.** Живые страницы [/privacy](https://kelchi.kg/privacy) и [/data-deletion](https://kelchi.kg/data-deletion) этим файлом не меняются.
 
-> Текст написан по Цифровому кодексу Кыргызской Республики и по тому, что код Kelchi делает на 30 декабря 2026 года. Это не юридическая консультация: до публикации его должен проверить практикующий юрист. Русский текст главный, кыргызский и английский его повторяют.
+> Текст написан по Цифровому кодексу Кыргызской Республики и по тому, что код Kelchi делает на 31 декабря 2026 года. Это не юридическая консультация: до публикации его должен проверить практикующий юрист. Русский текст главный, кыргызский и английский его повторяют.
 
 Парные документы: [условия использования](TERMS_DRAFT.md) и [тексты согласий](CONSENT_DRAFT.md).
 
-История: 28 ноября 2026 — первый черновик; 12–25 декабря — заметки бизнеса, история записи, пожелание клиента; 15 декабря — перечень сервисов (раздел 6) опубликован на живой странице; 29 декабря — весь текст переписан по Цифровому кодексу, а на живых страницах исправлены неточности; 30 декабря — у всех личных данных есть срок, и по его окончании они стираются сами. До этого черновик опирался на закон 2008 года, который утратил силу 5 февраля 2026 года.
+История: 28 ноября 2026 — первый черновик; 12–25 декабря — заметки бизнеса, история записи, пожелание клиента; 15 декабря — перечень сервисов (раздел 6) опубликован на живой странице; 29 декабря — весь текст переписан по Цифровому кодексу, а на живых страницах исправлены неточности; 30 декабря — у всех личных данных есть срок, и по его окончании они стираются сами; 31 декабря — новые cookies в разделе 4. До этого черновик опирался на закон 2008 года, который утратил силу 5 февраля 2026 года.
 
 Заполнители:
 
@@ -128,6 +128,9 @@ Kelchi — сервис онлайн-записи. Через него запи�
 | `kezek_lang` | Запомнить язык | 1 год |
 | `kezek_audience` | Кому показывать услуги: женщинам, мужчинам или всем | 1 год |
 | `kezek_guest_visit` | Показать на главной и в «Моих записях» визиты, записанные в этом браузере без входа: номер записи и время окончания, не больше четырёх | 14 дней после визита или до кнопки «Убрать с главной» |
+| `kezek_viewer` | Открывать страницы сразу: аккаунт, в который вы вошли, имя или контакт из шапки сайта, ваши кабинеты и выбор «Кому» | 90 дней или до выхода |
+| `kezek_visit_ahead` | Сразу оставить на главной место для вашей записи: до какого времени она есть | До этого времени или до выхода |
+| `kezek_lang_kept`, `kezek_audience_kept`, `kezek_guest_visit_kept`, `kezek_viewer_kept`, `kezek_visit_ahead_kept` | Копии cookies с теми же именами: браузер на iPhone через неделю сам стирает то, что записала страница, и без копии забывал бы ваш язык и выбор | Как у самих cookies |
 | `kezek_preferred_cabinet` | Какой кабинет открывать | 1 год |
 | `kezek_staff_id` | Какую карточку мастера показывать, если их несколько | До выхода |
 | `kezek_yandex_*`, `__Host-kezek-telegram-login` | Защита входа через Яндекс и Telegram | Несколько минут |
@@ -459,6 +462,9 @@ Kelchi — онлайн жазылуу сервиси. Ал аркылуу су�
 | `kezek_lang` | Тилди эстеп калуу | 1 жыл |
 | `kezek_audience` | Кызматтарды кимге көрсөтүү: аялдарга, эркектерге же баарына | 1 жыл |
 | `kezek_guest_visit` | Ушул браузерде аккаунтка кирбестен жасалган жазылууларды башкы бетте жана «Менин жазылууларым» бөлүмүндө көрсөтүү: жазылуунун номери жана бүтүү убактысы, төрттөн ашпайт | Баруудан кийин 14 күн же «Башкы беттен алып салуу» баскычына чейин |
+| `kezek_viewer` | Беттерди дароо ачуу: сиз кирген аккаунт, сайттын жогору жагындагы атыңыз же байланышыңыз, кабинеттериңиз жана «Кимге» тандооңуз | 90 күн же чыкканга чейин |
+| `kezek_visit_ahead` | Башкы бетте жазылууңузга дароо орун калтыруу: жазылуу кайсы убакытка чейин бар | Ошол убакытка же чыкканга чейин |
+| `kezek_lang_kept`, `kezek_audience_kept`, `kezek_guest_visit_kept`, `kezek_viewer_kept`, `kezek_visit_ahead_kept` | Ошол эле аттагы cookie'лердин көчүрмөлөрү: iPhone браузери бет жазып койгонду бир жумадан кийин өзү өчүрөт, көчүрмөсү жок ал тилиңизди жана тандооңузду унутуп калмак | Cookie'лердин өздөрүндөй |
 | `kezek_preferred_cabinet` | Кайсы кабинетти ачуу | 1 жыл |
 | `kezek_staff_id` | Бир нече болсо, кайсы чебер карточкасын көрсөтүү | Чыкканга чейин |
 | `kezek_yandex_*`, `__Host-kezek-telegram-login` | Яндекс жана Telegram аркылуу кирүүнү коргоо | Бир нече мүнөт |
@@ -788,6 +794,9 @@ We use only necessary cookies. There are no analytics or advertising cookies. If
 | `kezek_lang` | Remember your language | 1 year |
 | `kezek_audience` | Whose services to show: for women, for men or for everyone | 1 year |
 | `kezek_guest_visit` | Show on the home page and in “My bookings” the visits booked in this browser without signing in: the booking number and end time, four at most | 14 days after the visit or until “Remove from the home page” |
+| `kezek_viewer` | Open pages at once: the account you are signed in to, the name or contact in the header, your workspaces and your “For whom” choice | 90 days or until you sign out |
+| `kezek_visit_ahead` | Keep a place for your booking on the home page at once: until when you have one | Until that time or until you sign out |
+| `kezek_lang_kept`, `kezek_audience_kept`, `kezek_guest_visit_kept`, `kezek_viewer_kept`, `kezek_visit_ahead_kept` | Copies of the cookies with the same names: the browser on an iPhone deletes after a week whatever a page has stored, and without a copy it would forget your language and choices | As long as the cookies themselves |
 | `kezek_preferred_cabinet` | Which workspace to open | 1 year |
 | `kezek_staff_id` | Which master profile to show if you have several | Until you sign out |
 | `kezek_yandex_*`, `__Host-kezek-telegram-login` | Protect Yandex and Telegram sign-in | A few minutes |

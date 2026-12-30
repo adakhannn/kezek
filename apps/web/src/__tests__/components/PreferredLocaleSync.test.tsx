@@ -27,8 +27,8 @@ const fetchMock = jest.fn();
 const originalFetch = global.fetch;
 const flush = (ms = 10) => act(async () => { await new Promise((resolve) => setTimeout(resolve, ms)); });
 const profileHas = (preferred_locale: string | null) => mockProfileRead.mockResolvedValue({ data: { preferred_locale }, error: null });
-const sentLocales = () => fetchMock.mock.calls.map(([url, init]: [string, RequestInit]) => {
-    expect(url).toBe('/api/profile/locale');
+const toProfile = () => fetchMock.mock.calls.filter(([url]) => url === '/api/profile/locale') as [string, RequestInit][];
+const sentLocales = () => toProfile().map(([, init]) => {
     expect(init.method).toBe('POST');
     return JSON.parse(String(init.body)).locale;
 });
@@ -71,7 +71,7 @@ it('a language already saved for this user is not sent again on the next load', 
     await renderApp();
     signIn('INITIAL_SESSION', 'user-1');
     await flush();
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(sentLocales()).toEqual([]);
 });
 
 it('signed out: nothing is sent; after sign-in the current language is saved', async () => {
@@ -79,7 +79,7 @@ it('signed out: nothing is sent; after sign-in the current language is saved', a
     signIn('INITIAL_SESSION', null);
     fireEvent.click(screen.getByText('ru'));
     await flush();
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(sentLocales()).toEqual([]);
 
     signIn('SIGNED_IN', 'user-2');
     await flush();
@@ -96,7 +96,7 @@ it('a browser where nobody chose a language shows the one the account has and do
     expect(document.cookie).toContain('kezek_lang=en');
     await flush(200);
     expect(mockRefresh).toHaveBeenCalledTimes(1);
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(sentLocales()).toEqual([]);
     expect(window.localStorage.getItem('kezek_locale_saved')).toBe('user-1:en');
     expect(window.localStorage.getItem('kezek_locale_chosen')).toBeNull();
 });
@@ -143,7 +143,7 @@ it.each([
     await reload();
     signIn('INITIAL_SESSION', 'user-b');
     await flush();
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(sentLocales()).toEqual([]);
 });
 
 it('a language picked signed out goes to the one who signs in next, and to nobody after', async () => {
@@ -168,7 +168,7 @@ it('a language adopted from one account is not saved to the next one without a l
     signIn('SIGNED_IN', 'user-b');
     await flush();
     expect(screen.getByTestId('locale').textContent).toBe('en');
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(sentLocales()).toEqual([]);
 
     fireEvent.click(screen.getByRole('button', { name: 'en' }));
     await flush();
@@ -187,13 +187,13 @@ it('a ?lang= link does not rewrite the profile, even in the language of an older
     await reload('ru');
     signIn('INITIAL_SESSION', 'user-1');
     await flush();
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(sentLocales()).toEqual([]);
     expect(screen.getByTestId('locale').textContent).toBe('ky');
 
     await reload('en');
     signIn('INITIAL_SESSION', 'user-1');
     await flush();
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(sentLocales()).toEqual([]);
     expect(screen.getByTestId('locale').textContent).toBe('ky');
 });
 
@@ -203,7 +203,7 @@ it('a page opened by a ?lang= link stays in that language and saves nothing, als
     signIn('INITIAL_SESSION', 'user-1');
     await flush();
     expect(mockProfileRead).not.toHaveBeenCalled();
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(sentLocales()).toEqual([]);
     expect(screen.getByTestId('locale').textContent).toBe('ky');
 
     // A pick on that page wins over the address, which would otherwise bring Kyrgyz back on the refresh.
@@ -221,12 +221,12 @@ it('a choice the profile already has is not sent again after another person used
     await renderApp();
     signIn('INITIAL_SESSION', 'user-a');
     await flush();
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(sentLocales()).toEqual([]);
     expect(screen.getByTestId('locale').textContent).toBe('en');
 });
 
 it('the browser\'s own language is sent as a guess, a picked one is not', async () => {
-    const bodies = () => fetchMock.mock.calls.map(([, init]: [string, RequestInit]) => JSON.parse(String(init.body)));
+    const bodies = () => toProfile().map(([, init]) => JSON.parse(String(init.body)));
     await renderApp();
     signIn('INITIAL_SESSION', 'user-1');
     await flush();
@@ -249,7 +249,7 @@ it('the old bare flag proves no choice: the account\'s language is shown', async
     await renderApp();
     signIn('INITIAL_SESSION', 'user-1');
     await flush();
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(sentLocales()).toEqual([]);
     expect(screen.getByTestId('locale').textContent).toBe('en');
 });
 
@@ -284,12 +284,16 @@ it('an account that cannot be read changes nothing and is asked again on the nex
     await flush();
 
     expect(screen.getByTestId('locale').textContent).toBe('ky');
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(sentLocales()).toEqual([]);
     expect(window.localStorage.getItem('kezek_locale_saved')).toBeNull();
 });
 
 it('a 401 or a network error changes nothing in the page and is tried again later', async () => {
-    fetchMock.mockResolvedValueOnce({ ok: false, status: 401 }).mockRejectedValueOnce(new Error('offline'));
+    fetchMock.mockImplementation(async (url: string) => {
+        if (url !== '/api/profile/locale') return { ok: true, status: 200 };
+        if (toProfile().length > 1) throw new Error('offline');
+        return { ok: false, status: 401 };
+    });
     await renderApp();
     fireEvent.click(screen.getByText('en'));
     await flush();

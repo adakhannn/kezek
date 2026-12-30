@@ -1,10 +1,12 @@
-import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 
-import { getSupabaseAnonKey, getSupabaseUrl } from '@/lib/env';
+import { opensAnew, recallViewer } from '@/lib/heldSession';
+import { cookiesOfThePersonTaken, mendedCookies } from '@/lib/keptCookies';
 import { applyLocaleToRequest, localeFromQuery, rememberLocale } from '@/lib/localeQueryParam';
-import { isInvalidRefreshTokenError, isSupabaseAuthCookie } from '@/lib/supabaseAuthRecovery';
+import { RENEWAL_LEFT_HEADER, isRenewalDue, renewSession, type CookieChange } from '@/lib/sessionRenewal';
+import { isSupabaseAuthCookie } from '@/lib/supabaseAuthRecovery';
+import { SIGN_OUT_PAGE, VIEWER_COOKIE } from '@/lib/viewerMemory';
 
 function isAndroidUserAgent(userAgent: string | null) {
     return Boolean(userAgent && /Android/i.test(userAgent));
@@ -38,27 +40,55 @@ function applySecurityHeaders(response: NextResponse) {
     return response;
 }
 
-function clearInvalidSupabaseSession(req: NextRequest) {
-    const staleCookieNames = req.cookies
-        .getAll()
-        .map(({ name }) => name)
-        .filter(isSupabaseAuthCookie);
+function tellPage(req: NextRequest, changes: CookieChange[]) {
+    for (const { name, value } of changes) {
+        if (value) req.cookies.set(name, value);
+        else req.cookies.delete(name);
+    }
+}
 
-    staleCookieNames.forEach((name) => req.cookies.delete(name));
-
-    const response = NextResponse.next({ request: req });
-    staleCookieNames.forEach((name) => {
-        response.cookies.set({ name, value: '', path: '/', maxAge: 0 });
-    });
+function tellBrowser(response: NextResponse, changes: CookieChange[]) {
+    for (const { name, value, options } of changes) response.cookies.set(name, value, options);
     return response;
+}
+
+/** The page is on. What has changed in the session goes both to the page and to the browser. */
+function openPage(req: NextRequest, changes: CookieChange[] = []) {
+    tellPage(req, changes);
+    return applySecurityHeaders(tellBrowser(NextResponse.next({ request: req }), changes));
+}
+
+/**
+ * A page opened anew by somebody whom this browser remembers begins with what it remembers (lib/viewerAtHand). Renewing the session first held it up
+ * for 0,3 to 0,9 s on the first visit after an hour, and most visits are the first after an hour (W-007). So the page is let through: it renews the
+ * session for its own questions, and its first words send the browser for the new cookies (/api/auth/renew).
+ */
+async function beginsFromMemory(req: NextRequest): Promise<boolean> {
+    if (req.method !== 'GET' || !opensAnew(req.headers)) return false;
+    const recalled = await recallViewer((name) => req.cookies.get(name)?.value);
+    if (recalled && isRenewalDue(recalled.expiresAt)) req.headers.set(RENEWAL_LEFT_HEADER, '1');
+    return Boolean(recalled);
+}
+
+/** What the browser is told with the answer to a page opened anew, and the page knows already. */
+function cookiesBeforePage(req: NextRequest): CookieChange[] {
+    // The person is forgotten here and not by the page: its script does not see the copies, and its question to the server may be answered too late or
+    // never. The next page would then give the visit and «Кому» of the one who has left to whoever opens it.
+    if (req.nextUrl.pathname === SIGN_OUT_PAGE) return cookiesOfThePersonTaken();
+    // What an iPhone has forgotten since the last visit comes back before the page is drawn (B-118).
+    return mendedCookies((name) => req.cookies.get(name)?.value, req.nextUrl.protocol === 'https:');
 }
 
 export async function middleware(req: NextRequest) {
     // ?lang=ky (the mobile app's map) renders this page in that language and keeps it for the next.
     const queryLocale = localeFromQuery(req);
-    if (!queryLocale) return handleRequest(req);
-    applyLocaleToRequest(req, queryLocale);
-    return rememberLocale(await handleRequest(req), queryLocale);
+    if (queryLocale) applyLocaleToRequest(req, queryLocale);
+    const changes = opensAnew(req.headers) ? cookiesBeforePage(req) : [];
+    tellPage(req, changes);
+    // The pages of signing in and out wait for the truth: the session is about to change there, and what is remembered would be drawn over it.
+    if (req.nextUrl.pathname.startsWith('/auth/')) req.cookies.delete(VIEWER_COOKIE);
+    const response = tellBrowser(await handleRequest(req), changes);
+    return queryLocale ? rememberLocale(response, queryLocale) : response;
 }
 
 async function handleRequest(req: NextRequest) {
@@ -100,58 +130,19 @@ async function handleRequest(req: NextRequest) {
         return NextResponse.next({ request: req });
     }
 
-    let response = NextResponse.next({ request: req });
-
-    // A visitor without a session has nothing to refresh: no Supabase client, no Auth call (Vercel CPU, audit A2).
-    if (!req.cookies.getAll().some(({ name }) => isSupabaseAuthCookie(name))) {
-        return applySecurityHeaders(response);
-    }
-
-    let supabase: ReturnType<typeof createServerClient>;
+    const held = req.cookies.getAll();
+    // A visitor without a session has nothing to renew: no Supabase client, no Auth call (Vercel CPU, audit A2).
+    if (!held.some(({ name }) => isSupabaseAuthCookie(name)) || await beginsFromMemory(req)) return openPage(req);
 
     try {
-        supabase = createServerClient(getSupabaseUrl(), getSupabaseAnonKey(), {
-            cookies: {
-                getAll() {
-                    return req.cookies.getAll();
-                },
-                setAll(cookiesToSet: { name: string; value: string; options: CookieOptions }[]) {
-                    cookiesToSet.forEach(({ name, value }) => req.cookies.set(name, value));
-                    response = NextResponse.next({ request: req });
-                    cookiesToSet.forEach(({ name, value, options }) => {
-                        response.cookies.set(name, value, options);
-                    });
-                },
-            },
-        });
+        // Only renews a session that has run out: a page cannot write cookies. One that was ended on another device is noticed when the page asks who
+        // this is, and the browser forgets it on the sign-in page.
+        return openPage(req, await renewSession(held));
     } catch (error) {
         const { logWarn } = await import('@/lib/log');
         logWarn('middleware', 'Supabase runtime configuration is invalid', error);
-        return applySecurityHeaders(response);
+        return openPage(req);
     }
-
-    try {
-        // Only refreshes an expiring session into the cookies: a page cannot write them. Nothing is decided here, every page and route
-        // checks the person with getUser(). getClaims() asked Supabase Auth on each page as well, because the project signs its tokens
-        // with a shared secret, and nobody used the answer (B-102). A session that was ended on another device is noticed by that check, and
-        // the browser forgets it on the sign-in page.
-        const { error } = await supabase.auth.getSession();
-        if (error) {
-            if (isInvalidRefreshTokenError(error)) {
-                response = clearInvalidSupabaseSession(req);
-            }
-            return applySecurityHeaders(response);
-        }
-    } catch (error) {
-        if (isInvalidRefreshTokenError(error)) {
-            return applySecurityHeaders(clearInvalidSupabaseSession(req));
-        }
-
-        const { logWarn } = await import('@/lib/log');
-        logWarn('middleware', 'Supabase user lookup failed', error);
-    }
-
-    return applySecurityHeaders(response);
 }
 
 export const config = {

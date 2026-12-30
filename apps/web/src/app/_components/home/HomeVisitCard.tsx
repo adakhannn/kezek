@@ -1,12 +1,12 @@
 'use client';
 
 import { clsx } from 'clsx';
-import { useEffect, type ReactNode } from 'react';
+import { useCallback, useEffect, type ReactNode } from 'react';
 
 import { useLanguage } from '../i18n/LanguageProvider';
 
 import styles from './home.module.css';
-import type { HomeVisit } from './homeModel';
+import { homeVisitId, type HomeVisit } from './homeModel';
 import { visitText } from './visitText';
 
 import { useMyQueue } from '@/app/cabinet/queue/useMyQueue';
@@ -22,10 +22,35 @@ type Of<Kind extends HomeVisit['kind']> = Extract<HomeVisit, { kind: Kind }>;
  * The client's own visit as the first sign of the home page (direction §5.1): when and where, the way to it, and the booking itself.
  * `onGone`: the visit is over or was taken off, so the page goes on without it.
  */
-export function HomeVisitCard({ visit, now, onGone }: { visit: HomeVisit; now: Date; onGone: () => void }) {
+export function HomeVisitCard({ visit, now, onGone }: { visit: HomeVisit; now: Date; onGone: (id: string) => void }) {
+    const id = homeVisitId(visit);
+    const gone = useCallback(() => onGone(id), [id, onGone]);
     return visit.kind === 'queue'
-        ? <QueueSign visit={visit} onGone={onGone} />
-        : <BookingSign visit={visit} now={now} onGone={onGone} />;
+        ? <QueueSign visit={visit} onGone={gone} />
+        : <BookingSign visit={visit} now={now} onGone={gone} />;
+}
+
+/** The sign before its words are known: this browser remembers that a visit is ahead, and only the database says which one and when. */
+export function HomeVisitWaiting() {
+    return (
+        <div className={clsx(styles.sign, styles.visit, styles.visitWaiting)} aria-hidden="true" data-testid="home-visit-waiting">
+            <VisitString />
+            <p className={styles.visitKind} />
+            <p className={styles.visitTime} />
+            <p className={styles.visitWhere} />
+            <p className={styles.visitWhere} />
+            <div className={styles.visitActions} />
+        </div>
+    );
+}
+
+function VisitString() {
+    return (
+        <svg className={styles.visitString} viewBox="0 0 250 38" aria-hidden="true">
+            <path d="M5 40L125 9L245 40" fill="none" stroke="var(--brand-line)" strokeWidth="4.5" />
+            <circle cx="125" cy="9" r="8" fill="var(--brand-line)" />
+        </svg>
+    );
 }
 
 function VisitSign({ label, kind, time, lines, directions, children }: {
@@ -39,10 +64,7 @@ function VisitSign({ label, kind, time, lines, directions, children }: {
     const { t } = useLanguage();
     return (
         <section aria-label={label} className={clsx(styles.sign, styles.visit)} data-testid="home-visit">
-            <svg className={styles.visitString} viewBox="0 0 250 38" aria-hidden="true">
-                <path d="M5 40L125 9L245 40" fill="none" stroke="var(--brand-line)" strokeWidth="4.5" />
-                <circle cx="125" cy="9" r="8" fill="var(--brand-line)" />
-            </svg>
+            <VisitString />
             <p className={styles.visitKind}>{kind}</p>
             <p className={styles.visitTime}>{time}</p>
             {lines.filter(Boolean).map((line, index) => <p key={index} className={styles.visitWhere}>{line}</p>)}

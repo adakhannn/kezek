@@ -4,94 +4,46 @@ import { useEffect } from 'react';
 
 import { FullScreenStatus } from '@/app/_components/FullScreenStatus';
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
-import {logDebug, logError, logWarn} from '@/lib/log';
+import { logWarn } from '@/lib/log';
 import { supabase } from '@/lib/supabaseClient';
+
+/** The person does not wait longer than this for the server and Supabase Auth. */
+const PATIENCE_MS = 1_500;
+
+/** What this browser holds of the person. The answers of the server may be late or lost, so this comes before every way out of the page. */
+function forgetHere() {
+    try {
+        Object.keys(localStorage)
+            .filter((key) => key.startsWith('sb-') || key.includes('supabase') || key.includes('auth'))
+            .forEach((key) => localStorage.removeItem(key));
+        sessionStorage.clear();
+    } catch (error) {
+        logWarn('SignOut', 'Storage clear error', error);
+    }
+    for (const cookie of document.cookie.split(';')) {
+        document.cookie = `${cookie.split('=')[0].trim()}=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/`;
+    }
+}
 
 export default function SignOutPage() {
     const { t } = useLanguage();
 
     useEffect(() => {
         let mounted = true;
-
-        // Таймаут для гарантированного редиректа через 1.5 секунды
-        const forceRedirectTimeout = setTimeout(() => {
-            if (mounted) {
-                logDebug('SignOut', 'Force redirect after timeout');
-                window.location.replace('/');
-            }
-        }, 1500);
-
-        (async () => {
-            try {
-                // 1. Вызываем API endpoint для принудительного выхода
-                try {
-                    await fetch('/api/auth/sign-out', {
-                        method: 'POST',
-                        signal: AbortSignal.timeout(1000), // Таймаут 1 секунда
-                    });
-                } catch (apiErr) {
-                    logWarn('SignOut', 'API sign-out error', apiErr);
-                }
-
-                // 2. Выполняем выход через клиент
-                try {
-                    await Promise.race([
-                        supabase.auth.signOut(),
-                        new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 1000)),
-                    ]);
-                } catch (clientErr) {
-                    logWarn('SignOut', 'Client sign-out error', clientErr);
-                }
-
-                if (!mounted) return;
-
-                // 3. Очищаем все данные сессии
-                try {
-                    // Очищаем localStorage
-                    const keysToRemove: string[] = [];
-                    for (let i = 0; i < localStorage.length; i++) {
-                        const key = localStorage.key(i);
-                        if (key && (key.startsWith('sb-') || key.includes('supabase') || key.includes('auth'))) {
-                            keysToRemove.push(key);
-                        }
-                    }
-                    keysToRemove.forEach((key) => localStorage.removeItem(key));
-
-                    // Очищаем sessionStorage
-                    sessionStorage.clear();
-                } catch (err) {
-                    logWarn('SignOut', 'Storage clear error', err);
-                }
-
-                // 4. Удаляем cookies
-                try {
-                    const cookies = document.cookie.split(';');
-                    cookies.forEach((cookie) => {
-                        const eqPos = cookie.indexOf('=');
-                        const name = eqPos > -1 ? cookie.substr(0, eqPos).trim() : cookie.trim();
-                        document.cookie = `${name}=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/`;
-                    });
-                } catch (cookieErr) {
-                    logWarn('SignOut', 'Cookie clear error', cookieErr);
-                }
-
-                if (!mounted) return;
-
-                // 5. Очищаем таймаут и делаем редирект
-                clearTimeout(forceRedirectTimeout);
-                window.location.replace('/');
-            } catch (err) {
-                logError('SignOut', 'Error during sign out', err);
-                if (mounted) {
-                    clearTimeout(forceRedirectTimeout);
-                    window.location.replace('/');
-                }
-            }
-        })();
+        const leave = () => {
+            if (!mounted) return;
+            mounted = false;
+            clearTimeout(patience);
+            forgetHere();
+            window.location.replace('/');
+        };
+        const patience = setTimeout(leave, PATIENCE_MS);
+        // Either of them ends the session; one that cannot be reached keeps nobody here.
+        void Promise.allSettled([fetch('/api/auth/sign-out', { method: 'POST' }), supabase.auth.signOut()]).then(leave);
 
         return () => {
             mounted = false;
-            clearTimeout(forceRedirectTimeout);
+            clearTimeout(patience);
         };
     }, []);
 

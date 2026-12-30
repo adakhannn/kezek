@@ -8,6 +8,8 @@ import { AuthStatusUpdater } from './_components/AuthStatusWrapper';
 import { Footer } from './_components/Footer';
 import { PhoneBarServer } from './_components/PhoneBarServer';
 import { ReminderBanners } from './_components/ReminderBanners';
+import { SessionRenewal } from './_components/SessionRenewal';
+import { ViewerMemory } from './_components/ViewerMemory';
 import { LanguageProvider } from './_components/i18n/LanguageProvider';
 import { clientEn } from './_components/i18n/dictionaries/en.client';
 import { clientKy } from './_components/i18n/dictionaries/ky.client';
@@ -66,6 +68,7 @@ export default async function RootLayout({
         <html lang={locale} data-favorites={favoritesEnabled() ? 'on' : undefined}>
             <body className={`${geistSans.variable} ${geistMono.variable} bg-[var(--surface-canvas)] text-[var(--text-primary)] antialiased`}>
                 <script dangerouslySetInnerHTML={{ __html: EARLY_LANGUAGE_TAP_SCRIPT }} />
+                <SessionRenewal />
                 <ErrorBoundary>
                     <PerformanceTracking />
                     <FreshPages />
@@ -75,6 +78,7 @@ export default async function RootLayout({
                             <div className="relative flex min-h-screen flex-col bg-[var(--surface-canvas)]">
                                 <AppShellHeader />
                                 <AuthStatusUpdater />
+                                <ViewerMemory />
 
                                 <ReminderBanners />
 

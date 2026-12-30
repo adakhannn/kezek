@@ -34,7 +34,7 @@
 | Выбор не прочитался | «Сервис недоступен», а не другой бизнес |
 | Выбора нет | Первый из своих, в таблицу он не пишется |
 
-Экран «Выберите бизнес» (`/select-business`) предлагают после входа ([signInRedirectLogic](../apps/web/src/lib/signInRedirectLogic.ts)); сам кабинет на него не отправляет.
+Экран «Выберите бизнес» (`/select-business`) предлагают после входа владельцу нескольких бизнесов; единственный бизнес тогда же сохраняется как выбранный ([signInRedirectLogic](../apps/web/src/lib/signInRedirectLogic.ts), на сервере — [signInDestination](../apps/web/src/lib/signInDestination.ts)). Сам кабинет на этот экран не отправляет.
 
 ## Где в коде
 

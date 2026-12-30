@@ -12,8 +12,9 @@ import { useLanguage } from '../i18n/LanguageProvider';
 
 import { AudienceChip } from './AudienceMenu';
 import { HomeSearchField } from './HomeSearchField';
+import { HomeVisitCard, HomeVisitWaiting } from './HomeVisitCard';
 import styles from './home.module.css';
-import type { HomeKind } from './homeModel';
+import { homeVisitId, type HomeKind, type HomeVisit, type HomeVisitAnswer } from './homeModel';
 
 import Link from '@/components/ui/IntentLink';
 
@@ -48,6 +49,31 @@ function Kinds({ kinds, chosen, onChoose }: { kinds: Promise<HomeKind[]>; chosen
     ));
 }
 
+type ByVisitProps = Pick<HomeFrontProps, 'visit' | 'goneVisit'> & { children: (visit: HomeVisit | null) => ReactNode };
+
+function KnownVisit({ visit, goneVisit, children }: ByVisitProps) {
+    const known = visit instanceof Promise ? use(visit) : visit;
+    return children(known && homeVisitId(known) !== goneVisit ? known : null);
+}
+
+/** What looks different when the client has a visit ahead. Only these parts wait for the answer; the rest of the front is there and works. */
+function ByVisit({ meanwhile, ...props }: ByVisitProps & { meanwhile: ReactNode }) {
+    return <Suspense fallback={meanwhile}><KnownVisit {...props} /></Suspense>;
+}
+
+/** Who has a visit is offered another one, in fewer words: their sign takes the place. */
+function Title({ again }: { again: boolean }) {
+    const { t } = useLanguage();
+    return (
+        <>
+            <h1 className={clsx(styles.title, again && styles.titleAgain)}>{t(again ? 'home.titleAgain' : 'home.title')}</h1>
+            {again ? null : <p className={styles.lead}>{t('home.lead')}</p>}
+        </>
+    );
+}
+
+const hangingSign = <div className={styles.hang} aria-hidden="true"><BrandSign /></div>;
+
 type HomeFrontProps = {
     q: string;
     /** The chosen kind; the button answers before the list does. */
@@ -60,8 +86,13 @@ type HomeFrontProps = {
     audienceFailed: boolean;
     /** The filters that go with a search pressed before the page works. */
     kept: Record<string, string>;
+    now: Date;
     /** The client's own booking or place in a queue; it hangs first, and the title offers another booking. */
-    visit: ReactNode;
+    visit: HomeVisitAnswer;
+    visitExpected: boolean;
+    /** It is over or was taken off, and the server does not know yet. */
+    goneVisit: string | null;
+    onVisitGone: (id: string) => void;
     onSearch: (query: string) => void;
     onKind: (slug: string | null) => void;
     onSpecialtyOff: () => void;
@@ -69,17 +100,21 @@ type HomeFrontProps = {
 };
 
 /** The violet front of the home page (direction §5.1): the promise, the search with the map, and what to look for. */
-export function HomeFront({ q, kind, specialty, kinds, audience, audienceSaving, audienceFailed, kept, visit, onSearch, onKind, onSpecialtyOff, onAudience }: HomeFrontProps) {
+export function HomeFront({ q, kind, specialty, kinds, audience, audienceSaving, audienceFailed, kept, now, visit, visitExpected, goneVisit, onVisitGone, onSearch, onKind, onSpecialtyOff, onAudience }: HomeFrontProps) {
     const { t } = useLanguage();
     const [note, setNote] = useState('');
+    const byVisit = { visit, goneVisit };
 
     return (
         <div data-facade className={styles.front} data-testid="home-front">
-            <div className={clsx(styles.wrap, styles.hero, visit && styles.again)}>
-                {visit ? <div className={styles.visitPlace}>{visit}</div> : null}
+            <div className={clsx(styles.wrap, styles.hero)}>
+                <ByVisit {...byVisit} meanwhile={visitExpected ? <div className={styles.visitPlace}><HomeVisitWaiting /></div> : null}>
+                    {(own) => (own ? (
+                        <div className={styles.visitPlace}><HomeVisitCard key={homeVisitId(own)} visit={own} now={now} onGone={onVisitGone} /></div>
+                    ) : null)}
+                </ByVisit>
                 <div className={styles.heroText}>
-                    <h1 className={styles.title}>{t(visit ? 'home.titleAgain' : 'home.title')}</h1>
-                    {visit ? null : <p className={styles.lead}>{t('home.lead')}</p>}
+                    <ByVisit {...byVisit} meanwhile={<Title again={visitExpected} />}>{(own) => <Title again={own !== null} />}</ByVisit>
                     <div className={styles.find}>
                         <HomeSearchField q={q} kept={kept} onSearch={onSearch} onNote={setNote} />
                         <Link href="/map" aria-label={t('home.more.map')} className={clsx('kz-press', styles.map)}>
@@ -103,7 +138,7 @@ export function HomeFront({ q, kind, specialty, kinds, audience, audienceSaving,
                     </div>
                     {audienceFailed ? <p role="alert" className={styles.hint}>{t('audience.saveError')}</p> : null}
                 </div>
-                {visit ? null : <div className={styles.hang} aria-hidden="true"><BrandSign /></div>}
+                <ByVisit {...byVisit} meanwhile={visitExpected ? null : hangingSign}>{(own) => (own ? null : hangingSign)}</ByVisit>
             </div>
         </div>
     );

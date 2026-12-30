@@ -2,9 +2,7 @@ import crypto from 'crypto';
 
 import { logDebug, logError } from '@/lib/log';
 import { issueMobileSessionGrant } from '@/lib/mobileExchangeService';
-import { buildSessionCallbackUrl } from '@/lib/sessionCallbackUrl';
 import type { DbClient } from '@/lib/supabaseTypes';
-import { issueSessionForVerifiedUser } from '@/lib/verifiedIdentitySession';
 import { appReturnUrl } from '@/lib/yandexAppReturn';
 
 export type YandexUserInfo = {
@@ -22,11 +20,13 @@ type RunYandexOAuthCallbackInput = {
     admin: YandexAuthAdminClient;
     yandexUser: YandexUserInfo;
     origin: string;
-    redirectTo: string;
     randomHex?: (size: number) => string;
     linkUserId?: string;
     appCodeChallenge?: string;
 };
+
+/** Where the browser goes, or whom to sign in there: the answer to the browser is not made here, and the session goes into its cookies. */
+export type YandexOAuthOutcome = { redirectUrl: string } | { signedInUserId: string };
 
 function defaultRandomHex(size: number) {
     return crypto.randomBytes(size).toString('hex');
@@ -213,11 +213,10 @@ export async function runYandexOAuthCallback({
     admin,
     yandexUser,
     origin,
-    redirectTo,
     randomHex = defaultRandomHex,
     linkUserId,
     appCodeChallenge,
-}: RunYandexOAuthCallbackInput): Promise<{ redirectUrl: string }> {
+}: RunYandexOAuthCallbackInput): Promise<YandexOAuthOutcome> {
     const existingProfile = await findExistingProfile(admin, yandexUser);
     let userId: string;
 
@@ -264,15 +263,5 @@ export async function runYandexOAuthCallback({
         const { code } = await issueMobileSessionGrant({ userId, codeChallenge: appCodeChallenge });
         return { redirectUrl: appReturnUrl({ code }) };
     }
-    const session = await issueSessionForVerifiedUser(userId);
-
-    const redirectUrl = buildSessionCallbackUrl({
-        origin,
-        next: redirectTo,
-        accessToken: session.accessToken,
-        refreshToken: session.refreshToken,
-    });
-
-    logDebug('YandexAuth', 'Redirecting to callback with tokens', { userId });
-    return { redirectUrl };
+    return { signedInUserId: userId };
 }

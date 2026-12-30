@@ -54,6 +54,28 @@ it.each([
     expect(window.localStorage.getItem('kezek_locale')).toBe(fixture.expected);
 });
 
+// An iPhone forgets in a week what a page has written: a choice is written by the server too, a guess need not be (B-118).
+it('asks the server to keep a language that was chosen, not the one taken from the browser', async () => {
+    global.fetch = jest.fn(async () => ({ ok: true })) as unknown as typeof fetch;
+    const asked = () => jest.mocked(global.fetch).mock.calls.filter(([url]) => url === '/api/keep-cookies').length;
+    const view = render(<LanguageProvider><Probe /></LanguageProvider>);
+    await act(async () => {});
+    expect(document.cookie).toContain('kezek_lang=en');
+    expect(asked()).toBe(0);
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'ky', exact: true })); });
+    expect(document.cookie).toContain('kezek_lang=ky');
+    expect(asked()).toBe(1);
+
+    // The next page finds the cookie of the server and leaves it alone: written once more, it would be one of the page.
+    view.unmount();
+    const set = jest.spyOn(document, 'cookie', 'set');
+    render(<LanguageProvider initialLocale="ky"><Probe /></LanguageProvider>);
+    await act(async () => {});
+    expect(set).not.toHaveBeenCalled();
+    expect(asked()).toBe(1);
+    set.mockRestore();
+});
+
 it('hydrates the server locale before adopting the browser preference without a mismatch', async () => {
     document.cookie = 'kezek_lang=en; path=/';
     const commits: string[] = [];

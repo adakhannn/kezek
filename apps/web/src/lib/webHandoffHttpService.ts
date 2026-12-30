@@ -5,8 +5,8 @@ import { createErrorResponse } from '@/lib/apiErrorHandler';
 import { getSiteOrigin } from '@/lib/env';
 import { logError } from '@/lib/log';
 import { resolveRequestAuthContext } from '@/lib/requestAuthContext';
-import { buildSessionCallbackUrl } from '@/lib/sessionCallbackUrl';
-import { issueSessionForVerifiedUser } from '@/lib/verifiedIdentitySession';
+import { signInDestination } from '@/lib/signInDestination';
+import { signInBrowser } from '@/lib/verifiedIdentitySession';
 import {
     createWebHandoffCode,
     getWebHandoffStore,
@@ -19,7 +19,7 @@ const NO_STORE = { 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer'
 
 type Deps = {
     store?: WebHandoffStore | null;
-    issueSession?: typeof issueSessionForVerifiedUser;
+    signIn?: typeof signInBrowser;
 };
 
 /** POST /api/auth/web-handoff: an authenticated app session asks for a one-time web sign-in URL. */
@@ -39,10 +39,7 @@ export async function runCreateWebHandoffHttp(req: Request, deps: Deps = {}): Pr
     return NextResponse.json({ ok: true, url: url.toString() }, { headers: NO_STORE });
 }
 
-/**
- * GET /auth/handoff?code=…: redeems the code once and hands an independent,
- * freshly issued session to the browser through /auth/callback.
- */
+/** GET /auth/handoff?code=…: redeems the code once and opens the page of the app's link with an independent, freshly issued session. */
 export async function runRedeemWebHandoffHttp(req: Request, deps: Deps = {}): Promise<NextResponse> {
     const { origin, searchParams } = new URL(req.url);
     const fail = (reason: string) =>
@@ -61,13 +58,9 @@ export async function runRedeemWebHandoffHttp(req: Request, deps: Deps = {}): Pr
     if (!entry) return fail('handoff_expired');
 
     try {
-        const session = await (deps.issueSession ?? issueSessionForVerifiedUser)(entry.userId);
-        return NextResponse.redirect(buildSessionCallbackUrl({
-            origin,
-            next: entry.next,
-            accessToken: session.accessToken,
-            refreshToken: session.refreshToken,
-        }), { headers: NO_STORE });
+        const { supabase, keepSession } = await (deps.signIn ?? signInBrowser)(entry.userId);
+        const target = await signInDestination(supabase, entry.userId, entry.next);
+        return keepSession(NextResponse.redirect(new URL(target, origin), { headers: NO_STORE }));
     } catch (error) {
         logError('WebHandoff', 'Could not issue a web session', error);
         return fail('handoff_failed');

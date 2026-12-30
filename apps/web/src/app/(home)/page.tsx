@@ -10,7 +10,7 @@ import { loadHomeBoard, loadHomeFacts, loadHomeKinds } from '@/lib/homeCatalog';
 import { loadHomeViewer } from '@/lib/homeViewer';
 import { generateAlternates } from '@/lib/seo';
 import { hasWorkspace } from '@/lib/shellAccount';
-import { getShellViewer } from '@/lib/shellViewer';
+import { getViewerAtHand } from '@/lib/viewerAtHand';
 
 /**
  * The filters of the address (docs/design/CLIENT_DESIGN_DIRECTION.md §4.2): `cat` = kind of service, `d` = today|tomorrow|YYYY-MM-DD,
@@ -38,9 +38,9 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /**
- * Home «Живые таблички» (direction §5.1). Only who is looking is waited for: the side and the client's own visit decide what the page starts
- * with. The places of last time are there at once; the present list, the free time and the rest are sent as they become known. Nothing is
- * asked for later than it can be: after a quiet while the database is slow to answer every question.
+ * Home «Живые таблички» (direction §5.1). The page waits for nothing that the browser remembers: who is looking, their side, and whether a visit of
+ * theirs is ahead (W-007). The places of last time are there at once; the visit itself, the present list, the free time and the rest are sent as they
+ * become known. Nothing is asked for later than it can be: after a quiet while the database is slow to answer every question.
  */
 export default async function Home({ searchParams }: { searchParams?: Promise<SearchParams> }) {
     const params = (await searchParams) ?? {};
@@ -60,7 +60,9 @@ export default async function Home({ searchParams }: { searchParams?: Promise<Se
         kinds: loadHomeKinds(audience, cat),
         board: loadHomeBoard({ audience, q, cat, specialty, page }, day),
     }));
-    const [{ audience, signedIn, kinds, board }, viewer, visit] = await Promise.all([lists, getShellViewer(), own.visit]);
+    const [{ audience, signedIn, kinds, board }, { viewer }, expected] = await Promise.all([lists, getViewerAtHand(), own.expected]);
+    // With nothing to go by the page waits for the visit: it hangs above everything else, and the page would jump when it comes.
+    const visit = expected === null ? await own.visit : own.visit;
 
     return (
         <>
@@ -73,7 +75,9 @@ export default async function Home({ searchParams }: { searchParams?: Promise<Se
                 page={page}
                 audience={audience}
                 signedIn={signedIn}
+                viewerId={viewer.status === 'signed-in' ? viewer.userId : null}
                 visit={visit}
+                visitExpected={expected === true}
                 invite={viewer.status !== 'signed-in' || !hasWorkspace(viewer.roles)}
                 kinds={kinds}
                 first={board.first}

@@ -722,13 +722,41 @@
   text-underline-offset: 4px;
 }
 
-.again .title {
+/* The sign before its words: a bar in the place of every line and of the buttons, so that nothing moves when they come. */
+.visitWaiting p::before,
+.visitWaiting .visitActions::before {
+  content: '';
+  display: block;
+  width: 58%;
+  height: 1lh;
+  border-radius: 8px;
+  background: rgba(63, 26, 143, 0.12);
+  transform: scaleY(0.68);
+  animation: wait 1.4s ease-in-out infinite;
+}
+
+.visitWaiting .visitKind::before {
+  width: 28%;
+}
+
+.visitWaiting .visitWhere + .visitWhere::before {
+  width: 36%;
+}
+
+.visitWaiting .visitActions::before {
+  width: 100%;
+  height: 48px;
+  border-radius: 12px;
+  transform: none;
+}
+
+.titleAgain {
   font-size: 24px;
   line-height: 28px;
   letter-spacing: -0.03em;
 }
 
-.again .find {
+.titleAgain + .find {
   margin-top: 12px;
 }
 
@@ -1027,13 +1055,13 @@
     margin-block: 4px 0;
   }
 
-  .again .title {
+  .titleAgain {
     font-size: 44px;
     line-height: 48px;
     letter-spacing: -0.04em;
   }
 
-  .again .find {
+  .titleAgain + .find {
     margin-top: 22px;
   }
 

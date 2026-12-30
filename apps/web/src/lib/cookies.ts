@@ -2,6 +2,8 @@
  * Утилиты для работы с cookie
  */
 
+import { writeLastingCookie } from './lastingCookies';
+
 type Locale = 'ky' | 'ru' | 'en';
 
 const COOKIE_NAME = 'kezek_lang';
@@ -32,16 +34,15 @@ export function getLocaleFromCookie(): Locale | null {
 }
 
 /**
- * Запись локали в cookie (client-side)
+ * Запись локали в cookie (client-side). The language that somebody has chosen, here or in their account, has to outlive the visit; the one the page
+ * has taken from the browser is found the same way next time, and a first visit does not ask the server to keep it.
  */
-export function setLocaleInCookie(locale: Locale): void {
+export function setLocaleInCookie(locale: Locale, chosen: boolean): void {
     if (typeof document === 'undefined') return;
-    
+
     try {
-        const expires = new Date();
-        expires.setTime(expires.getTime() + COOKIE_MAX_AGE * 1000);
-        
-        document.cookie = `${COOKIE_NAME}=${encodeURIComponent(locale)}; path=/; max-age=${COOKIE_MAX_AGE}; SameSite=Lax`;
+        if (chosen) writeLastingCookie(COOKIE_NAME, locale, COOKIE_MAX_AGE);
+        else if (getLocaleFromCookie() !== locale) document.cookie = `${COOKIE_NAME}=${locale}; path=/; max-age=${COOKIE_MAX_AGE}; SameSite=Lax`;
     } catch {
         // ignore
     }

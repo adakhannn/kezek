@@ -4,6 +4,7 @@
 import { render } from '@testing-library/react';
 
 import { formatLegalUpdatedAt, PRIVACY_UPDATED_AT } from '@/app/_components/i18n/legal';
+import { copiesOfCookies } from '@/lib/keptCookies';
 import DataDeletionPage from '@/app/data-deletion/page';
 import PrivacyPage from '@/app/privacy/page';
 import TermsPage from '@/app/terms/page';
@@ -42,17 +43,27 @@ describe('legal pages state the facts of the code', () => {
         expect(formatLegalUpdatedAt(locale)).toBe(expected);
     });
 
-    // All three were brought in line with the code on 29 December 2026 (docs/BUGS.md B-107); how long data is kept: 30 December (DATA_RETENTION.md).
+    // All three were brought in line with the code on 29 December 2026 (docs/BUGS.md B-107); how long data is kept: 30 December (DATA_RETENTION.md);
+    // what the browser remembers of a signed-in person: 31 December (docs/OPERATIONS.md, W-007).
     const dates = {
-        privacy: ['30 декабря 2026', 'December 30, 2026', '2026-ж., 30-декабрь'],
+        privacy: ['31 декабря 2026', 'December 31, 2026', '2026-ж., 31-декабрь'],
         terms: ['29 декабря 2026', 'December 29, 2026', '2026-ж., 29-декабрь'],
         'data-deletion': ['30 декабря 2026', 'December 30, 2026', '2026-ж., 30-декабрь'],
     } as const;
 
     it('the privacy date is formatted in the owner style', () => {
-        expect(formatLegalUpdatedAt('ru', PRIVACY_UPDATED_AT)).toBe('30 декабря 2026');
-        expect(formatLegalUpdatedAt('ky', PRIVACY_UPDATED_AT)).toBe('2026-ж., 30-декабрь');
-        expect(formatLegalUpdatedAt('en', PRIVACY_UPDATED_AT)).toBe('December 30, 2026');
+        expect(formatLegalUpdatedAt('ru', PRIVACY_UPDATED_AT)).toBe('31 декабря 2026');
+        expect(formatLegalUpdatedAt('ky', PRIVACY_UPDATED_AT)).toBe('2026-ж., 31-декабрь');
+        expect(formatLegalUpdatedAt('en', PRIVACY_UPDATED_AT)).toBe('December 31, 2026');
+    });
+
+    it.each(locales)('%s: privacy names every cookie that a page keeps in the browser, and that each has a copy', async (locale) => {
+        const text = await textOf(PrivacyPage, locale);
+        const jar: Record<string, string> = { kezek_lang: 'ky', kezek_audience: 'all', kezek_viewer: 'x', kezek_guest_visit: '3f0c1d5e-0000-4000-8000-00000000000a~9999999999', kezek_visit_ahead: 'x~9999999999' };
+        const copies = copiesOfCookies((name) => jar[name], true).map(({ name }) => name);
+        expect(copies).toHaveLength(Object.keys(jar).length);
+        for (const name of copies) expect(text).toContain(name.replace(/_kept$/, ''));
+        expect(text).toContain('_kept');
     });
 
     it.each(pages)('%s shows the fixed update date, not the day it is opened', async (name, Page) => {

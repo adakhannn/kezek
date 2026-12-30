@@ -33,9 +33,8 @@ describe('proxy configuration', () => {
     test('browser config reads NEXT_PUBLIC_SUPABASE_PROXY_URL; unset in this test run means off', () => {
         expect(process.env.NEXT_PUBLIC_SUPABASE_PROXY_URL).toBeUndefined();
         expect(browserSupabaseProxyConfig()).toBeNull();
-        expect(browserSupabaseClientOptions()).toBeUndefined();
         expect(browserSupabaseProxyConfig(SUPABASE, '/sb', SITE)).toEqual({ supabaseOrigin: SUPABASE, proxyBase: `${SITE}/sb` });
-        expect(typeof browserSupabaseClientOptions(config)?.global.fetch).toBe('function');
+        expect(typeof browserSupabaseClientOptions(async () => 0, config).global.fetch).toBe('function');
     });
 });
 

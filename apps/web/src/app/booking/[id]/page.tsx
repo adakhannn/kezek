@@ -195,6 +195,7 @@ export default async function BookingPage({
                 subscriptionApplied={data.subscription_applied as Record<string, unknown> | null}
                 timeZone={biz?.tz ?? null}
                 viewer={viewer}
+                clientId={viewer === 'client' ? user.id : null}
                 walkIn={data.source === 'walk_in'}
                 created={created}
                 salonName={biz?.name ?? null}

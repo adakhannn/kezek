@@ -1,7 +1,7 @@
 jest.mock('server-only', () => ({}), { virtual: true });
 
-const mockGetShellViewer = jest.fn();
-jest.mock('@/lib/shellViewer', () => ({ getShellViewer: () => mockGetShellViewer() }));
+const mockViewer = jest.fn();
+jest.mock('@/lib/viewerAtHand', () => ({ getViewerAtHand: async () => ({ viewer: mockViewer() }) }));
 
 import { NameReminderBanner } from '@/app/_components/NameReminderBanner';
 import { ReminderBanners } from '@/app/_components/ReminderBanners';
@@ -15,19 +15,19 @@ const signedIn = (reminder: 'name' | 'telegram' | null) => ({
     reminder,
 });
 
-test('renders the reminder the server viewer asks for, and nothing otherwise', async () => {
-    mockGetShellViewer.mockResolvedValueOnce(signedIn('name'));
+test('renders the reminder the viewer at hand asks for, and nothing otherwise', async () => {
+    mockViewer.mockReturnValueOnce(signedIn('name'));
     expect((await ReminderBanners())?.type).toBe(NameReminderBanner);
 
-    mockGetShellViewer.mockResolvedValueOnce(signedIn('telegram'));
+    mockViewer.mockReturnValueOnce(signedIn('telegram'));
     const telegram = await ReminderBanners();
     expect(telegram?.type).toBe(TelegramReminderBanner);
     expect(telegram?.props).toEqual({ userId: 'user-1' });
 
-    mockGetShellViewer.mockResolvedValueOnce(signedIn(null));
+    mockViewer.mockReturnValueOnce(signedIn(null));
     expect(await ReminderBanners()).toBeNull();
-    mockGetShellViewer.mockResolvedValueOnce({ status: 'anonymous' });
+    mockViewer.mockReturnValueOnce({ status: 'anonymous' });
     expect(await ReminderBanners()).toBeNull();
-    mockGetShellViewer.mockResolvedValueOnce({ status: 'unavailable' });
+    mockViewer.mockReturnValueOnce({ status: 'unavailable' });
     expect(await ReminderBanners()).toBeNull();
 });

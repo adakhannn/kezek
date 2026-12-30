@@ -1,9 +1,11 @@
 jest.mock('@/lib/requestAuthContext', () => ({ resolveRequestAuthContext: jest.fn() }));
 jest.mock('@/lib/env', () => ({ getSiteOrigin: () => 'https://kelchi.kg' }));
-jest.mock('@/lib/verifiedIdentitySession', () => ({ issueSessionForVerifiedUser: jest.fn() }));
+jest.mock('@/lib/verifiedIdentitySession', () => ({ signInBrowser: jest.fn() }));
+jest.mock('@/lib/log', () => ({ logError: jest.fn(), logWarn: jest.fn() }));
 
 import { NextResponse } from 'next/server';
 
+import { viewerAnswer } from '@/__tests__/helpers/viewerAnswer';
 import { resolveRequestAuthContext } from '@/lib/requestAuthContext';
 import type { WebHandoffStore } from '@/lib/webHandoff';
 import { runCreateWebHandoffHttp, runRedeemWebHandoffHttp } from '@/lib/webHandoffHttpService';
@@ -19,6 +21,11 @@ function mapStore(): WebHandoffStore {
 const post = (body: unknown = { next: '/select-business' }) => new Request('https://kelchi.kg/api/auth/web-handoff', {
     method: 'POST', headers: { authorization: 'Bearer app-token', 'content-type': 'application/json' }, body: JSON.stringify(body),
 });
+/** A session of the account that is asked for, and what the database knows about it. */
+const signInAs = (account: Record<string, unknown> = {}) => jest.fn(async (userId: string) => ({
+    supabase: { rpc: async () => ({ data: viewerAnswer(userId, account), error: null }) } as never,
+    keepSession: (response: NextResponse) => { response.cookies.set('sb-session', userId); return response; },
+}));
 const get = (code: string) => new Request(`https://kelchi.kg/auth/handoff?code=${encodeURIComponent(code)}`);
 
 beforeEach(() => {
@@ -27,7 +34,7 @@ beforeEach(() => {
 
 test('an app session gets a one-time URL that signs the browser in with its own session', async () => {
     const store = mapStore();
-    const issueSession = jest.fn().mockResolvedValue({ accessToken: 'web-access', refreshToken: 'web-refresh' });
+    const signIn = signInAs();
 
     const created = await runCreateWebHandoffHttp(post(), { store });
     expect(created.status).toBe(200);
@@ -38,16 +45,24 @@ test('an app session gets a one-time URL that signs the browser in with its own 
     // The app's own tokens never appear in the URL it opens.
     expect(url).not.toContain('app-token');
 
-    const redeemed = await runRedeemWebHandoffHttp(get(handoff.searchParams.get('code')!), { store, issueSession });
-    expect(issueSession).toHaveBeenCalledWith('user-1');
-    const target = new URL(redeemed.headers.get('location')!);
-    expect(`${target.origin}${target.pathname}`).toBe('https://kelchi.kg/auth/callback');
-    expect(target.searchParams.get('next')).toBe('/select-business');
-    expect(target.hash).toBe('#access_token=web-access&refresh_token=web-refresh');
+    const redeemed = await runRedeemWebHandoffHttp(get(handoff.searchParams.get('code')!), { store, signIn });
+    expect(signIn).toHaveBeenCalledWith('user-1');
+    // Straight to the page, the session is in the cookies of this very answer and no token stands in the address (W-008).
+    expect(redeemed.headers.get('location')).toBe('https://kelchi.kg/select-business');
+    expect(redeemed.cookies.get('sb-session')?.value).toBe('user-1');
+    expect(redeemed.headers.get('referrer-policy')).toBe('no-referrer');
 
-    const replay = await runRedeemWebHandoffHttp(get(handoff.searchParams.get('code')!), { store, issueSession });
+    const replay = await runRedeemWebHandoffHttp(get(handoff.searchParams.get('code')!), { store, signIn });
     expect(replay.headers.get('location')).toBe('https://kelchi.kg/auth/sign-in?error=handoff_expired');
-    expect(issueSession).toHaveBeenCalledTimes(1);
+    expect(replay.cookies.get('sb-session')).toBeUndefined();
+    expect(signIn).toHaveBeenCalledTimes(1);
+});
+
+test('an app that names no page opens the cabinet of the person', async () => {
+    const store = mapStore();
+    const { url } = await (await runCreateWebHandoffHttp(post({}), { store })).json();
+    const opened = await runRedeemWebHandoffHttp(get(new URL(url).searchParams.get('code')!), { store, signIn: signInAs({ administrator: true }) });
+    expect(opened.headers.get('location')).toBe('https://kelchi.kg/administrator');
 });
 
 test('creation requires a signed-in caller', async () => {
@@ -61,22 +76,22 @@ test('creation rejects unknown fields and reports a missing store as unavailable
 });
 
 test('redemption failures send the browser to sign-in without issuing a session', async () => {
-    const issueSession = jest.fn();
-    const unavailable = await runRedeemWebHandoffHttp(get('a'.repeat(43)), { store: null, issueSession });
+    const signIn = jest.fn();
+    const unavailable = await runRedeemWebHandoffHttp(get('a'.repeat(43)), { store: null, signIn });
     expect(unavailable.headers.get('location')).toBe('https://kelchi.kg/auth/sign-in?error=handoff_unavailable');
 
     const broken: WebHandoffStore = { put: async () => true, take: async () => { throw new Error('redis down'); } };
-    const storeDown = await runRedeemWebHandoffHttp(get('a'.repeat(43)), { store: broken, issueSession });
+    const storeDown = await runRedeemWebHandoffHttp(get('a'.repeat(43)), { store: broken, signIn });
     expect(storeDown.headers.get('location')).toBe('https://kelchi.kg/auth/sign-in?error=handoff_unavailable');
-    expect(issueSession).not.toHaveBeenCalled();
+    expect(signIn).not.toHaveBeenCalled();
 });
 
 test('a failed session issue is reported, not turned into a half sign-in', async () => {
     const store = mapStore();
     const { url } = await (await runCreateWebHandoffHttp(post(), { store })).json();
-    const issueSession = jest.fn().mockRejectedValue(new Error('auth down'));
+    const signIn = jest.fn().mockRejectedValue(new Error('auth down'));
 
-    const response = await runRedeemWebHandoffHttp(get(new URL(url).searchParams.get('code')!), { store, issueSession });
+    const response = await runRedeemWebHandoffHttp(get(new URL(url).searchParams.get('code')!), { store, signIn });
 
     expect(response.headers.get('location')).toBe('https://kelchi.kg/auth/sign-in?error=handoff_failed');
 });
