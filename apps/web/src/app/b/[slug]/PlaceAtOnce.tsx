@@ -1,6 +1,6 @@
 'use client';
 
-import { notFound } from 'next/navigation';
+import { notFound, useRouter } from 'next/navigation';
 import { startTransition, use, useEffect, useState, type ComponentProps } from 'react';
 
 import BusinessInfo from './BusinessInfo';
@@ -21,7 +21,7 @@ type Props = Pick<ComponentProps<typeof BusinessInfo>, 'viewerAudience' | 'signe
 /**
  * The page of a place that waits for nobody (W-009): with the answer still on its way it is drawn as the place was last known, works like that, and
  * goes over to the answer when it has come. It is one page all the time, so what the visitor has chosen meanwhile stays. The connection of a phone may
- * break before that: the page is left as it began, and works on.
+ * break before that: the page is left as it began and works on, and asks anew when the phone is on the network again.
  */
 export function PlaceAtOnce({ present, last, ...shown }: Props) {
     const coming = 'then' in present ? present : null;
@@ -35,6 +35,13 @@ export function PlaceAtOnce({ present, last, ...shown }: Props) {
         coming.then(() => { if (awaited) startTransition(() => setBeginning(null)); }, () => undefined);
         return () => { awaited = false; };
     }, [beginning, coming]);
+    const router = useRouter();
+    useEffect(() => {
+        if (!beginning) return undefined;
+        const askAnew = () => startTransition(() => router.refresh());
+        window.addEventListener('online', askAnew);
+        return () => window.removeEventListener('online', askAnew);
+    }, [beginning, router]);
     if (beginning && coming) return <BusinessInfo {...shown} data={beginning} waitsFor={coming} />;
     const page = coming ? use(coming) : present as PresentPlace;
     if (!page) notFound();

@@ -113,9 +113,11 @@ export default function BusinessInfo({
     const byLink = openedByLink(params, { branches, staff });
     const [pickedBranch, setPickedBranch] = useState<string | null>(null);
     const [pickedMaster, setPickedMaster] = useState<string | null>();
+    // The first branch by name is not the same in every alphabet, and the open page does not change its branch with the language.
+    const [openedIn] = useState(locale);
     // A link with services but no branch opens on the branch of the first of them.
     const fromService = byLink.branch ? null : services.find((service) => service.id === params.services[0])?.branch_id ?? null;
-    const branchId = defaultBranchId(branches, branches.some((branch) => branch.id === pickedBranch) ? pickedBranch : byLink.branch ?? fromService, locale, services) ?? '';
+    const branchId = defaultBranchId(branches, branches.some((branch) => branch.id === pickedBranch) ? pickedBranch : byLink.branch ?? fromService, openedIn, services) ?? '';
     const [selected, setSelected] = useState<string[]>(() => params.services);
     const staffFilter = pickedMaster === undefined ? byLink.staff : pickedMaster;
     const [today] = useState(() => homeToday());

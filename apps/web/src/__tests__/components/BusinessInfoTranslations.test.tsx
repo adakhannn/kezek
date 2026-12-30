@@ -81,6 +81,24 @@ function rowOf(name: RegExp | string) {
 }
 
 describe('salon page (direction C §5.2)', () => {
+    it('stays at its branch when the language is changed, whichever name comes first in that alphabet', () => {
+        const branches = [['branch-1', 'Центр'], ['branch-2', 'Osh Mall']].map(([id, name]) => ({ ...fixture.branches[0], id, name }));
+        const services = [...fixture.services, { ...fixture.services[0], id: 'service-4', branch_id: 'branch-2' }];
+        const page = <BusinessInfo data={{ ...fixture, branches, services }} />;
+        // (In English the page writes the name of a branch in Latin letters.)
+        const atCentre = () => screen.getByRole('radio', { name: /^(Центр|Tsentr)$/ }).getAttribute('aria-checked');
+        setLanguage('ru');
+        const { rerender, unmount } = render(page);
+        expect(atCentre()).toBe('true');
+        setLanguage('en');
+        rerender(<BusinessInfo data={{ ...fixture, branches, services }} />);
+        expect(atCentre()).toBe('true');
+        // Opened in English, it begins at the other one.
+        unmount();
+        render(page);
+        expect(atCentre()).toBe('false');
+    });
+
     it.each(['ru', 'ky', 'en'] as const)('does not invite booking without active branches in %s', (locale) => {
         setLanguage(locale);
         const dictionary = dictionaries[locale] as Record<string, string>;

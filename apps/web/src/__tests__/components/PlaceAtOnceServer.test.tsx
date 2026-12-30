@@ -12,6 +12,7 @@ jest.mock('@/app/_components/i18n/LanguageProvider', () => {
     return { useLanguage: () => ({ locale: 'ru', t: (key: string, fallback?: string) => words[key] ?? fallback ?? key }) };
 });
 jest.mock('@/lib/supabaseClient', () => ({ supabase: { from: jest.fn() } }));
+jest.mock('next/navigation', () => ({ ...jest.requireActual('next/navigation'), useRouter: () => ({}) }));
 
 const place = (price: number) => ({
     biz: { id: 'biz-1', slug: 'salon', name: 'Салон', tz: 'Asia/Bishkek', address: '', phones: [], review_avg: null, review_count: 0, cover_url: null },

@@ -13,6 +13,8 @@ jest.mock('@/app/_components/i18n/LanguageProvider', () => {
     return { useLanguage: () => ({ locale: 'ru', t: (key: string, fallback?: string) => words[key] ?? fallback ?? key }) };
 });
 jest.mock('@/lib/supabaseClient', () => ({ supabase: { from: jest.fn() } }));
+const mockRouter = { refresh: jest.fn() };
+jest.mock('next/navigation', () => ({ ...jest.requireActual('next/navigation'), useRouter: () => mockRouter }));
 jest.mock('@/app/b/[slug]/queue/WalkInQueueBlock', () => ({ WalkInQueueBlock: () => null }));
 jest.mock('@/app/b/[slug]/chat/ClientBookingChat', () => ({ ClientBookingChat: () => null }));
 jest.mock('@/app/b/[slug]/hooks/useBookingWindowLocations', () => ({
@@ -162,7 +164,14 @@ it('a connection that breaks before the answer leaves the page as it began, and 
     await press(row('Стрижка'));
     expect(screen.getByTestId('choose-time').getAttribute('href')).toContain('/b/salon/booking?branch=branch-1&service=cut');
 
+    // On the network again the page asks anew by itself, and only as long as something waits.
+    expect(mockRouter.refresh).not.toHaveBeenCalled();
+    const onlineAgain = () => act(async () => { window.dispatchEvent(new Event('online')); });
+    await onlineAgain();
+    expect(mockRouter.refresh).toHaveBeenCalledTimes(1);
     await again({ present: present() });
+    await onlineAgain();
+    expect(mockRouter.refresh).toHaveBeenCalledTimes(1);
     expect(row('Стрижка').getAttribute('aria-label')).toBe('Стрижка, 30 мин, 700 сом');
     expect(row('Стрижка').getAttribute('aria-checked')).toBe('true');
     // A later refresh whose answer is on its way does not bring the beginning back.
