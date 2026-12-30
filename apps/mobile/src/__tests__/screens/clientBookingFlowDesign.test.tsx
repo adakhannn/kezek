@@ -208,9 +208,14 @@ describe('«Время»', () => {
 
 describe('«Проверка»', () => {
     const seed: Seed = { branchId: 'br-1', serviceIds: ['sv-1'], staffId: 'st-1', date: '2026-12-09', slot: SLOT_MORNING };
+    const signedInBy = (phone: string) => {
+        jest.mocked(supabase.auth.getSession).mockResolvedValue({ data: { session: { user: { id: 'user-1', phone } } }, error: null } as never);
+    };
+    // Who has no number is asked for one as soon as the profile has been read, and «Записаться» then waits for it.
+    beforeEach(() => signedInBy('996555000222'));
     /** What is known about the client's number: the profile row and the sign-in number; null = the read failed. */
     const known = (row: Record<string, unknown> | null, accountPhone = '') => {
-        jest.mocked(supabase.auth.getSession).mockResolvedValue({ data: { session: { user: { id: 'user-1', phone: accountPhone } } }, error: null } as never);
+        signedInBy(accountPhone);
         const query = { select: () => query, eq: () => query, maybeSingle: async () => (row ? { data: row, error: null } : { data: null, error: new Error('down') }) };
         jest.mocked(supabase.from).mockReturnValueOnce(query as never);
     };
