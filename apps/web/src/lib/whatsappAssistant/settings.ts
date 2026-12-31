@@ -22,5 +22,6 @@ const settings = createChatSettings({ logScope: 'WhatsAppAssistant', scope: {}, 
 
 export const resetWhatsAppSwitchCache = settings.resetCache;
 export const readWhatsAppSalonUrl = settings.readUrl;
+export const readWhatsAppSalonUrls = settings.readUrls;
 export const readWhatsAppSettings = settings.read;
 export const setWhatsAppEnabled = settings.setEnabled;

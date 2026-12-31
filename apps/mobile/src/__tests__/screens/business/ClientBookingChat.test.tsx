@@ -24,8 +24,10 @@ jest.mock('../../../lib/api', () => ({ apiRequest: jest.fn() }));
 jest.mock('../../../lib/assistant/streamSse', () => ({ postSse: jest.fn() }));
 
 const mockNavigate = jest.fn();
+const mockSetParams = jest.fn();
+const mockNavigation = { navigate: mockNavigate, goBack: jest.fn(), setParams: mockSetParams };
 jest.mock('@react-navigation/native', () => ({
-    useNavigation: () => ({ navigate: mockNavigate, goBack: jest.fn() }),
+    useNavigation: () => mockNavigation,
     useRoute: () => ({ params: {} }),
 }));
 
@@ -109,6 +111,61 @@ describe('«Записаться в чате»', () => {
         renderChat();
         await waitFor(() => expect(api).toHaveBeenCalledTimes(2));
         expect(screen.queryByTestId('client-chat-entry')).toBeNull();
+    });
+
+    test.each([
+        ['no connection', () => new Error('Network request failed')],
+        ['the server could not read it', () => ({ ok: true, enabled: null, viewer: null, guest_token: null, whatsapp_url: null, staff_chat: null })],
+    ])('%s: nothing is forgotten, the block stays and the conversation is there', async (_name, unread) => {
+        const client = createTestQueryClient();
+        writeChatHistory(clientChatHistoryKey(VIEWER, 'salon'), [{ role: 'user', content: 'Вчерашний вопрос' }], chatHistoryGeneration());
+        const page = () => render(
+            <QueryClientProvider client={client}>
+                <NavigationSessionProvider value={{ session, hasSession: true }}><ClientBookingChat slug="salon" /></NavigationSessionProvider>
+            </QueryClientProvider>,
+        );
+        status = unread();
+        const first = page();
+        await waitFor(() => expect(api).toHaveBeenCalledTimes(1));
+        await act(async () => { await Promise.resolve(); });
+        expect(screen.queryByTestId('client-chat-entry')).toBeNull();
+        first.unmount();
+
+        status = { ok: true, enabled: true, viewer: VIEWER };
+        page();
+        await screen.findByTestId('client-chat-entry', undefined, { timeout: 5000 });
+        status = unread();
+        await act(async () => { await client.invalidateQueries(); });
+        expect(api).toHaveBeenCalledTimes(3);
+        expect(screen.getByTestId('client-chat-entry')).toBeTruthy();
+        await openChat();
+        expect(screen.getByText('Вчерашний вопрос')).toBeTruthy();
+    });
+
+    test('the server did not recognise the signed-in client: their conversation waits for the next answer', async () => {
+        writeChatHistory(clientChatHistoryKey(VIEWER, 'salon'), [{ role: 'user', content: 'Вчерашний вопрос' }], chatHistoryGeneration());
+        status = { ok: true, enabled: true, viewer: null, guest_token: null };
+        renderChat();
+        await screen.findByTestId('client-chat-entry', undefined, { timeout: 5000 });
+        expect(readChatHistory(clientChatHistoryKey(VIEWER, 'salon'))).toHaveLength(1);
+    });
+
+    test('the next answer does not name the client: the open conversation stays on the screen, and so does a talk with a person', async () => {
+        const client = createTestQueryClient();
+        writeChatHistory(clientChatHistoryKey(VIEWER, 'salon'), [{ role: 'user', content: 'Вчерашний вопрос' }], chatHistoryGeneration());
+        status = { ok: true, enabled: true, viewer: VIEWER, staff_chat: { enabled: true, open: true } };
+        render(
+            <QueryClientProvider client={client}>
+                <NavigationSessionProvider value={{ session, hasSession: true }}><ClientBookingChat slug="salon" /></NavigationSessionProvider>
+            </QueryClientProvider>,
+        );
+        await openChat();
+        expect(screen.getByText('Вчерашний вопрос')).toBeTruthy();
+        status = { ok: true, enabled: true, viewer: null, guest_token: null, staff_chat: { enabled: true, open: false } };
+        await act(async () => { await client.invalidateQueries({ queryKey: ['client-chat'] }); });
+        expect(api.mock.calls.filter(([endpoint]) => endpoint === '/api/public/salons/salon/assistant')).toHaveLength(2);
+        expect(screen.getByText('Вчерашний вопрос')).toBeTruthy();
+        expect(screen.getByText('У вас открыт разговор с сотрудником.')).toBeTruthy();
     });
 
     test('«Записаться через WhatsApp» next to the chat opens WhatsApp; WhatsApp only also shows to a guest; a foreign URL is ignored', async () => {
@@ -402,6 +459,19 @@ test('a visitor without an account chats; «Войти и записаться»
     expect(api).toHaveBeenCalledWith('/api/public/salons/salon/assistant/drafts/d9/confirm', expect.objectContaining({ headers: { 'X-Kezek-Chat-Guest': token } }));
 });
 
+test.each([['a guest', false, 'client-chat-limit-sign-in'], ['a signed-in client', true, 'client-chat-retry']] as const)('a message of %s is refused with 401', async (_name, signedIn, button) => {
+    status = signedIn ? { ok: true, enabled: true, viewer: VIEWER } : { ok: true, enabled: true, viewer: null, guest_token: 'ef'.repeat(32) };
+    renderChat(signedIn);
+    await openChat();
+    stream([], { kind: 'http', status: 401, body: { error: 'auth', message: 'Войдите, чтобы записаться в чате.' } } as SseResult);
+    fireEvent.press(screen.getByText('Свободно сегодня вечером?'));
+    expect(await screen.findByText('Войдите, чтобы записаться в чате.')).toBeTruthy();
+    expect(screen.getByTestId(button)).toBeTruthy();
+    if (signedIn) return;
+    fireEvent.press(screen.getByTestId(button));
+    expect(mockNavigate).toHaveBeenCalledWith('Auth', { screen: 'SignIn' });
+});
+
 test('the client\'s own bookings are buttons under the answer that open them', async () => {
     stream([{ event: 'bookings', data: { tz: 'Asia/Bishkek', items: [{ id: 'b-1', start: '2030-12-19T04:00:00Z' }] } }, { event: 'delta', data: { text: 'Вы записаны.' } }]);
     renderChat(true, 'Мои записи');
@@ -435,5 +505,31 @@ describe('«Позвать сотрудника» (docs/assistant/ASSISTANT.md �
         fireEvent.press(screen.getByTestId('client-chat-staff-back'));
         await waitFor(() => expect(screen.queryByTestId('client-chat-staff-status')).toBeNull());
         expect(api).toHaveBeenCalledWith(`${base}/staff/close`, expect.anything());
+    });
+
+    it('the notice opens the conversation on a page that is open already; closed again, the next notice opens it (B-129)', async () => {
+        const base = '/api/public/salons/salon/assistant';
+        const thread = { id: 't1', status: 'open', unread: true, messages: [{ id: 1, author: 'staff', text: 'Ждём вас в 18:00', at: '2026-12-20T06:00:00Z', before_call: false }] };
+        api.mockImplementation((async (endpoint: string) => (endpoint === base
+            ? { ok: true, enabled: true, viewer: VIEWER, staff_chat: { enabled: true, open: true } } : { ok: true, thread })) as typeof apiRequest);
+        const client = createTestQueryClient();
+        const page = (notice: boolean) => (
+            <QueryClientProvider client={client}>
+                <NavigationSessionProvider value={{ session, hasSession: true }}>
+                    <ClientBookingChat slug="salon" openStaffChat={notice} />
+                </NavigationSessionProvider>
+            </QueryClientProvider>
+        );
+        const view = render(page(false));
+        await screen.findByTestId('client-chat-entry');
+        expect(screen.queryByText('Ждём вас в 18:00')).toBeNull();
+        for (const time of [1, 2]) {
+            view.rerender(page(true));
+            expect(await screen.findByText('Ждём вас в 18:00')).toBeTruthy();
+            expect(mockSetParams).toHaveBeenCalledTimes(time);
+            view.rerender(page(false));
+            fireEvent.press(screen.getByLabelText('Закрыть'));
+            await waitFor(() => expect(screen.queryByText('Ждём вас в 18:00')).toBeNull());
+        }
     });
 });

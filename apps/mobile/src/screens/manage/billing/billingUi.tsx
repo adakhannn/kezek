@@ -59,7 +59,7 @@ export function dateText(iso: string | null | undefined, tz: string | null | und
 
 /**
  * «5 из 12», «3 · без лимита», «не входит» for WhatsApp on a plan without it and for an AI feature that is off,
- * «исчерпан до 1 января 2027» for an AI feature that refuses now (its quota or the month's spending limit).
+ * «лимит исчерпан до 1 января 2027» for WhatsApp or an AI feature that refuses now (its quota or the month's spending limit).
  */
 export function usageValue(row: UsageRow, t: Translate, tz?: string | null): string {
     if (row.state === 'off') return t('billing.usage.notIncluded');
@@ -77,7 +77,7 @@ export function UsageMeter({ row, tz }: { row: UsageRow; tz?: string | null }) {
     const fill = row.over || exhausted ? colors.tone.danger.fg : row.full ? colors.tone.warning.fg : colors.tone.accent.fg;
     return (
         <View style={styles.usage} accessible accessibilityLabel={`${t(USAGE_LABEL[row.key])}: ${value}`} testID={`billing-usage-${row.key}`}>
-            <View style={styles.usageHead}>
+            <View style={[styles.usageHead, exhausted ? styles.usageHeadLong : null]}>
                 <Text style={styles.usageLabel}>{t(USAGE_LABEL[row.key])}</Text>
                 <Text style={[styles.usageValue, row.over || exhausted ? styles.over : null]}>{value}</Text>
             </View>
@@ -183,6 +183,8 @@ export function InvoiceRow({ invoice, view, plans, tz, onPress }: {
 const styles = StyleSheet.create({
     usage: { gap: space.xs },
     usageHead: { flexDirection: 'row', justifyContent: 'space-between', gap: space.sm },
+    /** «лимит исчерпан до 1 января 2027» goes under the label where the line has no room for both. */
+    usageHeadLong: { flexWrap: 'wrap', rowGap: 0 },
     usageLabel: { ...typeScale.callout, color: colors.text.secondary, flexShrink: 1 },
     usageValue: { ...typeScale.bodyStrong, color: colors.text.primary },
     over: { color: colors.tone.danger.fg },

@@ -157,6 +157,8 @@ export const serverNotificationsRu = {
     'server.notifications.billingPaymentConfirmedText': '«{business}»: оплата по счёту {number} подтверждена. Тариф «{plan}» действует до {date}.',
     'server.notifications.billingPaymentRejectedSubject': 'Kelchi: оплата по счёту {number} не подтверждена',
     'server.notifications.billingPaymentRejectedText': '«{business}»: оплату по счёту {number} подтвердить не удалось. Причина: {reason}. Подробнее: {origin}/dashboard/billing',
+    'server.notifications.billingWhatsappUsedUpSubject': 'Kelchi: сообщения WhatsApp на этот месяц закончились',
+    'server.notifications.billingWhatsappUsedUpText': '«{business}»: все сообщения WhatsApp на этот месяц отправлены, их было {limit}. До {date} клиентам без приложения Kelchi и без Telegram в WhatsApp ничего не придёт: ни подтверждение, ни напоминание. Запись работает как обычно. Посоветуйте клиентам подключить Telegram в профиле: там напоминания бесплатные и без лимита. Подробнее: {origin}/dashboard/billing',
     'server.notifications.rankingTitle': 'Вы в рейтинге лучших мастеров Kelchi',
     'server.notifications.rankingBody': '{place} место · {specialty} · {city} · {period}',
     'server.notifications.rankingCity.osh': 'Ош',

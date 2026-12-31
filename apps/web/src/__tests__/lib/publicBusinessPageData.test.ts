@@ -117,6 +117,24 @@ describe('readPublicBusinessPage', () => {
         expect(data).toMatchObject({ biz: BIZ, bookable: true, services: [{ id: 's-1', specialty: 'hair' }], staff: [{ id: 'st-1' }] });
     });
 
+    it('asks about the chat beside the rest and only when it is wanted (B-128)', async () => {
+        const { client, queries } = fakeSupabase(full());
+        const entry = { chat: true, guests: true, whatsapp: null, telegram: null };
+        const asked: number[] = [];
+        const readChat = jest.fn(async () => { asked.push(queries.length); return entry; });
+        const data = await readPublicBusinessPage(client, 'salon', readChat);
+        expect(readChat).toHaveBeenCalledTimes(1);
+        expect(readChat).toHaveBeenCalledWith(expect.objectContaining({ id: 'biz-1', name: 'Салон' }));
+        // After the business, before any answer of the others.
+        expect(asked).toEqual([5]);
+        expect(queries.map((q) => q.round)).toEqual([0, 1, 1, 1, 1]);
+        expect(data?.chat).toEqual(entry);
+
+        expect((await readPublicBusinessPage(fakeSupabase(full()).client, 'salon', async () => null))?.chat).toBeNull();
+        // The chats read this page as well and do not ask about themselves.
+        expect(await readPublicBusinessPage(fakeSupabase(full()).client, 'salon')).not.toHaveProperty('chat');
+    });
+
     it('asks only for approved businesses by slug', async () => {
         const { client, queries } = fakeSupabase(full());
         await readPublicBusinessPage(client, 'salon');

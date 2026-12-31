@@ -6,7 +6,11 @@
  *
  *   * phone: 3 sends per 15 minutes and 10 per 24 hours;
  *   * wrong codes: 15 per phone per 24 hours, then the phone is blocked for 24 hours (no sends, no checks);
- *   * the whole service: 300 sends per 24 hours, then sending stops and Sentry gets an error;
+ *   * client address: 20 sends per 24 hours, so that one address cannot use up the codes of everybody (three
+ *     can: docs/BUGS.md, W-012). Not fewer: the Wi-Fi of a salon or a mobile operator puts many people behind one;
+ *   * the whole service: 50 sends per 24 hours, then sending stops. The card at Meta pays every code, so this is
+ *     what a prank can cost: 1 500 som a month (it was 300 a day and 9 000 som until January 2027). The busiest
+ *     day so far had 10. Sentry gets an error at 40, while there is time to raise the number, and at the end;
  *   * profile linking (/api/whatsapp/send-otp): 3 per 15 minutes and 10 per 24 hours per account;
  *   * countries: only WHATSAPP_OTP_ALLOWED_COUNTRY_CODES (Kyrgyzstan, +996 and 9 digits).
  *
@@ -38,11 +42,15 @@ const DAY = 24 * 60 * MINUTE;
 export const WHATSAPP_OTP_LIMITS = {
     phoneShort: { maxRequests: 3, windowMs: 15 * MINUTE },
     phoneDaily: { maxRequests: 10, windowMs: DAY },
-    globalDaily: { maxRequests: 300, windowMs: DAY },
+    addressDaily: { maxRequests: 20, windowMs: DAY },
+    globalDaily: { maxRequests: 50, windowMs: DAY },
     accountShort: { maxRequests: 3, windowMs: 15 * MINUTE },
     accountDaily: { maxRequests: 10, windowMs: DAY },
     wrongCodesDaily: { maxRequests: 15, windowMs: DAY },
 } as const;
+
+/** So many codes of the whole service in a window, and Sentry is told that they are running out. */
+export const WHATSAPP_OTP_DAILY_WARNING = 40;
 
 export type WhatsAppOtpPhone = { ok: true; phone: string } | { ok: false; reason: 'invalid' | 'country' };
 
@@ -57,6 +65,7 @@ export function normalizeWhatsAppOtpPhone(input: string | null | undefined): Wha
 export type WhatsAppOtpDenialReason =
     | 'phone_rate_limit'
     | 'phone_daily_limit'
+    | 'address_daily_limit'
     | 'global_daily_cap'
     | 'account_rate_limit'
     | 'account_daily_limit'
@@ -68,6 +77,8 @@ export type WhatsAppOtpDenial = { reason: WhatsAppOtpDenialReason; retryAfterSec
 const wrongCodes = (phone: string): SharedBudget => ({ scope: 'whatsapp-otp:wrong-code:phone', identity: phone, ...WHATSAPP_OTP_LIMITS.wrongCodesDaily });
 const seconds = (ms: number) => Math.max(1, Math.ceil(ms / 1000));
 const UNAVAILABLE: WhatsAppOtpDenial = { reason: 'limiter_unavailable', retryAfterSec: 1 };
+/** The end of the window whose last code this server has already reported: see below. */
+let capReportedUntil = 0;
 
 /** A phone with 15 wrong codes in its window: blocked until the window ends. */
 export async function checkWhatsAppOtpPhoneBlocked(phone: string): Promise<WhatsAppOtpDenial | null> {
@@ -88,11 +99,12 @@ export async function recordWhatsAppOtpWrongCode(phone: string): Promise<WhatsAp
 }
 
 /**
- * Reserves one send to `phone` (and, for profile linking, by `accountId`): a blocked phone is refused
- * first, then every budget is charged atomically, so a refused request spends nothing. Call it right
- * before the provider call, after every other check.
+ * Reserves one send to `phone` (and, for profile linking, by `accountId`), asked for from `address`: a
+ * blocked phone is refused first, then every budget is charged atomically, so a refused request spends
+ * nothing. Call it right before the provider call, after every other check. A request without a trusted
+ * address does not get here: the limiter of the route has refused it.
  */
-export async function reserveWhatsAppOtpSend({ phone, accountId }: { phone: string; accountId?: string }): Promise<WhatsAppOtpDenial | null> {
+export async function reserveWhatsAppOtpSend({ phone, accountId, address }: { phone: string; accountId?: string; address?: string }): Promise<WhatsAppOtpDenial | null> {
     const blocked = await checkWhatsAppOtpPhoneBlocked(phone);
     if (blocked) return blocked;
     const budgets: Array<[WhatsAppOtpDenialReason, SharedBudget]> = [
@@ -102,16 +114,30 @@ export async function reserveWhatsAppOtpSend({ phone, accountId }: { phone: stri
             ['account_rate_limit', { scope: 'whatsapp-otp:send:account:15m', identity: accountId, ...WHATSAPP_OTP_LIMITS.accountShort }],
             ['account_daily_limit', { scope: 'whatsapp-otp:send:account:24h', identity: accountId, ...WHATSAPP_OTP_LIMITS.accountDaily }],
         ] as Array<[WhatsAppOtpDenialReason, SharedBudget]> : []),
-        // Last: a request refused by its own phone or account must not spend the service allowance.
+        ...(address ? [
+            ['address_daily_limit', { scope: 'whatsapp-otp:send:address:24h', identity: address, ...WHATSAPP_OTP_LIMITS.addressDaily }],
+        ] as Array<[WhatsAppOtpDenialReason, SharedBudget]> : []),
+        // Last: a request refused by its own phone, account or address must not spend the service allowance.
         ['global_daily_cap', { scope: 'whatsapp-otp:send:global:24h', identity: 'kezek', ...WHATSAPP_OTP_LIMITS.globalDaily }],
     ];
     const results = await consumeSharedBudgets(budgets.map(([, budget]) => budget));
     if (results.some((result) => result.unavailable)) return UNAVAILABLE;
     const failed = results.findIndex((result) => !result.success);
-    if (failed < 0) return null;
+    if (failed < 0) {
+        const service = results[results.length - 1];
+        // Each send that goes out sees a count of its own, so this is said once in a window.
+        if (service.limit - service.remaining === WHATSAPP_OTP_DAILY_WARNING) {
+            logError('WhatsAppOtpLimits', 'Most of the daily WhatsApp codes are used; sending stops at the limit', {
+                used: WHATSAPP_OTP_DAILY_WARNING, limit: service.limit,
+            });
+        }
+        return null;
+    }
     const reason = budgets[failed][0];
-    if (reason === 'global_daily_cap') {
-        // Money: the owner must learn that codes stopped (Sentry issue), not only the visitor.
+    if (reason === 'global_daily_cap' && Date.now() >= capReportedUntil) {
+        // Money: the owner must learn that codes stopped (Sentry issue), not only the visitor. Once in a window:
+        // somebody who goes on asking must not use up the events that Sentry takes in a month.
+        capReportedUntil = results[failed].reset;
         logError('WhatsAppOtpLimits', 'Daily WhatsApp OTP cap reached; sending stopped', {
             limit: WHATSAPP_OTP_LIMITS.globalDaily.maxRequests,
         });
@@ -122,6 +148,7 @@ export async function reserveWhatsAppOtpSend({ phone, accountId }: { phone: stri
 const MESSAGES: Record<WhatsAppOtpDenialReason, (retryAfterSec: number) => string> = {
     phone_rate_limit: (s) => serverAuthRu['server.auth.otpPhoneRateLimited'].replace('{seconds}', String(s)),
     phone_daily_limit: () => serverAuthRu['server.auth.otpPhoneDailyLimit'],
+    address_daily_limit: () => serverAuthRu['server.auth.otpAddressDailyLimit'],
     global_daily_cap: () => serverAuthRu['server.auth.otpDailyCapReached'],
     account_rate_limit: (s) => serverAuthRu['server.auth.otpAccountRateLimited'].replace('{seconds}', String(s)),
     account_daily_limit: () => serverAuthRu['server.auth.otpAccountDailyLimit'],

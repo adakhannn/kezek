@@ -40,6 +40,7 @@ import { useStaffCatalogue } from '../booking/useBookingStep3Staff';
 import { useBookingWorkLocations } from '../booking/useBookingWorkLocations';
 import { BusinessFavoriteButton } from '../favorites/FavoriteHeart';
 import ClientBookingChat from './chat/ClientBookingChat';
+import { useClientChatStatus } from './chat/useClientChatStatus';
 import WalkInQueueEntry from '../queue/WalkInQueueEntry';
 import {
     businessAudienceView,
@@ -87,6 +88,7 @@ export type SalonPageParams = {
     service?: string[];
     /** What the person wrote on Home: the booking chat goes on from it. */
     ask?: string;
+    /** 'staff': the notice «Вам ответили в чате» opens the conversation. */
     chat?: string;
     /** The booking just made from this page: the choice starts over (bookingFlowNavigation). */
     booked?: string;
@@ -104,10 +106,11 @@ export type ChooseTimePreset = { branch: string; service: string[]; staff?: stri
 export default function BusinessScreen() {
     const route = useRoute<BusinessRoute>();
     const navigation = useNavigation<RootNavigation>();
-    const { slug, previewName, branch, specialty, day, staff, service, ask, booked } = route.params ?? { slug: '' };
+    const { slug, previewName, branch, specialty, day, staff, service, ask, chat, booked } = route.params ?? { slug: '' };
     const { t } = useLanguage();
     const reduceMotion = useReducedMotion();
     const query = useBusinessPageData(slug);
+    const chatStatus = useClientChatStatus(slug);
     const bizId = query.data?.business.id;
     // The master ranking badge (docs/RATINGS_V2.md §3); a failed read shows none.
     const rankingBadges = useStaffRankingBadges((query.data?.staff ?? []).map((person) => person.id));
@@ -193,7 +196,8 @@ export default function BusinessScreen() {
     return (
         <BusinessPageContent
             data={data}
-            params={{ branch, specialty, day, staff, service, ask, booked }}
+            params={{ branch, specialty, day, staff, service, ask, chat, booked }}
+            chatLate={chatStatus.data === undefined}
             refreshing={query.isRefetching}
             onRefresh={() => void query.refetch()}
             rankingBadges={rankingBadges}
@@ -212,6 +216,7 @@ const nowIn = (tz: string | null | undefined) => localDayAndMinutes(new Date(), 
 export function BusinessPageContent({
     data,
     params = {},
+    chatLate = false,
     refreshing = false,
     onRefresh,
     onChooseTime,
@@ -223,6 +228,8 @@ export function BusinessPageContent({
 }: {
     data: BusinessPageData;
     params?: SalonPageParams;
+    /** The page is drawn before it is known whether the salon has the booking chat. */
+    chatLate?: boolean;
     /** The masters' ranking badges by staff id (useStaffRankingBadges); none while loading or after a failure. */
     rankingBadges?: Record<string, RankingBadge>;
     refreshing?: boolean;
@@ -249,6 +256,8 @@ export function BusinessPageContent({
     // The links on posters and in profiles are short and do not say where the master works.
     const opened = openedByLink({ branch: params.branch, staff: params.staff, services: params.service }, { branches, staff });
     const preticked = { serviceIds: params.service ?? [], services: data.services };
+    /** The chat then takes its place below the services: what comes later does not move them away from under the finger (B-128). */
+    const [chatBelow] = useState(chatLate);
     const [branchId, setBranchId] = useState<string | null>(() => initialBranchId(branches, opened.branch, preticked));
     const [selected, setSelected] = useState<string[]>(() => {
         const start = initialBranchId(branches, opened.branch, preticked);
@@ -480,7 +489,8 @@ export function BusinessPageContent({
             });
         }
         // «Записаться в чате» (AI v3): renders nothing unless the salon turned it on; the normal flow is untouched.
-        blocks.push({ key: 'chat', node: <ClientBookingChat slug={business.slug} ask={params.ask} openStaffChat={params.chat === 'staff'} style={styles.block} /> });
+        const chat = { key: 'chat', node: <ClientBookingChat slug={business.slug} ask={params.ask} openStaffChat={params.chat === 'staff'} style={styles.block} /> };
+        if (!chatBelow) blocks.push(chat);
         blocks.push({
             key: 'tabs',
             sticky: true,
@@ -515,6 +525,7 @@ export function BusinessPageContent({
                 </View>
             ),
         });
+        if (chatBelow) blocks.push(chat);
         if (onJoinQueue) {
             blocks.push({ key: 'queue', node: <View style={styles.block}><WalkInQueueEntry bizId={business.id} branchId={branchId} onJoin={onJoinQueue} /></View> });
         }

@@ -1,7 +1,9 @@
-import { reserveProfileOtpSend, runWhatsAppSendOtpRoute } from '@/lib/whatsAppSendOtpRouteService';
+import { __resetSharedCountersForTests } from '@/lib/rateLimitShared';
+import { runWhatsAppSendOtpRoute } from '@/lib/whatsAppSendOtpRouteService';
 
 const mockHasSecret = jest.fn(() => true);
 jest.mock('@/lib/env', () => ({
+    ...jest.requireActual('@/lib/env'),
     getWhatsAppAuthTemplateName: () => 'test_auth_template',
     getWhatsAppAuthTemplateLanguage: () => 'ru',
     getWhatsAppOtpTemplateTranslation: (locale: string) => (locale === 'ky' ? 'ky_KG' : ''),
@@ -68,11 +70,24 @@ describe('whatsAppSendOtpRouteService', () => {
             requireTemplate: true,
             otpStore,
             hashOtp: hashWhatsappOtp,
-            reserveSend: reserveProfileOtpSend,
+            reserveSend: expect.any(Function),
         });
         expect(result).toEqual({
             ok: true,
             data: { message: 'Код отправлен на WhatsApp' },
         });
+    });
+
+    test('the codes of a profile are counted for the address they are asked from', async () => {
+        __resetSharedCountersForTests();
+        (sendProfileWhatsAppOtp as jest.Mock).mockResolvedValue({ ok: true, data: { message: 'sent' } });
+        const otpStore = { save: jest.fn(), load: jest.fn(), clear: jest.fn() };
+        await runWhatsAppSendOtpRoute({ supabase: {} as never, phone: '+996555123456', otpStore, address: '203.0.113.7' });
+        const { reserveSend } = (sendProfileWhatsAppOtp as jest.Mock).mock.calls[0][0];
+
+        for (let i = 0; i < 20; i += 1) {
+            expect(await reserveSend({ phone: `+9965550000${10 + i}`, userId: `user-${i}` })).toBeNull();
+        }
+        expect(await reserveSend({ phone: '+996555000099', userId: 'user-99' })).toMatchObject({ details: { code: 'address_daily_limit' } });
     });
 });

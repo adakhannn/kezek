@@ -1,3 +1,4 @@
+import { resolveBusinessTimeZone } from '@shared-client/timezone';
 import { formatInTimeZone } from 'date-fns-tz';
 
 import { getRecipient, type AdminClient } from '@/lib/businessRoleApplicationNotificationService';
@@ -21,7 +22,7 @@ import type { DbClient } from '@/lib/supabaseTypes';
  */
 
 export type BillingNoticeKind = 'trial_ending' | 'trial_ended' | 'renewal_due' | 'past_due' | 'grace_ending' | 'moved_to_free'
-    | 'payment_confirmed' | 'payment_rejected';
+    | 'payment_confirmed' | 'payment_rejected' | 'whatsapp_used_up';
 
 const KEYS: Record<BillingNoticeKind, string> = {
     trial_ending: 'billingTrialEnding',
@@ -32,6 +33,7 @@ const KEYS: Record<BillingNoticeKind, string> = {
     moved_to_free: 'billingMovedToFree',
     payment_confirmed: 'billingPaymentConfirmed',
     payment_rejected: 'billingPaymentRejected',
+    whatsapp_used_up: 'billingWhatsappUsedUp',
 };
 
 /** The payload field that holds the date each message names. */
@@ -41,6 +43,7 @@ const DATE_FIELD: Partial<Record<BillingNoticeKind, string>> = {
     past_due: 'grace_ends_at',
     grace_ending: 'grace_ends_at',
     payment_confirmed: 'period_end',
+    whatsapp_used_up: 'resets_at',
 };
 
 export function isBillingNoticeKind(value: unknown): value is BillingNoticeKind {
@@ -89,14 +92,15 @@ export function renderBillingNotice(kind: BillingNoticeKind, locale: Notificatio
     const { payload } = values;
     const dateValue = DATE_FIELD[kind] ? payload[DATE_FIELD[kind] as string] : undefined;
     const date = typeof dateValue === 'string' && dateValue ? formatInTimeZone(new Date(dateValue), values.tz, 'dd.MM.yyyy') : '';
-    const amount = typeof payload.total_tyiyn === 'number'
-        ? new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 }).format(payload.total_tyiyn / 100) : '';
+    const number = (value: unknown, share = 1) => (typeof value === 'number'
+        ? new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 }).format(value / share) : '');
     const params = {
         business: values.business,
         plan: planName(values.plans, payload.plan_code, locale),
         date,
         number: typeof payload.number === 'string' ? payload.number : '',
-        amount,
+        amount: number(payload.total_tyiyn, 100),
+        limit: number(payload.limit),
         reason: typeof payload.reason === 'string' ? payload.reason : '',
         origin: values.origin,
     };
@@ -119,7 +123,7 @@ export async function sendBillingNotice(admin: Admin, notice: { bizId: string; k
         const recipient = await getRecipient(admin as unknown as AdminClient, business.owner_id, {});
         const names: PlanNames = Object.fromEntries((plans ?? []).map(plan => [plan.code, plan]));
         const { subject, text } = renderBillingNotice(notice.kind, recipient.locale, {
-            business: business.name, tz: business.tz || 'Asia/Bishkek', plans: names,
+            business: business.name, tz: resolveBusinessTimeZone(business.tz), plans: names,
             payload: notice.payload as Record<string, unknown>, origin: getSiteOrigin(),
         });
         const deliveries: Array<{ channel: string; promise: Promise<unknown> }> = [];

@@ -67,6 +67,7 @@ const WHATSAPP_OTP_LIMIT_KEYS = {
     phone_rate_limit: 'auth.whatsapp.limit.phoneRate',
     phone_daily_limit: 'auth.whatsapp.limit.phoneDaily',
     phone_blocked: 'auth.whatsapp.limit.phoneBlocked',
+    address_daily_limit: 'auth.whatsapp.limit.addressDaily',
     global_daily_cap: 'auth.whatsapp.limit.serviceCap',
     country_not_supported: 'auth.whatsapp.limit.country',
     account_rate_limit: 'auth.whatsapp.limit.accountRate',
@@ -74,8 +75,8 @@ const WHATSAPP_OTP_LIMIT_KEYS = {
 } as const;
 
 /**
- * The text of a WhatsApp code limit (security package 1: per phone, per account, wrong codes, the
- * service's daily cap, allowed countries) from the answer's details.code, or null for anything else.
+ * The text of a WhatsApp code limit (security package 1: per phone, per account, wrong codes, per
+ * address, the service's daily cap, allowed countries) from the answer's details.code, or null for anything else.
  * The error is an ApiError (details = the answer) or an Error carrying `code` = details.code.
  */
 export function getWhatsAppOtpLimitMessage(error: unknown, t: Translate = translateRu): string | null {

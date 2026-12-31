@@ -146,7 +146,7 @@ function UsageRow({ label, used, limit, testId, state, resetsAt }: {
     used: number;
     limit: number | null;
     testId: string;
-    /** An AI feature: off reads «не входит»; quota and cost_cap read «исчерпан до {date}» whatever the counter says. */
+    /** What works by the piece, WhatsApp and the AI features: off reads «не входит»; quota and cost_cap read «лимит исчерпан до {date}» whatever the counter says. */
     state?: BillingAiState;
     resetsAt?: string | null;
 }) {
@@ -159,14 +159,15 @@ function UsageRow({ label, used, limit, testId, state, resetsAt }: {
     const count = (value: number) => formatCount(value, locale);
     let value: string;
     if (off) value = t('billing.usage.notIncluded', 'не входит');
-    else if (exhausted) value = t('billing.usage.exhausted', 'исчерпан до {date}').replace('{date}', formatBillingDate(resetsAt, locale));
+    else if (exhausted) value = t('billing.usage.exhausted', 'лимит исчерпан до {date}').replace('{date}', formatBillingDate(resetsAt, locale));
     else if (unlimited) value = t('billing.usage.unlimited', '{used} · без лимита').replace('{used}', count(used));
     else value = t('billing.usage.ofLimit', '{used} из {limit}').replace('{used}', count(used)).replace('{limit}', count(limit));
     return (
         <div data-testid={testId} data-state={state}>
-            <div className="flex items-baseline justify-between gap-2">
+            {/* «лимит исчерпан до 1 января 2027» goes under the label where the line has no room for both, and on two lines where it has none for it alone. */}
+            <div className={clsx('flex items-baseline justify-between gap-x-2', exhausted && 'flex-wrap')}>
                 <span className="type-body text-[var(--text-primary)]">{label}</span>
-                <span className={clsx('type-caption shrink-0 whitespace-nowrap', over || exhausted ? 'font-semibold text-[var(--status-danger)]' : 'text-[var(--text-secondary)]')}>
+                <span className={clsx('type-caption', !exhausted && 'shrink-0 whitespace-nowrap', over || exhausted ? 'font-semibold text-[var(--status-danger)]' : 'text-[var(--text-secondary)]')}>
                     {value}
                 </span>
             </div>
@@ -251,7 +252,13 @@ export function aiTrialNotes(overview: BillingOverview, t: (key: string, fallbac
 /** WhatsApp messages to clients this month: before launch the quota of billing_settings, after it the one of the plan. */
 function WhatsAppUsageRow({ ent }: { ent: BillingEntitlements }) {
     const { t } = useLanguage();
-    return <UsageRow testId="usage-whatsapp" label={t('billing.usage.whatsapp', 'WhatsApp-уведомления в этом месяце')} used={ent.usage.whatsapp_this_month} limit={ent.limits.whatsapp_monthly} />;
+    const [used, limit] = [ent.usage.whatsapp_this_month, ent.limits.whatsapp_monthly];
+    // The messages renew with the AI limits, on the first day of the next month.
+    const usedUp = limit !== null && limit > 0 && used >= limit;
+    return (
+        <UsageRow testId="usage-whatsapp" label={t('billing.usage.whatsapp', 'WhatsApp-уведомления в этом месяце')} used={used} limit={limit}
+            state={usedUp ? 'quota' : undefined} resetsAt={ent.ai_resets_at} />
+    );
 }
 
 /** Usage against the limits: active masters, branches, WhatsApp, AI questions and client chat messages this month. */

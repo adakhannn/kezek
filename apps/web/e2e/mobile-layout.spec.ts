@@ -4,7 +4,7 @@ import { signInWithEmailSeed } from './authHelpers';
 import { test, expect } from './fixtures';
 import { readRequiredEnv, skipIfMissingE2EEnv } from './testEnv';
 
-skipIfMissingE2EEnv('mobile-layout.spec.ts', ['E2E_TEST_MANAGER_EMAIL', 'E2E_TEST_STAFF_EMAIL', 'E2E_TEST_STAFF_ID']);
+skipIfMissingE2EEnv('mobile-layout.spec.ts', ['E2E_TEST_MANAGER_EMAIL', 'E2E_TEST_STAFF_EMAIL', 'E2E_TEST_STAFF_ID', 'E2E_TEST_BUSINESS_SLUG']);
 
 const WIDTH = 320;
 const LONG_NAME = ' Курманжан Датка көчөсүндөгү борбордук филиал, экинчи кабат';
@@ -64,6 +64,41 @@ test.describe('Phone layout of the cabinets', () => {
 
         for (const path of ['/staff', '/staff/bookings', '/staff/schedule', '/staff/finance']) {
             await test.step(path, () => expectPageFitsPhone(page, path));
+        }
+    });
+});
+
+test.describe('The page of a place on a phone', () => {
+    test.use({ viewport: { width: 375, height: 812 } });
+
+    test('the services stay under the finger when the free time comes', async ({ context }) => {
+        // A page of its own: `goto` of the fixture waits until nothing is asked any more, and here the answer is held back.
+        const page = await context.newPage();
+        const services = page.getByTestId('services-section');
+        const top = async () => Math.round((await services.boundingBox())!.y);
+
+        // The day as it is, and the same day with nothing left: the page cannot know which of them is coming.
+        for (const full of [false, true]) {
+            let answer = () => {};
+            const held = new Promise<void>((resolve) => { answer = resolve; });
+            await page.route('**/api/public/availability**', async (route) => {
+                const response = await route.fetch();
+                const body = await response.json() as { data: { businesses: { branches: { freeCount: number }[] }[] } };
+                if (full) for (const branch of body.data.businesses[0].branches) branch.freeCount = 0;
+                await held;
+                await route.fulfill({ response, json: body });
+            });
+
+            await page.goto(`/b/${readRequiredEnv('E2E_TEST_BUSINESS_SLUG')}?d=tomorrow`);
+            await expect(page.getByTestId('availability-panel-loading')).toBeVisible({ timeout: 30_000 });
+            await expect(services).toBeVisible();
+            await page.evaluate(() => document.fonts.ready);
+            const waiting = await top();
+
+            answer();
+            await expect(page.getByTestId(full ? 'availability-panel-none' : 'availability-text')).toBeVisible({ timeout: 30_000 });
+            expect(await top(), full ? 'nothing left' : 'free time').toBe(waiting);
+            await page.unroute('**/api/public/availability**');
         }
     });
 });

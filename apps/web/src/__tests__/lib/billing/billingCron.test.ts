@@ -9,6 +9,13 @@ jest.mock('@/lib/log', () => ({ logError: jest.fn(), logWarn: jest.fn(), logDebu
 
 const plans = { salon: { name_ru: 'Салон', name_ky: 'Салон', name_en: 'Salon' } };
 
+/** Tables that answer every request with an error. */
+function unreadable() {
+    const chain: Record<string, unknown> = { then: (done: (answer: unknown) => unknown) => done({ data: null, error: { code: 'XX000' } }) };
+    for (const step of ['select', 'update', 'eq', 'is', 'lt', 'or', 'order', 'range']) chain[step] = () => chain;
+    return chain;
+}
+
 describe('runBillingDaily', () => {
     it('sends each queued reminder once and marks it sent or failed', async () => {
         const rpc = jest.fn(async (name: string) => name === 'billing_daily_tick'
@@ -23,7 +30,7 @@ describe('runBillingDaily', () => {
             .mockResolvedValueOnce({ sent: false, channels: [] });
         const now = new Date('2026-12-24T02:00:00Z');
 
-        const result = await runBillingDaily({ rpc, from: jest.fn(), auth: {} } as never, now, send);
+        const result = await runBillingDaily({ rpc, from: unreadable, auth: {} } as never, now, send);
 
         expect(rpc).toHaveBeenCalledWith('billing_daily_tick', { p_now: now.toISOString() });
         expect(send).toHaveBeenCalledTimes(2);
@@ -31,7 +38,8 @@ describe('runBillingDaily', () => {
         expect(rpc).toHaveBeenCalledWith('mark_billing_notification', { p_id: 'n1', p_sent: true, p_channels: ['telegram'] });
         expect(rpc).toHaveBeenCalledWith('mark_billing_notification', { p_id: 'n2', p_sent: false, p_channels: [] });
         expect(rpc).toHaveBeenCalledWith('mark_billing_notification', { p_id: 'n3', p_sent: true, p_channels: [] });
-        expect(result).toEqual({ ok: true, data: { launched: true, past_due: 1, notifications: { queued: 3, sent: 2, failed: 1 } } });
+        // The places without WhatsApp messages cannot be read here: the reminders go out all the same.
+        expect(result).toEqual({ ok: true, data: { launched: true, past_due: 1, whatsapp_used_up: 0, notifications: { queued: 3, sent: 2, failed: 1 } } });
     });
 
     it('reports a failed tick', async () => {

@@ -147,9 +147,13 @@ describe('billing state and money', () => {
             launched: false, status: null,
             limits: { active_staff: null, branches: 1, whatsapp_monthly, assistant_monthly: 50, client_assistant_monthly: 100 },
             usage: { active_staff: 3, branches: 1, whatsapp_this_month: 50, assistant_this_month: 4, client_assistant_this_month: 0 },
+            ai_resets_at: '2026-12-31T18:00:00Z',
         });
         expect(prelaunchUsageRows(before(50)).map((row) => row.key)).toEqual(['whatsapp', 'assistant', 'client_assistant']);
-        expect(prelaunchUsageRows(before(50))[0]).toEqual(expect.objectContaining({ used: 50, limit: 50, share: 1, full: true, over: false }));
+        // Used up reads «лимит исчерпан до …», like the AI features (W-010); with messages left there is only the count.
+        expect(prelaunchUsageRows(before(50))[0]).toEqual({ key: 'whatsapp', used: 50, limit: 50, share: 1, full: true, over: false, state: 'quota', resetsAt: '2026-12-31T18:00:00Z' });
+        expect(prelaunchUsageRows(before(51))[0]).not.toHaveProperty('state');
+        expect(prelaunchUsageRows(before(0))[0]).not.toHaveProperty('state');
         expect(prelaunchUsageRows(before(null)).map((row) => row.key)).toEqual(['assistant', 'client_assistant']);
         expect(prelaunchUsageRows(null)).toEqual([]);
     });

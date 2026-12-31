@@ -166,11 +166,14 @@ export async function runWhatsAppMobileStartRoute({
     admin,
     phone,
     codeChallenge,
+    address,
     locale = null,
 }: {
     admin: AdminLike;
     phone?: string | null;
     codeChallenge: string;
+    /** The trusted client address: one address gets only a part of the service's codes. */
+    address?: string;
     /** The language of the sign-in screen; null = not known, the default translation. */
     locale?: ServerLocale | null;
 }): Promise<WhatsAppMobileStartRouteResult> {
@@ -215,8 +218,8 @@ export async function runWhatsAppMobileStartRoute({
         };
     }
 
-    // The shared limits (phone, wrong codes, the service's daily cap) right before any write or send.
-    const denial = await reserveWhatsAppOtpSend({ phone: phoneE164 });
+    // The shared limits (phone, wrong codes, address, the service's daily cap) right before any write or send.
+    const denial = await reserveWhatsAppOtpSend({ phone: phoneE164, address });
     if (denial) {
         logDebug('WhatsAppMobileStart', 'OTP send refused by a limit', { reason: denial.reason });
         return { ok: false, ...whatsAppOtpDenialFields(denial) };

@@ -157,6 +157,8 @@ export const serverNotificationsEn = {
     'server.notifications.billingPaymentConfirmedText': '{business}: the payment for invoice {number} is confirmed. The {plan} plan is active until {date}.',
     'server.notifications.billingPaymentRejectedSubject': 'Kelchi: payment for invoice {number} not confirmed',
     'server.notifications.billingPaymentRejectedText': '{business}: the payment for invoice {number} could not be confirmed. Reason: {reason}. Details: {origin}/dashboard/billing',
+    'server.notifications.billingWhatsappUsedUpSubject': 'Kelchi: the WhatsApp messages of this month are used up',
+    'server.notifications.billingWhatsappUsedUpText': '{business}: all WhatsApp messages of this month have been sent, there were {limit}. Until {date} nothing arrives in WhatsApp for clients who have neither the Kelchi app nor Telegram: no confirmation and no reminder. Booking works as usual. Suggest that clients connect Telegram in their profile: reminders there are free and without a limit. Details: {origin}/dashboard/billing',
     'server.notifications.rankingTitle': 'You are in the Kelchi top masters ranking',
     'server.notifications.rankingBody': 'No. {place} · {specialty} · {city} · {period}',
     'server.notifications.rankingCity.osh': 'Osh',

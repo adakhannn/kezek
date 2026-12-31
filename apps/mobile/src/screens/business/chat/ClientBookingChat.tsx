@@ -1,6 +1,5 @@
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { useQuery } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Linking, ScrollView, StyleSheet, Text, View, type StyleProp, type TextInput, type ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -36,11 +35,10 @@ import type { RootStackParamList } from '../../../navigation/types';
 import {
     CLIENT_CHAT_LIMITS,
     cancelClientDraft,
-    clientChatKeys,
     confirmClientDraft,
-    fetchClientChatStatus,
     streamClientChat,
 } from './clientChatApi';
+import { useClientChatStatus } from './useClientChatStatus';
 import { useStaffChat } from './useStaffChat';
 
 /**
@@ -170,13 +168,7 @@ export default function ClientBookingChat({ slug, ask, openStaffChat = false, st
     const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
     const { session } = useNavigationSession();
     const userId = session?.user?.id ?? null;
-    const statusQuery = useQuery({
-        queryKey: clientChatKeys.status(slug, userId, locale),
-        queryFn: () => fetchClientChatStatus(slug),
-        enabled: !!slug,
-        retry: false,
-        staleTime: 60_000,
-    });
+    const statusQuery = useClientChatStatus(slug);
     const enabled = statusQuery.data?.enabled === true;
     const whatsappUrl = statusQuery.data?.whatsappUrl ?? null;
     const guest = !userId && statusQuery.data?.guest === true;
@@ -212,10 +204,11 @@ export default function ClientBookingChat({ slug, ask, openStaffChat = false, st
     /** The draft_busy pauses still waiting: cleared when the chat goes away, so no timer outlives the screen. */
     const waitsRef = useRef(new Set<ReturnType<typeof setTimeout>>());
 
-    // Another person's (or a signed-out) history on this phone is dropped once the server says who this is.
+    // Another person's (or a signed-out) history on this phone is dropped once the server says who this is. A signed-in
+    // person whom the answer does not name was not recognised just now; that is not somebody else (B-131).
     useEffect(() => {
-        if (statusQuery.data) purgeOtherClientChatHistory(viewer);
-    }, [statusQuery.data, viewer]);
+        if (statusQuery.data && (viewer || !userId)) purgeOtherClientChatHistory(viewer);
+    }, [statusQuery.data, userId, viewer]);
     // Signed in from the chat: the same conversation goes on, with its card, under the client's own key.
     useEffect(() => {
         const resume = resumeRef.current;
@@ -311,7 +304,8 @@ export default function ClientBookingChat({ slug, ask, openStaffChat = false, st
                 message: monthLimit ? t('clientChat.error.monthLimit')
                     : unavailable ? t('clientChat.error.unavailable') : result.body?.message || t('clientChat.error.generic'),
                 unavailable,
-                signIn: result.body?.error === 'client_assistant_guest_limit',
+                // 401: guests may not write here any more.
+                signIn: result.body?.error === 'client_assistant_guest_limit' || (result.status === 401 && !userId),
             };
         } else if (result.kind === 'network') {
             failed = { message: t('clientChat.error.generic'), unavailable: false };
@@ -323,7 +317,7 @@ export default function ClientBookingChat({ slug, ask, openStaffChat = false, st
             setMessages(kept ? [...sent, current()] : history);
             setFailure({ ...failed, question: kept ? '' : text });
         }
-    }, [locale, messages, slug, staffEnabled, t]);
+    }, [locale, messages, slug, staffEnabled, t, userId]);
 
     // A request from Home opens the chat by itself and starts it anew; the history effect above ran first.
     useEffect(() => {
@@ -338,12 +332,12 @@ export default function ClientBookingChat({ slug, ask, openStaffChat = false, st
         else void send(pendingAsk);
     }, [enabled, open, pendingAsk, send, staffOpen, viewer]);
 
-    const noticeRef = useRef(openStaffChat);
+    // The notice may find the page open already, and so may the next one: its mark is taken off the page once it has worked.
     useEffect(() => {
-        if (!noticeRef.current || !userId || !viewer || !(staffEnabled || staffOpen)) return;
-        noticeRef.current = false;
+        if (!openStaffChat || !userId || !viewer || !(staffEnabled || staffOpen)) return;
         setOpen(true);
-    }, [staffEnabled, staffOpen, userId, viewer]);
+        navigation.setParams({ chat: undefined });
+    }, [navigation, openStaffChat, staffEnabled, staffOpen, userId, viewer]);
 
     const slotButtons = messages.at(-1)?.slots;
     const bookingButtons = messages.at(-1)?.bookings;

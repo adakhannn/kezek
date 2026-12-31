@@ -1,6 +1,6 @@
 jest.mock('@/lib/log', () => ({ logError: jest.fn(), logWarn: jest.fn(), logDebug: jest.fn() }));
 
-import { readWhatsAppSalonUrl, resetWhatsAppSwitchCache } from '@/lib/whatsappAssistant/settings';
+import { readWhatsAppSalonUrl, readWhatsAppSalonUrls, resetWhatsAppSwitchCache } from '@/lib/whatsappAssistant/settings';
 
 /* The salon page button of «Запись через WhatsApp»: the platform switch is remembered for 30 s while it is off. */
 
@@ -34,6 +34,17 @@ test('switch off: one status call, then no call for 30 s; switch on: the link wi
     // While the switch is on every page asks: a salon turned off or out of messages hides the button at once.
     await readWhatsAppSalonUrl(on as never, BIZ, 'Салон', 'ru', () => now + 1);
     expect(on.rpc).toHaveBeenCalledTimes(2);
+});
+
+test('the links of a page kept for everybody: every language by one call; none when the button is hidden', async () => {
+    const on = client({ global: true, enabled: true, available: true, code: 'abc234' });
+    const urls = await readWhatsAppSalonUrls(on as never, BIZ, 'Салон');
+    expect(on.rpc).toHaveBeenCalledTimes(1);
+    for (const locale of ['ru', 'ky', 'en'] as const) expect(urls?.[locale]).toBe(await readWhatsAppSalonUrl(on as never, BIZ, 'Салон', locale));
+    expect(new Set(Object.values(urls ?? {})).size).toBe(3);
+    expect(await readWhatsAppSalonUrls(client({ global: true, enabled: true, available: false, code: 'abc234' }) as never, BIZ, 'Салон')).toBeNull();
+    const broken = { rpc: jest.fn(async () => { throw new Error('offline'); }) };
+    expect(await readWhatsAppSalonUrls(broken as never, BIZ, 'Салон')).toBeNull();
 });
 
 test('the deployment is not configured: no call at all', async () => {

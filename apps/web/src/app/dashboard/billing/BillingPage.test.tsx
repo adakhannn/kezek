@@ -106,7 +106,7 @@ describe('BillingPageClient', () => {
         expect(screen.queryByTestId('usage-ai-note-client-assistant')).toBeNull();
     });
 
-    test('a feature that refuses now reads «исчерпан до …» even with questions left; an off feature reads «не входит»', () => {
+    test('a feature that refuses now reads «лимит исчерпан до …» even with questions left; an off feature reads «не входит»', () => {
         const initial = billingOverviewFixture();
         initial.entitlements = {
             ...initial.entitlements!,
@@ -116,7 +116,7 @@ describe('BillingPageClient', () => {
             ai_resets_at: '2026-12-31T19:00:00Z',
         };
         render(<BillingPageClient bizId="biz-1" initial={initial} />);
-        expect(screen.getByTestId('usage-assistant').textContent).toContain('исчерпан до 1 января 2027');
+        expect(screen.getByTestId('usage-assistant').textContent).toContain('лимит исчерпан до 1 января 2027');
         expect(screen.getByTestId('usage-assistant').textContent).not.toContain('4 из 10');
         expect(screen.getByTestId('usage-assistant').querySelector('[role=progressbar]')?.getAttribute('aria-valuenow')).toBe('10');
         expect(screen.getByTestId('usage-client-assistant').textContent).toContain(ru['billing.usage.notIncluded']);
@@ -125,9 +125,26 @@ describe('BillingPageClient', () => {
         initial.entitlements.usage = { ...initial.entitlements.usage, assistant_this_month: 10 };
         cleanup();
         render(<BillingPageClient bizId="biz-1" initial={initial} />);
-        expect(screen.getByTestId('usage-assistant').textContent).toContain('исчерпан до 1 января 2027');
+        expect(screen.getByTestId('usage-assistant').textContent).toContain('лимит исчерпан до 1 января 2027');
         expect(screen.getByTestId('usage-client-assistant').textContent).toContain('12 из 200');
         expect(document.body.textContent).not.toMatch(/\$|USD/);
+    });
+
+    test.each([[true], [false]])('WhatsApp messages that are used up read «лимит исчерпан до …»; a plan without them reads «не входит» (launched: %s)', (launched) => {
+        const page = (limit: number, used: number) => {
+            const initial = billingOverviewFixture(launched ? {} : { launched: false });
+            const ent = initial.entitlements!;
+            initial.entitlements = {
+                ...ent, launched, limits: { ...ent.limits, whatsapp_monthly: limit }, usage: { ...ent.usage, whatsapp_this_month: used }, ai_resets_at: '2026-12-31T19:00:00Z',
+            };
+            cleanup();
+            render(<BillingPageClient bizId="biz-1" initial={initial} />);
+            return screen.getByTestId('usage-whatsapp').textContent;
+        };
+        expect(page(50, 49)).toContain('49 из 50');
+        expect(page(50, 50)).toContain('лимит исчерпан до 1 января 2027');
+        expect(page(50, 51)).toContain('лимит исчерпан до 1 января 2027');
+        expect(page(0, 0)).toContain(ru['billing.usage.notIncluded']);
     });
 
     test('an API answer without the AI fields shows no AI rows and no note', () => {

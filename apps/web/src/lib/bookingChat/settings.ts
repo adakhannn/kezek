@@ -18,6 +18,8 @@ export type ChatSettings = {
     /** The business's link to the messenger (only when connected and the business has a code). */
     url: string | null;
 };
+/** The link to the messenger by the language of the page it stands on. */
+export type ChatLinks = Record<ReportsLocale, string>;
 export type ChatSettingsResult = { ok: true; data: ChatSettings } | { ok: false; reason: 'forbidden' | 'not_in_plan' | 'not_connected' | 'unavailable' };
 
 const row = (value: unknown): Record<string, unknown> => (value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {});
@@ -62,25 +64,35 @@ export function createChatSettings({ logScope, scope, ready, url }: Config) {
         }
     };
 
+    /** The code of the business while its page shows the button; null otherwise (deployment off, switch off, business off, nothing left). Never throws. */
+    const readCode = async (admin: DbRpcClient, bizId: string, now: () => number): Promise<unknown> => {
+        if (!ready()) return null;
+        if (platformSwitch && !platformSwitch.on && now() - platformSwitch.at < SWITCH_CACHE_MS) return null;
+        try {
+            const { data, error } = await admin.rpc('whatsapp_assistant_status', { p_biz: bizId, ...scope });
+            if (error) {
+                logError(logScope, 'whatsapp_assistant_status failed', { code: error.code ?? null });
+                return null;
+            }
+            const status = row(data);
+            platformSwitch = { on: status.global === true, at: now() };
+            return status.available === true ? status.code : null;
+        } catch {
+            return null;
+        }
+    };
+
     return {
         /** Tests only. */
         resetCache: () => { platformSwitch = null; },
-        /** The business page's button: the link, or null (deployment off, switch off, business off, nothing left). Never throws. */
-        readUrl: async (admin: DbRpcClient, bizId: string, salonName: string, locale: ReportsLocale, now: () => number = Date.now): Promise<string | null> => {
-            if (!ready()) return null;
-            if (platformSwitch && !platformSwitch.on && now() - platformSwitch.at < SWITCH_CACHE_MS) return null;
-            try {
-                const { data, error } = await admin.rpc('whatsapp_assistant_status', { p_biz: bizId, ...scope });
-                if (error) {
-                    logError(logScope, 'whatsapp_assistant_status failed', { code: error.code ?? null });
-                    return null;
-                }
-                const status = row(data);
-                platformSwitch = { on: status.global === true, at: now() };
-                return status.available === true ? urlOf(status.code, salonName, locale) : null;
-            } catch {
-                return null;
-            }
+        /** The business page's button: the link, or null when there is none. Never throws. */
+        readUrl: async (admin: DbRpcClient, bizId: string, salonName: string, locale: ReportsLocale, now: () => number = Date.now): Promise<string | null> =>
+            urlOf(await readCode(admin, bizId, now), salonName, locale),
+        /** The same link in every language, for an answer that serves all visitors: the first message is written in the language of the page. */
+        readUrls: async (admin: DbRpcClient, bizId: string, salonName: string): Promise<ChatLinks | null> => {
+            const code = await readCode(admin, bizId, Date.now);
+            const [ru, ky, en] = (['ru', 'ky', 'en'] as const).map((locale) => urlOf(code, salonName, locale));
+            return ru && ky && en ? { ru, ky, en } : null;
         },
         read,
         /** Turning on needs the connection and the tariff; turning off always works. */

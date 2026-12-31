@@ -1,3 +1,5 @@
+import { serverAuthEn } from '@/app/_components/i18n/dictionaries/serverAuth.en';
+import { serverAuthKy } from '@/app/_components/i18n/dictionaries/serverAuth.ky';
 import { serverAuthRu } from '@/app/_components/i18n/dictionaries/serverAuth.ru';
 import { logError } from '@/lib/log';
 import { __resetSharedCountersForTests } from '@/lib/rateLimitShared';
@@ -7,6 +9,7 @@ import {
     recordWhatsAppOtpWrongCode,
     reserveWhatsAppOtpSend,
     WHATSAPP_OTP_ALLOWED_COUNTRY_CODES,
+    WHATSAPP_OTP_DAILY_WARNING,
     WHATSAPP_OTP_LIMITS,
     whatsAppOtpDenialFields,
 } from '@/lib/whatsAppOtpLimits';
@@ -57,20 +60,57 @@ describe('WhatsApp OTP limits (shared limiter, in-process outside production)', 
         const target = phone(3);
         for (let i = 0; i < 3; i += 1) await reserveWhatsAppOtpSend({ phone: target });
         for (let i = 0; i < 20; i += 1) expect(await reserveWhatsAppOtpSend({ phone: target })).toMatchObject({ reason: 'phone_rate_limit' });
-        // 300 - 3 sends remain for everybody else.
-        for (let i = 0; i < 297; i += 1) expect(await reserveWhatsAppOtpSend({ phone: phone(1000 + i) })).toBeNull();
+        // All but 3 sends remain for everybody else.
+        for (let i = 0; i < WHATSAPP_OTP_LIMITS.globalDaily.maxRequests - 3; i += 1) {
+            expect(await reserveWhatsAppOtpSend({ phone: phone(1000 + i) })).toBeNull();
+        }
         expect(await reserveWhatsAppOtpSend({ phone: phone(5000) })).toMatchObject({ reason: 'global_daily_cap' });
     });
 
-    test('300 sends per day across Kelchi, then sending stops and Sentry gets an error', async () => {
-        for (let i = 0; i < WHATSAPP_OTP_LIMITS.globalDaily.maxRequests; i += 1) {
-            expect(await reserveWhatsAppOtpSend({ phone: phone(10_000 + i) })).toBeNull();
-        }
-        expect(logError).not.toHaveBeenCalled();
-        const denial = await reserveWhatsAppOtpSend({ phone: phone(20_000) });
+    test('50 sends per day across Kelchi: Sentry hears of it at 40, and once more when sending stops', async () => {
+        // The window of the test before this one is over.
+        jest.useFakeTimers({ now: Date.now() + 2 * 24 * 60 * MINUTE });
+        const errors = () => (logError as jest.Mock).mock.calls.map(([, message, extra]) => [message, extra]);
+        const send = (i: number) => reserveWhatsAppOtpSend({ phone: phone(10_000 + i), address: `198.51.100.${i}` });
+        for (let i = 1; i < 40; i += 1) expect(await send(i)).toBeNull();
+        expect(errors()).toEqual([]);
+        for (let i = 40; i <= 50; i += 1) expect(await send(i)).toBeNull();
+        expect(errors()).toEqual([['Most of the daily WhatsApp codes are used; sending stops at the limit', { used: 40, limit: 50 }]]);
+        const denial = await send(51);
         expect(denial).toMatchObject({ reason: 'global_daily_cap' });
-        expect(logError).toHaveBeenCalledWith('WhatsAppOtpLimits', 'Daily WhatsApp OTP cap reached; sending stopped', { limit: 300 });
+        expect(errors()[1]).toEqual(['Daily WhatsApp OTP cap reached; sending stopped', { limit: 50 }]);
         expect(whatsAppOtpDenialFields(denial!)).toMatchObject({ status: 429, message: serverAuthRu['server.auth.otpDailyCapReached'] });
+        // Somebody goes on asking: refused, and not a word more to Sentry until the next window.
+        for (let i = 60; i < 90; i += 1) expect(await send(i)).toMatchObject({ reason: 'global_daily_cap' });
+        expect(errors()).toHaveLength(2);
+        jest.setSystemTime(Date.now() + 24 * 60 * MINUTE + 1000);
+        for (let i = 1; i <= 50; i += 1) expect(await send(i)).toBeNull();
+        expect(await send(51)).toMatchObject({ reason: 'global_daily_cap' });
+        expect(errors()).toHaveLength(4);
+    });
+
+    test('one address gets 20 sends a day: the codes of the others are not its to use up', async () => {
+        const mine = '203.0.113.7';
+        const { addressDaily, globalDaily } = WHATSAPP_OTP_LIMITS;
+        expect(addressDaily.maxRequests).toBe(20);
+        for (let i = 0; i < 20; i += 1) expect(await reserveWhatsAppOtpSend({ phone: phone(30_000 + i), address: mine })).toBeNull();
+        const denial = await reserveWhatsAppOtpSend({ phone: phone(31_000), address: mine });
+        expect(denial).toMatchObject({ reason: 'address_daily_limit' });
+        expect(whatsAppOtpDenialFields(denial!)).toMatchObject({
+            status: 429, error: 'rate_limit', message: serverAuthRu['server.auth.otpAddressDailyLimit'], details: { code: 'address_daily_limit' },
+        });
+        // Asking on spends nothing: everybody else has the other 30.
+        for (let i = 0; i < 30; i += 1) await reserveWhatsAppOtpSend({ phone: phone(32_000 + i), address: mine });
+        for (let i = 0; i < globalDaily.maxRequests - 20; i += 1) {
+            expect(await reserveWhatsAppOtpSend({ phone: phone(33_000 + i), address: `198.51.100.${i}` })).toBeNull();
+        }
+        expect(await reserveWhatsAppOtpSend({ phone: phone(34_000), address: '192.0.2.1' })).toMatchObject({ reason: 'global_daily_cap' });
+    });
+
+    test('there are codes left when Sentry is told, and more than one address of them', () => {
+        const { addressDaily, globalDaily } = WHATSAPP_OTP_LIMITS;
+        expect(WHATSAPP_OTP_DAILY_WARNING).toBeLessThan(globalDaily.maxRequests);
+        expect(addressDaily.maxRequests * 2).toBeLessThan(globalDaily.maxRequests);
     });
 
     test('15 wrong codes per phone block it for 24 hours: no sends and no checks', async () => {
@@ -108,6 +148,21 @@ describe('WhatsApp OTP limits (shared limiter, in-process outside production)', 
             for (let i = 0; i < allowed; i += 1) expect(await reserveProfileOtpSend({ phone: phone(200 + window * 10 + i), userId: account })).toBeNull();
         }
         expect(await reserveProfileOtpSend({ phone: phone(300), userId: account })).toMatchObject({ details: { code: 'account_daily_limit' } });
+    });
+
+    test('the codes of a sign-in and of a profile are counted together for an address', async () => {
+        const address = '203.0.113.9';
+        for (let i = 0; i < 10; i += 1) expect(await reserveWhatsAppOtpSend({ phone: phone(40_000 + i), address })).toBeNull();
+        for (let i = 0; i < 10; i += 1) expect(await reserveProfileOtpSend({ phone: phone(41_000 + i), userId: `user-${i}`, address })).toBeNull();
+        expect(await reserveProfileOtpSend({ phone: phone(42_000), userId: 'user-99', address })).toMatchObject({
+            ok: false, status: 429, error: 'rate_limit', details: { code: 'address_daily_limit' },
+        });
+    });
+
+    test('app builds older than the limit of an address show its sentence as it is: it must not read like a lost connection', () => {
+        // Their rule for «Нет подключения к интернету» (apps/mobile/src/lib/errors.ts, isNetworkError).
+        const lostConnection = /network|failed to fetch|internet|соединени|сети/i;
+        for (const words of [serverAuthRu, serverAuthKy, serverAuthEn]) expect(words['server.auth.otpAddressDailyLimit']).not.toMatch(lostConnection);
     });
 
     test('profile linking refuses other countries before any limit is charged', async () => {

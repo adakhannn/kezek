@@ -5,7 +5,7 @@
  * rules that stay (links, contacts, the «getting ready» state).
  */
 import React from 'react';
-import { Linking } from 'react-native';
+import { Linking, StyleSheet } from 'react-native';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { addCalendarDays, homeToday } from '@shared-client/homePlates';
@@ -36,14 +36,17 @@ import { fetchBusinessPage } from '../../screens/business/useBusinessPageData';
 import { createTranslate } from '../../i18n';
 import { apiRequest } from '../../lib/api';
 import { supabase } from '../../lib/supabase';
+import { NavigationSessionProvider } from '../../navigation/NavigationSessionContext';
 import { createTestQueryClient } from '../testQueryClient';
 
 const mockNavigate = jest.fn();
 const mockSetOptions = jest.fn();
+const mockSetParams = jest.fn();
+const mockNavigation = { navigate: mockNavigate, popTo: mockNavigate, setOptions: mockSetOptions, setParams: mockSetParams };
 let mockRouteParams: Record<string, unknown> = { slug: 'salon' };
 
 jest.mock('@react-navigation/native', () => ({
-    useNavigation: () => ({ navigate: mockNavigate, popTo: mockNavigate, setOptions: mockSetOptions }),
+    useNavigation: () => mockNavigation,
     useRoute: () => ({ params: mockRouteParams }),
 }));
 jest.mock('../../lib/api', () => ({ apiRequest: jest.fn() }));
@@ -584,6 +587,18 @@ describe('BusinessPageContent', () => {
         expect(screen.getByTestId('business-summary')).toBeTruthy();
     });
 
+    test('the panel is as high while it waits as with any answer: the services under it stay where they are (B-128)', async () => {
+        const height = () => StyleSheet.flatten(screen.getByTestId('business-panel-body').props.style).minHeight;
+        let come: (answer: unknown) => void = () => undefined;
+        mockApi(() => new Promise((resolve) => { come = resolve; }));
+        renderContent();
+        expect(StyleSheet.flatten(screen.getByTestId('business-panel-loading').props.style).height).toBe(76);
+        expect(height()).toBe(76);
+        await act(async () => { come(sAnswer('br-1', [])); });
+        expect(await screen.findByTestId('business-panel-none', {}, { timeout: 5000 })).toBeTruthy();
+        expect(height()).toBe(76);
+    });
+
     test('a closed branch: the top and the panel say until when and why, not an empty day', async () => {
         const answer = sAnswer('br-1', []);
         const closure = { until: TOMORROW, note: 'Ремонт' };
@@ -679,6 +694,70 @@ describe('BusinessScreen', () => {
         opened({ slug: 'salon' });
         expect(within(screen.getByTestId('business-page-loading')).queryByText('Salon Aru')).toBeNull();
         expect(await screen.findByTestId('business-identity', {}, { timeout: 5000 })).toBeTruthy();
+    });
+
+    describe('the booking chat', () => {
+        const CHAT = '/api/public/salons/salon/assistant';
+        /** The answers about the chat; everything else as usual. */
+        const answerChat = (answer: (endpoint: string) => unknown) => {
+            const base = api.getMockImplementation()!;
+            api.mockImplementation(async (endpoint: string, options?: unknown) => (endpoint.startsWith(CHAT) ? await answer(endpoint) as never : base(endpoint, options as never)));
+        };
+        const open = () => render(
+            <QueryClientProvider client={createTestQueryClient()}>
+                <NavigationSessionProvider value={{ session: { user: { id: 'client-1' } } as never, hasSession: true }}>
+                    <BusinessScreen />
+                </NavigationSessionProvider>
+            </QueryClientProvider>,
+        );
+        /** The two blocks from the top of the page down. */
+        const order = () => screen.getAllByTestId(/^(client-chat-entry|business-services)$/).map((block) => block.props.testID);
+        const ON = { ok: true, enabled: true, viewer: 'a1b2c3d4e5f6a1b2c3d4e5f6' };
+
+        test('is asked about beside the data of the page and stands above the services from the beginning (B-128)', async () => {
+            answerChat(() => ON);
+            open();
+            // Before the data of the page has come.
+            expect(screen.getByTestId('business-page-loading')).toBeTruthy();
+            expect(api.mock.calls.filter(([endpoint]) => endpoint === CHAT)).toHaveLength(1);
+            await screen.findByTestId('business-identity', {}, { timeout: 5000 });
+            expect(order()).toEqual(['client-chat-entry', 'business-services']);
+            expect(api.mock.calls.filter(([endpoint]) => endpoint === CHAT)).toHaveLength(1);
+        });
+
+        test('known only after the page was drawn, it comes below the services and moves nothing', async () => {
+            let say: (value: unknown) => void = () => undefined;
+            answerChat(() => new Promise((resolve) => { say = resolve; }));
+            open();
+            await screen.findByTestId('business-identity', {}, { timeout: 5000 });
+            expect(screen.queryByTestId('client-chat-entry')).toBeNull();
+            await act(async () => { say(ON); });
+            await screen.findByTestId('client-chat-entry');
+            expect(order()).toEqual(['business-services', 'client-chat-entry']);
+        });
+
+        test('the first question about it failed, the next one did not: below the services, too', async () => {
+            let asked = 0;
+            answerChat(() => {
+                asked += 1;
+                if (asked === 1) throw new Error('Network request failed');
+                return ON;
+            });
+            open();
+            await screen.findByTestId('client-chat-entry', {}, { timeout: 5000 });
+            expect(asked).toBe(2);
+            expect(order()).toEqual(['business-services', 'client-chat-entry']);
+        });
+
+        test('«Вам ответили в чате» opens the conversation, not only the page (B-129)', async () => {
+            const thread = { id: 't1', status: 'open', unread: true, messages: [{ id: 1, author: 'staff', text: 'Ждём вас в 18:00', at: '2026-12-20T06:00:00Z', before_call: false }] };
+            answerChat((endpoint) => (endpoint === CHAT ? { ...ON, staff_chat: { enabled: true, open: true } } : { ok: true, thread }));
+            mockRouteParams = { slug: 'salon', chat: 'staff' };
+            open();
+            expect(await screen.findByText('Ждём вас в 18:00', {}, { timeout: 5000 })).toBeTruthy();
+            // Taken off the page, so that the next notice works on it, too.
+            expect(mockSetParams).toHaveBeenCalledWith({ chat: undefined });
+        });
     });
 
     test('a failed specialty read keeps the page; every service then sits under one list', async () => {

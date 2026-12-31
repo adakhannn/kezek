@@ -290,7 +290,7 @@ export default function BusinessInfo({
                     )}
 
                     {/* «Записаться в чате» (AI v3): renders nothing unless the salon turned it on. */}
-                    {hasActiveBranches ? <ClientBookingChat slug={biz.slug} signedIn={signedIn} /> : null}
+                    {hasActiveBranches ? <ClientBookingChat slug={biz.slug} signedIn={signedIn} known={data.chat} /> : null}
 
                     <AnchorTabs tabs={tabs} label={t('business.salon.sections')} />
 

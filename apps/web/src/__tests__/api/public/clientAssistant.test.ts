@@ -231,12 +231,18 @@ describe('GET /api/public/salons/[slug]/assistant', () => {
         expect(rpc).not.toHaveBeenCalledWith('whatsapp_assistant_status', expect.anything());
     });
 
-    test('off, exhausted, unknown slug, deployment off or a failure: enabled false and never an error', async () => {
+    test('the salon cannot be read: the chat is not known, and the page still learns whose conversation this is', async () => {
+        createSupabaseAnonClient.mockImplementation(() => { throw new Error('database away'); });
+        expect(await (await status()).json()).toEqual({ ok: true, enabled: null, viewer: clientChatViewerKey(CLIENT), guest_token: null, whatsapp_url: null, telegram_url: null, staff_chat: null });
+    });
+
+    test('off, exhausted, unknown slug or deployment off: enabled false and never an error; not known: null', async () => {
         rpcAnswers({ client_assistant_status: { data: { enabled: true, available: false } } });
         expect(await (await status()).json()).toMatchObject({ ok: true, enabled: false });
+        // The page keeps the block it has drawn from its own data, the app its former answer (B-128, B-131); the builds of before read null as «no chat».
         rpcAnswers({ client_assistant_status: { error: { code: 'XX000', message: 'boom' } } });
         expect((await status()).status).toBe(200);
-        expect(await (await status()).json()).toMatchObject({ enabled: false });
+        expect(await (await status()).json()).toMatchObject({ ok: true, enabled: null });
         businessRows = [];
         expect(await (await status()).json()).toMatchObject({ enabled: false });
         expect(await (await status('bad slug!')).json()).toMatchObject({ enabled: false });

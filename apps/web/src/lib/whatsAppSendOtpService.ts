@@ -40,7 +40,7 @@ export async function sendProfileWhatsAppOtp(params: {
   otpStore: ProfileWhatsAppOtpStore;
   hashOtp: (code: string) => string;
   /**
-   * Charges the send limits (whatsAppOtpLimits: country, phone, account, the service's daily cap)
+   * Charges the send limits (whatsAppOtpLimits: country, phone, account, address, the service's daily cap)
    * right before the code is stored and sent; a refusal is returned as the answer.
    */
   reserveSend?: (args: { phone: string; userId: string }) => Promise<Extract<WhatsAppSendOtpResult, { ok: false }> | null>;

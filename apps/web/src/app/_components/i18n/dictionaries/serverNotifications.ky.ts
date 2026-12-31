@@ -157,6 +157,8 @@ export const serverNotificationsKy = {
     'server.notifications.billingPaymentConfirmedText': '«{business}»: {number} эсеп боюнча төлөм тастыкталды. «{plan}» тарифи {date} чейин күчүндө.',
     'server.notifications.billingPaymentRejectedSubject': 'Kelchi: {number} эсеп боюнча төлөм тастыкталган жок',
     'server.notifications.billingPaymentRejectedText': '«{business}»: {number} эсеп боюнча төлөмдү тастыктоо мүмкүн болгон жок. Себеби: {reason}. Кененирээк: {origin}/dashboard/billing',
+    'server.notifications.billingWhatsappUsedUpSubject': 'Kelchi: бул айдын WhatsApp билдирүүлөрү түгөндү',
+    'server.notifications.billingWhatsappUsedUpText': '«{business}»: бул айдын WhatsApp билдирүүлөрүнүн баары жөнөтүлдү, алар {limit} болчу. {date} чейин Kelchi тиркемеси да, Telegram да жок кардарларга WhatsApp аркылуу эч нерсе келбейт: ырастоо да, эскертүү да. Жазылуу мурдагыдай эле иштейт. Кардарларга профилинен Telegram туташтырууну сунуштаңыз: ал жакта эскертүүлөр акысыз жана лимитсиз. Кененирээк: {origin}/dashboard/billing',
     'server.notifications.rankingTitle': 'Сиз Kelchi мыкты чеберлеринин рейтингиндесиз',
     'server.notifications.rankingBody': '{place}-орун · {specialty} · {city} · {period}',
     'server.notifications.rankingCity.osh': 'Ош',

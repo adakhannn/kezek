@@ -502,6 +502,18 @@ describe('whatsApp mobile auth integration', () => {
         expect(sendWhatsApp).toHaveBeenCalledTimes(3);
     });
 
+    test('the twenty-first code of an address in a day is refused with no attempt and no send', async () => {
+        const admin = createInMemoryAdmin();
+        const start = (i: number, address: string) => runWhatsAppMobileStartRoute({
+            admin: admin as never, codeChallenge: 'a'.repeat(64), phone: `+9965005740${10 + i}`, address,
+        });
+        for (let i = 0; i < 20; i += 1) expect((await start(i, '203.0.113.7')).ok).toBe(true);
+        expect(await start(20, '203.0.113.7')).toMatchObject({ ok: false, status: 429, error: 'rate_limit', details: { code: 'address_daily_limit' } });
+        expect(admin.__getAttempts()).toHaveLength(20);
+        expect(sendWhatsApp).toHaveBeenCalledTimes(20);
+        expect((await start(20, '203.0.113.8')).ok).toBe(true);
+    });
+
     test('15 wrong codes for a phone block both verify and start for 24 hours', async () => {
         const admin = createInMemoryAdmin();
         const phone = '+996500574029';

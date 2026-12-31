@@ -3,6 +3,7 @@ import { businessLocalDate, isClientVisiblePromotion, isPromotionValidOnDay } fr
 import type { RankingBadge } from '@shared-client/rankings';
 import { cache } from 'react';
 
+import { readPlaceChatEntry, type PlaceChatEntry } from '@/lib/assistant/placeChatEntry';
 import { sanitizeDirectoryLinks } from '@/lib/directoryLinks';
 import { keepAnswer } from '@/lib/keepAnswer';
 import { isBusinessBookable } from '@/lib/publicCatalog';
@@ -114,6 +115,8 @@ export type PublicBusinessPageView = {
     services: PublicService[];
     staff: PublicStaff[];
     promotions: PublicBusinessPromotion[];
+    /** What stands in the chat block, null for no block; missing where nobody asked (the chats themselves read this page, too). */
+    chat?: PlaceChatEntry | null;
 };
 
 export type PublicBusinessPageData = PublicBusinessPageView & {
@@ -146,9 +149,11 @@ function rows<T>(what: string, result: { data: T[] | null; error: unknown }): T[
 /**
  * Everything the public business page (/b/{slug}) and its booking page (/b/{slug}/booking) show, in
  * two database round trips: the business,
- * then its branches, services, staff, promotions and the bookable check together.
+ * then its branches, services, staff, promotions and the bookable check together. `readChat` is asked beside them.
  */
-export async function readPublicBusinessPage(supabase: AnonClient, slug: string): Promise<PublicBusinessPageData | null> {
+export async function readPublicBusinessPage(
+    supabase: AnonClient, slug: string, readChat?: (place: PublicBusiness) => Promise<PlaceChatEntry | null>,
+): Promise<PublicBusinessPageData | null> {
     const business = await supabase
         .from('businesses')
         .select(BUSINESS_COLUMNS)
@@ -162,7 +167,7 @@ export async function readPublicBusinessPage(supabase: AnonClient, slug: string)
     const { walk_in_queue_mode: queueMode, ...shown } = row;
     const biz: PublicBusiness = { ...shown, cover_url: row.cover_url ?? null, audience: toBusinessAudience(row.audience), walk_in: queueMode === 'clients' };
 
-    const [branchResult, serviceResult, staffResult, promotionResult, bookable, hiddenResult] = await Promise.all([
+    const [branchResult, serviceResult, staffResult, promotionResult, bookable, hiddenResult, chat] = await Promise.all([
         supabase
             .from('branches')
             .select(BRANCH_COLUMNS)
@@ -197,6 +202,7 @@ export async function readPublicBusinessPage(supabase: AnonClient, slug: string)
         isBusinessBookable(supabase, biz.id),
         // Masters over the plan's active-master limit take no online bookings (20261205090000).
         supabase.rpc('online_hidden_staff_ids', { p_biz: biz.id }),
+        readChat?.(biz),
     ]);
     // A failed read only shows every master: their slots and the booking command still leave them out.
     const hidden = new Set(!hiddenResult.error && Array.isArray(hiddenResult.data) ? (hiddenResult.data as string[]) : []);
@@ -229,6 +235,7 @@ export async function readPublicBusinessPage(supabase: AnonClient, slug: string)
         promotions: rows('promotions', promotionResult as unknown as { data: PublicBusinessPromotion[] | null; error: unknown })
             .filter((promotion) => isClientVisiblePromotion(promotion) && isPromotionValidOnDay(promotion, businessLocalDate(biz.tz))),
         bookable,
+        ...(chat === undefined ? {} : { chat }),
     };
 }
 
@@ -240,8 +247,8 @@ export async function readPublicBusinessPage(supabase: AnonClient, slug: string)
  */
 export const PUBLIC_BUSINESS_TTL_S = 60;
 const keptPublicBusinessPage = keepAnswer(
-    (slug: string) => readPublicBusinessPage(createSupabaseAnonClient(), slug),
-    { name: 'public-business-page-v5', seconds: PUBLIC_BUSINESS_TTL_S, tag: 'public-business-page' },
+    (slug: string) => readPublicBusinessPage(createSupabaseAnonClient(), slug, readPlaceChatEntry),
+    { name: 'public-business-page-v6', seconds: PUBLIC_BUSINESS_TTL_S, tag: 'public-business-page' },
 );
 
 /**

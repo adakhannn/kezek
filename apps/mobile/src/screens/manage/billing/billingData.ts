@@ -480,7 +480,7 @@ export type UsageRow = {
     share: number;
     over: boolean;
     full: boolean;
-    /** An AI feature that refuses now: off («не входит») or used up until resetsAt (quota or cost cap). */
+    /** WhatsApp or an AI feature that refuses now: off («не входит») or used up until resetsAt (quota or cost cap). */
     state?: AiState;
     resetsAt?: string | null;
 };
@@ -516,8 +516,13 @@ export function aiUsageRows(entitlements: Entitlements | null | undefined): Usag
 }
 
 /** WhatsApp messages to clients this month: before launch the quota of the platform settings, after it the one of the plan. */
-const whatsAppUsageRow = (entitlements: Entitlements | null | undefined) =>
-    usageRow('whatsapp', entitlements?.usage?.whatsapp_this_month ?? 0, entitlements?.limits?.whatsapp_monthly ?? null, false);
+function whatsAppUsageRow(entitlements: Entitlements | null | undefined): UsageRow {
+    const used = entitlements?.usage?.whatsapp_this_month ?? 0;
+    const limit = entitlements?.limits?.whatsapp_monthly ?? null;
+    // The messages renew with the AI limits, on the first day of the next month.
+    const usedUp = limit !== null && limit > 0 && used >= limit;
+    return usageRow('whatsapp', used, limit, false, usedUp ? 'quota' : undefined, entitlements?.ai_resets_at);
+}
 
 /** Before launch only what Kelchi pays for by the piece has limits: WhatsApp messages (no limit from a server without it) and the AI features. */
 export function prelaunchUsageRows(entitlements: Entitlements | null | undefined): UsageRow[] {

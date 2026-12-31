@@ -22,14 +22,16 @@ import {
     CHAT_GUEST_HEADER, GUEST_VIEWER, keepGuestToken, readGuestToken, saveGuestResume, takeGuestResume,
 } from '@/lib/assistant/guestChat';
 import { clearHomeChatHandoff, peekHomeChatHandoff } from '@/lib/assistant/homeChatHandoff';
+import type { PlaceChatEntry } from '@/lib/assistant/placeChatEntry';
 import { FUNNEL_SESSION_HEADER, getSessionId } from '@/lib/funnelEvents';
 import { formatLocalizedDate } from '@/lib/kyDateFormat';
 
 /**
  * «Записаться в чате» on the salon page (docs/assistant/ASSISTANT.md §v3). Shown only when the salon turned it on and has
- * messages left (GET /api/public/salons/[slug]/assistant); on any failure it renders nothing, so the page is exactly what
- * it was without the chat. The chat only prepares a booking: the client's «Записаться» on a card books it, through the
- * salon page's own booking command on the server.
+ * messages left. The page knows that with its other data, so the block is there from the beginning and nothing below it
+ * moves (B-128); GET /api/public/salons/[slug]/assistant then says who is looking and corrects what has changed since.
+ * With neither of them it renders nothing, so the page is exactly what it was without the chat. The chat only prepares a
+ * booking: the client's «Записаться» on a card books it, through the salon page's own booking command on the server.
  */
 
 type Translate = (key: string, fallback?: string) => string;
@@ -210,21 +212,34 @@ function DraftCard({ draft, locale, t, signIn, onConfirm, onChange }: {
     );
 }
 
-export function ClientBookingChat({ slug, signedIn }: { slug: string; signedIn: boolean }) {
+export function ClientBookingChat({ slug, signedIn, known = null }: {
+    slug: string; signedIn: boolean;
+    /** What the page knew about the block when it was drawn. */
+    known?: PlaceChatEntry | null;
+}) {
     const { t, locale } = useLanguage();
-    const [enabled, setEnabled] = useState(false);
+    /** The server's word of now; until it comes, and when it does not, the page goes by what it knew. */
+    const [answer, setAnswer] = useState<{ chat: boolean; whatsapp: unknown; telegram: unknown } | null>(null);
+    /** The question has ended, with an answer or without: who is looking is as clear as it will be. */
+    const [asked, setAsked] = useState(false);
+    const guestsWrite = known?.guests === true;
+    const told = answer ?? (known && { chat: known.chat, whatsapp: known.whatsapp?.[locale], telegram: known.telegram?.[locale] });
+    const enabled = told?.chat === true;
+    /** «Записаться через WhatsApp» (docs/assistant/WHATSAPP_ASSISTANT.md): the salon's wa.me link, or null. */
+    const whatsappUrl = isWhatsAppUrl(told?.whatsapp) ? told.whatsapp : null;
+    /** «Записаться через Telegram» (docs/assistant/TELEGRAM_ASSISTANT.md): the bot link of this business, or null. */
+    const telegramUrl = isTelegramUrl(told?.telegram) ? told.telegram : null;
     const [viewer, setViewer] = useState<string | null>(null);
     /** The key of a visitor without an account; null when guests sign in first. */
     const [guestToken, setGuestToken] = useState<string | null>(null);
-    const guest = !signedIn && !viewer && guestToken !== null;
+    const visitor = !signedIn && !viewer;
+    const guest = visitor && guestToken !== null;
     /** Whose history this is: the signed-in client's, the guest's, or nobody's (no chat before signing in). */
     const chatViewer = viewer ?? (guest ? GUEST_VIEWER : null);
+    /** A message may go: before that the history of this person is not there yet, and a guest has no key. */
+    const ready = chatViewer !== null || (asked && signedIn);
     /** Back from signing in with a card waiting. */
     const [resumed, setResumed] = useState(false);
-    /** «Записаться через WhatsApp» (docs/assistant/WHATSAPP_ASSISTANT.md): the salon's wa.me link, or null. */
-    const [whatsappUrl, setWhatsappUrl] = useState<string | null>(null);
-    /** «Записаться через Telegram» (docs/assistant/TELEGRAM_ASSISTANT.md): the bot link of this business, or null. */
-    const [telegramUrl, setTelegramUrl] = useState<string | null>(null);
     const [open, setOpen] = useState(false);
     /** «Позвать сотрудника» (§v7): may a person be called here, and is one already talking to this client. */
     const [staffChat, setStaffChat] = useState<{ enabled: boolean; open: boolean }>({ enabled: false, open: false });
@@ -244,31 +259,42 @@ export function ClientBookingChat({ slug, signedIn }: { slug: string; signedIn: 
 
     useEffect(() => {
         let cancelled = false;
+        // Nobody said who is looking (no answer, or the server could not read it): nothing is forgotten, and a guest goes on with the key of this tab.
+        const goOn = () => { if (guestsWrite) setGuestToken((kept) => kept ?? readGuestToken()); };
         void (async () => {
             try {
                 // The page language goes in a header: the cookie is written after this effect on the first visit.
                 const response = await fetch(base, { cache: 'no-store', headers: { 'x-kezek-locale': locale } });
-                const json = (await response.json().catch(() => null)) as { enabled?: boolean; viewer?: string | null; guest_token?: string | null; whatsapp_url?: string | null; telegram_url?: string | null; staff_chat?: { enabled?: boolean; open?: boolean } | null } | null;
-                if (cancelled || !response.ok) return;
+                const json = (response.ok ? await response.json().catch(() => null) : null) as { enabled?: boolean | null; viewer?: string | null; guest_token?: string | null; whatsapp_url?: string | null; telegram_url?: string | null; staff_chat?: { enabled?: boolean; open?: boolean } | null } | null;
+                if (cancelled) return;
                 const current = typeof json?.viewer === 'string' && /^[0-9a-f]{8,64}$/.test(json.viewer) ? json.viewer : null;
-                const token = current ? null : keepGuestToken(json?.guest_token);
-                purgeOtherChatHistory(current ?? (token ? GUEST_VIEWER : null));
-                setViewer(current);
-                setGuestToken((kept) => token && (kept ?? token));
-                if (json?.enabled === true) setEnabled(true);
-                const people = { enabled: json?.staff_chat?.enabled === true, open: Boolean(current) && json?.staff_chat?.open === true };
-                setStaffChat(people);
-                // «Вам ответили в чате»: the link of the notice opens the conversation.
-                if (current && people.enabled && new URLSearchParams(window.location.search).get('chat') === 'staff') setOpen(true);
-                if (isWhatsAppUrl(json?.whatsapp_url)) setWhatsappUrl(json.whatsapp_url);
-                if (isTelegramUrl(json?.telegram_url)) setTelegramUrl(json.telegram_url);
+                // Not a word about the chat (null): the server could not read it, and the page stays with what it knew.
+                const read = typeof json?.enabled === 'boolean';
+                // A signed-in person whom the answer does not name was not recognised just now; that is not somebody else.
+                if (current || (read && !signedIn)) {
+                    const token = current ? null : keepGuestToken(json?.guest_token);
+                    purgeOtherChatHistory(current ?? (token ? GUEST_VIEWER : null));
+                    setViewer(current);
+                    setGuestToken((kept) => token && (kept ?? token));
+                } else goOn();
+                if (read) setAnswer({ chat: json?.enabled === true, whatsapp: json?.whatsapp_url, telegram: json?.telegram_url });
+                // Not a word about a talk with a person, or one about nobody: an open talk goes on. Only a chat that is switched off ends it.
+                if (json?.staff_chat ? current || !signedIn : json?.enabled === false) {
+                    const people = { enabled: json?.staff_chat?.enabled === true, open: Boolean(current) && json?.staff_chat?.open === true };
+                    setStaffChat(people);
+                    // «Вам ответили в чате»: the link of the notice opens the conversation.
+                    if (current && people.enabled && new URLSearchParams(window.location.search).get('chat') === 'staff') setOpen(true);
+                }
             } catch {
-                // The chat stays hidden; the page is unchanged.
+                // No connection: the page is unchanged.
+                if (!cancelled) goOn();
+            } finally {
+                if (!cancelled) setAsked(true);
             }
         })();
         return () => { cancelled = true; };
         // locale: the messenger links carry the page language, so a switch needs new links.
-    }, [base, locale]);
+    }, [base, guestsWrite, locale, signedIn]);
 
     useEffect(() => {
         if (open) setMessages(chatViewer ? readHistory(chatViewer, slug) : []);
@@ -307,7 +333,7 @@ export function ClientBookingChat({ slug, signedIn }: { slug: string; signedIn: 
 
     const send = useCallback(async (raw: string) => {
         const text = raw.trim().slice(0, CLIENT_ASSISTANT_LIMITS.maxMessageChars);
-        if (!text || busy) return;
+        if (!text || busy || !ready) return;
         const history = messages;
         setFailure(null);
         setBusy(true);
@@ -344,7 +370,8 @@ export function ClientBookingChat({ slug, signedIn }: { slug: string; signedIn: 
                     message: monthLimit ? t('clientChat.error.monthLimit')
                         : unavailable ? t('clientChat.error.unavailable') : json?.message || t('clientChat.error.generic'),
                     unavailable,
-                    signIn: json?.error === 'client_assistant_guest_limit',
+                    // 401: the session is over, or guests may not write here any more. The same words go on after signing in.
+                    signIn: json?.error === 'client_assistant_guest_limit' || response.status === 401,
                 };
             } else {
                 const reader = response.body.getReader();
@@ -398,12 +425,12 @@ export function ClientBookingChat({ slug, signedIn }: { slug: string; signedIn: 
             setMessages(kept ? [...sent, current()] : history);
             setFailure({ ...failed, question: kept ? '' : text });
         }
-    }, [base, busy, guest, guestToken, locale, messages, staffChat.enabled, t]);
+    }, [base, busy, guest, guestToken, locale, messages, ready, staffChat.enabled, t]);
 
     // Signed in from the chat: the same conversation goes on, with its card, under the client's own key.
     useEffect(() => {
         if (!signedIn || !viewer) return;
-        const resume = takeGuestResume(slug);
+        const resume = takeGuestResume(slug, viewer);
         if (!resume) return;
         try {
             window.sessionStorage.setItem(storageKey(viewer, slug), JSON.stringify(resume.messages));
@@ -416,23 +443,23 @@ export function ClientBookingChat({ slug, signedIn }: { slug: string; signedIn: 
     }, [signedIn, slug, viewer]);
 
     useEffect(() => {
-        if (!enabled) return;
+        if (!asked || !enabled) return;
         const text = peekHomeChatHandoff(slug);
         if (!text) return;
         setHandoff(text);
-        if (chatViewer) setOpen(true);
+        if (ready) setOpen(true);
         else entryRef.current?.scrollIntoView?.({ block: 'center' });
-    }, [chatViewer, enabled, slug]);
+    }, [asked, enabled, ready, slug]);
 
     // The chat of a request from the home page starts anew, with that request as the first message.
     useEffect(() => {
-        if (!open || !handoff || !chatViewer) return;
+        if (!open || !handoff || !ready) return;
         clearHomeChatHandoff();
         setHandoff(null);
         // A person is answering this client: the request waits in the field, it is theirs to send.
         if (staffChat.open) setInput(handoff);
         else void send(handoff);
-    }, [chatViewer, handoff, open, send, staffChat.open]);
+    }, [handoff, open, ready, send, staffChat.open]);
 
     const updateDraft = useCallback((id: string, change: Partial<ClientDraftCard>) => {
         setMessages((list) => list.map((message) => (message.drafts?.some((d) => d.id === id)
@@ -538,10 +565,14 @@ export function ClientBookingChat({ slug, signedIn }: { slug: string; signedIn: 
     ));
 
     const signInHref = `/auth/sign-in?redirect=${encodeURIComponent(`/b/${slug}`)}`;
+    /** Opened before the answer, and the chat has been switched off since: signing in would not help. */
+    const gone = asked && !ready && !enabled;
+    const trouble: Failure | null = failure ?? (gone ? { message: t('clientChat.error.unavailable'), question: '', unavailable: true } : null);
     const slotButtons = messages.at(-1)?.slots;
     const bookingButtons = messages.at(-1)?.bookings;
-    const signInFromChat = (question: string) => ({ href: signInHref, onClick: () => saveGuestResume(slug, messages, question) });
-    const chips = guest ? CHIPS.filter((key) => key !== 'clientChat.chip.mine') : CHIPS;
+    // A signed-in client whom no answer has named: there is nobody to keep the conversation for, only the words go along.
+    const signInFromChat = (question: string) => ({ href: signInHref, onClick: () => saveGuestResume(slug, signedIn && !viewer ? [] : messages, question, viewer) });
+    const chips = visitor ? CHIPS.filter((key) => key !== 'clientChat.chip.mine') : CHIPS;
     const maxChars = staffThread ? STAFF_CHAT_LIMITS.maxMessageChars : CLIENT_ASSISTANT_LIMITS.maxMessageChars;
     const submit = async () => {
         setVoiceNote('');
@@ -580,7 +611,7 @@ export function ClientBookingChat({ slug, signedIn }: { slug: string; signedIn: 
                     </p>
                 ) : null}
                 <div className="mt-3 flex flex-wrap gap-2">
-                    {!chatShown ? null : signedIn || guest ? (
+                    {!chatShown ? null : signedIn || guest || (!asked && known?.guests) ? (
                         <Button size="sm" variant="outline" onClick={() => setOpen(true)} data-testid="client-chat-open">{t('clientChat.entry.open')}</Button>
                     ) : (
                         <Link href={signInHref} className={buttonStyles({ variant: 'outline', size: 'sm' })} data-testid="client-chat-sign-in">
@@ -631,7 +662,7 @@ export function ClientBookingChat({ slug, signedIn }: { slug: string; signedIn: 
                         {busy ? (
                             <Button type="button" variant="outline" onClick={() => abortRef.current?.abort()} data-testid="client-chat-stop">{t('clientChat.stop')}</Button>
                         ) : (
-                            <Button type="submit" disabled={!input.trim() || staff.busy || staffThread?.status === 'closed'} data-testid="client-chat-send">{t('clientChat.send')}</Button>
+                            <Button type="submit" disabled={!input.trim() || !(ready || staffThread) || staff.busy || staffThread?.status === 'closed'} data-testid="client-chat-send">{t('clientChat.send')}</Button>
                         )}
                     </form>
                 )}
@@ -656,13 +687,19 @@ export function ClientBookingChat({ slug, signedIn }: { slug: string; signedIn: 
                                     key={key}
                                     type="button"
                                     onClick={() => void send(t(key))}
-                                    className="kz-press rounded-full border border-[var(--border-subtle)] px-3 py-2 text-sm text-[var(--text-primary)] hover:bg-[var(--surface-raised)]"
+                                    disabled={!ready}
+                                    className="kz-press rounded-full border border-[var(--border-subtle)] px-3 py-2 text-sm text-[var(--text-primary)] hover:bg-[var(--surface-raised)] disabled:cursor-not-allowed disabled:opacity-50"
                                     data-testid="client-chat-chip"
                                 >
                                     {t(key)}
                                 </button>
                             ))}
                         </div>
+                    ) : null}
+                    {asked && !ready && enabled ? (
+                        <Link {...signInFromChat(input)} className={buttonStyles({ variant: 'outline', size: 'sm' })} data-testid="client-chat-no-key">
+                            {t('clientChat.entry.signIn')}
+                        </Link>
                     ) : null}
                     {messages.map((message, index) => (
                         <div key={index} className={message.role === 'user' ? 'flex justify-end' : ''}>
@@ -713,17 +750,17 @@ export function ClientBookingChat({ slug, signedIn }: { slug: string; signedIn: 
                         <p className="text-[var(--text-primary)]" role="status" data-testid="client-chat-signed-in">{t('clientChat.draft.signedIn')}</p>
                     ) : null}
                     {status ? <p className="kz-type-caption text-[var(--text-muted)]" role="status" data-testid="client-chat-status">{status}</p> : null}
-                    {failure ? (
+                    {trouble ? (
                         <div className="space-y-2" role="alert" data-testid="client-chat-error">
-                            <p className="text-[var(--text-secondary)]">{failure.message}</p>
-                            {failure.signIn ? (
-                                <Link {...signInFromChat(failure.question)} className={buttonStyles({ variant: 'outline', size: 'sm' })} data-testid="client-chat-limit-sign-in">
+                            <p className="text-[var(--text-secondary)]">{trouble.message}</p>
+                            {trouble.signIn ? (
+                                <Link {...signInFromChat(trouble.question)} className={buttonStyles({ variant: 'outline', size: 'sm' })} data-testid="client-chat-limit-sign-in">
                                     {t('clientChat.signInContinue')}
                                 </Link>
-                            ) : failure.unavailable ? (
+                            ) : trouble.unavailable ? (
                                 <Button size="sm" variant="outline" onClick={() => setOpen(false)} data-testid="client-chat-book-usual">{t('clientChat.bookUsual')}</Button>
-                            ) : failure.question ? (
-                                <Button size="sm" variant="outline" onClick={() => void send(failure.question)} data-testid="client-chat-retry">{t('clientChat.retry')}</Button>
+                            ) : trouble.question ? (
+                                <Button size="sm" variant="outline" onClick={() => void send(trouble.question)} data-testid="client-chat-retry">{t('clientChat.retry')}</Button>
                             ) : null}
                         </div>
                     ) : null}

@@ -147,8 +147,9 @@ export function AvailabilityPanel({
                     {scope}
                 </span>
             </div>
+            {/* An answer takes the height of the strip, a day without free time too: the services under the panel stay where they are when it comes (what still needs more: docs/BUGS.md, W-011). */}
             <div
-                className={clsx('transition-opacity duration-[var(--motion-select)]', refreshing && 'opacity-60')}
+                className={clsx('flex min-h-19 flex-col justify-center transition-opacity duration-[var(--motion-select)]', refreshing && 'opacity-60')}
                 aria-busy={refreshing || state.kind === 'loading' || undefined}
                 data-testid="availability-panel-body"
             >

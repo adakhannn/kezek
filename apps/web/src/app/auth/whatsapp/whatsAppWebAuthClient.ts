@@ -17,7 +17,7 @@ type ApiPayload = {
   ok?: boolean;
   error?: string;
   message?: string;
-  details?: { providerMessage?: string };
+  details?: { providerMessage?: string; code?: string };
   data?: unknown;
 };
 
@@ -31,15 +31,24 @@ export function extractApiMessage(payload: unknown, fallback: string): string {
   return value.message || value.details?.providerMessage || value.error || fallback;
 }
 
+/**
+ * A limit of the codes (whatsAppOtpLimits) names itself in details.code, and its text says whose limit it is and
+ * when to come back: «завтра», «24 часа». The request limiter of the route has no code: there a little waiting helps.
+ */
+function codeLimitMessage(payload: unknown): string | null {
+  const value = payload as ApiPayload | null;
+  return value?.details?.code && value.message ? value.message : null;
+}
+
 export function mapStartError(status: number, payload: unknown, t: Translate = russianFallback): string {
   if (status === 503) return t('auth.whatsapp.error.startUnavailable', 'Вход через WhatsApp временно недоступен для вашего профиля. Попробуйте позже.');
-  if (status === 429) return t('auth.whatsapp.error.startRateLimited', 'Слишком много попыток. Подождите немного и попробуйте снова.');
+  if (status === 429) return codeLimitMessage(payload) ?? t('auth.whatsapp.error.startRateLimited', 'Слишком много попыток. Подождите немного и попробуйте снова.');
   return extractApiMessage(payload, t('auth.whatsapp.error.startFailed', 'Не удалось отправить код в WhatsApp.'));
 }
 
 export function mapVerifyError(status: number, payload: unknown, t: Translate = russianFallback): string {
   if (status === 503) return t('auth.whatsapp.error.verifyUnavailable', 'Вход через WhatsApp временно недоступен. Попробуйте позже.');
-  if (status === 429) return t('auth.whatsapp.error.verifyRateLimited', 'Слишком много попыток проверки. Подождите немного и повторите.');
+  if (status === 429) return codeLimitMessage(payload) ?? t('auth.whatsapp.error.verifyRateLimited', 'Слишком много попыток проверки. Подождите немного и повторите.');
   return extractApiMessage(payload, t('auth.whatsapp.error.verifyFailed', 'Не удалось проверить код.'));
 }
 

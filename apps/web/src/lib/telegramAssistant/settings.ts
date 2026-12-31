@@ -16,5 +16,6 @@ const settings = createChatSettings({ logScope: 'TelegramAssistant', scope: { p_
 
 export const resetTelegramSwitchCache = settings.resetCache;
 export const readTelegramBusinessUrl = settings.readUrl;
+export const readTelegramBusinessUrls = settings.readUrls;
 export const readTelegramSettings = settings.read;
 export const setTelegramEnabled = settings.setEnabled;

@@ -54,6 +54,8 @@ describe('runWhatsAppMobileStartHttp', () => {
         expect(data).toHaveProperty('attemptId', 'attempt-1');
         expect(data).toHaveProperty('maskedDestination', '+********4029');
         expect(runWhatsAppMobileStartRoute).toHaveBeenCalledTimes(1);
+        // The codes of a day are counted for the address too.
+        expect((runWhatsAppMobileStartRoute as jest.Mock).mock.calls[0][0]).toMatchObject({ phone: '+996500574029', address: 'development-local' });
     });
 
     test('returns 400 for invalid json', async () => {

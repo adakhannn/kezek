@@ -84,7 +84,7 @@ export const billingEn: Record<keyof typeof billingRu, string> = {
     'billing.usage.client_assistant': 'Chat booking messages from clients this month',
     'billing.usage.note': 'Notifications to clients in the app, Telegram and e-mail are not limited on any plan. WhatsApp is used only for clients who have neither the app nor Telegram.',
     'billing.usage.prelaunchTitle': 'Limits before plans start',
-    'billing.usage.whatsappPrelaunchNote': 'WhatsApp goes to a client who has confirmed a number there and has neither the app nor Telegram. When the messages of the month run out, booking works as usual, but nothing arrives in WhatsApp until the next month. Suggest that clients connect Telegram in their profile: reminders there are free and without a limit.',
+    'billing.usage.whatsappPrelaunchNote': 'WhatsApp goes to a client who has confirmed a number there and has neither the app nor Telegram. When the messages of the month run out, we write to you: booking goes on as usual, but nothing arrives in WhatsApp for clients until the next month. Suggest that clients connect Telegram in their profile: reminders there are free and without a limit.',
 
     'billing.plans.title': 'Plans',
     'billing.plans.includes': 'Every plan: online booking, calendar, services, shifts, ratings, Telegram, e-mail and push notifications, basic analytics.',

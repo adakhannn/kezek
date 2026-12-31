@@ -50,7 +50,7 @@ export const billingEn = {
     'billing.usage.assistantTrialNote': 'During the trial the AI assistant answers {limit} per month; the plan has {plan}.',
     'billing.usage.clientAssistantTrialNote': 'During the trial chat booking for clients takes {limit} per month; the plan has {plan}.',
     'billing.usage.prelaunchTitle': 'Limits before plans start',
-    'billing.usage.whatsappPrelaunchNote': 'WhatsApp goes to a client who has confirmed a number there and has neither the app nor Telegram. When the messages of the month run out, booking works as usual, but nothing arrives in WhatsApp until the next month. Suggest that clients connect Telegram in their profile: reminders there are free and without a limit.',
+    'billing.usage.whatsappPrelaunchNote': 'WhatsApp goes to a client who has confirmed a number there and has neither the app nor Telegram. When the messages of the month run out, we write to you: booking goes on as usual, but nothing arrives in WhatsApp for clients until the next month. Suggest that clients connect Telegram in their profile: reminders there are free and without a limit.',
     'billing.overLimit.staff': 'there are more active masters than the plan allows',
     'billing.overLimit.branches': 'there are more branches than the plan allows',
     'billing.overLimit.title': 'Plan limit exceeded',

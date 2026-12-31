@@ -4,6 +4,7 @@ import { createErrorResponse, createSuccessResponse } from '@/lib/apiErrorHandle
 import { isSupabaseServiceRoleConfigured } from '@/lib/env';
 import { logWarn } from '@/lib/log';
 import { MOBILE_CODE_CHALLENGE_RE } from '@/lib/mobileExchangeService';
+import { getTrustedRateLimitIdentifier } from '@/lib/rateLimit';
 import { knownRequestLocale } from '@/lib/serverMessages';
 import { createSupabaseAdminClient } from '@/lib/supabaseHelpers';
 import {
@@ -46,8 +47,9 @@ export async function runWhatsAppMobileStartHttp(req: Request): Promise<NextResp
     if (!body || typeof body !== 'object' || Array.isArray(body) || typeof body.codeChallenge !== 'string' || !MOBILE_CODE_CHALLENGE_RE.test(body.codeChallenge)) {
         return createErrorResponse('validation', 'Обновите приложение и начните вход заново.', undefined, 400);
     }
-    // Per-phone limits are charged by the start service in the shared limiter (whatsAppOtpLimits),
-    // after the phone is validated; the route's limiter covers the client address.
+    // The limits of the codes (phone, address and the whole service, a day) are charged by the start service
+    // in the shared limiter (whatsAppOtpLimits), after the phone is validated; the route's own limiter counts
+    // the requests of an address.
     const idempotencyHeader = req.headers.get('x-idempotency-key')?.trim();
     const replay = validateReplayWindow(req.headers);
     if (!replay.ok) {
@@ -78,6 +80,7 @@ export async function runWhatsAppMobileStartHttp(req: Request): Promise<NextResp
         admin: createSupabaseAdminClient(),
         phone: body.phone,
         codeChallenge: body.codeChallenge,
+        address: getTrustedRateLimitIdentifier(req),
         locale: await knownRequestLocale(),
     });
 

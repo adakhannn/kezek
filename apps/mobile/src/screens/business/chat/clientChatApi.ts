@@ -33,16 +33,16 @@ export const clientChatKeys = {
     status: (slug: string, userId: string | null, locale: string) => ['client-chat', slug, userId ?? 'guest', locale] as const,
 };
 
-/** GET …/assistant → {enabled, viewer, whatsapp_url}. Any failure reads as off: the salon page stays exactly as it was. */
+/**
+ * GET …/assistant → {enabled, viewer, whatsapp_url}. Throws when it could not be read (no connection, or enabled: null). That says nothing about who
+ * is looking, so the salon page keeps the answer it had, or shows no chat, and the conversations of this app run are not dropped.
+ */
 export async function fetchClientChatStatus(slug: string): Promise<ClientChatStatus> {
-    try {
-        const json = await apiRequest<{ enabled?: boolean; viewer?: string | null; guest_token?: string | null; whatsapp_url?: string | null; staff_chat?: { enabled?: boolean; open?: boolean } | null }>(base(slug));
-        const viewer = typeof json?.viewer === 'string' && /^[0-9a-f]{8,64}$/.test(json.viewer) ? json.viewer : null;
-        return { enabled: json?.enabled === true, viewer, guest: !viewer && keepGuestChatToken(json?.guest_token) !== null, whatsappUrl: isWhatsAppUrl(json?.whatsapp_url) ? json.whatsapp_url : null,
-            staffChat: { enabled: json?.staff_chat?.enabled === true, open: !!viewer && json?.staff_chat?.open === true } };
-    } catch {
-        return { enabled: false, viewer: null, guest: false, whatsappUrl: null, staffChat: { enabled: false, open: false } };
-    }
+    const json = await apiRequest<{ enabled?: boolean | null; viewer?: string | null; guest_token?: string | null; whatsapp_url?: string | null; staff_chat?: { enabled?: boolean; open?: boolean } | null }>(base(slug));
+    if (typeof json?.enabled !== 'boolean') throw new Error('CLIENT_CHAT_STATUS_UNREAD');
+    const viewer = typeof json.viewer === 'string' && /^[0-9a-f]{8,64}$/.test(json.viewer) ? json.viewer : null;
+    return { enabled: json.enabled, viewer, guest: !viewer && keepGuestChatToken(json.guest_token) !== null, whatsappUrl: isWhatsAppUrl(json.whatsapp_url) ? json.whatsapp_url : null,
+        staffChat: { enabled: json.staff_chat?.enabled === true, open: !!viewer && json.staff_chat?.open === true } };
 }
 
 export type HomeChatPlace = { slug: string; name: string; address: string | null };

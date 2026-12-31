@@ -138,6 +138,18 @@ describe('the plan screen', () => {
         }
     });
 
+    test('WhatsApp messages of the month that are used up read «лимит исчерпан до …» (W-010)', async () => {
+        mockApi(() => ({ ok: true, data: overview({ launched: false }, {
+            launched: false, status: null, subscription: null,
+            limits: { active_staff: null, branches: 1, whatsapp_monthly: 50 },
+            usage: { active_staff: 3, branches: 1, whatsapp_this_month: 50 },
+            ai_resets_at: '2026-12-31T18:00:00Z',
+        }) }));
+        renderScreen(ManageBillingScreen);
+        expect(await screen.findByLabelText('WhatsApp в этом месяце: лимит исчерпан до 1 января 2027', undefined, { timeout: 5000 })).toBeTruthy();
+        expect(textOf(screen.getByTestId('billing-usage-whatsapp-note'))).toContain('Когда сообщения за месяц кончатся, мы вам напишем');
+    });
+
     test('a paid plan: status, period end, usage over the limit, renewal and choices', async () => {
         mockApi(() => ({ ok: true, data: overview() }));
         renderScreen(ManageBillingScreen);
@@ -232,7 +244,7 @@ describe('the plan screen', () => {
         expect(screen.queryByTestId('billing-renewal-toggle')).toBeNull();
     });
 
-    test('a feature that refuses now reads «исчерпан до …» even with questions left; an off one reads «не входит»; trial equal to the plan has no note', async () => {
+    test('a feature that refuses now reads «лимит исчерпан до …» even with questions left; an off one reads «не входит»; trial equal to the plan has no note', async () => {
         mockApi(() => ({
             ok: true,
             data: overview({}, {
@@ -246,7 +258,7 @@ describe('the plan screen', () => {
             }),
         }));
         renderScreen(ManageBillingScreen);
-        expect(await screen.findByLabelText('Вопросы ИИ-помощнику в этом месяце: исчерпан до 1 января 2027', undefined, { timeout: 5000 })).toBeTruthy();
+        expect(await screen.findByLabelText('Вопросы ИИ-помощнику в этом месяце: лимит исчерпан до 1 января 2027', undefined, { timeout: 5000 })).toBeTruthy();
         expect(screen.getByLabelText('Сообщения чат-записи для клиентов в этом месяце: не входит')).toBeTruthy();
         expect(screen.queryByTestId('billing-usage-ai-note-assistant')).toBeNull();
         expect(screen.queryByTestId('billing-usage-ai-note-client_assistant')).toBeNull();

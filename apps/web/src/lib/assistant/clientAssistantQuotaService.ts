@@ -44,7 +44,7 @@ const isForbidden = (error: { message?: string } | null) => (error?.message ?? '
 
 /**
  * {enabled, available, guest} of a salon (guest: may a visitor without an account write now; false on a database without
- * 20261231370000, where the chat asks to sign in first); null when it could not be read (the page then shows no chat).
+ * 20261231370000, where the chat asks to sign in first); null when it could not be read (the page then stays with what it knew).
  */
 export async function readClientAssistantStatus(admin: DbRpcClient, bizId: string): Promise<{ enabled: boolean; available: boolean; guest: boolean } | null> {
     try {

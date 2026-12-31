@@ -109,18 +109,21 @@ export function clientChatViewerKey(userId: string): string {
  * GET /api/public/salons/[slug]/assistant → {enabled, viewer, guest_token, whatsapp_url, telegram_url, staff_chat}. staff_chat:
  * {enabled, open}: may a person be called (§v7) and is this client already talking to one. guest_token: a
  * random key for a visitor without an account, null when signed in or when guests may not write (they sign in first). Never an error the page has to
- * handle: anything that goes wrong reads as enabled:false and no links, and the page shows exactly what it showed before. The deployment gate comes first: off, no session is read at all. whatsapp_url is the salon's «Записаться через
+ * handle: what could not be read is enabled:null and no links, and the page stays with what it knew; without a viewer such an answer does not mean
+ * that nobody is signed in. The deployment gate comes first: off, no session is read at all. whatsapp_url is the salon's «Записаться через
  * WhatsApp» link (docs/assistant/WHATSAPP_ASSISTANT.md), null unless WhatsApp is connected and the salon turned it on;
  * telegram_url is the same for the Kelchi bot (docs/assistant/TELEGRAM_ASSISTANT.md).
  */
 export async function runClientAssistantStatusHttp(req: Request, context: unknown): Promise<NextResponse> {
-    const off = (viewer: string | null = null) => createSuccessResponse(undefined, { enabled: false, viewer, guest_token: null, whatsapp_url: null, telegram_url: null, staff_chat: null });
+    const off = (viewer: string | null = null, enabled: false | null = false) => createSuccessResponse(undefined, { enabled, viewer, guest_token: null, whatsapp_url: null, telegram_url: null, staff_chat: null });
     if (!clientAssistantEnabled()) return off();
     const slug = await slugOf(context);
     if (!slug) return off();
+    /** Outside the try: when a later reading fails, the page still learns whose conversation this is. */
+    let viewer: string | null = null;
     try {
         const user = await resolveOptionalRequestUser(req);
-        const viewer = user ? clientChatViewerKey(user.id) : null;
+        viewer = user ? clientChatViewerKey(user.id) : null;
         const business = await businessOf(slug);
         if (!business) return off(viewer);
         const admin = getServiceClient();
@@ -133,10 +136,10 @@ export async function runClientAssistantStatusHttp(req: Request, context: unknow
         ]);
         // A new key on every answer: the page keeps the first one it got. Nobody signed in and guests may write.
         const guestToken = !user && status?.guest ? randomBytes(32).toString('hex') : null;
-        return createSuccessResponse(undefined, { enabled: status?.available === true, viewer, guest_token: guestToken, whatsapp_url: whatsappUrl, telegram_url: telegramUrl, staff_chat: staffChat });
+        return createSuccessResponse(undefined, { enabled: status && status.available, viewer, guest_token: guestToken, whatsapp_url: whatsappUrl, telegram_url: telegramUrl, staff_chat: staffChat });
     } catch (error) {
         logError('ClientAssistant', 'Status check failed', { name: error instanceof Error ? error.name : typeof error });
-        return off();
+        return off(viewer, null);
     }
 }
 

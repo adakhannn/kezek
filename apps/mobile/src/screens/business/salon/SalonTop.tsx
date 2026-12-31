@@ -253,7 +253,7 @@ export function AvailabilityPanel({ day, today, scope, query, onRetry, onPickDay
                 </Text>
                 <Text style={styles.panelScope} numberOfLines={1} testID="business-panel-scope">{scope}</Text>
             </View>
-            {body}
+            <View style={switchStyles.panelBody} testID="business-panel-body">{body}</View>
         </View>
     );
 }
@@ -277,6 +277,13 @@ export function PromotionLine({ title, more, onOpen }: { title: string; more: bo
     );
 }
 
+/**
+ * The height of the big strip with the sentence under it: 28, the axis 4 + 14, the text 8 + 22. An answer takes it,
+ * the placeholder too: the services under the panel stay where they are when the times come. A sentence of two lines
+ * and a closed day with a note need more (docs/BUGS.md, W-011).
+ */
+const PANEL_BODY_HEIGHT = 76;
+
 const switchStyles = StyleSheet.create({
     track: {
         flexDirection: 'row',
@@ -294,5 +301,7 @@ const switchStyles = StyleSheet.create({
     chip: { minHeight: 36, paddingHorizontal: space.md, borderRadius: radii.chip, borderWidth: 1, borderColor: colors.border.light, justifyContent: 'center' },
     chipSelected: { backgroundColor: colors.selected.fill, borderColor: colors.selected.fill },
     chipLabelSelected: { color: colors.selected.onFill, fontWeight: '600' },
-    panelLoading: { gap: space.sm },
+    panelBody: { minHeight: PANEL_BODY_HEIGHT, justifyContent: 'center' },
+    // The bar and the line stand where the strip and its text will.
+    panelLoading: { height: PANEL_BODY_HEIGHT, justifyContent: 'space-between', paddingBottom: space.xs },
 });

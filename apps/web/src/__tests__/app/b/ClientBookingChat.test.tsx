@@ -8,6 +8,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 
 import { ClientBookingChat, formatClientDraft, isTelegramUrl, isWhatsAppUrl } from '@/app/b/[slug]/chat/ClientBookingChat';
 import { spreadSlots, sseFrame } from '@/lib/assistant/assistantSse';
+import { peekHomeChatHandoff, saveHomeChatHandoff } from '@/lib/assistant/homeChatHandoff';
 
 jest.mock('@/app/_components/i18n/LanguageProvider', () => {
     const { ru } = jest.requireActual('@/app/_components/i18n/dictionaries/ru');
@@ -255,6 +256,296 @@ test('the salon\'s answer renders **bold** and "- " lists, never raw markers', a
     expect(chat.textContent).not.toContain('**');
 });
 
+describe('the block is there with the page (B-128)', () => {
+    const TOKEN = 'ef'.repeat(32);
+    const wa = (text: string) => `https://wa.me/996555000111?text=${text}`;
+    const tg = (locale: string) => `https://t.me/unit_test_bot?start=kb1_abc234_${locale}`;
+    const KNOWN = {
+        chat: true, guests: true,
+        whatsapp: { ru: wa('ru'), ky: wa('ky'), en: wa('en') }, telegram: { ru: tg('ru'), ky: tg('ky'), en: tg('en') },
+    };
+    /** The question of the open page, answered when the test says so. */
+    const later = () => {
+        let answer: (value: Response) => void = () => undefined;
+        let fail: (reason: Error) => void = () => undefined;
+        fetchMock.mockReturnValueOnce(new Promise<Response>((resolve, reject) => { answer = resolve; fail = reject; }));
+        return { answer: (value: Response) => act(async () => { answer(value); }), fail: () => act(async () => { fail(new Error('offline')); }) };
+    };
+
+    test('it does not wait for the answer, and nothing in it changes when the answer comes', async () => {
+        const question = later();
+        const { container } = render(<ClientBookingChat slug="test-2" signedIn known={KNOWN} />);
+        const drawn = container.innerHTML;
+        expect(screen.getByTestId('client-chat-open')).toBeTruthy();
+        expect(screen.getByTestId('client-chat-whatsapp').getAttribute('href')).toBe(wa('ru'));
+        expect(screen.getByTestId('client-chat-telegram').getAttribute('href')).toBe(tg('ru'));
+        await question.answer(json(200, { ok: true, enabled: true, viewer: VIEWER, whatsapp_url: wa('ru'), telegram_url: tg('ru') }));
+        expect(container.innerHTML).toBe(drawn);
+    });
+
+    test('the answer decides: switched off since then, the block goes', async () => {
+        const question = later();
+        const { container } = render(<ClientBookingChat slug="test-2" signedIn known={KNOWN} />);
+        await question.answer(json(200, { ok: true, enabled: false, viewer: VIEWER, whatsapp_url: null, telegram_url: null }));
+        expect(container.innerHTML).toBe('');
+    });
+
+    test.each([
+        ['the server could not read it', (question: ReturnType<typeof later>) => question.answer(json(200, { ok: true, enabled: null, viewer: null, whatsapp_url: null, telegram_url: null }))],
+        ['the server is down', (question: ReturnType<typeof later>) => question.answer(json(503, { ok: false }))],
+        ['no connection', (question: ReturnType<typeof later>) => question.fail()],
+    ])('%s: the block stays, and a signed-in client can write', async (_name, end) => {
+        const question = later();
+        render(<ClientBookingChat slug="test-2" signedIn known={KNOWN} />);
+        fireEvent.click(screen.getByTestId('client-chat-open'));
+        const chip = () => screen.getAllByTestId('client-chat-chip')[0] as HTMLButtonElement;
+        expect(chip().disabled).toBe(true);
+        await end(question);
+        expect(screen.getByTestId('client-chat-telegram')).toBeTruthy();
+        expect(chip().disabled).toBe(false);
+        fetchMock.mockResolvedValueOnce(sseResponse(sseFrame({ event: 'delta', data: { text: 'Есть 18:00.' } }) + sseFrame({ event: 'done', data: {} } as never)));
+        fireEvent.click(chip());
+        expect(await screen.findByText('Есть 18:00.')).toBeTruthy();
+    });
+
+    test('opened before the answer: the words wait in the field, and the history of this person comes with the answer', async () => {
+        window.sessionStorage.setItem(`kezek.clientChat.${VIEWER}.test-2`, JSON.stringify([{ role: 'user', content: 'Вчерашний вопрос' }]));
+        const question = later();
+        render(<ClientBookingChat slug="test-2" signedIn known={KNOWN} />);
+        fireEvent.click(screen.getByTestId('client-chat-open'));
+        fireEvent.change(screen.getByTestId('client-chat-input'), { target: { value: 'Можно завтра?' } });
+        const sendButton = () => screen.getByTestId('client-chat-send') as HTMLButtonElement;
+        expect(sendButton().disabled).toBe(true);
+        fireEvent.keyDown(screen.getByTestId('client-chat-input'), { key: 'Enter' });
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        await question.answer(json(200, { ok: true, enabled: true, viewer: VIEWER }));
+        expect(screen.getByText('Вчерашний вопрос')).toBeTruthy();
+        expect((screen.getByTestId('client-chat-input') as HTMLTextAreaElement).value).toBe('Можно завтра?');
+        expect(sendButton().disabled).toBe(false);
+    });
+
+    test('a guest: the same button before the answer and after it, and the key comes with the answer', async () => {
+        const question = later();
+        render(<ClientBookingChat slug="test-2" signedIn={false} known={KNOWN} />);
+        const block = () => screen.getByTestId('client-chat-entry').outerHTML;
+        const drawn = block();
+        fireEvent.click(screen.getByTestId('client-chat-open'));
+        expect(screen.getAllByTestId('client-chat-chip').map((chip) => chip.textContent)).not.toContain('Мои записи');
+        expect(screen.queryByTestId('client-chat-no-key')).toBeNull();
+        await question.answer(json(200, { ok: true, enabled: true, viewer: null, guest_token: TOKEN, whatsapp_url: wa('ru'), telegram_url: tg('ru') }));
+        expect(block() === drawn).toBe(true);
+        fetchMock.mockResolvedValueOnce(sseResponse(sseFrame({ event: 'delta', data: { text: 'Здравствуйте!' } }) + sseFrame({ event: 'done', data: {} } as never)));
+        fireEvent.click(screen.getAllByTestId('client-chat-chip')[0]);
+        expect(await screen.findByText('Здравствуйте!')).toBeTruthy();
+        expect(fetchMock.mock.calls[1][1].headers['X-Kezek-Chat-Guest']).toBe(TOKEN);
+    });
+
+    test('a guest who got no key signs in with the same words', async () => {
+        const question = later();
+        render(<ClientBookingChat slug="test-2" signedIn={false} known={KNOWN} />);
+        fireEvent.click(screen.getByTestId('client-chat-open'));
+        fireEvent.change(screen.getByTestId('client-chat-input'), { target: { value: 'Стрижка завтра' } });
+        await question.fail();
+        const link = screen.getByTestId('client-chat-no-key');
+        expect(link.getAttribute('href')).toBe(`/auth/sign-in?redirect=${encodeURIComponent('/b/test-2')}`);
+        link.addEventListener('click', (event) => event.preventDefault());
+        fireEvent.click(link);
+        expect(JSON.parse(window.sessionStorage.getItem('kezek.chatGuestResume') ?? '{}')).toMatchObject({ slug: 'test-2', question: 'Стрижка завтра' });
+        // The page below the dialog says the same.
+        expect(screen.getByTestId('client-chat-sign-in')).toBeTruthy();
+    });
+
+    test('opened before the answer, and the chat has been switched off since: a guest is told so, not asked to sign in', async () => {
+        const question = later();
+        render(<ClientBookingChat slug="test-2" signedIn={false} known={KNOWN} />);
+        fireEvent.click(screen.getByTestId('client-chat-open'));
+        await question.answer(json(200, { ok: true, enabled: false, viewer: null, guest_token: null }));
+        expect(screen.getByTestId('client-chat-error').textContent).toContain('Чат временно недоступен, запишитесь обычным способом.');
+        expect(screen.queryByTestId('client-chat-no-key')).toBeNull();
+        fireEvent.click(screen.getByTestId('client-chat-book-usual'));
+        await waitFor(() => expect(screen.queryByTestId('client-chat-log')).toBeNull());
+    });
+
+    describe('an answer without a word about who is looking forgets nothing', () => {
+        const UNREAD = { ok: true, enabled: null, viewer: null, guest_token: null, whatsapp_url: null, telegram_url: null, staff_chat: null };
+        const TALK = JSON.stringify([{ role: 'user', content: 'Стрижка завтра?' }, { role: 'assistant', content: 'Есть 17:00.' }]);
+        const OWN = `kezek.clientChat.${VIEWER}.test-2`;
+        const ends: Array<[string, (question: ReturnType<typeof later>) => Promise<void>]> = [
+            ['the server could not read it', (question) => question.answer(json(200, UNREAD))],
+            ['the server is down', (question) => question.answer(json(503, { ok: false }))],
+            ['no connection', (question) => question.fail()],
+        ];
+
+        test.each(ends)('%s: a guest goes on with the conversation and the key of this tab', async (_name, end) => {
+            window.sessionStorage.setItem('kezek.chatGuest', TOKEN);
+            window.sessionStorage.setItem('kezek.clientChat.guest.test-2', TALK);
+            const question = later();
+            render(<ClientBookingChat slug="test-2" signedIn={false} known={KNOWN} />);
+            await end(question);
+            fireEvent.click(screen.getByTestId('client-chat-open'));
+            expect(screen.getByText('Есть 17:00.')).toBeTruthy();
+            expect(screen.queryByTestId('client-chat-no-key')).toBeNull();
+            fetchMock.mockResolvedValueOnce(sseResponse(sseFrame({ event: 'delta', data: { text: 'Готовлю запись.' } }) + sseFrame({ event: 'done', data: {} } as never)));
+            fireEvent.change(screen.getByTestId('client-chat-input'), { target: { value: 'Запишите' } });
+            fireEvent.click(screen.getByTestId('client-chat-send'));
+            expect(await screen.findByText('Готовлю запись.')).toBeTruthy();
+            expect(fetchMock.mock.calls[1][1].headers['X-Kezek-Chat-Guest']).toBe(TOKEN);
+        });
+
+        test.each([
+            ...ends,
+            ['the server did not recognise them', (question: ReturnType<typeof later>) => question.answer(json(200, { ok: true, enabled: true, viewer: null, guest_token: TOKEN }))] as const,
+        ])('%s: the conversation of a signed-in client waits for the next answer', async (_name, end) => {
+            window.sessionStorage.setItem(OWN, TALK);
+            const question = later();
+            render(<ClientBookingChat slug="test-2" signedIn known={KNOWN} />);
+            await end(question);
+            expect(window.sessionStorage.getItem(OWN)).toBe(TALK);
+        });
+
+        test('the chat could not be read, the client was: their conversation is there', async () => {
+            window.sessionStorage.setItem(OWN, TALK);
+            const question = later();
+            render(<ClientBookingChat slug="test-2" signedIn known={KNOWN} />);
+            await question.answer(json(200, { ...UNREAD, viewer: VIEWER }));
+            fireEvent.click(screen.getByTestId('client-chat-open'));
+            expect(screen.getByText('Есть 17:00.')).toBeTruthy();
+        });
+
+        test.each([['a guest', false], ['a signed-in client', true]] as const)('%s switches the language at such a moment: the open conversation stays on the screen', async (_name, signedIn) => {
+            const { setTestLocale } = jest.requireMock('@/app/_components/i18n/LanguageProvider') as { setTestLocale: (locale: string) => void };
+            window.sessionStorage.setItem(signedIn ? OWN : 'kezek.clientChat.guest.test-2', TALK);
+            const who = signedIn ? { viewer: VIEWER, guest_token: null } : { viewer: null, guest_token: TOKEN };
+            let answer: object = { ok: true, enabled: true, ...who, staff_chat: { enabled: true, open: false } };
+            const address = '/api/public/salons/test-2/assistant';
+            fetchMock.mockImplementation(async (url: string) => json(200, url === address ? answer : { ok: true, thread: null }));
+            const view = render(<ClientBookingChat slug="test-2" signedIn={signedIn} known={KNOWN} />);
+            fireEvent.click(screen.getByTestId('client-chat-open'));
+            expect(await screen.findByText('Есть 17:00.')).toBeTruthy();
+            const person = signedIn ? 'client-chat-staff' : 'client-chat-staff-sign-in';
+            expect(screen.getByTestId(person)).toBeTruthy();
+            try {
+                answer = UNREAD;
+                setTestLocale('ky');
+                await act(async () => { view.rerender(<ClientBookingChat slug="test-2" signedIn={signedIn} known={KNOWN} />); });
+                expect(fetchMock.mock.calls.filter(([url]) => url === address)).toHaveLength(2);
+                expect(screen.getByText('Есть 17:00.')).toBeTruthy();
+                expect(screen.getByTestId(person)).toBeTruthy();
+            } finally {
+                setTestLocale('ru');
+            }
+        });
+
+        test('a request brought from the home page is sent all the same', async () => {
+            saveHomeChatHandoff('test-2', 'Стрижка завтра вечером');
+            const question = later();
+            render(<ClientBookingChat slug="test-2" signedIn known={KNOWN} />);
+            fetchMock.mockResolvedValueOnce(sseResponse(sseFrame({ event: 'delta', data: { text: 'Есть 18:00.' } }) + sseFrame({ event: 'done', data: {} } as never)));
+            await question.answer(json(503, { ok: false }));
+            expect(await screen.findByText('Есть 18:00.')).toBeTruthy();
+            expect(JSON.parse(fetchMock.mock.calls[1][1].body).messages).toEqual([{ role: 'user', content: 'Стрижка завтра вечером' }]);
+            expect(peekHomeChatHandoff('test-2')).toBeNull();
+        });
+    });
+
+    test('drawn for a signed-in client whose session is over: the message is refused, and the same words go on after signing in', async () => {
+        saveHomeChatHandoff('test-2', 'Стрижка завтра вечером');
+        const question = later();
+        render(<ClientBookingChat slug="test-2" signedIn known={KNOWN} />);
+        fetchMock.mockResolvedValueOnce(json(401, { ok: false, error: 'auth', message: 'Войдите, чтобы записаться в чате.' }));
+        await question.answer(json(200, { ok: true, enabled: true, viewer: null, guest_token: TOKEN }));
+        const link = await screen.findByTestId('client-chat-limit-sign-in');
+        expect(screen.getByTestId('client-chat-error').textContent).toContain('Войдите, чтобы записаться в чате.');
+        expect(screen.queryByTestId('client-chat-retry')).toBeNull();
+        expect(link.getAttribute('href')).toBe(`/auth/sign-in?redirect=${encodeURIComponent('/b/test-2')}`);
+        link.addEventListener('click', (event) => event.preventDefault());
+        fireEvent.click(link);
+        expect(JSON.parse(window.sessionStorage.getItem('kezek.chatGuestResume') ?? '{}')).toMatchObject({ slug: 'test-2', question: 'Стрижка завтра вечером' });
+    });
+
+    describe('the session is over in the middle of a conversation', () => {
+        const ANSWER = 'Вы записаны на понедельник.';
+        const kept = () => Object.keys(window.sessionStorage).map((key) => window.sessionStorage.getItem(key)).join('\n');
+        const field = () => screen.getByTestId('client-chat-input') as HTMLTextAreaElement;
+        /** The next message is refused, and the way to sign in is taken. */
+        const refused = async () => {
+            fetchMock.mockResolvedValueOnce(json(401, { ok: false, error: 'auth', message: 'Войдите, чтобы записаться в чате.' }));
+            fireEvent.change(field(), { target: { value: 'Перенесите на вторник' } });
+            fireEvent.click(screen.getByTestId('client-chat-send'));
+            const link = await screen.findByTestId('client-chat-limit-sign-in');
+            link.addEventListener('click', (event) => event.preventDefault());
+            fireEvent.click(link);
+        };
+
+        test.each([
+            ['the same client signs in: it goes on', VIEWER, 'test-2'],
+            ['somebody else signs in: they see nothing of it', OTHER, 'test-2'],
+            ['somebody else signs in and opens another place: nothing of it is left in the tab', OTHER, 'other-salon'],
+        ])('%s', async (_name, next, place) => {
+            window.sessionStorage.setItem(`kezek.clientChat.${VIEWER}.test-2`, JSON.stringify([{ role: 'user', content: 'Мои записи' }, { role: 'assistant', content: ANSWER }]));
+            const first = later();
+            const { unmount } = render(<ClientBookingChat slug="test-2" signedIn known={KNOWN} />);
+            await first.answer(json(200, { ok: true, enabled: true, viewer: VIEWER }));
+            fireEvent.click(screen.getByTestId('client-chat-open'));
+            expect(screen.getByText(ANSWER)).toBeTruthy();
+            await refused();
+            unmount();
+
+            const second = later();
+            render(<ClientBookingChat slug={place} signedIn known={KNOWN} />);
+            await second.answer(json(200, { ok: true, enabled: true, viewer: next }));
+            if (next === VIEWER) {
+                expect(screen.getByText(ANSWER)).toBeTruthy();
+                expect(field().value).toBe('Перенесите на вторник');
+                return;
+            }
+            expect(screen.queryByTestId('client-chat-log')).toBeNull();
+            fireEvent.click(screen.getByTestId('client-chat-open'));
+            expect(screen.queryByText(ANSWER)).toBeNull();
+            expect(field().value).toBe('');
+            expect(kept()).not.toMatch(/понедельник|вторник/);
+        });
+
+        test('no answer has named the client: only the words go along', async () => {
+            const question = later();
+            render(<ClientBookingChat slug="test-2" signedIn known={KNOWN} />);
+            await question.fail();
+            fireEvent.click(screen.getByTestId('client-chat-open'));
+            fetchMock.mockResolvedValueOnce(sseResponse(sseFrame({ event: 'delta', data: { text: ANSWER } }) + sseFrame({ event: 'done', data: {} } as never)));
+            fireEvent.change(field(), { target: { value: 'Мои записи' } });
+            fireEvent.click(screen.getByTestId('client-chat-send'));
+            expect(await screen.findByText(ANSWER)).toBeTruthy();
+            await refused();
+            expect(JSON.parse(window.sessionStorage.getItem('kezek.chatGuestResume') ?? '{}')).toMatchObject({ messages: [], question: 'Перенесите на вторник', viewer: null });
+        });
+    });
+
+    test('guests may not write there: the way to sign in from the beginning', () => {
+        later();
+        render(<ClientBookingChat slug="test-2" signedIn={false} known={{ ...KNOWN, guests: false }} />);
+        expect(screen.getByTestId('client-chat-sign-in')).toBeTruthy();
+        expect(screen.queryByTestId('client-chat-open')).toBeNull();
+    });
+
+    test('words brought from the home page wait for the answer: the page neither scrolls nor asks to sign in before it', async () => {
+        saveHomeChatHandoff('test-2', 'Стрижка завтра вечером');
+        const scrolled = jest.fn();
+        Element.prototype.scrollIntoView = scrolled;
+        try {
+            const question = later();
+            render(<ClientBookingChat slug="test-2" signedIn known={KNOWN} />);
+            expect(scrolled).not.toHaveBeenCalled();
+            expect(peekHomeChatHandoff('test-2')).toBe('Стрижка завтра вечером');
+            fetchMock.mockResolvedValueOnce(sseResponse(sseFrame({ event: 'delta', data: { text: 'Есть 18:00.' } }) + sseFrame({ event: 'done', data: {} } as never)));
+            await question.answer(json(200, { ok: true, enabled: true, viewer: VIEWER }));
+            expect(await screen.findByText('Есть 18:00.')).toBeTruthy();
+            expect(peekHomeChatHandoff('test-2')).toBeNull();
+        } finally {
+            delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+        }
+    });
+});
+
 describe('«Записаться через WhatsApp»', () => {
     const URL_OK = 'https://wa.me/996555000111?text=%D0%97%D0%B0%D0%BF%D0%B8%D1%81%D1%8C%20%23k-abc234';
 
@@ -383,7 +674,6 @@ test('found times are buttons under the last answer; a tap asks for that time, a
 });
 
 test('the words written on the home page open the chat and are sent once; a guest is asked to sign in first', async () => {
-    const { peekHomeChatHandoff, saveHomeChatHandoff } = jest.requireActual('@/lib/assistant/homeChatHandoff');
     saveHomeChatHandoff('test-2', 'Стрижка завтра $& вечером');
     fetchMock.mockResolvedValueOnce(json(200, { ok: true, enabled: true, viewer: null }));
     const guest = render(<ClientBookingChat slug="test-2" signedIn={false} />);
@@ -514,6 +804,31 @@ describe('«Позвать сотрудника» (§v7)', () => {
         expect(bodies.at(-1)).toEqual(['chat', {
             messages: [{ role: 'user', content: 'Здравствуйте! Нужна помощь сотрудника.\nВы там?' }, { role: 'user', content: 'Сколько стоит?' }], locale: 'ru', staff_button: true,
         }]);
+    });
+
+    test.each([
+        ['says nothing about the talk', { staff_chat: null }],
+        ['does not name the client', { viewer: null }],
+        ['could not be read', { enabled: null, viewer: null, staff_chat: null }],
+    ])('the language is switched and the next answer %s: the open talk goes on (B-131)', async (_name, unread) => {
+        const { setTestLocale } = jest.requireMock('@/app/_components/i18n/LanguageProvider') as { setTestLocale: (locale: string) => void };
+        const usual = fetchMock.getMockImplementation()!;
+        let asked = 0;
+        fetchMock.mockImplementation(async (path: string, init?: RequestInit) => {
+            if (!path.endsWith('/assistant')) return usual(path, init);
+            asked += 1;
+            return json(200, { ok: true, enabled: true, viewer: VIEWER, staff_chat: { enabled: true, open: asked === 1 }, ...(asked === 1 ? {} : unread) });
+        });
+        const view = render(<ClientBookingChat slug="test-2" signedIn />);
+        expect(await screen.findByText('У вас открыт разговор с сотрудником.')).toBeTruthy();
+        try {
+            setTestLocale('ky');
+            await act(async () => { view.rerender(<ClientBookingChat slug="test-2" signedIn />); });
+            expect(asked).toBe(2);
+            expect(screen.getByText('У вас открыт разговор с сотрудником.')).toBeTruthy();
+        } finally {
+            setTestLocale('ru');
+        }
     });
 
     test('the notice opens the answer; an ended conversation takes no more messages', async () => {
