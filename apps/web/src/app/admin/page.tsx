@@ -383,7 +383,7 @@ export default async function AdminHomePage() {
                                             </div>
                                             <div className="ml-4 text-xs text-gray-500 dark:text-gray-400">
                                                 {new Date(b.created_at).toLocaleDateString('ru-RU', {
-                                                    day: '2-digit',
+                                                    day: 'numeric',
                                                     month: 'short',
                                                 })}
                                             </div>

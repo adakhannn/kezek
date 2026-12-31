@@ -8,6 +8,9 @@ import { useAllStaffFinanceStatsData } from '@/app/dashboard/finance/components/
 const t = (_key: string, fallback?: string) => fallback ?? _key;
 jest.mock('@/app/_components/i18n/LanguageProvider', () => ({useLanguage: () => ({locale: 'ru', t})}));
 jest.mock('@/app/dashboard/finance/components/useAllStaffFinanceStatsData', () => ({useAllStaffFinanceStatsData: jest.fn()}));
+jest.mock('@/app/dashboard/finance/components/FinanceCashReportSection', () => ({FinanceCashReportSection: () => null}));
+jest.mock('@/app/dashboard/finance/components/FinancePayoutsSection', () => ({FinancePayoutsSection: () => null}));
+jest.mock('@/app/dashboard/finance/components/FinancePackagesSection', () => ({FinancePackagesSection: () => null}));
 
 test.each([
     ['day', '2026-10-09', '2026-10-12', '2026-10-12'],
@@ -34,6 +37,16 @@ it('keeps period/date/branch recovery controls visible after a failed request', 
     expect(screen.getByRole('option', {name: 'Branch One'})).toBeTruthy();
     fireEvent.click(screen.getByRole('button', {name: 'День'}));
     expect(setPeriod).toHaveBeenCalledWith('day');
+});
+
+it('names the first days of a month without a zero in front, in the switch of days and in the totals', () => {
+    jest.mocked(useAllStaffFinanceStatsData).mockReturnValue({
+        loading: false, period: 'day', date: '2027-01-01', staffStats: [], error: null, branches: [], branchId: 'all',
+        totalStats: { totalAmount: 0, totalConsumables: 0, totalMaster: 0, totalSalon: 0, totalShifts: 0, totalOpenShifts: 0, totalClosedShifts: 0 } as never,
+        setPeriod: jest.fn(), setDate: jest.fn(), setBranchId: jest.fn(), loadStats: jest.fn(),
+    });
+    render(<AllStaffFinanceStats />);
+    expect(screen.getAllByText('1 января 2027 г.')).toHaveLength(2);
 });
 
 it('does not manufacture an invalid anchor when a period input is cleared', () => {

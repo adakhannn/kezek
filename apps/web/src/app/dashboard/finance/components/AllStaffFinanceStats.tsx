@@ -50,7 +50,7 @@ export default function AllStaffFinanceStats() {
                 new Date(`${date}T12:00:00`),
                 locale,
                 {
-                    day: '2-digit',
+                    day: 'numeric',
                     month: 'long',
                     year: 'numeric',
                 },
