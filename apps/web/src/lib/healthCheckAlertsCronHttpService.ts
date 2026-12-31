@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 
 
+import { tellAboutAiSpending } from '@/lib/aiSpending';
 import { sendAlertEmail } from '@/lib/alerts';
 import { createErrorResponse, createSuccessResponse } from '@/lib/apiErrorHandler';
 import { readBackgroundQueueHealth } from '@/lib/backgroundQueueHealth';
@@ -25,19 +26,26 @@ export async function runHealthCheckAlertsCronHttp(req: Request): Promise<NextRe
   const { TZ } = await import('@/lib/time');
 
   const admin = getServiceClient();
-  const [cronStatuses, queueStatuses, database] = await Promise.all([
-    readCronExecutionHealth(admin), readBackgroundQueueHealth(admin), readDatabaseSizeHealth(admin),
-  ]);
-  const result = await runHealthCheckAlerts({
-    admin,
-    cronStatuses,
-    queueStatuses,
-    database,
-    formatDate: formatInTimeZone,
-    tz: TZ,
-    now: new Date(),
-    sendAlertEmail,
-  });
+  let result: Awaited<ReturnType<typeof runHealthCheckAlerts>>;
+  try {
+    const [cronStatuses, queueStatuses, database] = await Promise.all([
+      readCronExecutionHealth(admin), readBackgroundQueueHealth(admin), readDatabaseSizeHealth(admin),
+    ]);
+    result = await runHealthCheckAlerts({
+      admin,
+      cronStatuses,
+      queueStatuses,
+      database,
+      formatDate: formatInTimeZone,
+      tz: TZ,
+      now: new Date(),
+      sendAlertEmail,
+    });
+  } finally {
+    // The bill of the AI goes to the super administrators themselves: after the health of the site, so that it cannot hold that up, and whatever came of it.
+    // It never throws.
+    await tellAboutAiSpending(admin);
+  }
 
   if (!result.ok) {
     return createErrorResponse(result.error, result.message, result.details, result.status);

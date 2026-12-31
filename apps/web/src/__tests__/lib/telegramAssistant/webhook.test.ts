@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 
 import { telegramSenderHash } from '@/lib/telegramAssistant/config';
+import { openTelegramChat } from '@/lib/notifications/telegramRecipients';
 import { telegramAssistantText } from '@/lib/telegramAssistant/messages';
 import { parseTelegramAssistantUpdate } from '@/lib/telegramAssistant/parse';
 import { runTelegramAssistantInBackground } from '@/lib/telegramAssistant/service';
@@ -14,6 +15,7 @@ import { runTelegramWebhookPostHttp } from '@/lib/telegramWebhookHttpService';
 const mockAfter = jest.fn();
 jest.mock('next/server', () => ({ ...jest.requireActual('next/server'), after: (run: unknown) => mockAfter(run) }));
 jest.mock('@/lib/log', () => ({ logError: jest.fn(), logWarn: jest.fn(), logDebug: jest.fn() }));
+jest.mock('@/lib/notifications/telegramRecipients', () => ({ openTelegramChat: jest.fn(async () => undefined) }));
 jest.mock('@/lib/telegramAssistant/service', () => ({ runTelegramAssistantInBackground: jest.fn(), reportTelegramAssistantSchemaMissing: jest.fn() }));
 const mockCalls: unknown[][] = [];
 jest.mock('@/lib/telegramBotApiService', () => ({
@@ -73,6 +75,24 @@ const post = async (update: unknown) => (await runTelegramWebhookPostHttp(new Ne
 }))).status;
 const taken = () => mockRpc.mock.calls.map(([name, args]) => [name, (args as { p_message: Record<string, unknown> }).p_message]);
 const botCalls = () => bot.mock.calls.map(([url, init]) => [String(url).split('/').pop(), JSON.parse((init as { body: string }).body)]);
+
+describe('a chat that was closed is open again when its person writes (B-125)', () => {
+    const opened = () => jest.mocked(openTelegramChat).mock.calls.map(([, id]) => id);
+    beforeEach(() => jest.mocked(openTelegramChat).mockClear());
+
+    test.each([true, false])('any message in the own chat, the assistant on = %s', async (on) => {
+        switchOn(on);
+        expect(await post(message('Привет'))).toBe(200);
+        expect(await post(message('/start'))).toBe(200);
+        expect(opened()).toEqual([9001, 9001]);
+    });
+
+    test('not a message of a group, of somebody else, without a sender, nor a pressed button', async () => {
+        for (const extra of [{ chat: { id: -100, type: 'supergroup' } }, { chat: { id: 9001, type: 'group' } }, { from: { ...user, id: 9002 } }, { from: undefined }]) await post(message('Привет', extra));
+        await post(callback('unknown'));
+        expect(opened()).toEqual([]);
+    });
+});
 
 describe('sign-in and linking are untouched', () => {
     const token = 'A'.repeat(32);

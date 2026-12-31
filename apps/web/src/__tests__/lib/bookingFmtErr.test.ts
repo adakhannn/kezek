@@ -57,6 +57,8 @@ describe('fmtErr and the booking limits', () => {
         ['guest_phone_business_limit', 'booking.error.guestPhoneBusinessLimit'],
         ['guest_phone_daily_limit', 'booking.error.guestPhoneDailyLimit'],
         ['guest_business_daily_limit', 'booking.error.guestBusinessDailyLimit'],
+        ['client_business_limit', 'booking.error.clientBusinessLimit'],
+        ['client_daily_limit', 'booking.error.clientDailyLimit'],
         ['booking_too_far_ahead', 'booking.error.tooFarAhead'],
         ['invalid_guest_phone', 'booking.error.guestPhoneInvalid'],
         ['client_phone_required', 'booking.error.clientPhoneRequired'],
@@ -66,6 +68,7 @@ describe('fmtErr and the booking limits', () => {
     });
     it('treats only the limit codes as expected refusals', () => {
         expect(isBookingLimitError({ code: 'guest_phone_daily_limit' })).toBe(true);
+        expect(isBookingLimitError({ code: 'client_business_limit' })).toBe(true);
         expect(isBookingLimitError({ code: 'booking_slot_unavailable' })).toBe(false);
         expect(isBookingLimitError(new Error('x'))).toBe(false);
     });

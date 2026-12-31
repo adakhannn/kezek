@@ -1,6 +1,8 @@
+import { openTelegramChat } from '@/lib/notifications/telegramRecipients';
 import { linkTelegramAccount, type TelegramLinkSupabaseLike } from '@/lib/telegramLinkService';
 import { normalizeTelegramData, verifyTelegramAuthOnce } from '@/lib/telegram/verify';
 
+jest.mock('@/lib/notifications/telegramRecipients', () => ({ openTelegramChat: jest.fn() }));
 jest.mock('@/lib/telegram/verify', () => ({
   verifyTelegramAuthOnce: jest.fn(),
   normalizeTelegramData: jest.fn(),
@@ -75,6 +77,7 @@ describe('telegramLinkService', () => {
       details: { code: 'already_linked' },
       status: 400,
     });
+    expect(openTelegramChat).not.toHaveBeenCalled();
   });
 
   test('links telegram account and updates metadata', async () => {
@@ -131,5 +134,7 @@ describe('telegramLinkService', () => {
       telegram_photo_url: null,
       telegram_verified: true,
     });
+    // Whatever Telegram refused before, the person has just connected it: messages go there again (B-125).
+    expect(openTelegramChat).toHaveBeenCalledWith(admin, telegramId);
   });
 });

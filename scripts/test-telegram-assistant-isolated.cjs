@@ -168,7 +168,7 @@ const whatsAppAnswers = async (n) => {
                 ('start', 'Старт', 'Старт', 'Start', 0, 2, 1, 0, '{}', 10), ('studio', 'Студия', 'Студия', 'Studio', 990, 5, 1, 150, '{finance}', 20),
                 ('salon', 'Салон', 'Салон', 'Salon', 2490, 12, 3, 500, '{finance}', 30), ('network', 'Сеть', 'Тармак', 'Network', 4990, null, 5, 1500, '{finance}', 40);
             create table public.billing_settings(id boolean primary key default true check (id), launched_at timestamptz,
-                grace_days integer not null default 7);
+                grace_days integer not null default 7, whatsapp_prelaunch_quota integer not null default 50);
             insert into public.billing_settings(id) values (true);
             create table public.business_subscriptions(biz_id uuid primary key, plan_code text not null, status text not null,
                 trial_ends_at timestamptz, current_period_end timestamptz, cancel_at_period_end boolean not null default false,
@@ -198,9 +198,9 @@ const whatsAppAnswers = async (n) => {
         await installInCatalog(sql);
         await sql(bookingChatCompletionSql(3));
         await sql(visitorTriggerSql(read, ['assistant_booking_drafts', 'whatsapp_assistant_drafts']));
-        // 20261231670000: an account without a number for the business to call is asked for one too.
+        // 20261231670000: an account without a number for the business to call is asked for one too. 20261231920000: two more settings.
         await sql(['private.client_contact_phone(uuid)', 'public.whatsapp_assistant_claim_draft(uuid,text)',
-            'public.telegram_assistant_share_contact(text,jsonb,uuid)'].map(liveFunctionSql).join('\n'));
+            'public.telegram_assistant_share_contact(text,jsonb,uuid)', 'public.update_billing_settings(jsonb,uuid)'].map(liveFunctionSql).join('\n'));
 
         // ---------------------------------------------------------------- grants, restored on every recreated function
         const after = await surface();

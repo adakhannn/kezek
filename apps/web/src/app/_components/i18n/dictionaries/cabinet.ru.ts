@@ -140,6 +140,7 @@ export const cabinetRu = {
     'cabinet.profile.notifications.email.loading': 'Загружаем доступные адреса…',
     'cabinet.profile.notifications.email.primary': 'Основной',
     'cabinet.profile.notifications.email.required': 'Выберите хотя бы один адрес для email-уведомлений',
+    'cabinet.profile.notifications.whatsapp.hint': 'О ваших визитах пишем сюда, только если у вас нет приложения и Telegram: каждое такое сообщение оплачивает Kelchi.',
     'cabinet.profile.notifications.whatsapp.notConnected': 'Сначала подключите WhatsApp в разделе способов входа.',
     'cabinet.profile.notifications.telegram.notConnected': 'Сначала подключите Telegram в разделе способов входа.',
     'cabinet.profile.telegram.alreadyLinked.step1.prefix': 'Откройте',

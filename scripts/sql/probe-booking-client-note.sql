@@ -76,6 +76,9 @@ begin
         if v_row.client_note is distinct from v_case.stored then raise exception 'PROBE: «%» was stored as «%»', left(v_case.typed, 40), v_row.client_note; end if;
     end loop;
 
+    -- One person has five visits ahead in a place at the most (20261231920000): these five go, the next ones are booked.
+    delete from public.bookings where biz_id = v_biz;
+
     -- Installed apps and the previous site send no wish at all.
     v_result := public.create_confirmed_booking(gen_random_uuid(), v_payload || jsonb_build_object('start_at', (v_day + time '13:00') at time zone 'Asia/Bishkek'), null, v_client);
     v_none := (v_result ->> 'booking_id')::uuid;

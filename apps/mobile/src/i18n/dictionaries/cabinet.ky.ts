@@ -145,7 +145,7 @@ export const cabinetKy: Record<keyof typeof cabinetRu, string> = {
     'cabinet.profile.notifications.email': 'Email билдирмелери',
     'cabinet.profile.notifications.emailHint': 'Билдирмелерди email аркылуу алуу',
     'cabinet.profile.notifications.whatsapp': 'WhatsApp билдирмелери',
-    'cabinet.profile.notifications.whatsappHint': 'Билдирмелерди WhatsApp аркылуу алуу',
+    'cabinet.profile.notifications.whatsappHint': 'Жазылууларыңыз жөнүндө бул жакка тиркеменин билдирүүлөрү өчүк болуп, Telegram да туташтырылбаса гана жазабыз: мындай ар бир билдирүүнү Kelchi төлөйт.',
     'cabinet.profile.save': 'Сактоо',
     'cabinet.profile.account.title': 'Аккаунт жана документтер',
     'cabinet.profile.account.privacy': 'Купуялык саясаты',

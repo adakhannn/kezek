@@ -25,6 +25,19 @@ test.each(['success', 'error', 'warning', 'info'] as const)('%s lies on a solid 
     expect(screen.getByRole(type === 'error' ? 'alert' : 'status').className).toContain('bg-[var(--surface-elevated)]');
 });
 
+test.each([
+    ['a short notice', 'Saved', 'info', 5000],
+    ['a short error', 'Not saved', 'error', 7000],
+    ['a refusal with a reason and a next step', 'x'.repeat(170), 'error', 10_000],
+] as const)('%s stays for as long as it takes to read', (_name, message, type, stays) => {
+    render(<Toast message={message} type={type} />);
+    const role = type === 'error' ? 'alert' : 'status';
+    advance(stays - 1);
+    expect(screen.getByRole(role).className).toContain('opacity-100');
+    advance(1);
+    expect(screen.getByRole(role).className).toContain('opacity-0');
+});
+
 test.each(['message', 'type'])('replacing %s starts a new visible lifetime and cancels the previous closing timer', change => {
     const oldClose = jest.fn();
     const nextClose = jest.fn();

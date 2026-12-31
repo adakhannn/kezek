@@ -42,7 +42,7 @@ describe('unlinkSocialIdentity', () => {
         });
         const result = await unlinkSocialIdentity({ admin: admin as never, userId: 'user-id', provider: 'telegram' });
         expect(result).toEqual({ ok: true, data: { provider: 'telegram', remainingMethods: 1 } });
-        expect(update).toHaveBeenCalledWith({ telegram_id: null, telegram_verified: false, notify_telegram: false });
+        expect(update).toHaveBeenCalledWith({ telegram_id: null, telegram_verified: false, notify_telegram: true });
         expect(admin.auth.admin.updateUserById).toHaveBeenCalledWith('user-id', {
             user_metadata: { yandex_id: 'yandex-id', telegram_id: null, telegram_username: null },
         });
@@ -85,7 +85,7 @@ describe('unlinkSocialIdentity', () => {
         });
     });
 
-    test('unlinks WhatsApp and disables its notifications', async () => {
+    test('unlinks WhatsApp; its switch goes back to the default for the next number', async () => {
         const { admin, update } = createAdmin({
             identities: [{ provider: 'google' }],
             profile: { whatsapp_phone: '+996555123456', whatsapp_verified: true },
@@ -93,7 +93,7 @@ describe('unlinkSocialIdentity', () => {
         const result = await unlinkSocialIdentity({ admin: admin as never, userId: 'user-id', provider: 'whatsapp' });
 
         expect(result).toEqual({ ok: true, data: { provider: 'whatsapp', remainingMethods: 1 } });
-        expect(update).toHaveBeenCalledWith({ whatsapp_phone: null, whatsapp_verified: false, notify_whatsapp: false });
+        expect(update).toHaveBeenCalledWith({ whatsapp_phone: null, whatsapp_verified: false, notify_whatsapp: true });
     });
 
     test('unlinks a legacy Yandex connection stored only in auth metadata', async () => {

@@ -2,6 +2,7 @@ import { View, Text, StyleSheet, Animated, Pressable } from 'react-native';
 import { useCallback, useContext, useEffect, useRef } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
+import { readingTimeMs } from '@shared-client/readingTime';
 
 import { MIN_TOUCH_TARGET } from '../../constants/accessibility';
 import { colors } from '../../constants/colors';
@@ -24,19 +25,14 @@ type ToastProps = {
 
 const MIN_DURATION_MS = 3000;
 const MIN_ERROR_DURATION_MS = 5000;
-const MAX_DURATION_MS = 10000;
-/** About 15 characters a second: a comfortable reading pace for a short notice. */
-const MS_PER_CHARACTER = 65;
-const BASE_READING_MS = 1500;
 
 /**
  * How long a toast stays: long enough to read its text (min 3 s), errors and warnings longer
- * (min 5 s), never more than 10 s. The user can dismiss it earlier by tapping it.
+ * (min 5 s), never more than 10 s (@shared-client/readingTime). The user can dismiss it earlier by tapping it.
  */
 export function toastDuration(message: string, type: ToastType = 'info'): number {
-    const reading = BASE_READING_MS + message.trim().length * MS_PER_CHARACTER;
     const min = type === 'error' || type === 'warning' ? MIN_ERROR_DURATION_MS : MIN_DURATION_MS;
-    return Math.min(MAX_DURATION_MS, Math.max(min, reading));
+    return Math.max(min, readingTimeMs(message));
 }
 
 const TONE_BY_TYPE = {

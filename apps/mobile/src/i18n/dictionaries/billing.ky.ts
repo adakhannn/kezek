@@ -26,7 +26,7 @@ export const billingKy: Record<keyof typeof billingRu, string> = {
     'billing.status.free': 'Акысыз',
 
     'billing.prelaunch.title': 'Тарифтер жакында',
-    'billing.prelaunch.message': 'Азыр баары акысыз, ЖИ-функцияларга гана чек бар. Төмөндө — алардын лимиттери жана ишке киргизилгенден кийин иштей турган тарифтер.',
+    'billing.prelaunch.message': 'Азыр баары акысыз. WhatsApp билдирүүлөрүнө жана ЖИ-функцияларга гана чек бар: алардын ар бирин Kelchi төлөйт. Төмөндө — ошол чектер жана ишке киргизилгенден кийин иштей турган тарифтер.',
 
     'billing.current.title': 'Учурдагы тариф',
     'billing.current.trialDaysLeft.one': '{count} күн калды',
@@ -82,7 +82,9 @@ export const billingKy: Record<keyof typeof billingRu, string> = {
     'billing.usage.clientAssistantTrialNote': 'Сыноо мөөнөтүндө кардарлар үчүн чатта жазылуу айына {limit} кабыл алат, тарифте — {plan}.',
     'billing.usage.assistant': 'Ушул айдагы ЖИ-жардамчыга суроолор',
     'billing.usage.client_assistant': 'Ушул айдагы чатта жазылуудагы кардарлардын билдирүүлөрү',
-    'billing.usage.aiPrelaunchTitle': 'Тарифтер ишке киргенге чейинки ЖИ-функциялар',
+    'billing.usage.note': 'Тиркеме, Telegram жана e-mail аркылуу кардарларга билдирүүлөр бардык тарифте чектелбейт. WhatsApp аркылуу тиркемеси да, Telegram да жок кардарларга гана жазабыз.',
+    'billing.usage.prelaunchTitle': 'Тарифтер ишке киргенге чейинки чектер',
+    'billing.usage.whatsappPrelaunchNote': 'WhatsApp аркылуу ал жактагы номерин ырастаган, бирок тиркемеси да, Telegram да жок кардарга жазабыз. Айдын билдирүүлөрү түгөнсө, жазылуу мурдагыдай эле иштейт, бирок кийинки айга чейин WhatsApp аркылуу эч нерсе келбейт. Кардарларга профилинен Telegram туташтырууну сунуштаңыз: ал жакта эскертүүлөр акысыз жана чексиз.',
 
     'billing.plans.title': 'Тарифтер',
     'billing.plans.includes': 'Бардык тарифтерде: онлайн жазылуу, календарь, кызматтар, сменалар, рейтингдер, Telegram, e-mail жана push билдирүүлөр, негизги аналитика.',

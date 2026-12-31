@@ -140,6 +140,7 @@ export const cabinetEn = {
     'cabinet.profile.notifications.email.loading': 'Loading available addresses…',
     'cabinet.profile.notifications.email.primary': 'Primary',
     'cabinet.profile.notifications.email.required': 'Choose at least one email address for notifications',
+    'cabinet.profile.notifications.whatsapp.hint': 'We write here about your visits only if you have neither the app nor Telegram: Kelchi pays for every such message.',
     'cabinet.profile.notifications.whatsapp.notConnected': 'Connect WhatsApp in the sign-in methods section first.',
     'cabinet.profile.notifications.telegram.notConnected': 'Connect Telegram in the sign-in methods section first.',
     'cabinet.profile.telegram.alreadyLinked.step1.prefix': 'Open',

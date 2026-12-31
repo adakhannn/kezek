@@ -116,14 +116,16 @@ describe('the plan screen', () => {
         expect(screen.queryByTestId('billing-current')).toBeNull();
     });
 
-    test('before launch: the AI limits in force (the prelaunch values from the server) and the plans\' AI lines', async () => {
+    test('before launch: the limits in force (the prelaunch values from the server), WhatsApp with whom it touches, and the plans\' AI lines', async () => {
         mockApi(() => ({ ok: true, data: overview({ launched: false }, {
             launched: false, status: null, subscription: null,
-            limits: { active_staff: null, branches: 1, whatsapp_monthly: null, assistant_monthly: 50, client_assistant_monthly: 100 },
-            usage: { active_staff: 3, branches: 1, whatsapp_this_month: 0, assistant_this_month: 4, client_assistant_this_month: 0 },
+            limits: { active_staff: null, branches: 1, whatsapp_monthly: 50, assistant_monthly: 50, client_assistant_monthly: 100 },
+            usage: { active_staff: 3, branches: 1, whatsapp_this_month: 7, assistant_this_month: 4, client_assistant_this_month: 0 },
         }) }));
         renderScreen(ManageBillingScreen);
-        expect(await screen.findByText('ИИ-функции до запуска тарифов', undefined, { timeout: 5000 })).toBeTruthy();
+        expect(await screen.findByText('Лимиты до запуска тарифов', undefined, { timeout: 5000 })).toBeTruthy();
+        expect(screen.getByLabelText('WhatsApp в этом месяце: 7 из 50')).toBeTruthy();
+        expect(textOf(screen.getByTestId('billing-usage-whatsapp-note'))).toMatch(/^В WhatsApp пишем клиенту, который подтвердил там номер, если у него нет ни приложения, ни Telegram/);
         expect(screen.getByLabelText('Вопросы ИИ-помощнику в этом месяце: 4 из 50')).toBeTruthy();
         expect(screen.getByLabelText('Сообщения чат-записи для клиентов в этом месяце: 0 из 100')).toBeTruthy();
         expect(screen.queryByLabelText(/Активные мастера/)).toBeNull();
@@ -147,6 +149,8 @@ describe('the plan screen', () => {
         expect(screen.getByLabelText('Вопросы ИИ-помощнику в этом месяце: 7 из 100')).toBeTruthy();
         expect(screen.getByLabelText('Сообщения чат-записи для клиентов в этом месяце: 31 из 200')).toBeTruthy();
         expect(screen.queryByTestId('billing-usage-ai-note-assistant')).toBeNull();
+        expect(screen.getByText(/^В приложении, Telegram и по e-mail уведомления клиентам не ограничены/)).toBeTruthy();
+        expect(screen.queryByTestId('billing-usage-whatsapp-note')).toBeNull();
         expect(textOf(screen.getByTestId('billing-plan-studio'))).toMatch('ИИ-помощник: 100 вопросов в месяц');
         // Studio is current: «Продлить»; Salon is dearer: «Выбрать»; Start is free: no button.
         expect(textOf(screen.getByTestId('billing-plan-studio-action'))).toMatch('Продлить');

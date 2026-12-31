@@ -253,14 +253,16 @@ function installCancelBooking(query) {
 }
 
 /**
- * public.create_confirmed_booking as it is now, with the step that books one master (20261231730000) and the client's wish
- * (20261231760000). For «Любой мастер» it also asks
- * the schedule and the live queue: scripts/test-queue-and-slots-db.mjs covers that on the full chain.
+ * public.create_confirmed_booking as it is now, with the step that books one master (20261231730000), the client's wish
+ * (20261231760000) and the limits of an account (20261231920000: whatever the suite books counts as made online). For «Любой мастер» it also
+ * asks the schedule and the live queue: scripts/test-queue-and-slots-db.mjs covers that on the full chain.
  */
 function installClientBooking(query) {
     return query(['create schema if not exists private;',
         'alter table public.bookings add column if not exists client_note text;',
+        "alter table public.bookings add column if not exists created_via text default 'online';",
         liveFunctionSql('private.booking_client_note(jsonb)'),
+        liveFunctionSql('public.assert_client_booking_limits(uuid,uuid)'),
         liveFunctionSql('private.client_booking_take(uuid,uuid,uuid,timestamp with time zone,uuid,jsonb,uuid,text,text,text,boolean)'),
         liveFunctionSql('private.booking_master_refused(text,text)'),
         liveFunctionSql('public.create_confirmed_booking(uuid,jsonb,text,uuid)')].join('\n'));

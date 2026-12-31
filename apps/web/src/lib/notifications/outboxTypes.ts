@@ -22,12 +22,12 @@ export type OutboxEvent = {
 export type DeliveryOutcome = 'retry' | 'failed' | 'ambiguous';
 /**
  * Failed deliveries whose recipient address no longer exists (Expo DeviceNotRegistered: the app was
- * removed or the token rotated). The delivery stays failed with its code for review, but the event
+ * removed or the token rotated; `telegram_chat_closed`: the person has blocked the bot). The delivery stays failed with its code for review, but the event
  * does not: one stale install must not turn the event, and the queue health, red. Like WhatsApp
  * status failures (R25-07), they are visible per delivery. `recipient_access_lost`: the person left the team
  * between two attempts, so nothing was sent and nothing is wrong.
  */
-export const RECIPIENT_GONE_CODES: ReadonlySet<string> = new Set(['push_device_not_registered', 'recipient_access_lost']);
+export const RECIPIENT_GONE_CODES: ReadonlySet<string> = new Set(['push_device_not_registered', 'telegram_chat_closed', 'recipient_access_lost']);
 export class ProviderDeliveryError extends Error {
     constructor(readonly code: string, readonly outcome: DeliveryOutcome, readonly retryAfterSeconds = 0) {
         super(code);

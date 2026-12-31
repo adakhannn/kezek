@@ -515,12 +515,22 @@ export function aiUsageRows(entitlements: Entitlements | null | undefined): Usag
     return rows;
 }
 
+/** WhatsApp messages to clients this month: before launch the quota of the platform settings, after it the one of the plan. */
+const whatsAppUsageRow = (entitlements: Entitlements | null | undefined) =>
+    usageRow('whatsapp', entitlements?.usage?.whatsapp_this_month ?? 0, entitlements?.limits?.whatsapp_monthly ?? null, false);
+
+/** Before launch only what Kelchi pays for by the piece has limits: WhatsApp messages (no limit from a server without it) and the AI features. */
+export function prelaunchUsageRows(entitlements: Entitlements | null | undefined): UsageRow[] {
+    const whatsapp = whatsAppUsageRow(entitlements);
+    return [...(whatsapp.limit === null ? [] : [whatsapp]), ...aiUsageRows(entitlements)];
+}
+
 /** Usage against the limits of the plan in force: masters, branches, WhatsApp and the AI features this month. */
 export function usageRows(entitlements: Entitlements): UsageRow[] {
     return [
         usageRow('active_staff', entitlements.usage?.active_staff ?? 0, entitlements.limits?.active_staff ?? null, Boolean(entitlements.over_limit?.active_staff)),
         usageRow('branches', entitlements.usage?.branches ?? 0, entitlements.limits?.branches ?? null, Boolean(entitlements.over_limit?.branches)),
-        usageRow('whatsapp', entitlements.usage?.whatsapp_this_month ?? 0, entitlements.limits?.whatsapp_monthly ?? null, false),
+        whatsAppUsageRow(entitlements),
         ...aiUsageRows(entitlements),
     ];
 }

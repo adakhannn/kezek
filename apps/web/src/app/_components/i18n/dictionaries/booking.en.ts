@@ -31,6 +31,8 @@ export const bookingEn = {
     'booking.error.guestPhoneBusinessLimit': 'This phone number already has 2 bookings here. Wait for your visit or cancel one of them.',
     'booking.error.guestPhoneDailyLimit': 'This phone number has already made 3 bookings today. Try again tomorrow or sign in.',
     'booking.error.guestBusinessDailyLimit': 'No more bookings can be made here without an account today. Sign in or try again tomorrow.',
+    'booking.error.clientBusinessLimit': 'You already have 5 bookings here, the most you can make online: we keep the masters’ time for everyone. Cancel one you do not need, or call and they will book you in.',
+    'booking.error.clientDailyLimit': 'You have made 10 bookings today, the most for one day: we keep the masters’ time for everyone. Try again tomorrow, or call and they will book you in.',
     'booking.error.tooFarAhead': 'You can book at most 60 days ahead. Choose an earlier date.',
     'booking.error.guestPhoneInvalid': 'Check the phone number: enter it in international format, for example +996 555 123 456.',
     'booking.error.clientPhoneRequired': 'Enter your phone number: it is used to reach you if something changes.',

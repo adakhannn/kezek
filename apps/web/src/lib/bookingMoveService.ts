@@ -13,6 +13,7 @@ import { getEmailFrom } from '@/lib/env';
 import { logError } from '@/lib/log';
 import { ParticipantDataService } from '@/lib/notifications/ParticipantDataService';
 import type { BookingRow } from '@/lib/notifications/types';
+import { appReachesClient } from '@/lib/notifications/whatsappRecipients';
 import { listPushTokens } from '@/lib/pushTokens';
 import { isConflictSqlState } from '@/lib/sqlConflict';
 
@@ -81,14 +82,15 @@ async function readBookingContact(admin: SupabaseClient, bookingId: string): Pro
 /**
  * Whether a message that says the booking moved reaches its client. A guest has none: an address or a number typed into the
  * form is never written to. WhatsApp does not count: its approved template is the plain confirmation with the new time, and
- * nothing in it says that it changed (until a template for a move exists). Nothing is sent at all while the worker is off.
+ * nothing in it says that it changed (until a template for a move exists). An app nobody has opened for two months does not count
+ * either: it may be long gone (appReachesClient). Nothing is sent at all while the worker is off.
  */
 export async function isBookingClientReachable(admin: SupabaseClient, booking: BookingContact): Promise<boolean> {
     if (!booking.client_id || process.env.BOOKING_NOTIFICATION_WORKER_ENABLED !== 'true') return false;
     const client = await new ParticipantDataService(admin, admin, true).getClientData(booking as unknown as BookingRow);
     if (client.telegramId && client.notifyTelegram && client.telegramVerified) return true;
     if (getEmailFrom().trim() && client.notifyEmail && client.notificationEmails.length > 0) return true;
-    return (await listPushTokens(admin, [booking.client_id])).length > 0;
+    return appReachesClient(await listPushTokens(admin, [booking.client_id]), booking.client_id);
 }
 
 /** One day of free starts by master. Throws on a failure of the database itself; every refusal is an answer. */

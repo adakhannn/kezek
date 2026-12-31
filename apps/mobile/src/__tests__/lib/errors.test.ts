@@ -136,11 +136,19 @@ describe('booking limit refusals (20261201090000)', () => {
         ['guest_phone_business_limit', 429, 'С этого номера здесь уже есть 2 записи. Дождитесь визита или отмените одну из них.'],
         ['guest_phone_daily_limit', 429, 'С этого номера сегодня уже сделано 3 записи. Попробуйте завтра или войдите в аккаунт.'],
         ['guest_business_daily_limit', 429, 'Сегодня сюда больше нельзя записаться без входа. Войдите в аккаунт или попробуйте завтра.'],
+        ['client_business_limit', 409, 'У вас уже 5 записей сюда. Больше онлайн нельзя: мы бережём время мастеров, чтобы его хватило всем. Отмените лишнюю или позвоните, и вас запишут.'],
+        ['client_daily_limit', 409, 'За сегодня у вас уже 10 новых записей, это предел на день: мы бережём время мастеров, чтобы его хватило всем. Попробуйте завтра или позвоните, и вас запишут.'],
         ['booking_too_far_ahead', 400, 'Записаться можно не более чем на 60 дней вперёд. Выберите более близкую дату.'],
         ['invalid_guest_phone', 400, 'Проверьте номер телефона: укажите его в международном формате, например +996 555 123 456.'],
     ] as const)('%s gets its own text, not the generic rate-limit one', (code, status, text) => {
         expect(getApiErrorCode(apiError(status, code))).toBe(code);
         expect(getBookingLimitMessage(apiError(status, code))).toBe(text);
+    });
+    test('a build that does not know a new limit yet shows the words of the server, not «too many requests»', () => {
+        const words = translate('ky', 'booking.error.clientBusinessLimit');
+        const error = Object.assign(new Error(words), { status: 409, details: { ok: false, error: 'a_limit_of_tomorrow', message: words } });
+        expect(getBookingLimitMessage(error, createTranslate('ky'))).toBeNull();
+        expect(getErrorMessage(error, undefined, createTranslate('ky'))).toBe(words);
     });
     test('in the app language', () => {
         const message = getBookingLimitMessage(apiError(429, 'guest_phone_daily_limit'), createTranslate('en'));

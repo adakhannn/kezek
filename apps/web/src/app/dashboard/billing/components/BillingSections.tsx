@@ -248,6 +248,12 @@ export function aiTrialNotes(overview: BillingOverview, t: (key: string, fallbac
     return notes;
 }
 
+/** WhatsApp messages to clients this month: before launch the quota of billing_settings, after it the one of the plan. */
+function WhatsAppUsageRow({ ent }: { ent: BillingEntitlements }) {
+    const { t } = useLanguage();
+    return <UsageRow testId="usage-whatsapp" label={t('billing.usage.whatsapp', 'WhatsApp-уведомления в этом месяце')} used={ent.usage.whatsapp_this_month} limit={ent.limits.whatsapp_monthly} />;
+}
+
 /** Usage against the limits: active masters, branches, WhatsApp, AI questions and client chat messages this month. */
 export function UsageCard({ overview }: { overview: BillingOverview }) {
     const { t, locale } = useLanguage();
@@ -259,11 +265,11 @@ export function UsageCard({ overview }: { overview: BillingOverview }) {
             <div className="mt-4 space-y-4">
                 <UsageRow testId="usage-staff" label={t('billing.usage.staff', 'Активные мастера')} used={ent.usage.active_staff} limit={ent.limits.active_staff} />
                 <UsageRow testId="usage-branches" label={t('billing.usage.branches', 'Филиалы')} used={ent.usage.branches} limit={ent.limits.branches} />
-                <UsageRow testId="usage-whatsapp" label={t('billing.usage.whatsapp', 'WhatsApp-уведомления в этом месяце')} used={ent.usage.whatsapp_this_month} limit={ent.limits.whatsapp_monthly} />
+                <WhatsAppUsageRow ent={ent} />
                 <AiUsageRows ent={ent} />
             </div>
             <p className="type-caption mt-4 text-[var(--text-muted)]">
-                {t('billing.usage.note', 'Telegram, e-mail и push-уведомления клиентам не ограничены на любом тарифе.')}
+                {t('billing.usage.note', 'В приложении, Telegram и по e-mail уведомления клиентам не ограничены на любом тарифе. В WhatsApp пишем только тем, у кого нет приложения и Telegram.')}
             </p>
             {aiTrialNotes(overview, t, locale).map(note => (
                 <p key={note.key} className="type-caption mt-2 text-[var(--text-muted)]" data-testid={`usage-ai-note-${note.key}`}>{note.text}</p>
@@ -272,15 +278,21 @@ export function UsageCard({ overview }: { overview: BillingOverview }) {
     );
 }
 
-/** Before launch only the AI features have limits: their usage this month (the prelaunch quotas). */
-export function PrelaunchAiUsage({ overview }: { overview: BillingOverview }) {
+/** Before launch only what Kelchi pays for by the piece has limits, WhatsApp messages and the AI features: the usage of this month and whom it touches. */
+export function PrelaunchUsage({ overview }: { overview: BillingOverview }) {
     const { t } = useLanguage();
     const ent = overview.entitlements;
-    if (!ent || !hasAiUsage(ent)) return null;
+    // Null: a database without 20261231920000, where WhatsApp has no limit before launch.
+    const whatsapp = typeof ent?.limits.whatsapp_monthly === 'number';
+    if (!ent || (!whatsapp && !hasAiUsage(ent))) return null;
     return (
-        <section className="mt-5 rounded-[var(--radius-card)] border border-[var(--border-subtle)] p-4" data-testid="billing-prelaunch-ai">
-            <h3 className="type-label text-[var(--text-primary)]">{t('billing.usage.aiPrelaunchTitle', 'ИИ-функции до запуска тарифов')}</h3>
-            <div className="mt-3 space-y-4"><AiUsageRows ent={ent} /></div>
+        <section className="mt-5 rounded-[var(--radius-card)] border border-[var(--border-subtle)] p-4" data-testid="billing-prelaunch-usage">
+            <h3 className="type-label text-[var(--text-primary)]">{t('billing.usage.prelaunchTitle', 'Лимиты до запуска тарифов')}</h3>
+            <div className="mt-3 space-y-4">
+                {whatsapp ? <WhatsAppUsageRow ent={ent} /> : null}
+                {whatsapp ? <p className="type-caption text-[var(--text-secondary)]" data-testid="usage-whatsapp-note">{t('billing.usage.whatsappPrelaunchNote')}</p> : null}
+                <AiUsageRows ent={ent} />
+            </div>
         </section>
     );
 }

@@ -19,6 +19,7 @@ import Link from '@/components/ui/IntentLink';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Select } from '@/components/ui/Select';
 import { buttonStyles } from '@/components/ui/buttonStyles';
+import type { AiSpending } from '@/lib/aiSpending';
 import { billingErrorMessage, billingRequest, billingSend, type BillingApiResult } from '@/lib/billing/billingClient';
 import { bishkekToday, formatBillingDate } from '@/lib/billing/billingFormat';
 import { BUSINESS_OFFER_PATH, TARIFF_RULES_PATH } from '@/lib/billing/billingLinks';
@@ -43,10 +44,11 @@ export type AdminBillingSettings = {
 } & Partial<Record<AiSettingKey, number>>;
 
 /**
- * The AI quotas before launch and the trial bound (questions / client messages a month) and their internal cost caps
- * (micro-USD, edited in dollars). A trial gets the smaller of the plan and the trial value.
+ * What costs Kelchi money by the piece: WhatsApp messages before launch, the AI quotas before launch and the trial bound (questions / client messages a
+ * month) and their internal cost caps (micro-USD, edited in dollars). A trial gets the smaller of the plan and the trial value.
  */
 const AI_SETTINGS = [
+    { key: 'whatsapp_prelaunch_quota', kind: 'quota', label: 'adminBilling.ai.whatsappPrelaunch' },
     { key: 'assistant_prelaunch_quota', kind: 'quota', label: 'adminBilling.ai.assistantPrelaunch' },
     { key: 'assistant_trial_quota', kind: 'quota', label: 'adminBilling.ai.assistantTrial' },
     { key: 'client_assistant_prelaunch_quota', kind: 'quota', label: 'adminBilling.ai.clientPrelaunch' },
@@ -57,6 +59,8 @@ const AI_SETTINGS = [
     { key: 'client_assistant_trial_cost_cap_micro_usd', kind: 'cap', label: 'adminBilling.ai.clientTrialCap' },
     // The global monthly bound of the weekly digest's AI tips (20261231120000, docs/digest/WEEKLY_DIGEST.md).
     { key: 'weekly_digest_monthly_cost_cap_micro_usd', kind: 'cap', label: 'adminBilling.ai.weeklyDigestCap' },
+    // Stops nothing: from this sum of the month the super administrators get a letter (20261231920000, docs/OPERATIONS.md «Расход на ИИ»).
+    { key: 'ai_alert_micro_usd', kind: 'cap', label: 'adminBilling.ai.alertFrom' },
 ] as const;
 type AiSettingKey = typeof AI_SETTINGS[number]['key'];
 
@@ -78,6 +82,17 @@ export function weeklyDigestStatsLine(stats: WeeklyDigestMonthStats, template: s
         advice: stats.advice_written, cost: microToUsd(stats.cost_micro_usd), cap: microToUsd(stats.cap_micro_usd),
     }).reduce((line, [name, value]) => line.replace(`{${name}}`, String(value)), template);
 }
+
+/** The AI bill of the calendar month, by what it was spent on: the template adminBilling.ai.spending filled in. */
+export function aiSpendingLine(spending: AiSpending, template: string): string {
+    const usd = (microUsd: number) => (microUsd / 1_000_000).toFixed(2);
+    return Object.entries({
+        month: spending.month.slice(0, 7), total: usd(spending.total), clientChat: usd(spending.client_chat), homeChat: usd(spending.home_chat),
+        cabinet: usd(spending.cabinet), tips: usd(spending.weekly_tips),
+    }).reduce((line, [name, value]) => line.replace(`{${name}}`, value), template);
+}
+
+type SettingsAnswer = { settings: AdminBillingSettings; weekly_digest_stats?: unknown; ai_spending?: AiSpending | null };
 
 const SETTINGS_URL = '/admin/api/billing/settings';
 
@@ -199,21 +214,23 @@ export function AdminBillingSettingsClient() {
     const [exportTo, setExportTo] = useState(today);
 
     const [digestStats, setDigestStats] = useState<WeeklyDigestMonthStats | null>(null);
-    const apply = useCallback((result: BillingApiResult<{ settings: AdminBillingSettings; weekly_digest_stats?: unknown }>) => {
+    const [aiSpending, setAiSpending] = useState<AiSpending | null>(null);
+    const apply = useCallback((result: BillingApiResult<SettingsAnswer>) => {
         if (!result.ok) { setLoadError(billingErrorMessage(result, t)); return; }
         setLoadError(null);
         setDigestStats(isDigestStats(result.data.weekly_digest_stats) ? result.data.weekly_digest_stats : null);
+        setAiSpending(result.data.ai_spending ?? null);
         setSettings(result.data.settings);
         setForm(toForm(result.data.settings));
     }, [t]);
 
     useEffect(() => {
         let active = true;
-        void billingRequest<{ settings: AdminBillingSettings; weekly_digest_stats?: unknown }>(SETTINGS_URL).then(result => { if (active) apply(result); });
+        void billingRequest<SettingsAnswer>(SETTINGS_URL).then(result => { if (active) apply(result); });
         return () => { active = false; };
     }, [apply]);
 
-    const load = () => billingRequest<{ settings: AdminBillingSettings; weekly_digest_stats?: unknown }>(SETTINGS_URL).then(apply);
+    const load = () => billingRequest<SettingsAnswer>(SETTINGS_URL).then(apply);
 
     if (loadError) return <LoadFailedNotice message={loadError} onRetry={() => void load()} />;
     if (!settings || !form) return <p className="type-body p-6 text-[var(--text-muted)]">{t('adminBilling.table.loading', 'Загрузка…')}</p>;
@@ -309,7 +326,7 @@ export function AdminBillingSettingsClient() {
                 </AdminFormSection>
 
                 {AI_SETTINGS.some(({ key }) => typeof settings[key] === 'number') ? (
-                    <AdminFormSection title={t('adminBilling.ai.title', 'ИИ-функции до запуска и в пробный период')} description={t('adminBilling.ai.hint', 'Количество вопросов и сообщений видят клиенты на странице тарифов. Потолки расходов в долларах — внутренние: клиентам не показываются; 0 выключает функцию, и клиенты видят «не входит».')}>
+                    <AdminFormSection title={t('adminBilling.ai.title', 'WhatsApp и ИИ до запуска и в пробный период')} description={t('adminBilling.ai.hint', 'Количество вопросов и сообщений видят клиенты на странице тарифов. Потолки расходов в долларах — внутренние: клиентам не показываются; 0 выключает функцию, и клиенты видят «не входит».')}>
                         <div className="grid gap-3 sm:grid-cols-4" data-testid="admin-billing-ai-settings">
                             {AI_SETTINGS.map(({ key, kind, label }) => (
                                 <Input
@@ -324,6 +341,11 @@ export function AdminBillingSettingsClient() {
                                 />
                             ))}
                         </div>
+                        {aiSpending ? (
+                            <p className="type-body text-[var(--text-secondary)]" data-testid="admin-ai-spending">
+                                {aiSpendingLine(aiSpending, t('adminBilling.ai.spending'))}
+                            </p>
+                        ) : null}
                         {digestStats ? (
                             <p className="type-caption text-[var(--text-muted)]" data-testid="admin-weekly-digest-stats">
                                 {weeklyDigestStatsLine(digestStats, t('adminBilling.ai.weeklyDigestStats'))}
@@ -398,7 +420,7 @@ export function AdminBillingSettingsClient() {
                 <div className="space-y-3">
                     <ul className="type-body list-disc space-y-1.5 pl-5 text-[var(--text-secondary)]">
                         <li>{t('adminBilling.launch.c1', 'Каждый существующий бизнес без подписки получит {days} дней тарифа «Команда» бесплатно.').replace('{days}', String(settings.launch_trial_days))}</li>
-                        <li>{t('adminBilling.launch.c2', 'Начнут действовать лимиты: активные мастера, филиалы, WhatsApp-уведомления, платные разделы и квоты ИИ-помощника и чат-записи по тарифам.')}</li>
+                        <li>{t('adminBilling.launch.c2', 'Начнут действовать лимиты тарифов: активные мастера, филиалы, платные разделы. У сообщений в WhatsApp, ИИ-помощника и чат-записи лимиты есть и сейчас, они станут такими, как в тарифе.')}</li>
                         <li>{t('adminBilling.launch.c3', 'Новые бизнесы будут получать {days} дней пробного периода при одобрении.').replace('{days}', String(settings.trial_days))}</li>
                         <li>{t('adminBilling.launch.c4', 'Ежедневное задание начнёт выставлять счета на продление и отправлять напоминания владельцам.')}</li>
                         <li>{t('adminBilling.launch.c5', 'Отменить запуск из панели нельзя — только вручную по инструкции эксплуатации.')}</li>

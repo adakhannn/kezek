@@ -28,7 +28,7 @@ export const billingRu = {
     'billing.status.free': 'Бесплатный',
 
     'billing.prelaunch.title': 'Тарифы скоро',
-    'billing.prelaunch.message': 'Сейчас всё бесплатно, ограничены только ИИ-функции. Ниже — их лимиты и тарифы, которые начнут действовать после запуска.',
+    'billing.prelaunch.message': 'Сейчас всё бесплатно. Лимиты есть только у сообщений в WhatsApp и у ИИ-функций: за каждое платит Kelchi. Ниже — эти лимиты и тарифы, которые начнут действовать после запуска.',
 
     'billing.current.title': 'Текущий тариф',
     'billing.current.trialDaysLeft.one': 'Остался {count} день',
@@ -84,7 +84,9 @@ export const billingRu = {
     'billing.usage.clientAssistantTrialNote': 'В пробный период чат-запись для клиентов принимает {limit} в месяц, в тарифе — {plan}.',
     'billing.usage.assistant': 'Вопросы ИИ-помощнику в этом месяце',
     'billing.usage.client_assistant': 'Сообщения чат-записи для клиентов в этом месяце',
-    'billing.usage.aiPrelaunchTitle': 'ИИ-функции до запуска тарифов',
+    'billing.usage.note': 'В приложении, Telegram и по e-mail уведомления клиентам не ограничены на любом тарифе. В WhatsApp пишем только тем, у кого нет приложения и Telegram.',
+    'billing.usage.prelaunchTitle': 'Лимиты до запуска тарифов',
+    'billing.usage.whatsappPrelaunchNote': 'В WhatsApp пишем клиенту, который подтвердил там номер, если у него нет ни приложения, ни Telegram. Когда сообщения за месяц кончатся, запись работает как обычно, но в WhatsApp до нового месяца ничего не придёт. Посоветуйте клиентам подключить Telegram в профиле: там напоминания бесплатные и без лимита.',
 
     'billing.plans.title': 'Тарифы',
     'billing.plans.includes': 'Во всех тарифах: онлайн-запись, календарь, услуги, смены, рейтинги, уведомления в Telegram, по e-mail и push, базовая аналитика.',

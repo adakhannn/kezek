@@ -51,9 +51,10 @@ export async function readPlanAccess(admin: DbRpcClient, bizId: string): Promise
 }
 
 /**
- * WhatsApp messages the business may still send this calendar month (its time zone), or null for no
- * limit: before launch, or when the allowance cannot be read (logged; WhatsApp is not blocked by a
- * database hiccup). Only the WhatsApp channel depends on it.
+ * WhatsApp messages the business may still send this calendar month (its time zone): before launch out of
+ * billing_settings.whatsapp_prelaunch_quota (20261231920000), then out of its plan. Null for no limit: an
+ * unlimited plan, or the allowance cannot be read (logged; WhatsApp is not blocked by a database hiccup).
+ * Only the WhatsApp channel depends on it.
  */
 export async function readWhatsAppAllowance(admin: DbRpcClient, bizId: string): Promise<number | null> {
     try {

@@ -1,6 +1,9 @@
 /** @jest-environment jsdom */
 // The live legal pages say what the code does (docs/legal/PRIVACY_DRAFT.md, TERMS_DRAFT.md):
 // a fixed update date, no SMS, no analytics cookies, deletion after 7 days by a daily job.
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+
 import { render } from '@testing-library/react';
 
 import { formatLegalUpdatedAt, PRIVACY_UPDATED_AT } from '@/app/_components/i18n/legal';
@@ -36,18 +39,18 @@ describe('legal pages state the facts of the code', () => {
     });
 
     test.each([
-        ['ru', '29 декабря 2026'],
-        ['ky', '2026-ж., 29-декабрь'],
-        ['en', 'December 29, 2026'],
+        ['ru', '31 декабря 2026'],
+        ['ky', '2026-ж., 31-декабрь'],
+        ['en', 'December 31, 2026'],
     ] as const)('%s: the update date is the fixed date in the owner style', (locale, expected) => {
         expect(formatLegalUpdatedAt(locale)).toBe(expected);
     });
 
     // All three were brought in line with the code on 29 December 2026 (docs/BUGS.md B-107); how long data is kept: 30 December (DATA_RETENTION.md);
-    // what the browser remembers of a signed-in person: 31 December (docs/OPERATIONS.md, W-007).
+    // what the browser remembers of a signed-in person (docs/OPERATIONS.md, W-007), who is written to in WhatsApp and how many bookings one makes online: 31 December.
     const dates = {
         privacy: ['31 декабря 2026', 'December 31, 2026', '2026-ж., 31-декабрь'],
-        terms: ['29 декабря 2026', 'December 29, 2026', '2026-ж., 29-декабрь'],
+        terms: ['31 декабря 2026', 'December 31, 2026', '2026-ж., 31-декабрь'],
         'data-deletion': ['30 декабря 2026', 'December 30, 2026', '2026-ж., 30-декабрь'],
     } as const;
 
@@ -83,6 +86,21 @@ describe('legal pages state the facts of the code', () => {
         }
         expect(text).toMatch(/Цифрового кодекса|Санариптик кодексинин|Digital Code/);
         expect(text).toMatch(/Швеци|Швецияда|Sweden/);
+    });
+
+    // The numbers are those of the database: the check compares them with the last migration that sets each.
+    it.each([
+        ['ru', 'С аккаунтом: до 5 будущих в одном бизнесе и до 10 новых в день. Без аккаунта: до 2 будущих в одном бизнесе и до 3 новых в день на один номер', 'В WhatsApp пишем, только если у вас нет ни приложения, ни Telegram'],
+        ['ky', 'Аккаунт менен: бир бизнеске алдыда турган 5 жазылууга чейин жана күнүнө 10 жаңы жазылууга чейин. Аккаунтсуз: бир телефон номерине бир бизнеске алдыда турган 2 жазылууга чейин жана күнүнө 3 жаңы жазылууга чейин', 'сизде тиркеме да, Telegram да жок болсо гана жазабыз'],
+        ['en', 'With an account: up to 5 upcoming ones with one business and up to 10 new ones a day. Without an account: up to 2 upcoming ones with one business and up to 3 new ones a day for one phone number', 'We write in WhatsApp only if you have neither the app nor Telegram'],
+    ] as const)('%s: the terms name the limits of online bookings and who is written to in WhatsApp', async (locale, limits, whatsApp) => {
+        const text = await textOf(TermsPage, locale);
+        expect(text).toContain(limits);
+        expect(text).toContain(whatsApp);
+        const definitions = readFileSync(path.join(__dirname, '../../../../../supabase/generated/function-definitions.sql'), 'utf8');
+        const body = (name: string) => definitions.slice(definitions.indexOf(`FUNCTION public.${name}(`)).split('$function$')[1];
+        expect(body('assert_client_booking_limits')).toMatch(/>= 5[\s\S]+CLIENT_BUSINESS_LIMIT[\s\S]+>= 10[\s\S]+CLIENT_DAILY_LIMIT/);
+        expect(body('assert_guest_booking_limits')).toMatch(/>= 2[\s\S]+GUEST_PHONE_BUSINESS_LIMIT[\s\S]+>= 3[\s\S]+GUEST_PHONE_DAILY_LIMIT/);
     });
 
     // docs/BUGS.md B-107: what the pages said and the code did not.

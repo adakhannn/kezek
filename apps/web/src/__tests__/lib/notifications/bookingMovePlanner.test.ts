@@ -44,7 +44,7 @@ const moved = (over: object = {}) => ({
     manager_ids: ['owner', 'manager', 'admin'], ...over,
 });
 const profile = (over: object = {}) => ({ full_name: 'Имя', preferred_locale: 'ru', notify_email: true, telegram_id: null, notify_telegram: true, telegram_verified: true, ...over });
-const push = (user: string) => ({ user_id: user, token: `ExponentPushToken[${user}]` });
+const push = (user: string) => ({ user_id: user, token: `ExponentPushToken[${user}]`, updated_at: new Date().toISOString() });
 
 type Sent = { to: string; title: string; text: string };
 async function sent(): Promise<Sent[]> {
@@ -87,7 +87,8 @@ test('the client hears on every channel of theirs, with the new time in the cale
     profiles.client = profile({ telegram_id: 5, whatsapp_phone: '+996555000111', whatsapp_verified: true, notify_whatsapp: true, preferred_locale: 'ky' });
     const plan = await planBookingNotifications(admin, booking, 'confirm');
     const own = plan.filter(({ payload }) => ['client@kezek.test', '5', '996555000111', 'ExponentPushToken[client]'].includes(String([payload.to ?? payload.chat_id].flat()[0])));
-    expect(own.map(({ channel }) => channel)).toEqual(['email', 'telegram', 'whatsapp', 'push']);
+    // WhatsApp is for a client whom neither Telegram nor the app reaches.
+    expect(own.map(({ channel }) => channel)).toEqual(['email', 'telegram', 'push']);
     expect(own[0].payload.subject).toBe('Kelchi: Салон жазылууңузду жылдырды');
     const ics = Buffer.from((own[0].payload.attachments as { content: string }[])[0].content, 'base64').toString();
     expect(ics).toContain('DTSTART:20340102T060000Z');
@@ -135,10 +136,11 @@ test('without the app: Telegram, else e-mail, the card of a master without an ac
     expect((await sent()).map(({ to, title }) => [to, title])).toEqual([['email:desk@kezek.test', 'Kelchi: Запись перенесена']]);
 });
 
-test('a new master with nothing but a phone gets the approved WhatsApp template', async () => {
+test('nobody of the team is written to over WhatsApp, a new master with nothing but a phone neither: the managers know', async () => {
     const only = { ...booking, staff: { full_name: 'Бермет', email: null, phone: '+996555000222', user_id: null } } as unknown as BookingRow;
+    for (const id of ['owner', 'admin']) profiles[id] = profile({ whatsapp_phone: '+996555000333', whatsapp_verified: true, notify_whatsapp: true });
     const plan = await planBookingNotifications(admin, only, 'confirm');
-    expect(plan.filter(({ channel }) => channel === 'whatsapp').map(({ payload }) => payload.to)).toEqual(['996555000222']);
+    expect(plan.map(({ channel, payload }) => [channel, payload.to])).toEqual(['client', 'old', 'owner', 'admin'].map((id) => ['push', `ExponentPushToken[${id}]`]));
 });
 
 test('not a move: the ordinary confirmation; a failed read is a failed preparation', async () => {

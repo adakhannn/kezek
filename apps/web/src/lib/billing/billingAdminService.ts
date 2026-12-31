@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { serverBillingRu } from '@/app/_components/i18n/dictionaries/serverBilling.ru';
+import { readAiSpending } from '@/lib/aiSpending';
 import { billingFailure, type BillingFailure } from '@/lib/billing/billingErrors';
 import { sendBillingNotice } from '@/lib/billing/billingNotifications';
 import { toCsv, type CsvValue } from '@/lib/csv';
@@ -231,12 +232,13 @@ async function weeklyDigestMonthStats(admin: Admin): Promise<unknown> {
 }
 
 export async function loadBillingSettings(admin: Admin): Promise<Result<unknown>> {
-    const [{ data, error }, weeklyDigestStats] = await Promise.all([
+    const [{ data, error }, weeklyDigestStats, aiSpending] = await Promise.all([
         admin.from('billing_settings').select('*').eq('id', true).maybeSingle(),
         weeklyDigestMonthStats(admin),
+        readAiSpending(admin).catch(() => null),
     ]);
     if (error) return loadFailed('AdminBillingSettings', error);
-    return { ok: true, data: { settings: data, weekly_digest_stats: weeklyDigestStats } };
+    return { ok: true, data: { settings: data, weekly_digest_stats: weeklyDigestStats, ai_spending: aiSpending } };
 }
 
 const sellerSchema = z.object({
@@ -271,6 +273,8 @@ export const settingsPatchSchema = z.object({
     trial_days: z.number().int().min(0).max(365).optional(),
     launch_trial_days: z.number().int().min(0).max(365).optional(),
     renewal_notice_days: z.number().int().min(1).max(60).optional(),
+    // WhatsApp messages of a business a month before launch: Kelchi pays for each (20261231920000).
+    whatsapp_prelaunch_quota: aiQuota.optional(),
     // AI quotas before launch and the trial bound (questions / client messages a month) and their internal cost caps
     // in micro-USD (20261230090000, 20261231100000; editable since 20261231110000).
     assistant_prelaunch_quota: aiQuota.optional(),
@@ -283,6 +287,8 @@ export const settingsPatchSchema = z.object({
     client_assistant_trial_cost_cap_micro_usd: aiCostCap.optional(),
     // The weekly digest advice, whole platform, a calendar month (20261231120000).
     weekly_digest_monthly_cost_cap_micro_usd: aiCostCap.optional(),
+    // Not a cap: the super administrators are told when the AI of the whole platform has cost this much in a month (20261231920000, lib/aiSpending.ts).
+    ai_alert_micro_usd: aiCostCap.optional(),
     // «Запись через WhatsApp» on the whole platform: the kill switch (20261231130000, docs/assistant/WHATSAPP_ASSISTANT.md).
     whatsapp_assistant_enabled: z.boolean().optional(),
     // The same for «Запись через Telegram» (20261231150000, docs/assistant/TELEGRAM_ASSISTANT.md).

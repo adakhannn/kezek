@@ -1303,7 +1303,9 @@ declare
     v_plan public.billing_plans%rowtype;
 begin
     if not private.billing_launched() then
-        return query select false, null::text, null::text, null::integer, null::integer, null::integer,
+        -- 20261231920000: free for the business, not for Kelchi, who pays Meta for every WhatsApp message.
+        return query select false, null::text, null::text, null::integer, null::integer,
+            (select s.whatsapp_prelaunch_quota from public.billing_settings s where s.id),
             array['finance', 'promotions', 'analytics_full', 'visit_packages', 'branch_analytics', 'priority_support']::text[];
         return;
     end if;
@@ -3675,6 +3677,26 @@ AS $function$
                or (sh.shift_date < z.today
                    and (sh.reopened_at is null or sh.reopened_at <= now() - interval '12 hours')
                    and (a.shift_id is null or a.lease_until <= now()))));
+$function$
+;
+
+-- signature: private.profiles_telegram_closed_mark()
+CREATE OR REPLACE FUNCTION private.profiles_telegram_closed_mark()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'pg_catalog'
+AS $function$
+begin
+    -- The site writes the switch and the date together. A switch that is turned without the date is somebody's choice, and a choice has no date; and
+    -- nobody but the site writes the date.
+    if new.notify_telegram is distinct from old.notify_telegram
+       and (new.telegram_closed_at is not distinct from old.telegram_closed_at or current_user in ('anon', 'authenticated')) then
+        new.telegram_closed_at := null;
+    elsif current_user in ('anon', 'authenticated') then
+        new.telegram_closed_at := old.telegram_closed_at;
+    end if;
+    return new;
+end;
 $function$
 ;
 
@@ -8042,6 +8064,53 @@ end;
 $function$
 ;
 
+-- signature: public.ai_spending_told(date,bigint)
+CREATE OR REPLACE FUNCTION public.ai_spending_told(p_month date, p_micro_usd bigint)
+ RETURNS void
+ LANGUAGE sql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    insert into public.ai_spending_alerts as a (month, told_micro_usd) values (p_month, p_micro_usd)
+    on conflict (month) do update set told_micro_usd = greatest(a.told_micro_usd, excluded.told_micro_usd), told_at = now();
+$function$
+;
+
+-- signature: public.ai_spending(timestamp with time zone)
+CREATE OR REPLACE FUNCTION public.ai_spending(p_now timestamp with time zone DEFAULT now())
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_month constant date := date_trunc('month', p_now at time zone 'Asia/Bishkek')::date;
+    v_next constant date := (v_month + interval '1 month')::date;
+    v_from constant timestamptz := v_month::timestamp at time zone 'Asia/Bishkek';
+    v_to constant timestamptz := v_next::timestamp at time zone 'Asia/Bishkek';
+    v_clients bigint;
+    v_home bigint;
+    v_cabinet bigint;
+    v_tips bigint;
+begin
+    select coalesce(sum(u.cost_micro_usd), 0) into v_clients from public.client_assistant_usage u where u.created_at >= v_from and u.created_at < v_to;
+    select coalesce(sum(u.cost_micro_usd), 0) into v_home from public.home_assistant_usage u where u.day >= v_month and u.day < v_next;
+    select coalesce(sum(u.cost_micro_usd), 0) into v_cabinet from public.assistant_usage u where u.created_at >= v_from and u.created_at < v_to;
+    select coalesce(sum(d.cost_micro_usd), 0) into v_tips from public.weekly_digests d
+     where d.advice_settled_at >= v_from and d.advice_settled_at < v_to;
+    return jsonb_build_object(
+        'month', v_month,
+        'client_chat', v_clients,
+        'home_chat', v_home,
+        'cabinet', v_cabinet,
+        'weekly_tips', v_tips,
+        'total', v_clients + v_home + v_cabinet + v_tips,
+        'alert_from', (select s.ai_alert_micro_usd from public.billing_settings s where s.id),
+        'told', coalesce((select a.told_micro_usd from public.ai_spending_alerts a where a.month = v_month), 0));
+end;
+$function$
+;
+
 -- signature: public.anonymize_inactive_profiles_pii(integer)
 CREATE OR REPLACE FUNCTION public.anonymize_inactive_profiles_pii(p_inactive_days integer DEFAULT 1095)
  RETURNS integer
@@ -8451,6 +8520,43 @@ begin
   if (p_start at time zone v_tz)::date > (now() at time zone v_tz)::date + public.booking_horizon_days() then
     raise exception using errcode = '22023', message = 'BOOKING_TOO_FAR_AHEAD';
   end if;
+end;
+$function$
+;
+
+-- signature: public.assert_client_booking_limits(uuid,uuid)
+CREATE OR REPLACE FUNCTION public.assert_client_booking_limits(p_biz_id uuid, p_client_id uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_tz text;
+  v_refused text;
+begin
+  perform pg_advisory_xact_lock(hashtextextended('kezek:client-booking:' || p_client_id::text, 0));
+
+  select coalesce(nullif(tz, ''), 'Asia/Bishkek') into v_tz from public.businesses where id = p_biz_id;
+  v_tz := coalesce(v_tz, 'Asia/Bishkek');
+
+  if (select count(*) from public.bookings b
+      where b.biz_id = p_biz_id and b.client_id = p_client_id
+        and b.created_via = 'online' and b.source is distinct from 'walk_in'
+        and b.start_at > now()
+        and (b.status in ('confirmed', 'paid') or (b.status = 'hold' and b.expires_at > now()))) >= 5 then
+    v_refused := 'CLIENT_BUSINESS_LIMIT';
+  elsif (select count(*) from public.bookings b
+      where b.client_id = p_client_id
+        and b.created_via = 'online' and b.source is distinct from 'walk_in'
+        and b.created_at >= date_trunc('day', now() at time zone v_tz) at time zone v_tz) >= 10 then
+    v_refused := 'CLIENT_DAILY_LIMIT';
+  end if;
+  if v_refused is null then return; end if;
+
+  -- The owner, the masters and the administrators of the place book as many visits as it needs.
+  if private.books_for_every_master(p_biz_id, p_client_id) then return; end if;
+  raise exception using errcode = 'P0001', message = v_refused;
 end;
 $function$
 ;
@@ -15511,6 +15617,8 @@ begin
     if v_phone is null then
       raise exception using errcode = '22023', message = 'CLIENT_PHONE_REQUIRED';
     end if;
+    -- 20261231920000: one account cannot take every free hour of a master.
+    perform public.assert_client_booking_limits(v_biz_id, v_user_id);
   end if;
 
   if v_branch_id is null then
@@ -20214,6 +20322,19 @@ CREATE OR REPLACE FUNCTION public.hold_slot(p_biz_id uuid, p_branch_id uuid, p_s
  SET search_path TO 'public', 'pg_temp'
 AS $function$
   select public._hold_slot_for_actor(p_biz_id,p_branch_id,p_service_id,p_staff_id,p_start,auth.uid());
+$function$
+;
+
+-- signature: public.home_assistant_record_usage(bigint)
+CREATE OR REPLACE FUNCTION public.home_assistant_record_usage(p_cost_micro_usd bigint)
+ RETURNS void
+ LANGUAGE sql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    insert into public.home_assistant_usage as u (day, messages, cost_micro_usd)
+    values ((now() at time zone 'Asia/Bishkek')::date, 1, greatest(coalesce(p_cost_micro_usd, 0), 0))
+    on conflict (day) do update set messages = u.messages + 1, cost_micro_usd = u.cost_micro_usd + excluded.cost_micro_usd;
 $function$
 ;
 
@@ -27641,7 +27762,8 @@ begin
             'assistant_prelaunch_cost_cap_micro_usd', 'assistant_trial_cost_cap_micro_usd',
             'client_assistant_prelaunch_quota', 'client_assistant_trial_quota',
             'client_assistant_prelaunch_cost_cap_micro_usd', 'client_assistant_trial_cost_cap_micro_usd',
-            'weekly_digest_monthly_cost_cap_micro_usd', 'whatsapp_assistant_enabled', 'telegram_assistant_enabled') then
+            'weekly_digest_monthly_cost_cap_micro_usd', 'whatsapp_assistant_enabled', 'telegram_assistant_enabled',
+            'whatsapp_prelaunch_quota', 'ai_alert_micro_usd') then
             raise exception using errcode = 'P0001', message = format('BILLING_INVALID_INPUT:%s', v_key);
         end if;
     end loop;
@@ -27696,6 +27818,8 @@ begin
             s.weekly_digest_monthly_cost_cap_micro_usd),
         whatsapp_assistant_enabled = coalesce((p_patch ->> 'whatsapp_assistant_enabled')::boolean, s.whatsapp_assistant_enabled),
         telegram_assistant_enabled = coalesce((p_patch ->> 'telegram_assistant_enabled')::boolean, s.telegram_assistant_enabled),
+        whatsapp_prelaunch_quota = coalesce((p_patch ->> 'whatsapp_prelaunch_quota')::integer, s.whatsapp_prelaunch_quota),
+        ai_alert_micro_usd = coalesce((p_patch ->> 'ai_alert_micro_usd')::bigint, s.ai_alert_micro_usd),
         updated_at = now(),
         updated_by = p_actor
      where s.id

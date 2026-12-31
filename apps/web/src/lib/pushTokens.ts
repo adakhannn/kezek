@@ -75,8 +75,9 @@ export async function unregisterPushToken(admin: DbClient, userId: string, token
  * A user with a pending account deletion gets no push during the grace period, the same rule as
  * e-mail, Telegram and WhatsApp (requestAccountDeletion switches those profile flags off). The
  * tokens are kept, so cancelling the deletion brings push back without re-registering the device.
+ * updated_at: the last start of the app with notifications allowed (it registers its token at every start).
  */
-export async function listPushTokens(admin: DbClient, userIds: string[]): Promise<Array<{ user_id: string; token: string }>> {
+export async function listPushTokens(admin: DbClient, userIds: string[]): Promise<Array<{ user_id: string; token: string; updated_at: string }>> {
     const requested = [...new Set(userIds.filter(Boolean))];
     if (requested.length === 0) return [];
     const { data: pending, error: pendingError } = await admin.from('account_deletion_requests')
@@ -88,7 +89,7 @@ export async function listPushTokens(admin: DbClient, userIds: string[]): Promis
     const ids = requested.filter(id => !pendingIds.has(id));
     if (ids.length === 0) return [];
     const { data, error } = await admin.from('push_tokens')
-        .select('user_id, token')
+        .select('user_id, token, updated_at')
         .in('user_id', ids)
         .order('updated_at', { ascending: false });
     if (error) throw new PushTokenStoreError('LIST');

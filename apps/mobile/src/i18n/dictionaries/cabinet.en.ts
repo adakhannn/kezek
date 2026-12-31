@@ -145,7 +145,7 @@ export const cabinetEn: Record<keyof typeof cabinetRu, string> = {
     'cabinet.profile.notifications.email': 'Email notifications',
     'cabinet.profile.notifications.emailHint': 'Receive notifications by email',
     'cabinet.profile.notifications.whatsapp': 'WhatsApp notifications',
-    'cabinet.profile.notifications.whatsappHint': 'Receive notifications on WhatsApp',
+    'cabinet.profile.notifications.whatsappHint': 'We write here about your visits only if app notifications are off and Telegram is not connected: Kelchi pays for every such message.',
     'cabinet.profile.save': 'Save',
     'cabinet.profile.account.title': 'Account and documents',
     'cabinet.profile.account.privacy': 'Privacy policy',

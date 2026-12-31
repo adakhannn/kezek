@@ -17,7 +17,8 @@ import { logWarn } from './log';
  * asked for push and knows why, not on a cold start before they did anything. After that:
  * - a sign-in (or another account) on an install that already has the OS permission registers the
  *   token silently, unless that account turned the switch off on this install;
- * - the switch off and the sign-out button remove the token on the server (DELETE, best effort);
+ * - the switch off, the sign-out button and a permission taken back in the settings of the phone (seen at the next start) remove the
+ *   token on the server (DELETE, best effort);
  * - a session that ended without the button only drops the local record (no session to call with).
  *
  * The server keeps one row per token (POST /api/mobile/push-tokens), so registering the token for a
@@ -186,14 +187,22 @@ export async function readPushEnabled(userId: string): Promise<boolean> {
 /**
  * The session user became `userId` (sign-in, app start, another account). Never shows the
  * permission dialog: registers only with a permission already granted and no opt-out by this
- * account. Errors are logged; a missed registration is retried at the next start.
+ * account. Without the permission it takes this phone off the server: it shows nothing any more, and while the server
+ * believes that the app reaches the person, it uses no other channel (Telegram, WhatsApp). The choice in the profile
+ * is not touched, so a permission given back registers the phone again. Errors are logged; what failed is retried at the next start.
  */
 export async function syncPushRegistration(userId: string): Promise<void> {
     try {
         if (!pushCapableDevice()) return;
         if (await SecureStore.getItemAsync(optOutKey(userId))) return;
         const permission = await Notifications.getPermissionsAsync();
-        if (!permission.granted) return;
+        if (!permission.granted) {
+            const registration = await readPushRegistration();
+            if (registration?.userId !== userId) return;
+            await apiRequest(ENDPOINT, { method: 'DELETE', body: JSON.stringify({ token: registration.token }) });
+            await clearPushRegistrationRecord();
+            return;
+        }
         await ensureAndroidChannel();
         const token = await currentToken();
         if (token) await registerToken(userId, token);

@@ -7,17 +7,19 @@ import { test, expect } from './fixtures';
 
 import { signInWithEmailSeed } from './authHelpers';
 import { businessDate, completeGuestBooking, expectBookingCreated, expectBookingStep, reviewBooking, submitBooking, walkPublicBookingToSlots } from './flows';
-import { serviceClient } from './ownSalon';
+import { clearClientBookings, SEEDED_CLIENT, serviceClient } from './ownSalon';
 import { readRequiredEnv, skipIfMissingE2EEnv } from './testEnv';
 
-skipIfMissingE2EEnv('booking-flow.spec.ts', ['E2E_TEST_BUSINESS_SLUG', 'E2E_TEST_CLIENT_EMAIL', 'SUPABASE_SERVICE_ROLE_KEY']);
+skipIfMissingE2EEnv('booking-flow.spec.ts', ['E2E_TEST_BUSINESS_SLUG', 'E2E_TEST_BUSINESS_ID', 'E2E_TEST_BRANCH_ID', 'E2E_TEST_STAFF_ID', 'E2E_TEST_CLIENT_EMAIL', 'SUPABASE_SERVICE_ROLE_KEY']);
 
 /** The client's confirmed visit tomorrow at 12:00 (fixed id in scripts/e2e-seed.mjs). */
 const CLIENT_FUTURE_BOOKING_ID = 'e2e00000-0000-4000-8000-000000000054';
-/** The seeded client and the number of their profile (scripts/e2e-seed.mjs). */
-const CLIENT = { id: 'e2e00000-0000-4000-8000-0000000000a3', phone: '+996700000003' };
+/** «Стрижка» of the seed. */
+const HAIRCUT_ID = 'e2e00000-0000-4000-8000-000000000021';
 
 test.describe('Полный цикл бронирования', () => {
+    test.beforeEach(clearClientBookings);
+
     test('на странице салона выбирают услугу и переходят ко времени', async ({ page }) => {
         const slug = readRequiredEnv('E2E_TEST_BUSINESS_SLUG');
         // branch-map.spec adds branches to this business: open the fixture branch, as a home row link does.
@@ -60,7 +62,7 @@ test.describe('Полный цикл бронирования', () => {
     test('у аккаунта нет телефона: номер спрашивают до записи и сохраняют в профиле', async ({ page }) => {
         const admin = serviceClient();
         const setPhone = async (phone: string | null) => {
-            const { error } = await admin.from('profiles').update({ phone }).eq('id', CLIENT.id);
+            const { error } = await admin.from('profiles').update({ phone }).eq('id', SEEDED_CLIENT.id);
             if (error) throw new Error(`E2E profiles: ${error.message}`);
         };
         await signInWithEmailSeed(page, readRequiredEnv('E2E_TEST_CLIENT_EMAIL'));
@@ -76,10 +78,42 @@ test.describe('Полный цикл бронирования', () => {
             await submitBooking(page);
             const id = await expectBookingCreated(page);
             expect((await admin.from('bookings').select('client_phone').eq('id', id).single()).data).toEqual({ client_phone: '+996555123456' });
-            expect((await admin.from('profiles').select('phone').eq('id', CLIENT.id).single()).data).toEqual({ phone: '+996555123456' });
+            expect((await admin.from('profiles').select('phone').eq('id', SEEDED_CLIENT.id).single()).data).toEqual({ phone: '+996555123456' });
         } finally {
-            await setPhone(CLIENT.phone);
+            await setPhone(SEEDED_CLIENT.phone);
         }
+    });
+
+    test('пять записей впереди: шестую сайт не делает и говорит почему, а отменили одну — проходит', async ({ page }) => {
+        const admin = serviceClient();
+        const visits: string[] = [];
+        for (const day of [8, 9, 10, 11, 12]) {
+            const { data, error } = await admin.rpc('create_confirmed_booking', {
+                p_request_id: crypto.randomUUID(),
+                p_payload: {
+                    biz_id: readRequiredEnv('E2E_TEST_BUSINESS_ID'), branch_id: readRequiredEnv('E2E_TEST_BRANCH_ID'), service_id: HAIRCUT_ID,
+                    staff_id: readRequiredEnv('E2E_TEST_STAFF_ID'), start_at: `${businessDate(day)}T09:00:00+06:00`,
+                },
+                p_guest_secret: null,
+                p_actor_id: SEEDED_CLIENT.id,
+            });
+            if (error) throw new Error(`E2E booking: ${error.message}`);
+            visits.push((data as { booking_id: string }).booking_id);
+        }
+
+        await signInWithEmailSeed(page, readRequiredEnv('E2E_TEST_CLIENT_EMAIL'));
+        const slot = await walkPublicBookingToSlots(page, { slug: readRequiredEnv('E2E_TEST_BUSINESS_SLUG'), day: businessDate(5) });
+        await reviewBooking(page, slot);
+        await submitBooking(page);
+        await expect(page.getByText('У вас уже 5 записей сюда.', { exact: false }).first()).toContainText('Отмените лишнюю или позвоните, и вас запишут.');
+        // Nothing is booked, and the choice is kept for another try.
+        await expect(page).not.toHaveURL(/\/booking\/[0-9a-f-]{36}/);
+        await expectBookingStep(page, 'Проверка');
+
+        const { error } = await admin.from('bookings').update({ status: 'cancelled' }).eq('id', visits[4]);
+        expect(error).toBeNull();
+        await submitBooking(page);
+        await expectBookingCreated(page);
     });
 
     test('должен пройти полный цикл бронирования с гостем (без регистрации)', async ({ page }) => {

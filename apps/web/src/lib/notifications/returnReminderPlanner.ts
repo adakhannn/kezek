@@ -70,7 +70,7 @@ async function whatsappAllowed(admin: SupabaseClient, bizId: string): Promise<bo
  * phone of the visit (enqueue_return_reminders queues a guest only when that phone was typed into the online form).
  */
 export function returnReminderWhatsAppPhone(booking: BookingRow, client: ParticipantData): string | null {
-    const phone = booking.client_id ? whatsappRecipientPhone('client', client) : normalizePhoneToE164(booking.client_phone);
+    const phone = booking.client_id ? whatsappRecipientPhone(client) : normalizePhoneToE164(booking.client_phone);
     return phone ? phone.replace(/\D/g, '') || null : null;
 }
 

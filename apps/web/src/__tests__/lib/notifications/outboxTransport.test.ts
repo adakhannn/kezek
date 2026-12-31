@@ -77,6 +77,51 @@ test.each(['resend', 'whatsapp-token', 'whatsapp-phone', 'telegram'] as const)('
     expect(fetchImpl).not.toHaveBeenCalled();
 });
 
+describe('a chat the person has closed in Telegram (B-125)', () => {
+    const telegram = (): StoredDelivery => ({ ...delivery('telegram'), payload: { chat_id: 700100200, text: 'immutable message' } });
+
+    test.each([
+        [403, 'Forbidden: bot was blocked by the user'],
+        [403, 'Forbidden: user is deactivated'],
+        [403, "Forbidden: bot can't initiate conversation with a user"],
+        [400, 'Bad Request: chat not found'],
+    ] as const)('%s «%s» has its own code, and Telegram is switched off for the person', async (status, description) => {
+        const closeTelegramChat = jest.fn().mockResolvedValue(undefined);
+        const fetchImpl = jest.fn().mockResolvedValue(response(status, { ok: false, error_code: status, description }));
+        await expect(sendOutboxDelivery('event', telegram(), fetchImpl, { closeTelegramChat })).rejects.toMatchObject({ code: 'telegram_chat_closed', outcome: 'failed' });
+        expect(closeTelegramChat).toHaveBeenCalledWith(700100200);
+    });
+
+    test.each([
+        ['the message itself is refused', 400, { ok: false, error_code: 400, description: 'Bad Request: message is too long' }],
+        ['a refusal nobody knows yet', 403, { ok: false, error_code: 403, description: 'Forbidden: something new' }],
+        ['a proxy with a page instead of an answer', 403, null],
+        ['a proxy with an answer of its own', 403, { error: 'Forbidden: bot was blocked by the user' }],
+        ['an answer without a reason', 403, { ok: false, error_code: 403 }],
+        ['a reason that belongs to another status', 403, { ok: false, error_code: 403, description: 'Bad Request: chat not found' }],
+    ])('%s: Telegram stays as it is, or one bad hour would switch it off for everybody', async (_name, status, body) => {
+        const closeTelegramChat = jest.fn();
+        const fetchImpl = jest.fn().mockResolvedValue(response(status, body));
+        await expect(sendOutboxDelivery('event', telegram(), fetchImpl, { closeTelegramChat })).rejects.toMatchObject({ code: `provider_http_${status}`, outcome: 'failed' });
+        expect(closeTelegramChat).not.toHaveBeenCalled();
+    });
+
+    test('the same words of another channel leave the profile alone', async () => {
+        const closeTelegramChat = jest.fn();
+        const fetchImpl = jest.fn().mockResolvedValue(response(403, { ok: false, error_code: 403, description: 'Forbidden: bot was blocked by the user' }));
+        await expect(sendOutboxDelivery('event', delivery('whatsapp'), fetchImpl, { closeTelegramChat })).rejects.toMatchObject({ code: 'provider_http_403', outcome: 'failed' });
+        expect(closeTelegramChat).not.toHaveBeenCalled();
+    });
+
+    test('a switch that failed is logged without the number of the chat and does not change the outcome', async () => {
+        const closeTelegramChat = jest.fn().mockRejectedValue(new Error('db down'));
+        const fetchImpl = jest.fn().mockResolvedValue(response(403, { ok: false, error_code: 403, description: 'Forbidden: bot was blocked by the user' }));
+        await expect(sendOutboxDelivery('event', telegram(), fetchImpl, { closeTelegramChat })).rejects.toMatchObject({ code: 'telegram_chat_closed' });
+        expect(logWarn).toHaveBeenCalledWith('OutboxTransport', 'Telegram could not be switched off for a closed chat', expect.anything());
+        expect(JSON.stringify(jest.mocked(logWarn).mock.calls)).not.toContain('700100200');
+    });
+});
+
 describe('Expo push', () => {
     const TOKEN = 'ExponentPushToken[synthetic-install-0001]';
     const push = (): StoredDelivery => ({ ...delivery('push'), payload: { to: TOKEN, title: 'Booking confirmed', body: 'Business', data: { bookingId: 'b', type: 'confirm' } } });

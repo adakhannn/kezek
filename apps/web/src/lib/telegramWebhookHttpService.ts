@@ -7,6 +7,7 @@ import { createErrorResponse, createSuccessResponse } from '@/lib/apiErrorHandle
 import { handleBookingReplyUpdate } from '@/lib/bookingReply/webhook';
 import { handleGuestTelegramUpdate } from '@/lib/guestTelegramReminders';
 import { formatDateInText } from '@/lib/kyDateFormat';
+import { openTelegramChat } from '@/lib/notifications/telegramRecipients';
 import type { ReportsLocale } from '@/lib/reports/reportsTypes';
 import { getServiceClient } from '@/lib/supabaseService';
 import { handleTelegramAssistantUpdate } from '@/lib/telegramAssistant/webhook';
@@ -351,6 +352,12 @@ async function processTelegramWebhookUpdate(update: TelegramUpdate) {
     }
 }
 
+/** Whoever writes to the bot in their own chat can be written to, whatever Telegram said the last time (B-125). A blocked bot gets no messages. */
+async function rememberOpenChat(message: TelegramMessage | undefined) {
+    if (message?.chat?.type !== 'private' || message.from?.id !== message.chat.id) return;
+    await openTelegramChat(getServiceClient(), message.chat.id);
+}
+
 function getExpectedWebhookSecret() {
     return process.env.TELEGRAM_WEBHOOK_SECRET?.trim() || '';
 }
@@ -371,7 +378,7 @@ export async function runTelegramWebhookPostHttp(
     }
 
     const body = (await request.json()) as TelegramUpdate;
-    await processTelegramWebhookUpdate(body);
+    await Promise.all([rememberOpenChat(body.message), processTelegramWebhookUpdate(body)]);
 
     return createSuccessResponse(undefined, { success: true });
 }

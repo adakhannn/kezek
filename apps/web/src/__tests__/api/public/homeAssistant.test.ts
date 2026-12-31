@@ -25,6 +25,7 @@ const { loadBookableBusinessIds } = jest.requireMock('@/lib/publicCatalog');
 const { resolveOptionalRequestUser } = jest.requireMock('@/lib/requestAuthContext');
 const { createAssistantClient } = jest.requireMock('@/lib/assistant/assistantClient');
 const { checkRateLimit, checkVerifiedUserRateLimits } = jest.requireMock('@/lib/rateLimit');
+const { logWarn } = jest.requireMock('@/lib/log');
 
 const ENV = { ...process.env };
 const BUSINESSES = [
@@ -34,6 +35,10 @@ const BUSINESSES = [
 ];
 const create = jest.fn();
 const answer = (text: string, stop_reason = 'end_turn') => ({ model: 'claude-haiku-5-5', stop_reason, content: [{ type: 'text', text }], usage: {} });
+
+/** What was written into the books of the AI's cost, and what the database answers to it. */
+const recorded: unknown[] = [];
+let books: { data: null; error: unknown } = { data: null, error: null };
 
 function database(businesses: unknown[] = BUSINESSES, error: unknown = null, bookings: unknown[] = []) {
     const filters: unknown[][] = [];
@@ -48,7 +53,11 @@ function database(businesses: unknown[] = BUSINESSES, error: unknown = null, boo
             for (const method of ['select', 'eq', 'in', 'order', 'limit']) chain[method] = (...args: unknown[]) => { filters.push([table, method, ...args]); return chain; };
             return chain;
         },
-        rpc: async (_name: string, args: { p_biz: string }) => ({ data: { enabled: true, available: args.p_biz !== 'c' }, error: null }),
+        rpc: async (name: string, args: { p_biz: string }) => {
+            if (name !== 'home_assistant_record_usage') return { data: { enabled: true, available: args.p_biz !== 'c' }, error: null };
+            recorded.push(args);
+            return books;
+        },
     });
     return filters;
 }
@@ -63,6 +72,8 @@ beforeEach(() => {
     checkVerifiedUserRateLimits.mockResolvedValue({ success: true });
     createAssistantClient.mockReturnValue({ beta: { messages: { create } } });
     create.mockReset().mockResolvedValue(answer('{"businesses":[1],"previous":false}'));
+    recorded.length = 0;
+    books = { data: null, error: null };
 });
 afterAll(() => { process.env = ENV; });
 
@@ -106,6 +117,25 @@ test('nothing fits and a refused message are an empty list; a broken answer is a
     const failed = await post({ text: 'x' });
     expect(failed.status).toBe(503);
     expect(JSON.stringify(await failed.json())).not.toContain('secret');
+});
+
+test('what a message cost goes to the month of the AI, also when the answer is of no use; closed books do not take the answer away', async () => {
+    const usage = { input_tokens: 1000, output_tokens: 400 };
+    for (const [text, stop, status] of [['{"businesses":[1],"previous":false}', 'end_turn', 200], ['', 'refusal', 200], ['{"businesses":', 'max_tokens', 503]] as const) {
+        create.mockResolvedValueOnce({ ...answer(text, stop), usage });
+        expect((await post({ text: 'x' })).status).toBe(status);
+    }
+    // 1000 × 0.1 + 400 × 0.5 micro-dollars of the cheap model.
+    expect(recorded).toEqual(Array(3).fill({ p_cost_micro_usd: 300 }));
+
+    books = { data: null, error: { code: 'PGRST202' } };
+    expect((await (await post({ text: 'x' })).json()).businesses).toHaveLength(1);
+    await new Promise(process.nextTick);
+    expect(logWarn).toHaveBeenCalledWith('HomeAssistant', 'The cost of a message was not recorded', expect.anything());
+    // A call that never answered has no cost to write.
+    create.mockRejectedValueOnce(new Error('timeout'));
+    await post({ text: 'x' });
+    expect(recorded).toHaveLength(4);
 });
 
 test('an empty or long message never reaches the limits or the model', async () => {

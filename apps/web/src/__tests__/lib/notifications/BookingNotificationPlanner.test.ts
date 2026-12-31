@@ -34,6 +34,9 @@ const cancelAdmin = (cancelled: Record<string, unknown> | null = null) => ({
     rpc: jest.fn(async (name: string) => ({ data: name === 'booking_cancellation' ? cancelled : null, error: null })),
 }) as never;
 
+/** When the app was last opened. */
+const updated_at = new Date().toISOString();
+
 beforeEach(() => { jest.clearAllMocks(); configureTemplates(); jest.mocked(listPushTokens).mockResolvedValue([]); jest.mocked(listManagerPushRecipients).mockResolvedValue([]); });
 function mockParticipants(client: ParticipantData, staff: ParticipantData, owner: ParticipantData) {
     jest.mocked(ParticipantDataService).mockImplementation(() => ({
@@ -44,15 +47,14 @@ function mockParticipants(client: ParticipantData, staff: ParticipantData, owner
 test('one common recipient policy deduplicates roles/channels and persists full personalized messages', async () => {
     mockParticipants(
         participant({ email: 'CLIENT@example.invalid', notificationEmails: ['client@example.invalid'], telegramId: 123, telegramVerified: true, whatsappPhone: '+996555000111', whatsappVerified: true }),
-        participant({ email: 'client@example.invalid', telegramId: 123, whatsappPhone: '+996555000111' }),
-        participant({ email: 'owner@example.invalid', telegramId: 456, whatsappPhone: '+996555000222' }),
+        participant({ email: 'client@example.invalid', telegramId: 123 }),
+        participant({ email: 'owner@example.invalid', telegramId: 456 }),
     );
     const admin = cancelAdmin();
     const plan = await planBookingNotifications(admin, booking, 'confirm');
     expect(ParticipantDataService).toHaveBeenCalledWith(admin, admin, true);
     expect(plan.filter(value => value.channel === 'email')).toHaveLength(3);
     expect(plan.filter(value => value.channel === 'telegram')).toHaveLength(2);
-    expect(plan.filter(value => value.channel === 'whatsapp')).toHaveLength(2);
     expect(plan[0].payload.to).toEqual(['client@example.invalid']);
     expect(plan[0].payload.attachments).toEqual([expect.objectContaining({ filename: 'booking.ics', content: expect.any(String) })]);
     expect(plan[1].payload.attachments).toBeUndefined();
@@ -60,11 +62,11 @@ test('one common recipient policy deduplicates roles/channels and persists full 
     expect(JSON.stringify(plan)).not.toContain('Authorization');
 });
 
-test.each([[0, 0], [1, 1], [null, 3]])('tariffs: a WhatsApp allowance of %j plans %i WhatsApp deliveries and every other channel', async (allowance, expected) => {
+test.each([[0, 0], [1, 1], [null, 1]])('tariffs: a WhatsApp allowance of %j plans %i WhatsApp messages and every other channel', async (allowance, expected) => {
     mockParticipants(
-        participant({ email: 'client@example.invalid', notificationEmails: ['client@example.invalid'], telegramId: 123, telegramVerified: true, whatsappPhone: '+996555000111', whatsappVerified: true }),
-        participant({ email: 'staff@example.invalid', whatsappPhone: '+996555000333' }),
-        participant({ email: 'owner@example.invalid', telegramId: 456, whatsappPhone: '+996555000222' }),
+        participant({ email: 'client@example.invalid', notificationEmails: ['client@example.invalid'], whatsappPhone: '+996555000111', whatsappVerified: true }),
+        participant({ email: 'staff@example.invalid', telegramId: 123 }),
+        participant({ email: 'owner@example.invalid', telegramId: 456 }),
     );
     const admin = { rpc: jest.fn().mockResolvedValue({ data: allowance, error: null }) };
     const plan = await planBookingNotifications(admin as never, { ...booking, biz: { ...booking.biz as object, id: 'biz-1' } as BookingRow['biz'] }, 'confirm');
@@ -72,6 +74,54 @@ test.each([[0, 0], [1, 1], [null, 3]])('tariffs: a WhatsApp allowance of %j plan
     expect(plan.filter(value => value.channel === 'whatsapp')).toHaveLength(expected);
     expect(plan.filter(value => value.channel === 'telegram')).toHaveLength(2);
     expect(plan.filter(value => value.channel === 'email').length).toBeGreaterThan(0);
+});
+
+describe('WhatsApp is for the clients it alone reaches: Kelchi pays for every message', () => {
+    const over = (values: Partial<ParticipantData> = {}) => participant({ whatsappPhone: '+996 555 000 111', whatsappVerified: true, ...values });
+    const channels = async (client: ParticipantData, type: 'confirm' | 'cancel' | 'reminder_24h' | 'reminder_2h') => {
+        // The team never gets one, whatever is in its profiles.
+        mockParticipants(client, over({ whatsappPhone: '+996555000222' }), over({ whatsappPhone: '+996555000333' }));
+        const admin = cancelAdmin();
+        const plan = await planBookingNotifications(admin, { ...booking, staff: { full_name: 'Staff', email: null, phone: '+996555000222' },
+            biz: { ...booking.biz as object, id: 'biz-1', email_notify_to: [] } as BookingRow['biz'] }, type);
+        const counted = jest.mocked((admin as unknown as { rpc: jest.Mock }).rpc).mock.calls.some(([name]) => name === 'business_whatsapp_allowance');
+        return { plan: plan.map(({ channel, payload }) => [channel, payload.to ?? payload.chat_id]), counted };
+    };
+
+    test.each(['confirm', 'cancel', 'reminder_24h', 'reminder_2h'] as const)('%s: neither the app nor Telegram: WhatsApp, beside the letter', async type => {
+        expect((await channels(over({ email: 'client@example.invalid', notificationEmails: ['client@example.invalid'] }), type)).plan)
+            .toEqual([['email', ['client@example.invalid']], ['whatsapp', '996555000111']]);
+    });
+
+    test.each(['confirm', 'cancel', 'reminder_24h', 'reminder_2h'] as const)('%s: Telegram or the app reaches the client: no WhatsApp, and the month is not even asked for', async type => {
+        expect(await channels(over({ telegramId: 5, telegramVerified: true }), type)).toEqual({ plan: [['telegram', 5]], counted: false });
+        jest.mocked(listPushTokens).mockResolvedValue([{ user_id: 'client', token: 'ExponentPushToken[client-install-0001]', updated_at: new Date().toISOString() }]);
+        expect(await channels(over(), type)).toEqual({ plan: [['push', 'ExponentPushToken[client-install-0001]']], counted: false });
+    });
+
+    // The app renews its address at every start. One left from an app that is gone goes on being accepted by Expo, and nobody sees the message.
+    test.each([[59, false], [61, true]])('the app last opened %i days ago: the push goes there, WhatsApp beside it = %s', async (days, beside) => {
+        const updated_at = new Date(Date.now() - days * 86_400_000).toISOString();
+        jest.mocked(listPushTokens).mockResolvedValue([{ user_id: 'client', token: 'ExponentPushToken[client-install-0001]', updated_at }]);
+        expect((await channels(over(), 'reminder_24h')).plan).toEqual([['push', 'ExponentPushToken[client-install-0001]'], ...(beside ? [['whatsapp', '996555000111']] : [])]);
+        // A second phone in use is enough.
+        jest.mocked(listPushTokens).mockResolvedValue([{ user_id: 'client', token: 'ExponentPushToken[client-install-0001]', updated_at },
+            { user_id: 'client', token: 'ExponentPushToken[client-install-0002]', updated_at: new Date().toISOString() }]);
+        expect((await channels(over(), 'reminder_24h')).plan.map(([channel]) => channel)).toEqual(['push', 'push']);
+    });
+
+    test('a channel that is linked but silent reaches nobody: Telegram not confirmed or switched off, the app of somebody else', async () => {
+        jest.mocked(listPushTokens).mockResolvedValue([{ user_id: 'staff-user', token: 'ExponentPushToken[staff-install-00001]', updated_at: new Date().toISOString() }]);
+        for (const silent of [{ telegramId: 5 }, { telegramId: 5, telegramVerified: true, notifyTelegram: false }]) {
+            expect((await channels(over(silent), 'confirm')).plan).toEqual([['whatsapp', '996555000111']]);
+        }
+    });
+
+    test('a number that is not confirmed, or messages switched off: none', async () => {
+        for (const closed of [{ whatsappVerified: false }, { notifyWhatsApp: false }, { whatsappPhone: null }]) {
+            expect(await channels(over(closed), 'confirm')).toEqual({ plan: [], counted: false });
+        }
+    });
 });
 
 test('client verification and explicit opt-outs are honored without skipping messages merely because provider config is absent', async () => {
@@ -123,7 +173,7 @@ test.each(['', 'Invalid/Zone', undefined])('missing/invalid business timezone %j
 });
 
 describe('WhatsApp booking messages are approved templates (R25-07)', () => {
-    const whatsappClient = () => participant({ email: 'client@example.invalid', notificationEmails: ['client@example.invalid'], telegramId: 123, telegramVerified: true, whatsappPhone: '+996 555 000 111', whatsappVerified: true });
+    const whatsappClient = () => participant({ email: 'client@example.invalid', notificationEmails: ['client@example.invalid'], whatsappPhone: '+996 555 000 111', whatsappVerified: true });
 
     test('confirm becomes a template message with five body parameters in the documented order', async () => {
         mockParticipants(whatsappClient(), participant(), participant());
@@ -151,10 +201,10 @@ describe('WhatsApp booking messages are approved templates (R25-07)', () => {
 
     test.each(['confirm', 'cancel', 'reminder_24h'] as const)('no configured template for %s plans no WhatsApp delivery and does not fail', async type => {
         configureTemplates({});
-        mockParticipants(whatsappClient(), participant({ whatsappPhone: '+996555000222' }), participant({ whatsappPhone: '+996555000333' }));
+        mockParticipants(whatsappClient(), participant(), participant());
         const plan = await planBookingNotifications(cancelAdmin(), booking, type);
         expect(plan.map(value => value.channel)).not.toContain('whatsapp');
-        expect(plan.map(value => value.channel)).toContain('telegram');
+        expect(plan.map(value => value.channel)).toContain('email');
     });
 
     test('a hold has no template, so no WhatsApp message', async () => {
@@ -178,20 +228,25 @@ describe('reminders before the visit', () => {
     test.each(['reminder_24h', 'reminder_2h'] as const)('%s goes to the client only, on every client channel, without calendar file', async type => {
         const staffData = jest.fn(); const ownerData = jest.fn();
         jest.mocked(ParticipantDataService).mockImplementation(() => ({
-            getClientData: jest.fn().mockResolvedValue(participant({ email: 'client@example.invalid', notificationEmails: ['client@example.invalid'], telegramId: 123, telegramVerified: true, whatsappPhone: '+996555000111', whatsappVerified: true, locale: 'en' })),
+            getClientData: jest.fn().mockResolvedValue(participant({ email: 'client@example.invalid', notificationEmails: ['client@example.invalid'], telegramId: 123, telegramVerified: true, locale: 'en' })),
             getStaffData: staffData, getOwnerData: ownerData,
         }) as unknown as ParticipantDataService);
         const plan = await planBookingNotifications(cancelAdmin(), booking, type);
         expect(staffData).not.toHaveBeenCalled(); expect(ownerData).not.toHaveBeenCalled();
-        expect(plan.map(value => value.channel)).toEqual(['email', 'telegram', 'whatsapp']);
+        expect(plan.map(value => value.channel)).toEqual(['email', 'telegram']);
         expect(plan[0].payload).toEqual(expect.objectContaining({ to: ['client@example.invalid'], subject: 'Kelchi: Booking reminder' }));
         expect(plan[0].payload.attachments).toBeUndefined();
         expect(plan[0].payload.reply_to).toBeUndefined();
         expect(plan[1].payload.text).toContain('Booking reminder');
-        expect((plan[2].payload.template as { name: string }).name).toBe('kezek_booking_reminder');
         expect(plan[1].payload.reply_markup).toEqual({ inline_keyboard: [
             [{ text: 'Move it', callback_data: expect.stringMatching(/^kb2:m:/) }], [{ text: 'Cancel the booking', callback_data: expect.stringMatching(/^kb2:c:/) }],
         ] });
+    });
+
+    test('over WhatsApp a reminder has a template of its own', async () => {
+        mockParticipants(participant({ whatsappPhone: '+996555000111', whatsappVerified: true }), participant(), participant());
+        const [message, ...more] = await planBookingNotifications(cancelAdmin(), booking, 'reminder_2h');
+        expect([(message.payload.template as { name: string }).name, more]).toEqual(['kezek_booking_reminder', []]);
     });
 
     test('a pending booking has no move button; other messages have no buttons', async () => {
@@ -216,7 +271,7 @@ describe('push notifications to the app', () => {
     test('confirm goes to every client install and the master\'s linked account, each in its language, with the booking in data', async () => {
         mockParticipants(participant({ locale: 'en' }), participant({ locale: 'ky' }), participant());
         jest.mocked(listPushTokens).mockResolvedValue([
-            { user_id: 'client', token: CLIENT_TOKEN }, { user_id: 'staff-user', token: STAFF_TOKEN },
+            { user_id: 'client', token: CLIENT_TOKEN, updated_at }, { user_id: 'staff-user', token: STAFF_TOKEN, updated_at },
         ]);
         const admin = cancelAdmin();
         const plan = (await planBookingNotifications(admin, bookingWithStaffAccount, 'confirm')).filter(value => value.channel === 'push');
@@ -232,7 +287,7 @@ describe('push notifications to the app', () => {
 
     test.each(['reminder_24h', 'reminder_2h'] as const)('%s goes to the client\'s installs only', async type => {
         mockParticipants(participant(), participant(), participant());
-        jest.mocked(listPushTokens).mockResolvedValue([{ user_id: 'client', token: CLIENT_TOKEN }]);
+        jest.mocked(listPushTokens).mockResolvedValue([{ user_id: 'client', token: CLIENT_TOKEN, updated_at }]);
         const plan = (await planBookingNotifications(cancelAdmin(), bookingWithStaffAccount, type)).filter(value => value.channel === 'push');
         expect(listPushTokens).toHaveBeenCalledWith(expect.anything(), ['client']);
         expect(plan).toHaveLength(1);
@@ -241,7 +296,7 @@ describe('push notifications to the app', () => {
 
     test('one install shared by client and master gets one message; a guest booking without accounts reads no tokens', async () => {
         mockParticipants(participant(), participant(), participant());
-        jest.mocked(listPushTokens).mockResolvedValue([{ user_id: 'client', token: CLIENT_TOKEN }]);
+        jest.mocked(listPushTokens).mockResolvedValue([{ user_id: 'client', token: CLIENT_TOKEN, updated_at }]);
         const self = { ...bookingWithStaffAccount, staff: { full_name: 'Staff', email: null, phone: null, user_id: 'client' } };
         expect((await planBookingNotifications(cancelAdmin(), self, 'cancel')).filter(value => value.channel === 'push')).toHaveLength(1);
         jest.mocked(listPushTokens).mockClear();
@@ -274,7 +329,7 @@ describe('push notifications to the app', () => {
                 { userId: 'owner-user', locale: 'ky' }, { userId: 'manager-user', locale: 'en' },
             ]);
             jest.mocked(listPushTokens).mockResolvedValue([
-                { user_id: 'client', token: CLIENT_TOKEN }, { user_id: 'owner-user', token: OWNER_TOKEN }, { user_id: 'manager-user', token: MANAGER_TOKEN },
+                { user_id: 'client', token: CLIENT_TOKEN, updated_at }, { user_id: 'owner-user', token: OWNER_TOKEN, updated_at }, { user_id: 'manager-user', token: MANAGER_TOKEN, updated_at },
             ]);
             const admin = cancelAdmin();
             const plan = (await planBookingNotifications(admin, managed, type)).filter(value => value.channel === 'push');
@@ -289,7 +344,7 @@ describe('push notifications to the app', () => {
         test('an install shared by the master and a manager (or the owner booking himself) gets one message', async () => {
             mockParticipants(participant(), participant(), participant());
             jest.mocked(listManagerPushRecipients).mockResolvedValue([{ userId: 'staff-user', locale: 'ru' }, { userId: 'client', locale: 'ru' }]);
-            jest.mocked(listPushTokens).mockResolvedValue([{ user_id: 'client', token: CLIENT_TOKEN }, { user_id: 'staff-user', token: STAFF_TOKEN }]);
+            jest.mocked(listPushTokens).mockResolvedValue([{ user_id: 'client', token: CLIENT_TOKEN, updated_at }, { user_id: 'staff-user', token: STAFF_TOKEN, updated_at }]);
             const plan = (await planBookingNotifications(cancelAdmin(), managed, 'confirm')).filter(value => value.channel === 'push');
             expect(plan.map(value => value.payload.to)).toEqual([CLIENT_TOKEN, STAFF_TOKEN]);
         });
@@ -345,7 +400,7 @@ describe('a cancellation by the business (docs/BOOKING_CANCELLATION.md)', () => 
             participant({ email: 'client@example.invalid', notificationEmails: ['client@example.invalid'], telegramId: 1, telegramVerified: true }),
             participant({ email: 'staff@example.invalid', telegramId: 2 }), participant({ email: 'owner@example.invalid', telegramId: 3 }));
         jest.mocked(listManagerPushRecipients).mockResolvedValue([{ userId: 'owner-user', locale: 'ru' }, { userId: 'manager-user', locale: 'ru' }]);
-        jest.mocked(listPushTokens).mockImplementation(async (_admin, ids) => ids.map(id => ({ user_id: id as string, token: `token-${id}` })) as never);
+        jest.mocked(listPushTokens).mockImplementation(async (_admin, ids) => ids.map(id => ({ user_id: id as string, token: `token-${id}`, updated_at })) as never);
     };
     const bodyFor = (plan: Awaited<ReturnType<typeof planBookingNotifications>>, channel: string, to: unknown) => JSON.stringify(plan.find(value =>
         value.channel === channel && JSON.stringify(value.payload.to ?? value.payload.chat_id) === JSON.stringify(to))!.payload);

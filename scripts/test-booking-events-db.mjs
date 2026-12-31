@@ -18,6 +18,7 @@
 // scripts/sql/probe-a11-step2.sql (the rights of every role after the old keys left the policies), scripts/sql/probe-hidden-services.sql (who reads a switched-off service),
 // scripts/sql/probe-service-logs.sql (the nightly clean-up of the job log, the size of the database),
 // scripts/sql/probe-personal-data-periods.sql (the period of every piece of personal data, what goes with an account),
+// scripts/sql/probe-booking-whatsapp-and-ai-limits.sql (how many visits one person books, WhatsApp before the tariffs, what the AI costs),
 // scripts/sql/probe-viewer.sql (what a page is told about the signed-in person), each in a
 // transaction that is rolled back, then two people at once on rows it commits and deletes. Local stack only (the guard of
 // run-sql-tests.mjs); KEZEK_PSQL_DOCKER=<db container> runs psql inside that container. CI: db_bootstrap.
@@ -48,6 +49,7 @@ for (const [file, ownTransaction] of [
     ['sql/probe-administrators.sql', true], ['sql/probe-branch-closures.sql', true],
     ['sql/probe-reception-desk.sql', true], ['sql/probe-reception-by-phone.sql', true], ['sql/probe-staff-invitation-link.sql', true], ['sql/probe-retire-manager-role.sql', true], ['sql/probe-retire-admin-role.sql', true], ['sql/probe-a11-step2.sql', true], ['sql/probe-hidden-services.sql', true], ['sql/probe-login-code-delivery.sql', true],
     ['sql/probe-service-logs.sql', true], ['sql/probe-personal-data-periods.sql', true], ['sql/probe-client-phone.sql', true], ['sql/probe-booking-client-note.sql', true], ['sql/probe-correct-booking-status.sql', true], ['sql/probe-sold-package-name.sql', true], ['sql/probe-queue-and-slots.sql', true], ['sql/probe-viewer.sql', true],
+    ['sql/probe-booking-whatsapp-and-ai-limits.sql', true],
 ]) {
     const checks = fs.readFileSync(new URL(`./${file}`, import.meta.url), 'utf8');
     const result = spawnSync(command, [...prefix, '-X', '-qAt', '--no-password', '-v', 'ON_ERROR_STOP=1'], {
@@ -97,6 +99,8 @@ const booking = (key, staff, time, day = 3) => `insert into public.bookings (id,
 const move = (key, staff, time, request = randomUUID()) => `select public.move_booking_by_business('${request}', '${key}', '${id.biz}', '${id.owner}', '${staff}', ${at(time)}, 'mistake');`;
 const guestBooks = (time) => `select public.create_confirmed_booking('${randomUUID()}', jsonb_build_object('biz_id', '${id.biz}', 'branch_id', '${id.branch}', 'service_id', '${id.service}',
     'staff_id', '${id.one}', 'start_at', ${at(time)}, 'client_name', 'Гость', 'client_phone', '+996555000123'), '${'a'.repeat(64)}', null);`;
+const clientBooks = (time, staff) => `select public.create_confirmed_booking('${randomUUID()}', jsonb_build_object('biz_id', '${id.biz}', 'branch_id', '${id.branch}', 'service_id', '${id.service}',
+    'staff_id', '${staff}', 'start_at', ${at(time)}, 'client_phone', '+996555000124'), null, '${id.client}');`;
 const outcomes = {};
 const asClient = (sql) => `select set_config('request.jwt.claims', '{"sub":"${id.client}","role":"authenticated"}', true), set_config('request.jwt.claim.sub', '${id.client}', true);
     set local role authenticated; ${sql} reset role;`;
@@ -156,6 +160,9 @@ try {
         expect('a manager and the client', await race(move(id.a, id.one, '18:00'),
             `select public.reschedule_booking_request('${randomUUID()}', '${id.b}', ${at('18:00')}, '${id.client}');`), 1, TAKEN);
         expect('a manager and a new booking', await race(move(id.a, id.two, '09:00'), booking(randomUUID(), id.two, '09:15')), 1, TAKEN);
+        // One person in two windows, four visits already: both masters are free, and the second window hears of the limit all the same.
+        once(`delete from public.bookings where biz_id = '${id.biz}'; ${['08:00', '08:30', '09:00', '09:30'].map((time) => clientBooks(time, id.one)).join(' ')}`);
+        expect('one person, two windows, the last visit of five', await race(clientBooks('11:00', id.one), clientBooks('12:00', id.two)), 1, /CLIENT_BUSINESS_LIMIT/);
 
         reset();
         const key = randomUUID();

@@ -3,9 +3,10 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 
 import { bishkekDayEnd, PaymentDecisionButtons, somToTyiyn } from './[bizId]/AdminBillingActions';
 import { promoBody } from './settings/AdminPromoCodes';
-import { isDigestStats, settingsPatch, weeklyDigestStatsLine, type AdminBillingSettings } from './settings/AdminBillingSettingsClient';
+import { aiSpendingLine, isDigestStats, settingsPatch, weeklyDigestStatsLine, type AdminBillingSettings } from './settings/AdminBillingSettingsClient';
 import { AdminPlansEditor, microToUsd, planPatch, usdToMicro } from './settings/AdminPlansEditor';
 
+import { en, ky } from '@/app/_components/i18n/dictionaries';
 import { ru } from '@/app/_components/i18n/dictionaries/ru';
 import type { AdminBillingPlan, BillingCatalogPlan } from '@/lib/billing/billingTypes';
 
@@ -140,6 +141,17 @@ describe('admin form helpers', () => {
         expect(line).not.toMatch(/\{[a-zA-Z]+\}/);
     });
 
+    test('the AI bill of the month: every kind of it in dollars and cents, in the three languages', () => {
+        const spending = { month: '2026-12-01', client_chat: 1_480_400, home_chat: 0, cabinet: 459_000, weekly_tips: 5_000, total: 1_944_400, alert_from: 10_000_000, told: 0 };
+        expect(aiSpendingLine(spending, ru['adminBilling.ai.spending']))
+            .toBe('ИИ за 2026-12: потрачено $1.94. Чат записи $1.48, чат на главной $0.00, «Помощник» $0.46, советы недели $0.01.');
+        for (const dictionary of [ky, en]) {
+            const line = aiSpendingLine(spending, dictionary['adminBilling.ai.spending']);
+            for (const part of ['2026-12', '$1.94', '$1.48', '$0.00', '$0.46', '$0.01']) expect(line).toContain(part);
+            expect(line).not.toMatch(/[{}]/);
+        }
+    });
+
     test('«Запись через WhatsApp» platform switch: sent only when the API has it and it changed', () => {
         const current: AdminBillingSettings = {
             launched_at: null, seller: {}, tax_profile: { mode: 'none' }, offer_version: 'v1', offer_url: null, tariff_rules_url: null,
@@ -160,15 +172,17 @@ describe('admin form helpers', () => {
         expect('whatsapp_assistant_enabled' in settingsPatch({ ...form, whatsapp: true }, older)).toBe(false);
     });
 
-    test('settings patch: the AI prelaunch and trial values only when changed, caps in micro-USD', () => {
+    test('settings patch: WhatsApp before launch, the AI values and the alarm only when changed, money in micro-USD', () => {
         const current: AdminBillingSettings = {
             launched_at: null, seller: {}, tax_profile: { mode: 'none' }, offer_version: 'v1', offer_url: null, tariff_rules_url: null,
             grace_days: 7, trial_days: 14, launch_trial_days: 90, renewal_notice_days: 7,
             assistant_prelaunch_quota: 50, assistant_trial_quota: 50, client_assistant_prelaunch_quota: 100, client_assistant_trial_quota: 100,
             assistant_prelaunch_cost_cap_micro_usd: 7_000_000, assistant_trial_cost_cap_micro_usd: 7_000_000,
             client_assistant_prelaunch_cost_cap_micro_usd: 3_000_000, client_assistant_trial_cost_cap_micro_usd: 3_000_000,
+            whatsapp_prelaunch_quota: 50, ai_alert_micro_usd: 10_000_000,
         };
         const ai = {
+            whatsapp_prelaunch_quota: '50', ai_alert_micro_usd: '10', weekly_digest_monthly_cost_cap_micro_usd: '',
             assistant_prelaunch_quota: '50', assistant_trial_quota: '40', client_assistant_prelaunch_quota: '100', client_assistant_trial_quota: '100',
             assistant_prelaunch_cost_cap_micro_usd: '7', assistant_trial_cost_cap_micro_usd: '7', client_assistant_prelaunch_cost_cap_micro_usd: '3.5',
             client_assistant_trial_cost_cap_micro_usd: '3',
@@ -182,6 +196,13 @@ describe('admin form helpers', () => {
         expect(patch.assistant_trial_quota).toBe(40);
         expect(patch.client_assistant_prelaunch_cost_cap_micro_usd).toBe(3_500_000);
         expect(Object.keys(patch).filter(key => key.includes('assistant'))).toEqual(['assistant_trial_quota', 'client_assistant_prelaunch_cost_cap_micro_usd']);
+        for (const key of ['whatsapp_prelaunch_quota', 'ai_alert_micro_usd', 'weekly_digest_monthly_cost_cap_micro_usd']) expect(patch).not.toHaveProperty(key);
+        expect(settingsPatch({ ...form, ai: { ...ai, whatsapp_prelaunch_quota: '80', ai_alert_micro_usd: '0' } }, current)).toMatchObject({ whatsapp_prelaunch_quota: 80, ai_alert_micro_usd: 0 });
+        // A database without 20261231920000 sends neither: the form saves the rest.
+        const { whatsapp_prelaunch_quota: _quota, ai_alert_micro_usd: _alert, ...older } = current;
+        const olderPatch = settingsPatch({ ...form, ai: { ...ai, whatsapp_prelaunch_quota: '80', ai_alert_micro_usd: '1' } }, older);
+        expect(olderPatch).not.toHaveProperty('whatsapp_prelaunch_quota');
+        expect(olderPatch).not.toHaveProperty('ai_alert_micro_usd');
     });
 });
 

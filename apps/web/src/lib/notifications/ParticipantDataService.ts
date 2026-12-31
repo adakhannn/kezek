@@ -246,29 +246,6 @@ export class ParticipantDataService {
             }
         }
 
-        // Получаем контактный телефон и WhatsApp из profiles
-        if (!data.phone || !data.whatsappPhone) {
-            try {
-                const { data: profile, error: lookupError } = await this.admin
-                    .from('profiles')
-                    .select('phone, whatsapp_phone, notify_whatsapp')
-                    .eq('id', biz.owner_id)
-                    .maybeSingle<{ phone: string | null; whatsapp_phone: string | null; notify_whatsapp: boolean | null }>();
-                this.assertLookup(lookupError);
-                
-                if (!data.phone && profile?.phone) {
-                    data.phone = profile.phone;
-                }
-                if (profile?.whatsapp_phone) {
-                    data.whatsappPhone = profile.whatsapp_phone;
-                }
-                data.notifyWhatsApp = profile?.notify_whatsapp ?? true;
-            } catch (e) {
-                if (this.strict) throw new Error('NOTIFICATION_PARTICIPANT_LOOKUP_FAILED');
-                logError('ParticipantDataService', 'Failed to get owner phone from profiles', e);
-            }
-        }
-
         // Получаем имя и Telegram данные из profiles
         try {
             const { data: profile, error: lookupError } = await this.admin
@@ -315,7 +292,7 @@ export class ParticipantDataService {
             notificationEmails: [],
             name: staff?.full_name ?? null,
             phone: staff?.phone ?? null,
-            whatsappPhone: staff?.phone ?? null,
+            whatsappPhone: null,
             telegramId: null,
             notifyEmail: true,
             notifyWhatsApp: true,
@@ -324,7 +301,7 @@ export class ParticipantDataService {
             telegramVerified: false,
         };
 
-        // Получаем Telegram/WhatsApp данные мастера (если есть user_id)
+        // Получаем Telegram данные мастера (если есть user_id)
         if (staff && 'user_id' in staff && staff.user_id) {
             data.notificationEmails = await this.getEnabledNotificationEmails(staff.user_id);
             data.email = data.notificationEmails[0] ?? data.email;
@@ -332,13 +309,10 @@ export class ParticipantDataService {
                 logDebug('ParticipantDataService', 'Getting staff telegram data', { user_id: staff.user_id });
                 const { data: profile, error: lookupError } = await this.admin
                     .from('profiles')
-                    .select('notify_email, whatsapp_phone, whatsapp_verified, notify_whatsapp, telegram_id, notify_telegram, telegram_verified, preferred_locale')
+                    .select('notify_email, telegram_id, notify_telegram, telegram_verified, preferred_locale')
                     .eq('id', staff.user_id)
                     .maybeSingle<{ 
                         notify_email: boolean | null;
-                        whatsapp_phone: string | null;
-                        whatsapp_verified: boolean | null;
-                        notify_whatsapp: boolean | null;
                         telegram_id: number | null;
                         notify_telegram: boolean | null;
                         telegram_verified: boolean | null;
@@ -349,9 +323,6 @@ export class ParticipantDataService {
                 if (profile) {
                     data.locale = notificationLocale(profile.preferred_locale);
                     data.notifyEmail = profile.notify_email ?? true;
-                    data.whatsappPhone = profile.whatsapp_phone ?? data.whatsappPhone;
-                    data.whatsappVerified = profile.whatsapp_verified ?? false;
-                    data.notifyWhatsApp = profile.notify_whatsapp ?? true;
                     data.telegramId = profile.telegram_id ?? null;
                     data.notifyTelegram = profile.notify_telegram ?? true;
                     data.telegramVerified = profile.telegram_verified ?? false;

@@ -16,6 +16,18 @@ export function serviceClient(): SupabaseClient {
         readRequiredEnv('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false } });
 }
 
+/** The client of the seed and the number of their profile (scripts/e2e-seed.mjs). */
+export const SEEDED_CLIENT = { id: 'e2e00000-0000-4000-8000-0000000000a3', phone: '+996700000003' };
+
+/**
+ * A person has at most five online visits ahead in a place and makes at most ten a day (docs/api/BOOKING_AND_CATALOG.md); the specs share the
+ * client of the seed and book more. Takes away what they have booked online: the visits of the seed were not, and stay.
+ */
+export async function clearClientBookings(): Promise<void> {
+    const { error } = await serviceClient().from('bookings').delete().eq('client_id', SEEDED_CLIENT.id).eq('created_via', 'online');
+    if (error) throw new Error(`E2E bookings of the client: ${error.message}`);
+}
+
 /**
  * A salon of its own with one master and his visit that has begun and has no amount yet. A new one on every run: a section switched off
  * there, or a shift counted again, does not disturb the other specs. `client` names an account without a phone number.

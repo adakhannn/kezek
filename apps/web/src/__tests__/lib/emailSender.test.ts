@@ -34,6 +34,13 @@ describe('the sender of letters', () => {
             expect(getEmailFrom()).toBe(configured);
         });
 
+    // The daily limit of the mail service is answered, not thrown: a letter that never left was taken for sent and not tried again (B-124).
+    it('a refused letter is an error, and nobody is named in it', async () => {
+        process.env.EMAIL_FROM = EMAIL_SENDER;
+        mockSend.mockResolvedValue({ data: null, error: { name: 'daily_quota_exceeded', message: 'You have reached your daily quota: client@example.test' } });
+        await expect(sendEmail({ to: 'client@example.test', subject: 's', html: 'h', text: 't' })).rejects.toThrow(/^EMAIL_REFUSED: daily_quota_exceeded$/);
+    });
+
     it.each([undefined, '', '  '])('sends nothing while no sender is set (%j)', async (configured) => {
         if (configured === undefined) delete process.env.EMAIL_FROM;
         else process.env.EMAIL_FROM = configured;

@@ -54,7 +54,7 @@ const oneLine = (value: string) => value.replace(/\s+/g, ' ').trim();
  */
 export function reviewRequestWhatsAppPhone(booking: BookingRow, client: ParticipantData): string | null {
     const phone = booking.client_id
-        ? whatsappRecipientPhone('client', client)
+        ? whatsappRecipientPhone(client)
         : booking.source === 'guest' ? normalizePhoneToE164(booking.client_phone) : null;
     return phone ? phone.replace(/\D/g, '') || null : null;
 }

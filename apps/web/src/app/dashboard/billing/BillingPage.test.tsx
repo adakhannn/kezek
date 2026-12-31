@@ -42,16 +42,18 @@ describe('BillingPageClient', () => {
         expect(screen.queryByTestId('choose-plan-studio')).toBeNull();
     });
 
-    test('before launch: the AI limits in force are the prelaunch values the server sends, and the cards show each plan\'s AI quotas', () => {
+    test('before launch: the limits in force are the prelaunch values the server sends, WhatsApp with whom it touches, and the cards show each plan\'s AI quotas', () => {
         const initial = billingOverviewFixture({ launched: false });
         initial.entitlements = {
             ...initial.entitlements!, launched: false, status: null, subscription: null,
-            limits: { active_staff: null, branches: 1, whatsapp_monthly: null, assistant_monthly: 50, client_assistant_monthly: 100 },
-            usage: { active_staff: 3, branches: 1, whatsapp_this_month: 0, assistant_this_month: 12, client_assistant_this_month: 0 },
+            limits: { active_staff: null, branches: 1, whatsapp_monthly: 50, assistant_monthly: 50, client_assistant_monthly: 100 },
+            usage: { active_staff: 3, branches: 1, whatsapp_this_month: 7, assistant_this_month: 12, client_assistant_this_month: 0 },
         };
-        render(<BillingPageClient bizId="biz-1" initial={initial} />);
+        const { unmount } = render(<BillingPageClient bizId="biz-1" initial={initial} />);
         expect(screen.getByText(ru['billing.prelaunch.text'])).toBeTruthy();
-        expect(screen.getByTestId('billing-prelaunch-ai').textContent).toContain(ru['billing.usage.aiPrelaunchTitle']);
+        expect(screen.getByTestId('billing-prelaunch-usage').textContent).toContain(ru['billing.usage.prelaunchTitle']);
+        expect(screen.getByTestId('usage-whatsapp').textContent).toContain('7 из 50');
+        expect(screen.getByTestId('usage-whatsapp-note').textContent).toBe(ru['billing.usage.whatsappPrelaunchNote']);
         expect(screen.getByTestId('usage-assistant').textContent).toContain('12 из 50');
         expect(screen.getByTestId('usage-client-assistant').textContent).toContain('0 из 100');
         expect(screen.queryByTestId('usage-staff')).toBeNull();
@@ -61,6 +63,14 @@ describe('BillingPageClient', () => {
         expect(screen.getByTestId('plan-card-salon').textContent).toContain('Чат-запись для клиентов (сайт и мессенджеры): 1\u00a0000 сообщений в месяц');
         expect(screen.getByTestId('plan-cards-ai-note').textContent).toBe(ru['billing.plans.aiNote']);
         expect(document.body.textContent).not.toMatch(/\$|USD|micro/);
+
+        // A database without the limit of WhatsApp sends null: nothing is said about it.
+        unmount();
+        initial.entitlements = { ...initial.entitlements!, limits: { ...initial.entitlements!.limits, whatsapp_monthly: null } };
+        render(<BillingPageClient bizId="biz-1" initial={initial} />);
+        expect(screen.getByTestId('usage-assistant')).toBeTruthy();
+        expect(screen.queryByTestId('usage-whatsapp')).toBeNull();
+        expect(screen.queryByTestId('usage-whatsapp-note')).toBeNull();
     });
 
     test('after launch the usage shows this month\'s AI questions and client chat messages; a quota of 0 reads «не входит»', () => {

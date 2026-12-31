@@ -23,7 +23,6 @@ import { LoadError, ScreenSkeleton } from '../opsKit/ui';
 import {
     aiPlanLines,
     aiTrialNotes,
-    aiUsageRows,
     billingErrorMessage,
     billingKeys,
     daysUntil,
@@ -36,6 +35,7 @@ import {
     planName,
     planNameByCode,
     planState,
+    prelaunchUsageRows,
     setDowngrade,
     setOnlineStaff,
     type OnlineStaff,
@@ -80,7 +80,7 @@ export default function ManageBillingScreen() {
     const sub = ent?.subscription ?? null;
     const plans = data.plans ?? [];
     const tz = params.tz;
-    const aiRows = aiUsageRows(ent);
+    const prelaunchRows = launched ? [] : prelaunchUsageRows(ent);
 
     const refresh = async () => {
         setRefreshing(true);
@@ -242,15 +242,17 @@ export default function ManageBillingScreen() {
                     <Card variant="plain" padding="md" style={styles.usage}>
                         {usageRows(ent).map((row) => <UsageMeter key={row.key} row={row} tz={tz} />)}
                     </Card>
+                    <Text style={styles.muted}>{t('billing.usage.note')}</Text>
                     {aiTrialNotes(data, t).map((note) => (
                         <Text key={note.key} style={styles.muted} testID={`billing-usage-ai-note-${note.key}`}>{note.text}</Text>
                     ))}
                 </Section>
-            ) : aiRows.length > 0 ? (
-                <Section title={t('billing.usage.aiPrelaunchTitle')} gap={space.sm}>
-                    <Card variant="plain" padding="md" style={styles.usage} testID="billing-prelaunch-ai">
-                        {aiRows.map((row) => <UsageMeter key={row.key} row={row} tz={tz} />)}
+            ) : prelaunchRows.length > 0 ? (
+                <Section title={t('billing.usage.prelaunchTitle')} gap={space.sm}>
+                    <Card variant="plain" padding="md" style={styles.usage} testID="billing-prelaunch-usage">
+                        {prelaunchRows.map((row) => <UsageMeter key={row.key} row={row} tz={tz} />)}
                     </Card>
+                    {prelaunchRows.some((row) => row.key === 'whatsapp') ? <Text style={styles.muted} testID="billing-usage-whatsapp-note">{t('billing.usage.whatsappPrelaunchNote')}</Text> : null}
                 </Section>
             ) : null}
 

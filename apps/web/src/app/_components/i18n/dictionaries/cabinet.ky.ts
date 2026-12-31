@@ -140,6 +140,7 @@ export const cabinetKy = {
     'cabinet.profile.notifications.email.loading': 'Жеткиликтүү даректер жүктөлүүдө…',
     'cabinet.profile.notifications.email.primary': 'Негизги',
     'cabinet.profile.notifications.email.required': 'Email-билдирүүлөр үчүн жок дегенде бир даректи тандаңыз',
+    'cabinet.profile.notifications.whatsapp.hint': 'Жазылууларыңыз жөнүндө бул жакка тиркемеңиз да, Telegram да жок болсо гана жазабыз: мындай ар бир билдирүүнү Kelchi төлөйт.',
     'cabinet.profile.notifications.whatsapp.notConnected': 'Адегенде кирүү ыкмалары бөлүмүндө WhatsApp туташтырыңыз.',
     'cabinet.profile.notifications.telegram.notConnected': 'Адегенде кирүү ыкмалары бөлүмүндө Telegram туташтырыңыз.',
     'cabinet.profile.telegram.alreadyLinked.step1.prefix': 'Ачыңыз',

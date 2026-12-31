@@ -1,5 +1,6 @@
 import { databaseErrorMessage } from '@/lib/apiErrorHandler';
 import { logError } from '@/lib/log';
+import { openTelegramChat } from '@/lib/notifications/telegramRecipients';
 import type { DbClient } from '@/lib/supabaseTypes';
 import type { TelegramAuthData } from '@/lib/telegram/verify';
 import { normalizeTelegramData, verifyTelegramAuthOnce } from '@/lib/telegram/verify';
@@ -72,6 +73,9 @@ export async function linkTelegramAccount(params: {
       status: 500,
     };
   }
+
+  // The switch may still be off because Telegram refused a message to the account that was here before (B-125).
+  await openTelegramChat(admin as DbClient, normalized.telegram_id);
 
   const prevMeta = (user.user_metadata ?? {}) as Record<string, unknown>;
   const { error: metaError } = await admin.auth.admin.updateUserById(user.id, {

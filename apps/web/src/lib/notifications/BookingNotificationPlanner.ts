@@ -12,7 +12,7 @@ import { deliveryKey as keyFor, planTeamDeliveries, type TeamRecipient } from '.
 import { uniqueTelegramRecipients } from './telegramRecipients';
 import { isReminderType, type BookingDetails, type BookingEventType, type BookingRow, type ParticipantData } from './types';
 import { first, normalizeEmails } from './utils';
-import { whatsappRecipientPhone } from './whatsappRecipients';
+import { appReachesClient, whatsappRecipientPhone } from './whatsappRecipients';
 import { bookingWhatsAppTemplateName, buildBookingWhatsAppTemplatePayload } from './whatsappTemplates';
 
 import { readWhatsAppAllowance } from '@/lib/billing/planAccess';
@@ -59,7 +59,8 @@ export async function prepareBookingNotificationContext(participants: Participan
  * The deliveries of one outbox event. Confirmations, cancellations and holds go to client, staff,
  * owner and the business addresses; reminders (24 h / 2 h before the visit) to the client only,
  * on the same channels and with the same opt-outs. Each channel is one block over the same
- * participants plus its transport branch; push goes to the client and, for confirm/cancel, the master, the owner and the business managers.
+ * participants plus its transport branch; push goes to the client and, for confirm/cancel, the master, the owner and the business managers;
+ * WhatsApp, which costs money, only to a client whom neither the app nor Telegram reaches.
  * A cancellation (docs/BOOKING_CANCELLATION.md) tells the client the reason and where to book again, and the team who
  * cancelled and why; the team member who did it gets no message about their own action. A confirmation of a booking the
  * business moved tells the client where it was, and the team hears through one channel a person (planMoveForTeam).
@@ -94,30 +95,13 @@ export async function planBookingNotifications(admin: SupabaseClient, booking: B
         ...(businessAddresses.has(recipient.email) ? {} : person(recipient.role)), key: keyFor('email', recipient.email), channel: 'email',
         payload: buildBookingEmailPayload(recipient, details, type, { from, replyTo: team.ownerData.email ?? undefined }),
     }));
-    for (const { role, data } of uniqueTelegramRecipients(clientData, staffData, ownerData)) {
+    const telegram = uniqueTelegramRecipients(clientData, staffData, ownerData);
+    for (const { role, data } of telegram) {
         deliveries.push({ ...person(role), key: keyFor('telegram', String(data.telegramId)), channel: 'telegram', payload: {
             chat_id: data.telegramId, text: buildTelegramText(details, type, notificationLocale(data.locale), role === 'client' ? 'client' : 'team'), parse_mode: 'HTML', disable_web_page_preview: true,
             // «Отменить» and «Перенести» right under the reminder (docs/BOOKING_CANCELLATION.md).
             ...(reminder && role === 'client' ? { reply_markup: reminderKeyboard(booking.id, canMove(booking), notificationLocale(data.locale)) } : {}),
         } });
-    }
-    // WhatsApp only as an approved template (R25-07); without one for this type, no WhatsApp delivery.
-    const templateName = bookingWhatsAppTemplateName(type);
-    // Tariffs: the monthly WhatsApp allowance of the business (null = no limit, e.g. before launch).
-    // When it is used up only the WhatsApp deliveries are left out; every other channel is planned.
-    let whatsappLeft = templateName && biz?.id ? await readWhatsAppAllowance(admin, biz.id) : null;
-    const phones = new Set<string>();
-    // A moved booking reaches its master over WhatsApp only when the card has nothing else: no account, no e-mail.
-    const onlyPhone = !!move && !details.staff?.user_id && !details.staff?.email;
-    for (const [role, data] of [['client', clientData], ['staff', onlyPhone ? team.staffData : staffData], ['owner', ownerData]] as const) {
-        if (!templateName) break;
-        const phone = whatsappRecipientPhone(role, data)?.replace(/\D/g, '');
-        if (!phone || phones.has(phone)) continue;
-        if (whatsappLeft !== null && whatsappLeft <= 0) break;
-        if (whatsappLeft !== null) whatsappLeft -= 1;
-        phones.add(phone);
-        deliveries.push({ ...person(role), key: keyFor('whatsapp', phone), channel: 'whatsapp',
-            payload: buildBookingWhatsAppTemplatePayload(phone, details, type, templateName, notificationLocale(data.locale)) });
     }
     // Push to the app (owner decision 2026-11-25): the client for confirm, cancel and both reminders,
     // the master's linked account for confirm and cancel; a hold is not pushed. For confirm and cancel
@@ -135,20 +119,28 @@ export async function planBookingNotifications(admin: SupabaseClient, booking: B
     ];
     const pushRecipients = pushPeople.filter((recipient): recipient is PushPerson & { userId: string } =>
         Boolean(recipient.userId) && !(recipient.audience === 'team' && didIt(recipient.userId)));
-    if (pushRecipients.length > 0) {
-        const tokens = await listPushTokens(admin, pushRecipients.map(recipient => recipient.userId));
-        const pushed = new Set<string>();
-        for (const { userId, locale, audience, access } of pushRecipients) {
-            for (const { token } of tokens.filter(row => row.user_id === userId)) {
-                if (pushed.has(token)) continue;
-                pushed.add(token);
-                const { title, body } = buildPushMessage(details, type, notificationLocale(locale), audience);
-                deliveries.push({ ...(access ? { recipient: { userId, access } } : {}), key: keyFor('push', token), channel: 'push', payload: {
-                    to: token, title, body, data: { bookingId: booking.id, type },
-                    sound: 'default', priority: 'high', channelId: 'default',
-                } });
-            }
+    const tokens = pushRecipients.length > 0 ? await listPushTokens(admin, pushRecipients.map(recipient => recipient.userId)) : [];
+    const pushed = new Set<string>();
+    for (const { userId, locale, audience, access } of pushRecipients) {
+        for (const { token } of tokens.filter(row => row.user_id === userId)) {
+            if (pushed.has(token)) continue;
+            pushed.add(token);
+            const { title, body } = buildPushMessage(details, type, notificationLocale(locale), audience);
+            deliveries.push({ ...(access ? { recipient: { userId, access } } : {}), key: keyFor('push', token), channel: 'push', payload: {
+                to: token, title, body, data: { bookingId: booking.id, type },
+                sound: 'default', priority: 'high', channelId: 'default',
+            } });
         }
+    }
+    // WhatsApp comes last: Kelchi pays Meta for every message and a business has so many a month (docs/billing/TARIFFS.md §4), so they are kept
+    // for the clients who have neither the app nor Telegram. Only as an approved template (R25-07). No template for this type, or no messages
+    // left (null = no limit): this channel alone is left out.
+    const templateName = bookingWhatsAppTemplateName(type);
+    const reached = telegram.some(({ role }) => role === 'client') || appReachesClient(tokens, booking.client_id);
+    const phone = reached ? null : whatsappRecipientPhone(clientData)?.replace(/\D/g, '');
+    if (templateName && phone && (!biz?.id || await readWhatsAppAllowance(admin, biz.id) !== 0)) {
+        deliveries.push({ key: keyFor('whatsapp', phone), channel: 'whatsapp',
+            payload: buildBookingWhatsAppTemplatePayload(phone, details, type, templateName, notificationLocale(clientData.locale)) });
     }
     if (move) deliveries.push(...await planMoveForTeam(admin, details, move, from, deliveries.map(({ key }) => key)));
     if (deliveries.length > 200) throw new Error('NOTIFICATION_RECIPIENT_LIMIT');

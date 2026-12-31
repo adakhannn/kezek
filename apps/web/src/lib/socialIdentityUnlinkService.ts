@@ -113,11 +113,12 @@ export async function unlinkSocialIdentity(params: {
             }
         }
 
+        // The switch goes back to its default, so a messenger connected again is not silent (B-126).
         const update = params.provider === 'yandex'
             ? { yandex_id: null }
             : params.provider === 'telegram'
-                ? { telegram_id: null, telegram_verified: false, notify_telegram: false }
-                : { whatsapp_phone: null, whatsapp_verified: false, notify_whatsapp: false };
+                ? { telegram_id: null, telegram_verified: false, notify_telegram: true }
+                : { whatsapp_phone: null, whatsapp_verified: false, notify_whatsapp: true };
         const { error } = await params.admin.from('profiles').update(update).eq('id', params.userId);
         if (error) {
             return { ok: false, error: 'internal', message: unlinkFailedMessages[params.provider], status: 500, details: { code: 'profile_unlink_failed' } };

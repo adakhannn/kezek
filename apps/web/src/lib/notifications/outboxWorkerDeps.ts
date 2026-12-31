@@ -8,6 +8,7 @@ import type { WorkerDeps } from './outboxWorker';
 import { planQueueEvent } from './queueEventPlanner';
 import { planReturnReminder } from './returnReminderPlanner';
 import { planReviewRequest } from './reviewRequestPlanner';
+import { closeTelegramChat } from './telegramRecipients';
 import { isCancelRequestType, isQueueEventType, isReturnReminderType, isReviewRequestType } from './types';
 
 import { getWhatsAppReturnReminderTemplateName } from '@/lib/env';
@@ -32,8 +33,11 @@ export function createBookingNotificationWorkerDeps(admin: SupabaseClient = crea
                     : isCancelRequestType(type)
                         ? planCancelRequest(admin, booking, type, context?.eventId ?? '')
                         : planBookingNotifications(admin, booking, type),
-        // Expo DeviceNotRegistered: the install is gone, its token is deleted.
-        send: (eventId, delivery) => sendOutboxDelivery(eventId, delivery, fetch, { removePushToken: token => removeInvalidPushToken(admin, token) }),
+        // Expo DeviceNotRegistered: the install is gone, its token is deleted. A blocked bot: Telegram is switched off for the person.
+        send: (eventId, delivery) => sendOutboxDelivery(eventId, delivery, fetch, {
+            removePushToken: token => removeInvalidPushToken(admin, token),
+            closeTelegramChat: telegramId => closeTelegramChat(admin, telegramId),
+        }),
         // Return reminders (docs/RETURN_REMINDERS.md): off until RETURN_REMINDERS_ENABLED; guests only over WhatsApp.
         returnRemindersEnabled,
         returnReminderWhatsApp: () => getWhatsAppReturnReminderTemplateName() !== '',

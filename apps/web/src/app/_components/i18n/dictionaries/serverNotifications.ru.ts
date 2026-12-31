@@ -137,6 +137,9 @@ export const serverNotificationsRu = {
     'server.notifications.invitationHtml': '<p><b>{business}</b>{branch} приглашает вас в команду.</p><p>Откройте личный кабинет Kelchi, чтобы принять или отклонить приглашение.</p><p><a href="{origin}/cabinet">Открыть личный кабинет</a></p>',
     'server.notifications.invitationBranch': ' (филиал «{branch}»)',
     'server.notifications.invitationBranchHtml': ' (филиал <b>{branch}</b>)',
+    // To the super administrators: the month's cost of the AI (lib/aiSpending.ts)
+    'server.notifications.aiSpendingSubject': 'Kelchi: ИИ потратил больше {mark} $ за {month}',
+    'server.notifications.aiSpendingText': 'За {month} ИИ потратил {total} $: чат записи {clientChat}, чат на главной {homeChat}, «Помощник» {cabinet}, советы недели {tips}. Ничего не отключено: у каждого места есть свой предел. Посмотреть и изменить пределы: {origin}/admin/billing/settings. Следующее письмо придёт, когда сумма перейдёт {next} $.',
     // Tariff reminders and payment decisions (billing cron, admin billing routes)
     'server.notifications.billingTrialEndingSubject': 'Kelchi: пробный период заканчивается {date}',
     'server.notifications.billingTrialEndingText': '«{business}»: пробный период тарифа «{plan}» заканчивается {date}. Чтобы сохранить возможности тарифа, выберите тариф и оплатите счёт: {origin}/dashboard/billing',

@@ -22,6 +22,7 @@ import {
     planChoice,
     planNameByCode,
     planState,
+    prelaunchUsageRows,
     previousDay,
     qrSource,
     reportFormErrors,
@@ -139,6 +140,18 @@ describe('billing state and money', () => {
         expect(usageRows(withAi).map((row) => row.key)).toEqual(['active_staff', 'branches', 'whatsapp', 'assistant', 'client_assistant']);
         expect(aiUsageRows(ent())).toEqual([]);
         expect(aiUsageRows(null)).toEqual([]);
+    });
+
+    test('before launch: WhatsApp when the server limits it, then the AI rows; a server without the limit sends null', () => {
+        const before = (whatsapp_monthly: number | null) => ent({
+            launched: false, status: null,
+            limits: { active_staff: null, branches: 1, whatsapp_monthly, assistant_monthly: 50, client_assistant_monthly: 100 },
+            usage: { active_staff: 3, branches: 1, whatsapp_this_month: 50, assistant_this_month: 4, client_assistant_this_month: 0 },
+        });
+        expect(prelaunchUsageRows(before(50)).map((row) => row.key)).toEqual(['whatsapp', 'assistant', 'client_assistant']);
+        expect(prelaunchUsageRows(before(50))[0]).toEqual(expect.objectContaining({ used: 50, limit: 50, share: 1, full: true, over: false }));
+        expect(prelaunchUsageRows(before(null)).map((row) => row.key)).toEqual(['assistant', 'client_assistant']);
+        expect(prelaunchUsageRows(null)).toEqual([]);
     });
 
     test('AI usage rows carry the server state: refused now is full (also with questions left), off has no share', () => {

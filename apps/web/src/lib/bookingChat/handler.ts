@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 
 import type Anthropic from '@anthropic-ai/sdk';
+import type { BookingLimitErrorCode } from '@core-domain/booking';
 import { salonToday } from '@shared-client/salonToday';
 import type { NextResponse } from 'next/server';
 
@@ -31,6 +32,7 @@ import type { QuickBookGuestInput } from '@/lib/quickBookGuestService';
 import type { QuickHoldRequestBody } from '@/lib/quickHoldHttpService';
 import type { ReportsLocale } from '@/lib/reports/reportsTypes';
 import type { ClosuresByBranch } from '@/lib/scheduling/branchClosuresPublic';
+import { translateServerMessage } from '@/lib/serverMessages';
 
 /**
  * One inbound message of a booking chat in a messenger → the replies to send: the conversation, the model turn, the booking
@@ -842,6 +844,11 @@ async function sharedContact(deps: ChatDeps, channel: ChatChannel, direct: NonNu
     }
 }
 
+/** Limits the salon's page keeps too: a link to it would not help, their own words say why and what to do. */
+const SAME_ON_THE_PAGE: ReadonlySet<unknown> = new Set<BookingLimitErrorCode>([
+    'client_business_limit', 'client_daily_limit', 'guest_phone_business_limit', 'guest_phone_daily_limit', 'guest_business_daily_limit', 'booking_too_far_ahead',
+]);
+
 async function confirmDraft(deps: ChatDeps, channel: ChatChannel, scope: DraftScope): Promise<ChatResult> {
     const { sender, locale } = scope;
     const tr = (key: ChatTextKey, values?: Record<string, string | number>) => channel.text(locale, key, values);
@@ -921,8 +928,9 @@ async function confirmDraft(deps: ChatDeps, channel: ChatChannel, scope: DraftSc
             return DONE([say(tr('bookingRetry'))], 'booking_unavailable');
         }
         await release();
-        const body = await result.clone().json().catch(() => null) as { error?: string } | null;
+        const body = await result.clone().json().catch(() => null) as { error?: string; message?: string } | null;
         if (result.status === 409 && body?.error === 'booking_slot_unavailable') return DONE([say(tr('slotTaken'))], 'slot_taken');
+        if (body?.message && SAME_ON_THE_PAGE.has(body.error)) return DONE([say(translateServerMessage(body.message, locale))], 'booking_limit');
         return DONE([say(tr('bookingFailed', { link }))], `booking_${result.status}`);
     }
 

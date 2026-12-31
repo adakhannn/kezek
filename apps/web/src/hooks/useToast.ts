@@ -30,7 +30,7 @@ export function useToast() {
     }, [showToast]);
 
     const showError = useCallback((message: string, duration?: number) => {
-        return showToast(message, 'error', duration || 7000); // Errors stay longer
+        return showToast(message, 'error', duration);
     }, [showToast]);
 
     const showWarning = useCallback((message: string, duration?: number) => {

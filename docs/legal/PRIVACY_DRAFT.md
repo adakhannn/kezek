@@ -168,6 +168,7 @@ Kelchi — сервис онлайн-записи. Через него запи�
 - порядок мест на главной: список загружается порциями, от мест с более высокой оценкой к остальным; внутри порции сначала стоит ваше избранное, потом те, где раньше есть свободное время. Платных мест в списке нет;
 - порядок мастеров на странице бизнеса: по средней оценке, потом по числу отзывов;
 - запись без аккаунта: на один номер — не больше двух предстоящих записей в одном бизнесе и трёх новых за день;
+- запись с аккаунтом: не больше пяти предстоящих записей в одном бизнесе и десяти новых за день;
 - живая очередь: если вас дважды за 30 дней позвали, а вы не подошли, следующие 7 дней встать в очередь можно только на месте: через администратора или на планшете бизнеса;
 - напоминание о повторном визите [Д2]: день для него считается по тому, как часто вы приходите, или по сроку, который задал бизнес.
 
@@ -502,6 +503,7 @@ Kelchi — онлайн жазылуу сервиси. Ал аркылуу су�
 - башкы беттеги жайлардын тартиби: тизме бөлүктөр менен жүктөлөт, баасы жогору жайлардан баштап; ар бир бөлүктө адегенде тандалгандарыңыз, андан кийин бош убактысы эртерээк барлар турат. Тизмеде акы төлөнгөн орун жок;
 - бизнестин барагындагы чеберлердин тартиби: орточо баа, андан кийин пикирлердин саны боюнча;
 - аккаунтсуз жазылуу: бир номерге — бир бизнесте алдыда турган эки жазылуудан, бир күндө үч жаңы жазылуудан ашпайт;
+- аккаунт менен жазылуу: бир бизнесте алдыда турган беш жазылуудан, бир күндө он жаңы жазылуудан ашпайт;
 - тирүү кезек: 30 күндүн ичинде сизди эки жолу чакырып, сиз келбесеңиз, кийинки 7 күндө кезекке ошол жерден гана турса болот: администратор аркылуу же бизнестин планшетинен;
 - кайра келүүнү эскертүү [Д2]: анын күнү канчалык тез-тез келериңиз боюнча же бизнес койгон мөөнөт боюнча эсептелет.
 
@@ -834,6 +836,7 @@ There is no advertising in messages about a booking.
 - the order of places on the home page: the list loads in portions, from places with a higher rating to the rest; within a portion your favorites come first, then those with an earlier free time. There are no paid places in the list;
 - the order of masters on a business's page: by average rating, then by number of reviews;
 - booking without an account: for one phone number, no more than two upcoming bookings with one business and three new ones a day;
+- booking with an account: no more than five upcoming bookings with one business and ten new ones a day;
 - the live queue: if you were called twice within 30 days and did not come, for the next 7 days you can join a queue only on site: through an administrator or at the business's tablet;
 - a reminder to come back [Д2]: its day is worked out from how often you come or from a period set by the business.
 

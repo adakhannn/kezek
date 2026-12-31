@@ -109,7 +109,7 @@ const usage = (b, status, at = 'now()') => `insert into public.assistant_usage(b
                 ('start', 2, 1, 0, '{}', 10), ('studio', 5, 1, 150, '{finance}', 20),
                 ('salon', 12, 3, 500, '{finance}', 30), ('network', null, 5, 1500, '{finance}', 40);
             create table public.billing_settings(id boolean primary key default true check (id), launched_at timestamptz,
-                grace_days integer not null default 7);
+                grace_days integer not null default 7, whatsapp_prelaunch_quota integer not null default 50);
             insert into public.billing_settings(id) values (true);
             create table public.business_subscriptions(biz_id uuid primary key, plan_code text not null, status text not null,
                 trial_ends_at timestamptz, current_period_end timestamptz, cancel_at_period_end boolean not null default false,

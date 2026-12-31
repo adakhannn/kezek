@@ -1,6 +1,7 @@
 /**
  * Booking limits shared by the website and the app. The database enforces them
- * (supabase/migrations/20261201090000_guest_booking_limits.sql); these values only shape the UI.
+ * (supabase/migrations/20261201090000_guest_booking_limits.sql for guests, 20261231920000_booking_whatsapp_and_ai_limits.sql for accounts);
+ * these values only shape the UI.
  */
 
 /** A client or guest books at most this many days ahead (booking_horizon_days() in SQL). */
@@ -14,6 +15,8 @@ export const BOOKING_LIMIT_ERROR_KEYS = {
     guest_phone_business_limit: 'booking.error.guestPhoneBusinessLimit',
     guest_phone_daily_limit: 'booking.error.guestPhoneDailyLimit',
     guest_business_daily_limit: 'booking.error.guestBusinessDailyLimit',
+    client_business_limit: 'booking.error.clientBusinessLimit',
+    client_daily_limit: 'booking.error.clientDailyLimit',
     booking_too_far_ahead: 'booking.error.tooFarAhead',
     invalid_guest_phone: 'booking.error.guestPhoneInvalid',
     client_phone_required: 'booking.error.clientPhoneRequired',

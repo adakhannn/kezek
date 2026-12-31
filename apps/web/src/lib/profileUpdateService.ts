@@ -45,10 +45,8 @@ export async function updateProfileSettings(params: {
   const phone = params.body.phone?.trim() || null;
   const notify_email = params.body.notify_email ?? true;
   const notify_sms = params.body.notify_sms ?? true;
-  const requestedNotifyWhatsApp = params.body.notify_whatsapp ?? true;
-  const requestedNotifyTelegram = params.body.notify_telegram ?? true;
 
-  const { data: currentProfile } = await params.supabase
+  const { data: currentProfile, error: readError } = await params.supabase
     .from('profiles')
     .select('whatsapp_phone, whatsapp_verified, telegram_id, telegram_verified')
     .eq('id', user.id)
@@ -59,10 +57,18 @@ export async function updateProfileSettings(params: {
       telegram_verified: boolean | null;
     }>();
 
-  const whatsapp_verified = !!currentProfile?.whatsapp_phone && (currentProfile?.whatsapp_verified ?? false);
-  const notify_whatsapp = whatsapp_verified && requestedNotifyWhatsApp;
+  // Unread is not "nothing is connected": the switches would be left out and the person told that they are saved.
+  if (readError) {
+    return {
+      ok: false,
+      error: 'validation',
+      message: reportDatabaseError('ProfileUpdate', readError, 'Не удалось обновить профиль'),
+      status: 400,
+    };
+  }
+
+  const whatsappConnected = !!currentProfile?.whatsapp_phone && !!currentProfile?.whatsapp_verified;
   const telegramConnected = !!currentProfile?.telegram_id && !!currentProfile?.telegram_verified;
-  const notify_telegram = telegramConnected && requestedNotifyTelegram;
 
   // Identity columns (whatsapp_phone/whatsapp_verified, telegram_id/telegram_verified, ...)
   // are written only by provider verification flows with a privileged client.
@@ -73,8 +79,10 @@ export async function updateProfileSettings(params: {
     phone,
     notify_email,
     notify_sms,
-    notify_whatsapp,
-    notify_telegram,
+    // Two switches are left alone: of a messenger that is not connected (saved as "off", it kept the messenger silent after the person connected it,
+    // B-126), and one the request does not name (the page may be older than the last turn of it, B-125).
+    ...(whatsappConnected && params.body.notify_whatsapp != null ? { notify_whatsapp: params.body.notify_whatsapp } : {}),
+    ...(telegramConnected && params.body.notify_telegram != null ? { notify_telegram: params.body.notify_telegram } : {}),
   };
 
   const { error: profileError } = await params.supabase.from('profiles').upsert(upsertData, { onConflict: 'id' });

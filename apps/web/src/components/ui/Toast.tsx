@@ -1,5 +1,6 @@
 'use client';
 
+import { readingTimeMs } from '@shared-client/readingTime';
 import { clsx } from 'clsx';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -11,6 +12,7 @@ type ToastType = 'success' | 'error' | 'warning' | 'info';
 interface ToastProps {
     message: string;
     type?: ToastType;
+    /** Without it the notice stays for as long as its text takes to read: at least 5 s, an error 7, never more than 10. */
     duration?: number;
     onClose?: () => void;
 }
@@ -19,7 +21,7 @@ export function Toast(props: ToastProps) {
     return <ToastInstance key={`${props.type ?? 'info'}:${props.message}`} {...props} />;
 }
 
-function ToastInstance({ message, type = 'info', duration = 5000, onClose }: ToastProps) {
+function ToastInstance({ message, type = 'info', duration = Math.max(type === 'error' ? 7000 : 5000, readingTimeMs(message)), onClose }: ToastProps) {
     const { t } = useLanguage();
     const [phase, setPhase] = useState<'visible' | 'closing'>('visible');
 

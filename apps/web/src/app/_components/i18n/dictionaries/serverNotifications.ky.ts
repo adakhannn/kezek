@@ -137,6 +137,9 @@ export const serverNotificationsKy = {
     'server.notifications.invitationHtml': '<p><b>{business}</b>{branch} сизди командага чакырат.</p><p>Чакырууну кабыл алуу же четке кагуу үчүн Kelchi жеке кабинетиңизди ачыңыз.</p><p><a href="{origin}/cabinet">Жеке кабинетти ачуу</a></p>',
     'server.notifications.invitationBranch': ' («{branch}» филиалы)',
     'server.notifications.invitationBranchHtml': ' (<b>{branch}</b> филиалы)',
+    // To the super administrators: the month's cost of the AI (lib/aiSpending.ts)
+    'server.notifications.aiSpendingSubject': 'Kelchi: ЖИ {month} айында {mark} доллардан көп коротту',
+    'server.notifications.aiSpendingText': 'ЖИ {month} айында {total} $ коротту: жазылуу чаты {clientChat}, башкы барактагы чат {homeChat}, «Жардамчы» {cabinet}, жуманын кеңештери {tips}. Эч нерсе өчүрүлгөн жок: ар бир жердин өз чеги бар. Көрүү жана чектерди өзгөртүү: {origin}/admin/billing/settings. Кийинки кат сумма {next} доллардан ашканда келет.',
     // Tariff reminders and payment decisions (billing cron, admin billing routes)
     'server.notifications.billingTrialEndingSubject': 'Kelchi: сыноо мезгили {date} аяктайт',
     'server.notifications.billingTrialEndingText': '«{business}»: «{plan}» тарифинин сыноо мезгили {date} аяктайт. Тарифтин мүмкүнчүлүктөрүн сактоо үчүн тариф тандап, эсепти төлөңүз: {origin}/dashboard/billing',

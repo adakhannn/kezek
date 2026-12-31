@@ -13,7 +13,7 @@ type State = { kind: 'loading' } | { kind: 'hidden' } | { kind: 'ready'; enabled
 /**
  * «Напоминать о повторном визите» in the client profile (return reminders CONTRACT §5B): its own
  * GET / PUT /api/me/return-reminders, saved at once (never through /api/profile/update, whose omitted
- * flags default to true). Hidden while the feature is off (503 / 404 without the route) or unreadable.
+ * e-mail and SMS flags default to true). Hidden while the feature is off (503 / 404 without the route) or unreadable.
  */
 export function ReturnRemindersProfileSwitch() {
     const { t } = useLanguage();

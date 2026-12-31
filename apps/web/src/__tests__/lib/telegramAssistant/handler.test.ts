@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
 
+import { serverBookingKy } from '@/app/_components/i18n/dictionaries/serverBooking.ky';
+import { serverBookingRu } from '@/app/_components/i18n/dictionaries/serverBooking.ru';
 import type { LoopOutcome } from '@/lib/assistant/assistantChatService';
 import type { ChatDeps } from '@/lib/bookingChat/handler';
 import type { BookingChatStore, ChatPayload, Contact, InboundLease } from '@/lib/bookingChat/store';
@@ -424,6 +426,27 @@ describe('booking', () => {
         taken.store.claimDraft.mockResolvedValue(claimed());
         expect((await taken.run(item)).outcome).toBe('slot_taken');
         expect(taken.store.finishDraft).toHaveBeenCalledWith(DRAFT, HASH, null);
+    });
+
+    test('a limit is told in its own words, in the language of the conversation; the page, which would refuse too, is not offered', async () => {
+        const message = serverBookingRu['server.booking.clientBusinessLimit'];
+        for (const [locale, words] of [['ru', message], ['ky', serverBookingKy['server.booking.clientBusinessLimit']]] as const) {
+            const { run, store } = setup({ ...bound, locale }, {
+                findOwner: jest.fn(async () => ACCOUNT),
+                bookSignedIn: jest.fn(async () => NextResponse.json({ ok: false, error: 'client_business_limit', message }, { status: 409 })),
+            });
+            store.claimDraft.mockResolvedValue(claimed({ clientId: ACCOUNT, contact: null }));
+            const { replies: [reply], outcome } = await run(press(`kb1:c:${DRAFT}`));
+            expect([outcome, reply.text]).toEqual(['booking_limit', words]);
+            expect(store.finishDraft).toHaveBeenCalledWith(DRAFT, HASH, null);
+        }
+        // Another refusal: the page may still help.
+        const other = setup(bound, {
+            findOwner: jest.fn(async () => ACCOUNT),
+            bookSignedIn: jest.fn(async () => NextResponse.json({ ok: false, error: 'client_phone_required', message: serverBookingRu['server.booking.clientPhoneRequired'] }, { status: 400 })),
+        });
+        other.store.claimDraft.mockResolvedValue(claimed({ clientId: ACCOUNT, contact: null }));
+        expect(String((await other.run(press(`kb1:c:${DRAFT}`))).replies[0].text)).toContain('https://kelchi.kg/b/test-1');
     });
 
     test.each(['да', 'ок', 'отмена', 'cancel', 'ооба', 'подтвердить'])('«%s» confirms nothing and cancels no booking', async (word) => {

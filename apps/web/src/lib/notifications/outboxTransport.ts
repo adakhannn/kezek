@@ -12,6 +12,8 @@ export const EXPO_PUSH_SEND_URL = 'https://exp.host/--/api/v2/push/send';
 export type SendOutboxOptions = {
     /** Removes a token Expo reported as DeviceNotRegistered; a failure here is logged, not thrown. */
     removePushToken?: (token: string) => Promise<void>;
+    /** Switches Telegram off for the person whose chat with the bot is closed; a failure here is logged, not thrown. */
+    closeTelegramChat?: (telegramId: number) => Promise<void>;
 };
 
 type ExpoPushTicket = { status?: string; id?: string; message?: string; details?: { error?: string } };
@@ -42,6 +44,27 @@ async function removeGoneToken(delivery: StoredDelivery, options: SendOutboxOpti
     catch (error) {
         logWarn('OutboxTransport', 'Unregistered push token could not be removed', { token: maskPushToken(token), error });
     }
+}
+
+/** Telegram's own words about a chat the person has closed (the bot is blocked, the account is gone) or has never opened. */
+const CLOSED_TELEGRAM_CHAT: Partial<Record<number, RegExp>> = {
+    400: /chat not found/i,
+    403: /bot was blocked by the user|user is deactivated|bot can.t initiate conversation with a user/i,
+};
+
+/**
+ * Only an answer of Telegram itself, in its own form and with a reason we know, says something about the person. A 403 of whatever stands between (a proxy, a
+ * wrong address) says nothing, and taking it for «blocked» would switch Telegram off for everybody at once.
+ */
+function isClosedTelegramChat(status: number, body: { ok?: unknown; error_code?: unknown; description?: unknown } | null) {
+    return body?.ok === false && body.error_code === status && CLOSED_TELEGRAM_CHAT[status]?.test(String(body.description ?? '')) === true;
+}
+
+async function closeTelegramChat(delivery: StoredDelivery, options: SendOutboxOptions) {
+    const telegramId = Number(delivery.payload.chat_id);
+    if (!Number.isSafeInteger(telegramId) || !options.closeTelegramChat) return;
+    try { await options.closeTelegramChat(telegramId); }
+    catch (error) { logWarn('OutboxTransport', 'Telegram could not be switched off for a closed chat', { error }); }
 }
 
 /** Credentials are resolved at send time and never persisted in delivery payloads. */
@@ -95,6 +118,7 @@ export async function sendOutboxDelivery(eventId: string, delivery: StoredDelive
                 throw new ProviderDeliveryError('provider_rate_limited', 'retry', retryAfter);
             }
             if (response.status >= 500) throw uncertain();
+            if (delivery.channel === 'telegram' && isClosedTelegramChat(response.status, body)) throw new ProviderDeliveryError('telegram_chat_closed', 'failed');
             throw new ProviderDeliveryError(`provider_http_${response.status}`, 'failed');
         }
         const providerId = delivery.channel === 'email' ? body?.id
@@ -110,6 +134,7 @@ export async function sendOutboxDelivery(eventId: string, delivery: StoredDelive
         if (timer) clearTimeout(timer);
         // Outside the provider deadline: the outcome is already known, the DB call has its own.
         if (failure.code === 'push_device_not_registered') await removeGoneToken(delivery, options);
+        if (failure.code === 'telegram_chat_closed') await closeTelegramChat(delivery, options);
         throw failure;
     }
     finally { if (timer) clearTimeout(timer); }

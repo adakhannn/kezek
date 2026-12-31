@@ -14,7 +14,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 const ACCOUNT_RULES: readonly LegalKey[] = ['legal.terms.s3.i1', 'legal.terms.s3.i2', 'legal.terms.s3.i3'];
-const BOOKING_RULES: readonly LegalKey[] = ['legal.terms.s4.i1', 'legal.terms.s4.i2', 'legal.terms.s4.i3', 'legal.terms.s4.i4'];
+const BOOKING_RULES: readonly LegalKey[] = ['legal.terms.s4.i1', 'legal.terms.s4.i5', 'legal.terms.s4.i2', 'legal.terms.s4.i3', 'legal.terms.s4.i4'];
 const OBLIGATIONS: readonly LegalKey[] = ['legal.terms.s5.i1', 'legal.terms.s5.i2', 'legal.terms.s5.i3'];
 const LIABILITY_EXCLUSIONS: readonly LegalKey[] = ['legal.terms.s6.i1', 'legal.terms.s6.i2', 'legal.terms.s6.i3'];
 

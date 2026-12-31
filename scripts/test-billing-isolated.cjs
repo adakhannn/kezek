@@ -191,6 +191,12 @@ const sub = n => json(svc(`select to_jsonb(s) from business_subscriptions s wher
     sql(`alter table billing_settings add column whatsapp_assistant_enabled boolean not null default false;`);
     // 20261231150000 («Запись через Telegram») does the same for Telegram (test-telegram-assistant-isolated.cjs).
     sql(`alter table billing_settings add column telegram_assistant_enabled boolean not null default false;`);
+    // 20261231920000 limits the WhatsApp messages of a business before launch and adds the sum from which the super administrators hear
+    // what the AI costs; it recreates the plan in force and update_billing_settings (the rest of it is not about tariffs).
+    sql(`alter table billing_settings
+      add column whatsapp_prelaunch_quota integer not null default 50 check (whatsapp_prelaunch_quota between 0 and 1000000),
+      add column ai_alert_micro_usd bigint not null default 10000000 check (ai_alert_micro_usd between 0 and 100000000000);`);
+    installLiveFunction(sql, 'private.business_effective_plan(uuid)');
     installLiveFunction(sql, 'public.update_billing_settings(jsonb,uuid)');
 
     // ---- Client roles reach nothing.
@@ -209,7 +215,7 @@ const sub = n => json(svc(`select to_jsonb(s) from business_subscriptions s wher
     assert.equal(sql(`select relrowsecurity from pg_class where oid = 'public.billing_invoices'::regclass;`), 't');
     assert.equal(sql(`select count(*) from billing_plans;`), '4', 'four plans seeded');
 
-    // ---- Before launch: nothing is limited and nothing is issued.
+    // ---- Before launch: only what Kelchi pays for by the piece is limited (WhatsApp messages, the AI), and nothing is issued.
     for (let i = 0; i < 4; i++) addStaff(1);
     let ent = entitlements(1);
     assert.equal(ent.launched, false);
@@ -221,7 +227,9 @@ const sub = n => json(svc(`select to_jsonb(s) from business_subscriptions s wher
     assert.equal(ent.limits.client_assistant_monthly, 100, 'before launch: the prelaunch client chat quota');
     assert.equal(ent.usage.assistant_this_month, 0);
     assert.equal(ent.usage.client_assistant_this_month, 0);
-    assert.equal(sql(svc(`select business_whatsapp_allowance('${biz(1)}') is null;`)), 't');
+    assert.equal(ent.limits.whatsapp_monthly, 50, 'before launch: the prelaunch quota of WhatsApp messages');
+    assert.equal(ent.usage.whatsapp_this_month, 0);
+    assert.equal(sql(svc(`select business_whatsapp_allowance('${biz(1)}');`)), '50');
     expectFailure(svc(`select set_billing_buyer('${biz(1)}','ИП','${INN}','Osh street','${owner}');`), /BILLING_NOT_LAUNCHED/);
     expectFailure(svc(`select issue_billing_invoice('${biz(1)}','studio','month',null,'${owner}',null);`), /BILLING_NOT_LAUNCHED/);
     assert.equal(json(svc(`select billing_daily_tick(now());`)).launched, false);
@@ -600,12 +608,25 @@ const sub = n => json(svc(`select to_jsonb(s) from business_subscriptions s wher
     assert.deepEqual([tgSwitch.telegram_assistant_enabled, tgSwitch.whatsapp_assistant_enabled], [true, false], 'each switch alone');
     expectFailure(svc(`select update_billing_settings('{"telegram_assistant_enabled":1}'::jsonb,'${admin}');`), /BILLING_INVALID_INPUT:telegram_assistant_enabled/);
     assert.equal(json(svc(`select update_billing_settings('{"telegram_assistant_enabled":false}'::jsonb,'${admin}');`)).telegram_assistant_enabled, false);
+    // WhatsApp before launch and the alarm about the AI (20261231920000): editable, bounded, the rest unchanged. After launch the plan decides.
+    const limitEdit = json(svc(`select update_billing_settings('{"whatsapp_prelaunch_quota":12,"ai_alert_micro_usd":0}'::jsonb,'${admin}');`));
+    assert.deepEqual([limitEdit.whatsapp_prelaunch_quota, limitEdit.ai_alert_micro_usd, limitEdit.assistant_trial_quota], [12, 0, 40]);
+    for (const patch of ['{"whatsapp_prelaunch_quota":-1}', '{"whatsapp_prelaunch_quota":1000001}', '{"ai_alert_micro_usd":-1}']) {
+      expectFailure(svc(`select update_billing_settings('${patch}'::jsonb,'${admin}');`), /check constraint/);
+    }
+    assert.deepEqual([entitlements(25).limits.whatsapp_monthly, entitlements(2).limits.whatsapp_monthly], [150, 0], 'launched: the quota of the plan');
 
     // ---- Manual change and rollback of the launch.
     expectFailure(svc(`select admin_set_subscription('${biz(26)}','salon','active','month',now() + interval '1 month','','${admin}');`), /BILLING_REASON_REQUIRED/);
     sql(`update billing_settings set launched_at = null;`);
     assert.equal(entitlements(2).launched, false);
     assert.deepEqual([entitlements(2).limits.assistant_monthly, entitlements(2).limits.client_assistant_monthly], [30, 60], 'the edited prelaunch values');
+    // Business 25 has used 10 messages this month: 2 of 12 are left, and a smaller quota leaves none, never less.
+    assert.deepEqual([entitlements(25).limits.whatsapp_monthly, entitlements(25).usage.whatsapp_this_month], [12, 10]);
+    assert.equal(sql(svc(`select business_whatsapp_allowance('${biz(25)}');`)), '2');
+    assert.equal(sql(svc(`select business_whatsapp_allowance('${biz(2)}');`)), '12', 'every business has its own');
+    sql(svc(`select update_billing_settings('{"whatsapp_prelaunch_quota":5}'::jsonb,'${admin}');`));
+    assert.equal(sql(svc(`select business_whatsapp_allowance('${biz(25)}');`)), '0');
     assert.deepEqual(entitlements(2).ai_state, { assistant: 'ok', client_assistant: 'ok' });
     sql(svc(`select update_billing_settings('{"assistant_prelaunch_cost_cap_micro_usd":0}'::jsonb,'${admin}');`));
     assert.deepEqual([entitlements(2).limits.assistant_monthly, entitlements(2).ai_state.assistant], [0, 'off'], 'a prelaunch cap of 0: off');
@@ -617,7 +638,7 @@ const sub = n => json(svc(`select to_jsonb(s) from business_subscriptions s wher
     expectFailure(source('20261203090000_billing_tariffs.sql'), /already exists/);
 
     await assertLiveFunctions(sql, { suite: 'test-billing-isolated.cjs' });
-    console.log('PASS billing tariffs: client roles closed; before launch no limits and no invoices; launch idempotent with 90-day trials, one 14-day trial after approval; active-master limit on insert, reactivation, move, definer approval and parallel requests; branch limit = max(manual, plan); seller/offer/buyer/acceptance required; gapless numbers under concurrency; immutable invoices, payments, refunds, acceptances and events; new/renewal/upgrade periods, rejection, promo, tax line, price lock, refunds; daily tick (trial end, past_due/grace/free, cancelled renewal, pending downgrade, one renewal invoice, reminders once); WhatsApp allowance per month; AI quotas per state, ai_state (off / quota / cost_cap / ok) and their admin edits.');
+    console.log('PASS billing tariffs: client roles closed; before launch no invoices and no limits but the ones of WhatsApp messages and of the AI; launch idempotent with 90-day trials, one 14-day trial after approval; active-master limit on insert, reactivation, move, definer approval and parallel requests; branch limit = max(manual, plan); seller/offer/buyer/acceptance required; gapless numbers under concurrency; immutable invoices, payments, refunds, acceptances and events; new/renewal/upgrade periods, rejection, promo, tax line, price lock, refunds; daily tick (trial end, past_due/grace/free, cancelled renewal, pending downgrade, one renewal invoice, reminders once); WhatsApp allowance per month, before launch too; AI quotas per state, ai_state (off / quota / cost_cap / ok) and their admin edits.');
   } finally {
     if (/^kezek-billing-[0-9a-f-]{36}$/.test(name)) run(['rm', '-f', '-v', name], undefined, true);
   }

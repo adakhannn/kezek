@@ -81,9 +81,12 @@ test('the run receipt carries how many reminders were enqueued; the worker gets 
     await deps.plan({ id: 'booking' } as never, 'reminder_24h');
     expect(planBookingNotifications).toHaveBeenCalledWith(undefined, { id: 'booking' }, 'reminder_24h');
 });
-test('sends through the transport with a remover for tokens Expo no longer knows', async () => {
+test('sends through the transport, which forgets tokens Expo no longer knows and switches Telegram off for a closed chat', async () => {
     process.env.BOOKING_NOTIFICATION_WORKER_ENABLED = 'true';
-    const admin = { synthetic: 'admin' };
+    const not = jest.fn().mockResolvedValue({ error: null });
+    const eq = jest.fn(() => ({ not }));
+    const update = jest.fn(() => ({ eq }));
+    const admin = { from: jest.fn(() => ({ update })) };
     jest.mocked(createOutboxAdminClient).mockReturnValue(admin as never);
     jest.mocked(runBookingNotificationWorker).mockResolvedValue({ claimed: 0, outcomes: [], errors: 0, pruned: 0, reminders: 0 });
     await GET(new Request('http://localhost', { headers: { authorization: 'Bearer synthetic-cron' } }));
@@ -94,6 +97,10 @@ test('sends through the transport with a remover for tokens Expo no longer knows
     expect([eventId, sent, fetchImpl]).toEqual(['event', delivery, fetch]);
     await options!.removePushToken!('ExponentPushToken[synthetic]');
     expect(removeInvalidPushToken).toHaveBeenCalledWith(admin, 'ExponentPushToken[synthetic]');
+    await options!.closeTelegramChat!(700100200);
+    expect([admin.from.mock.calls, update.mock.calls, eq.mock.calls]).toEqual([[['profiles']], [[{ notify_telegram: false, telegram_closed_at: expect.any(String) }]], [['telegram_id', 700100200]]]);
+    not.mockResolvedValue({ error: { message: 'down' } });
+    await expect(options!.closeTelegramChat!(700100200)).rejects.toThrow('TELEGRAM_CHAT_NOT_CLOSED');
 });
 
 test('shift-close letters still due go out even when the booking worker is off (20261217090000)', async () => {

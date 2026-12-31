@@ -1,5 +1,5 @@
 import type Anthropic from '@anthropic-ai/sdk';
-import { NextResponse } from 'next/server';
+import { after, NextResponse } from 'next/server';
 import { z } from 'zod';
 
 import { createErrorResponse, createSuccessResponse, featureDisabledResponse } from '@/lib/apiErrorHandler';
@@ -8,7 +8,7 @@ import { costMicroUsd } from '@/lib/assistant/assistantCost';
 import { CLIENT_ASSISTANT_LIMITS, clientAssistantEnabled, clientAssistantModel } from '@/lib/assistant/clientAssistantConfig';
 import { serverClientAssistantRu as M } from '@/lib/assistant/clientAssistantMessages';
 import { readClientAssistantStatus } from '@/lib/assistant/clientAssistantQuotaService';
-import { logDebug, logError, logWarn } from '@/lib/log';
+import { logError, logWarn } from '@/lib/log';
 import { loadBookableBusinessIds } from '@/lib/publicCatalog';
 import { checkRateLimit, checkVerifiedUserRateLimits } from '@/lib/rateLimit';
 import { resolveOptionalRequestUser } from '@/lib/requestAuthContext';
@@ -109,8 +109,11 @@ const answerSchema = z.object({ businesses: z.array(z.number().int()), previous:
 
 type MessageLike = { model?: string; stop_reason?: string | null; content?: Array<{ type: string; text?: string }>; usage?: Partial<Record<string, number | null>> };
 
-/** The businesses of the list that fit the message, in the model's order, and whether the visitor means one they have been to. Throws when there is no usable answer. */
-export async function matchHomeBusinesses(client: Pick<Anthropic, 'beta'>, businesses: HomeBusiness[], text: string, signal?: AbortSignal): Promise<{ businesses: HomeBusiness[]; previous: boolean }> {
+/**
+ * The businesses of the list that fit the message, in the model's order, and whether the visitor means one they have been to. Throws when there is no usable
+ * answer; `spent` learns the cost before that, because a useless answer is paid for too.
+ */
+export async function matchHomeBusinesses(client: Pick<Anthropic, 'beta'>, businesses: HomeBusiness[], text: string, spent: (microUsd: number) => void, signal?: AbortSignal): Promise<{ businesses: HomeBusiness[]; previous: boolean }> {
     const model = clientAssistantModel();
     const list = businesses.map((item, index) => ({ n: index + 1, name: item.name.slice(0, 120), address: item.address?.slice(0, 300) ?? null, services: item.services.map((name) => name.slice(0, 80)) }));
     const message = await client.beta.messages.create({
@@ -131,12 +134,10 @@ export async function matchHomeBusinesses(client: Pick<Anthropic, 'beta'>, busin
     } as unknown as Parameters<Pick<Anthropic, 'beta'>['beta']['messages']['create']>[0],
     { signal, timeout: HOME_ASSISTANT_LIMITS.timeoutMs, maxRetries: 1 }) as unknown as MessageLike;
     const usage = message.usage ?? {};
-    logDebug('HomeAssistant', 'Message answered', {
-        costMicroUsd: costMicroUsd(message.model || model, {
-            inputTokens: usage.input_tokens ?? 0, outputTokens: usage.output_tokens ?? 0,
-            cacheReadTokens: usage.cache_read_input_tokens ?? 0, cacheWriteTokens: usage.cache_creation_input_tokens ?? 0,
-        }),
-    });
+    spent(costMicroUsd(message.model || model, {
+        inputTokens: usage.input_tokens ?? 0, outputTokens: usage.output_tokens ?? 0,
+        cacheReadTokens: usage.cache_read_input_tokens ?? 0, cacheWriteTokens: usage.cache_creation_input_tokens ?? 0,
+    }));
     // A refused message is not about booking: the page answers as it does for «nothing fits».
     if (message.stop_reason === 'refusal') return { businesses: [], previous: false };
     const body = (message.content ?? []).filter((block) => block.type === 'text').map((block) => block.text ?? '').join('');
@@ -148,6 +149,19 @@ export async function matchHomeBusinesses(client: Pick<Anthropic, 'beta'>, busin
         businesses: [...new Set(answer.data.businesses)].map((n) => businesses[n - 1]).filter((item): item is HomeBusiness => Boolean(item)),
         previous: answer.data.previous,
     };
+}
+
+/** The cost goes to the month's sum of the AI (docs/OPERATIONS.md «Расход на ИИ»), after the answer: the visitor does not wait for it. */
+function recordSpending(microUsd: number): void {
+    const run = async () => {
+        try {
+            const { error } = await getServiceClient().rpc('home_assistant_record_usage', { p_cost_micro_usd: microUsd });
+            if (error) throw error;
+        } catch (error) {
+            logWarn('HomeAssistant', 'The cost of a message was not recorded', { microUsd, error });
+        }
+    };
+    try { after(run); } catch { void run(); }
 }
 
 /** What became of «the same place as last time»: found among the visitor's bookings, none there, or nobody is signed in. */
@@ -223,7 +237,7 @@ export async function runHomeAssistantFindHttp(req: Request): Promise<NextRespon
             if (!daily.unavailable) logWarn('HomeAssistant', 'The daily ceiling of the home page is reached');
             return unavailable();
         }
-        const found = await matchHomeBusinesses(createAssistantClient(), businesses, text, req.signal);
+        const found = await matchHomeBusinesses(createAssistantClient(), businesses, text, recordSpending, req.signal);
         // «The same place» with nothing chosen: any of them may be it.
         const result = found.previous ? await resolvePreviousVisit(req, found.businesses.length > 0 ? found.businesses : businesses) : { businesses: found.businesses, previous: null };
         return createSuccessResponse(undefined, {

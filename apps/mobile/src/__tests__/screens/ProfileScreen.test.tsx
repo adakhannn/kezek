@@ -158,10 +158,8 @@ describe('ProfileScreen', () => {
             full_name: 'Updated User',
             phone: '+996555222333',
             notify_email: true,
-            notify_whatsapp: true,
+            // The switches of WhatsApp and Telegram were not turned here: what the server has may be newer than this screen (B-125).
             notify_sms: false,
-            // Telegram is not linked: its notifications are saved off, as the server would.
-            notify_telegram: false,
             notification_emails: ['notify@example.com'],
         });
         // Writes go through the server, never directly to profiles or Auth metadata.
@@ -352,7 +350,7 @@ describe('ProfileScreen', () => {
     });
 
     // B5: WhatsApp notifications need a confirmed number, as on the website.
-    test('an unconfirmed WhatsApp number locks the switch off, explains why and saves it off', async () => {
+    test('an unconfirmed WhatsApp number locks the switch off, explains why and saves nothing about it', async () => {
         unverifiedProfile();
         renderWithProviders(<ProfileScreen />);
 
@@ -362,7 +360,8 @@ describe('ProfileScreen', () => {
         expect(screen.getByText('Сначала подтвердите номер WhatsApp ниже: без этого уведомления в WhatsApp не приходят.')).toBeTruthy();
 
         fireEvent.press(screen.getByText('Сохранить'));
-        await waitFor(() => expect(savedBody()).toEqual(expect.objectContaining({ notify_whatsapp: false })));
+        await waitFor(() => expect(savedBody()).toEqual(expect.objectContaining({ full_name: 'Test User' })));
+        expect(savedBody()).not.toHaveProperty('notify_whatsapp');
     });
 
     test('confirms the WhatsApp number with a code through the web endpoints', async () => {

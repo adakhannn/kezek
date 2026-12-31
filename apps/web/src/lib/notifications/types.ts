@@ -138,6 +138,7 @@ export interface ParticipantData {
     notificationEmails: string[];
     name: string | null;
     phone: string | null;
+    /** WhatsApp is read for the client only: the team is told in the app, Telegram and by e-mail. */
     whatsappPhone: string | null;
     telegramId: number | null;
     notifyEmail: boolean;

@@ -31,12 +31,11 @@ function mockParticipants(client: ParticipantData, staff: ParticipantData, owner
 }
 
 test('client, staff and owner each get their own language on every channel; null and the office address stay Russian', async () => {
-    mockParticipants(
-        participant({ locale: 'ky', email: 'client@example.invalid', notificationEmails: ['client@example.invalid'], telegramId: 1, telegramVerified: true, whatsappPhone: '+996555000111', whatsappVerified: true }),
-        participant({ locale: 'en', email: 'staff@example.invalid', telegramId: 2, whatsappPhone: '+996555000222' }),
-        participant({ locale: null, email: 'owner@example.invalid', telegramId: 3, whatsappPhone: '+996555000333' }),
-    );
-    const plan = await planBookingNotifications({ rpc: async () => ({ data: null, error: null }) } as never, booking, 'confirm');
+    const admin = { rpc: async () => ({ data: null, error: null }) } as never;
+    const staff = participant({ locale: 'en', email: 'staff@example.invalid', telegramId: 2 });
+    const owner = participant({ locale: null, email: 'owner@example.invalid', telegramId: 3 });
+    mockParticipants(participant({ locale: 'ky', email: 'client@example.invalid', notificationEmails: ['client@example.invalid'], telegramId: 1, telegramVerified: true }), staff, owner);
+    const plan = await planBookingNotifications(admin, booking, 'confirm');
 
     const emails = plan.filter(value => value.channel === 'email').map(value => value.payload);
     expect(emails.map(payload => [(payload.to as string[])[0], payload.subject])).toEqual([
@@ -54,12 +53,13 @@ test('client, staff and owner each get their own language on every channel; null
         [1, 'Жазылуу ырасталды'], [2, 'Booking confirmed'], [3, 'Запись подтверждена'],
     ]);
 
-    // WhatsApp is a template (R25-07): the translation by language code, the parameters in that language.
-    const whatsapp = plan.filter(value => value.channel === 'whatsapp').map(value => value.payload.template as {
-        language: { code: string }; components: { parameters: { text: string }[] }[] });
-    expect(whatsapp.map(template => [template.language.code, template.components[0].parameters[1].text])).toEqual([
-        ['ky_KG', 'Чач кыркуу'], ['en', 'Haircut'], ['ru', 'Стрижка'],
-    ]);
+});
+
+test.each([['ky', 'ky_KG', 'Чач кыркуу'], ['en', 'en', 'Haircut'], [null, 'ru', 'Стрижка']] as const)('WhatsApp in %s: the translation by language code, the parameters in that language (R25-07)', async (locale, code, service) => {
+    mockParticipants(participant({ locale, whatsappPhone: '+996555000111', whatsappVerified: true }), participant(), participant());
+    const plan = await planBookingNotifications({ rpc: async () => ({ data: null, error: null }) } as never, booking, 'confirm');
+    const template = plan.find(value => value.channel === 'whatsapp')!.payload.template as { language: { code: string }; components: { parameters: { text: string }[] }[] };
+    expect([template.language.code, template.components[0].parameters[1].text]).toEqual([code, service]);
 });
 
 describe('ParticipantDataService reads preferred_locale with the existing profile queries', () => {

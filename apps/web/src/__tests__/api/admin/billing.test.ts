@@ -57,6 +57,19 @@ describe('/admin/api/billing', () => {
         expect(await (await getSettings()).json()).toMatchObject({ ok: true, data: { weekly_digest_stats: null } });
     });
 
+    it('settings carry what the AI has cost this month; without that answer they still open', async () => {
+        const spending = { month: '2026-12-01', client_chat: 1_480_400, home_chat: 0, cabinet: 459_000, weekly_tips: 5_000, total: 1_944_400, alert_from: 10_000_000, told: 0 };
+        const answers: Record<string, unknown> = { ai_spending: spending };
+        admin.from.mockReturnValue(table({ data: { id: true, offer_version: 'v1' }, error: null }));
+        admin.rpc.mockImplementation((name: string) => {
+            const result = { data: answers[name] ?? null, error: answers[name] ? null : { code: 'PGRST202' } };
+            return Object.assign(Promise.resolve(result), { abortSignal: async () => result });
+        });
+        expect(await (await getSettings()).json()).toMatchObject({ ok: true, data: { settings: { offer_version: 'v1' }, ai_spending: spending } });
+        delete answers.ai_spending;
+        expect(await (await getSettings()).json()).toMatchObject({ ok: true, data: { settings: { offer_version: 'v1' }, ai_spending: null } });
+    });
+
     it('passes the access answer through for a non super admin and does nothing', async () => {
         requireCurrentSuperAdmin.mockResolvedValue({ ok: false, response: new Response(JSON.stringify({ ok: false, error: 'forbidden' }), { status: 403 }) });
         for (const response of [
@@ -132,6 +145,7 @@ describe('/admin/api/billing', () => {
             assistant_prelaunch_quota: 30, assistant_trial_quota: 40, client_assistant_prelaunch_quota: 60, client_assistant_trial_quota: 80,
             assistant_prelaunch_cost_cap_micro_usd: 6_000_000, assistant_trial_cost_cap_micro_usd: 6_500_000,
             client_assistant_prelaunch_cost_cap_micro_usd: 2_000_000, client_assistant_trial_cost_cap_micro_usd: 2_500_000,
+            whatsapp_prelaunch_quota: 80, ai_alert_micro_usd: 0,
         };
         expect((await putSettings(post(aiSettings, 'PUT'))).status).toBe(200);
         expect(admin.rpc).toHaveBeenCalledWith('update_billing_settings', { p_patch: aiSettings, p_actor: 'admin-1' });
@@ -139,7 +153,7 @@ describe('/admin/api/billing', () => {
         for (const patch of [{ assistant_monthly_quota: -1 }, { client_assistant_monthly_quota: 1.5 }, { assistant_monthly_cost_cap_micro_usd: 100_000_000_001 }, { assistant_daily_quota: 5 }]) {
             expect((await putPlans(post({ code: 'studio', patch }, 'PUT'))).status).toBe(400);
         }
-        for (const patch of [{ assistant_trial_quota: 1_000_001 }, { client_assistant_prelaunch_cost_cap_micro_usd: -1 }]) {
+        for (const patch of [{ assistant_trial_quota: 1_000_001 }, { client_assistant_prelaunch_cost_cap_micro_usd: -1 }, { whatsapp_prelaunch_quota: 1_000_001 }, { whatsapp_prelaunch_quota: 1.5 }, { ai_alert_micro_usd: -1 }]) {
             expect((await putSettings(post(patch, 'PUT'))).status).toBe(400);
         }
         expect(admin.rpc).not.toHaveBeenCalled();

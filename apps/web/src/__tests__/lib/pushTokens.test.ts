@@ -50,8 +50,11 @@ test('unregister is scoped to the user; removal after DeviceNotRegistered is by 
 });
 
 test('list reads distinct users once, skips the query without users, and throws on a read error', async () => {
-    let mock = table([{ data: [], error: null }, { data: [{ user_id: 'a', token: TOKEN }], error: null }]);
-    expect(await listPushTokens(mock.client, ['a', 'a', ''])).toEqual([{ user_id: 'a', token: TOKEN }]);
+    const row = { user_id: 'a', token: TOKEN, updated_at: '2026-12-31T09:00:00Z' };
+    let mock = table([{ data: [], error: null }, { data: [row], error: null }]);
+    expect(await listPushTokens(mock.client, ['a', 'a', ''])).toEqual([row]);
+    // When the app was last opened: an old address does not take the place of WhatsApp (appReachesClient).
+    expect(mock.calls[1]).toContainEqual({ method: 'select', args: ['user_id, token, updated_at'] });
     expect(mock.from).toHaveBeenNthCalledWith(1, 'account_deletion_requests');
     expect(mock.calls[0]).toContainEqual({ method: 'eq', args: ['status', 'pending'] });
     expect(mock.from).toHaveBeenNthCalledWith(2, 'push_tokens');

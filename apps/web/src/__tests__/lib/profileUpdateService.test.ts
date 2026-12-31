@@ -111,7 +111,48 @@ describe('profileUpdateService', () => {
     expect(written).not.toHaveProperty('telegram_id');
     expect(written).not.toHaveProperty('telegram_verified');
     expect(written).not.toHaveProperty('whatsapp_verified');
-    expect(written).toEqual(expect.objectContaining({ notify_whatsapp: false, notify_telegram: false }));
+  });
+
+  test('a profile that could not be read is not «nothing connected»: the person is told, nothing is written', async () => {
+    const supabase = createSupabase();
+    supabase.auth.getUser.mockResolvedValue({ data: { user: { id: 'user-id', user_metadata: {} } } });
+    supabase.from.mockReturnValueOnce({
+      select: jest.fn().mockReturnThis(),
+      eq: jest.fn().mockReturnThis(),
+      maybeSingle: jest.fn().mockResolvedValue({ data: null, error: { message: 'canceling statement due to statement timeout' } }),
+    });
+
+    expect(await updateProfileSettings({ supabase, body: { full_name: 'Test User', notify_telegram: false } })).toEqual({
+      ok: false, error: 'validation', message: 'Не удалось обновить профиль', status: 400,
+    });
+    expect(supabase.from).toHaveBeenCalledTimes(1);
+  });
+
+  test.each([
+    ['nothing is connected: the switches are left alone, so a messenger connected later is not silent (B-126)', {}, { notify_whatsapp: true, notify_telegram: false }, {}],
+    ['a connected messenger keeps the choice of the person', { telegram_id: 7, telegram_verified: true, whatsapp_phone: '+996555123456', whatsapp_verified: true },
+      { notify_whatsapp: false, notify_telegram: false }, { notify_whatsapp: false, notify_telegram: false }],
+    ['and stays as it is when the request does not name it: the page may be older than the last turn (B-125)',
+      { telegram_id: 7, telegram_verified: true, whatsapp_phone: '+996555123456', whatsapp_verified: true }, {}, {}],
+    ['a number that is not confirmed is not a connected one', { telegram_id: 7, telegram_verified: false, whatsapp_phone: '+996555123456', whatsapp_verified: false },
+      { notify_whatsapp: true, notify_telegram: true }, {}],
+  ])('%s', async (_name, connected, sent, saved) => {
+    const supabase = createSupabase();
+    const upsert = jest.fn().mockResolvedValue({ error: null });
+    supabase.auth.getUser.mockResolvedValue({ data: { user: { id: 'user-id', user_metadata: {} } } });
+    supabase.auth.updateUser.mockResolvedValue({ error: null });
+    supabase.from
+      .mockReturnValueOnce({
+        select: jest.fn().mockReturnThis(),
+        eq: jest.fn().mockReturnThis(),
+        maybeSingle: jest.fn().mockResolvedValue({ data: { whatsapp_phone: null, whatsapp_verified: false, telegram_id: null, telegram_verified: false, ...connected }, error: null }),
+      })
+      .mockReturnValueOnce({ upsert });
+
+    await updateProfileSettings({ supabase, body: { full_name: 'Test User', ...sent } });
+
+    const written = upsert.mock.calls[0][0] as Record<string, unknown>;
+    expect(Object.fromEntries(Object.entries(written).filter(([key]) => key === 'notify_whatsapp' || key === 'notify_telegram'))).toEqual(saved);
   });
 
   test('updates selected notification emails through the database invariant', async () => {

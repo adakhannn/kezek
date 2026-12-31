@@ -3,12 +3,10 @@ import 'server-only';
 import { after } from 'next/server';
 
 import { getRecipient, type AdminClient } from '@/lib/businessRoleApplicationNotificationService';
-import { escapeHtml } from '@/lib/htmlEscape';
 import { logError } from '@/lib/log';
+import { sendAccountNotice } from '@/lib/notifications/accountNotice';
 import { notificationText } from '@/lib/notifications/notificationText';
 import { isMissingFunction } from '@/lib/scheduling/branchClosuresPublic';
-import { sendEmail } from '@/lib/senders/email';
-import { sendTelegram } from '@/lib/senders/telegram';
 import { getPublicSiteOrigin } from '@/lib/siteOrigin';
 import { getServiceClient } from '@/lib/supabaseService';
 import type { DbClient } from '@/lib/supabaseTypes';
@@ -35,11 +33,8 @@ async function send(admin: DbClient, { biz_id, action }: Notice): Promise<boolea
     const person = await getRecipient(admin as unknown as AdminClient, business.owner_id, {});
     const values = { business: business.name ?? '', origin: getPublicSiteOrigin() };
     const [subject, text] = keys.map((key) => notificationText(person.locale, key, values));
-    const sent = await Promise.allSettled([
-        ...(person.canReceiveEmail ? person.emails.map((to) => sendEmail({ to, subject, text, html: `<p>${escapeHtml(text)}</p>` })) : []),
-        ...(person.canReceiveTelegram && person.telegramId ? [sendTelegram({ chatId: person.telegramId, text: escapeHtml(text) })] : []),
-    ]);
-    return sent.length === 0 || sent.some(({ status }) => status === 'fulfilled');
+    const { channels, sent } = await sendAccountNotice(person, { subject, text });
+    return channels === 0 || sent > 0;
 }
 
 export async function runDeskNotices(): Promise<{ claimed: number; sent: number; errors: number }> {

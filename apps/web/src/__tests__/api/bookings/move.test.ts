@@ -43,6 +43,8 @@ const db = strictDb(() => ({ bookings: rows, branch_admins: administrators }), r
 const body = { start_at: START, staff_id: STAFF, reason_code: 'master_unavailable' };
 const row = { id: BOOKING, biz_id: 'biz-1', branch_id: 'branch-1', client_id: 'client-1', client_phone: '+996555000111', client_name: 'Нурия', client_email: 'typed@kezek.test' };
 const nobody = { email: 'sign-in@kezek.test', notificationEmails: [], phone: '+996555000111', whatsappPhone: null, telegramId: null, notifyEmail: true, notifyWhatsApp: true, notifyTelegram: true, whatsappVerified: false, telegramVerified: false };
+/** The app opened a moment ago. */
+const app = () => [{ user_id: 'client-1', token: 'x', updated_at: new Date().toISOString() }];
 const reach = (client: object, tokens: object[] = []) => {
     jest.mocked(ParticipantDataService).mockImplementation(() => ({ getClientData: async () => ({ ...nobody, ...client }) }) as never);
     jest.mocked(listPushTokens).mockResolvedValue(tokens as never);
@@ -63,7 +65,7 @@ beforeEach(() => {
     reads.length = 0;
     jest.mocked(getServiceClient).mockReturnValue({ rpc: (...args: unknown[]) => Object.assign(Promise.resolve(rpc(...args)), { abortSignal() { return this; } }), from: db } as never);
     jest.mocked(resolveRequestAuthContext).mockResolvedValue({ user: { id: 'user-1' } } as never);
-    reach({}, [{ user_id: 'client-1', token: 'x' }]);
+    reach({}, app());
 });
 
 describe('POST', () => {
@@ -143,7 +145,8 @@ describe('POST', () => {
     });
 
     test.each<[string, object, object[], object, boolean]>([
-        ['an install of the app', {}, [{ token: 'x' }], {}, true],
+        ['an install of the app', {}, app(), {}, true],
+        ['an app nobody has opened for two months', {}, [{ user_id: 'client-1', token: 'x', updated_at: '2026-01-10T00:00:00Z' }], {}, false],
         ['Telegram', { telegramId: 5, telegramVerified: true }, [], {}, true],
         ['Telegram switched off', { telegramId: 5, telegramVerified: true, notifyTelegram: false }, [], {}, false],
         ['a confirmed address', { notificationEmails: ['a@kezek.test'] }, [], {}, true],

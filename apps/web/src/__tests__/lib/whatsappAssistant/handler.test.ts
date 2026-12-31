@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
 
+import { serverBookingEn } from '@/app/_components/i18n/dictionaries/serverBooking.en';
+import { serverBookingRu } from '@/app/_components/i18n/dictionaries/serverBooking.ru';
 import type { LoopOutcome } from '@/lib/assistant/assistantChatService';
 import { AssistantLoopError } from '@/lib/assistant/assistantChatService';
 import { CLIENT_ASSISTANT_SYSTEM_PROMPT } from '@/lib/assistant/clientAssistantPrompt';
@@ -435,6 +437,23 @@ describe('the buttons', () => {
         const down = deps(unknown, { bookGuest: jest.fn(async () => NextResponse.json({ ok: false, error: 'service_unavailable' }, { status: 503 })) });
         expect((await handleInbound(down.deps, press(`wa1:c:${DRAFT}`))).outcome).toBe('booking_unavailable');
         expect(unknown.finishDraft).not.toHaveBeenCalled();
+    });
+
+    test('a limit of the number or of the account is told in its own words; the salon page, which would refuse too, is not offered', async () => {
+        const guest = fakeStore({ ...bound, locale: 'en' });
+        guest.claimDraft.mockResolvedValue(claimed());
+        const over = deps(guest, { bookGuest: jest.fn(async () => NextResponse.json({ ok: false, error: 'guest_phone_business_limit', message: serverBookingRu['server.booking.guestPhoneBusinessLimit'] }, { status: 429 })) });
+        const refused = await handleInbound(over.deps, press(`wa1:c:${DRAFT}`));
+        expect([refused.outcome, bodies(refused)]).toEqual(['booking_limit', [serverBookingEn['server.booking.guestPhoneBusinessLimit']]]);
+        expect(guest.finishDraft).toHaveBeenCalledWith(DRAFT, HASH, null);
+
+        const account = fakeStore();
+        account.claimDraft.mockResolvedValue(claimed({ clientId: ACCOUNT, contact: null }));
+        const signedIn = deps(account, {
+            findOwner: jest.fn(async () => ACCOUNT),
+            bookSignedIn: jest.fn(async () => NextResponse.json({ ok: false, error: 'client_daily_limit', message: serverBookingRu['server.booking.clientDailyLimit'] }, { status: 409 })),
+        });
+        expect(bodies(await handleInbound(signedIn.deps, press(`wa1:c:${DRAFT}`)))).toEqual([serverBookingRu['server.booking.clientDailyLimit']]);
     });
 
     test('«Отмена» cancels the draft; a foreign or malformed button id is a stale button', async () => {

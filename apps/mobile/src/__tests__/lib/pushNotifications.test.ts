@@ -175,6 +175,32 @@ describe('sign-in and sign-out', () => {
         expect(await readPushRegistration()).toEqual({ userId: 'user-1', token: TOKEN });
     });
 
+    test('B-123: notifications forbidden in the settings of the phone take it off the server at the next start, and allowed again put it back', async () => {
+        await enablePushNotifications('user-1');
+        jest.mocked(apiRequest).mockClear();
+        jest.mocked(Notifications.getPermissionsAsync).mockResolvedValue(permission(false, false));
+
+        // The registration of another account on this phone is not this account's to remove.
+        await syncPushRegistration('user-2');
+        expect(apiRequest).not.toHaveBeenCalled();
+
+        // Without the network it stays for the next start.
+        jest.mocked(apiRequest).mockRejectedValueOnce(new Error('offline'));
+        await expect(syncPushRegistration('user-1')).resolves.toBeUndefined();
+        expect(await readPushRegistration()).toEqual({ userId: 'user-1', token: TOKEN });
+
+        await syncPushRegistration('user-1');
+        expect(calls('DELETE').map(([, options]) => JSON.parse(options!.body as string))).toEqual([{ token: TOKEN }, { token: TOKEN }]);
+        expect(await readPushRegistration()).toBeNull();
+        await syncPushRegistration('user-1');
+        expect(calls('DELETE')).toHaveLength(2);
+
+        jest.mocked(Notifications.getPermissionsAsync).mockResolvedValue(permission(true));
+        await syncPushRegistration('user-1');
+        expect(calls('POST')).toHaveLength(1);
+        expect(await readPushRegistration()).toEqual({ userId: 'user-1', token: TOKEN });
+    });
+
     test('a registration failure at sign-in is logged, not thrown', async () => {
         jest.mocked(Notifications.getPermissionsAsync).mockResolvedValue(permission(true));
         jest.mocked(apiRequest).mockRejectedValueOnce(new Error('offline'));

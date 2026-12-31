@@ -137,6 +137,9 @@ export const serverNotificationsEn = {
     'server.notifications.invitationHtml': '<p><b>{business}</b>{branch} invites you to join the team.</p><p>Open your Kelchi account to accept or decline the invitation.</p><p><a href="{origin}/cabinet">Open your account</a></p>',
     'server.notifications.invitationBranch': ' (branch “{branch}”)',
     'server.notifications.invitationBranchHtml': ' (branch <b>{branch}</b>)',
+    // To the super administrators: the month's cost of the AI (lib/aiSpending.ts)
+    'server.notifications.aiSpendingSubject': 'Kelchi: AI has cost more than ${mark} in {month}',
+    'server.notifications.aiSpendingText': 'AI has cost ${total} in {month}: booking chat ${clientChat}, home page chat ${homeChat}, Assistant ${cabinet}, weekly tips ${tips}. Nothing is switched off: every place has a limit of its own. See the sum and change the limits: {origin}/admin/billing/settings. The next letter comes when the sum passes ${next}.',
     // Tariff reminders and payment decisions (billing cron, admin billing routes)
     'server.notifications.billingTrialEndingSubject': 'Kelchi: your trial ends on {date}',
     'server.notifications.billingTrialEndingText': '{business}: the trial of the {plan} plan ends on {date}. To keep the plan features, choose a plan and pay the invoice: {origin}/dashboard/billing',

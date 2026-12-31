@@ -25,7 +25,7 @@ export async function getLegalT(): Promise<{ locale: Locale; t: (key: LegalKey) 
  * The date the legal texts were last changed. A fixed date, not the day the page is opened:
  * change it together with the texts in dictionaries/legal.*.ts. The terms: what the service is, not only the salons of Osh (29 December 2026).
  */
-export const LEGAL_UPDATED_AT = new Date('2026-12-29T12:00:00+06:00');
+export const LEGAL_UPDATED_AT = new Date('2026-12-31T12:00:00+06:00');
 
 /** The privacy policy: the list of processors (15 December 2026), what the position is used for (24 December), the wish for a booking (25 December),
  *  the cookie of a visit booked without an account (28 December), the texts brought in line with the code (29 December, docs/BUGS.md B-107),

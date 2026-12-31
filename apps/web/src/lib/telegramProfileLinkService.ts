@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from 'crypto';
 
+import { openTelegramChat } from '@/lib/notifications/telegramRecipients';
 import { getServiceClient } from '@/lib/supabaseService';
 
 export const PROFILE_LINK_TOKEN = /^[A-Za-z0-9_-]{32}$/;
@@ -41,13 +42,17 @@ export async function transitionProfileLink(params: {
     token: string; action: 'claim' | 'approve' | 'cancel_bot' | 'cancel_owner' | 'finish';
     ownerId?: string; telegramId?: number; username?: string; name?: string;
 }): Promise<ProfileLinkTransition> {
-    const { data, error } = await getServiceClient().rpc('transition_telegram_profile_link', {
+    const admin = getServiceClient();
+    const { data, error } = await admin.rpc('transition_telegram_profile_link', {
         p_hash: hashProfileLinkToken(params.token), p_action: params.action,
         p_owner: params.ownerId, p_telegram: params.telegramId,
         p_username: params.username, p_name: params.name,
     });
     if (error) throw new Error('Telegram profile link transition failed');
-    return data as ProfileLinkTransition;
+    const result = data as ProfileLinkTransition;
+    // The way here goes through a message to the bot, so its chat is open; the profile had no Telegram to switch on until now (B-125).
+    if (params.action === 'finish' && result.status === 'consumed' && params.telegramId) await openTelegramChat(admin, params.telegramId);
+    return result;
 }
 
 export const profileLinkErrorMessage = (code: string) => ({

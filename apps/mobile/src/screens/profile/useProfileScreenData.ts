@@ -155,9 +155,11 @@ export function useProfileScreenData() {
                         full_name: fullName.trim() || null,
                         phone: phone.trim() || null,
                         notify_email: notifyEmail,
-                        notify_whatsapp: whatsappVerified && notifyWhatsApp,
                         notify_sms: profileQuery.data?.notify_sms ?? true,
-                        notify_telegram: telegramLinked && notifyTelegram,
+                        // A messenger's switch goes only when it was turned here, and the server leaves a missing one alone: this screen may be older
+                        // than the last turn of it (a message to the bot opens Telegram again, docs/BUGS.md B-125).
+                        ...(notifyWhatsApp !== (profileQuery.data?.notify_whatsapp ?? true) ? { notify_whatsapp: notifyWhatsApp } : {}),
+                        ...(notifyTelegram !== (profileQuery.data?.notify_telegram ?? true) ? { notify_telegram: notifyTelegram } : {}),
                         ...(emailsLoaded ? { notification_emails: selectedNotificationEmails(notificationEmails) } : {}),
                     }),
                 }),

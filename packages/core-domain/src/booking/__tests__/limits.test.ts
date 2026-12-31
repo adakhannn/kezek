@@ -16,6 +16,7 @@ describe('booking limits for the UI', () => {
         for (const [code, key] of Object.entries(BOOKING_LIMIT_ERROR_KEYS)) {
             expect(bookingLimitErrorKey(code)).toBe(key);
         }
+        expect(bookingLimitErrorKey('client_business_limit')).toBe('booking.error.clientBusinessLimit');
         expect(bookingLimitErrorKey('booking_slot_unavailable')).toBeNull();
         expect(bookingLimitErrorKey('toString')).toBeNull();
         expect(bookingLimitErrorKey(undefined)).toBeNull();

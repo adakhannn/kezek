@@ -45,6 +45,26 @@ export type Database = {
                 Relationships: [
                 ];
             };
+            "ai_spending_alerts": {
+                Row: {
+                    "month": string;
+                    "told_at": string;
+                    "told_micro_usd": number;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "month": string;
+                    "told_at"?: string;
+                    "told_micro_usd": number;
+                };
+                Update: {
+                    "month"?: string;
+                    "told_at"?: string;
+                    "told_micro_usd"?: number;
+                };
+                Relationships: [
+                ];
+            };
             "analytics_events": {
                 Row: {
                     "biz_id": string | null;
@@ -961,6 +981,7 @@ export type Database = {
             };
             "billing_settings": {
                 Row: {
+                    "ai_alert_micro_usd": number;
                     "assistant_prelaunch_cost_cap_micro_usd": number;
                     "assistant_prelaunch_quota": number;
                     "assistant_trial_cost_cap_micro_usd": number;
@@ -985,9 +1006,11 @@ export type Database = {
                     "updated_by": string | null;
                     "weekly_digest_monthly_cost_cap_micro_usd": number;
                     "whatsapp_assistant_enabled": boolean;
+                    "whatsapp_prelaunch_quota": number;
                 };
                 ComputedFields: never;
                 Insert: {
+                    "ai_alert_micro_usd"?: number;
                     "assistant_prelaunch_cost_cap_micro_usd"?: number;
                     "assistant_prelaunch_quota"?: number;
                     "assistant_trial_cost_cap_micro_usd"?: number;
@@ -1012,8 +1035,10 @@ export type Database = {
                     "updated_by"?: string | null;
                     "weekly_digest_monthly_cost_cap_micro_usd"?: number;
                     "whatsapp_assistant_enabled"?: boolean;
+                    "whatsapp_prelaunch_quota"?: number;
                 };
                 Update: {
+                    "ai_alert_micro_usd"?: number;
                     "assistant_prelaunch_cost_cap_micro_usd"?: number;
                     "assistant_prelaunch_quota"?: number;
                     "assistant_trial_cost_cap_micro_usd"?: number;
@@ -1038,6 +1063,7 @@ export type Database = {
                     "updated_by"?: string | null;
                     "weekly_digest_monthly_cost_cap_micro_usd"?: number;
                     "whatsapp_assistant_enabled"?: boolean;
+                    "whatsapp_prelaunch_quota"?: number;
                 };
                 Relationships: [
                 ];
@@ -5087,6 +5113,26 @@ export type Database = {
                     }
                 ];
             };
+            "home_assistant_usage": {
+                Row: {
+                    "cost_micro_usd": number;
+                    "day": string;
+                    "messages": number;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "cost_micro_usd"?: number;
+                    "day": string;
+                    "messages"?: number;
+                };
+                Update: {
+                    "cost_micro_usd"?: number;
+                    "day"?: string;
+                    "messages"?: number;
+                };
+                Relationships: [
+                ];
+            };
             "mobile_session_grants": {
                 Row: {
                     "code_challenge": string;
@@ -5138,6 +5184,7 @@ export type Database = {
                     "notify_whatsapp": boolean | null;
                     "phone": string | null;
                     "preferred_locale": string | null;
+                    "telegram_closed_at": string | null;
                     "telegram_id": number | null;
                     "telegram_photo_url": string | null;
                     "telegram_username": string | null;
@@ -5158,6 +5205,7 @@ export type Database = {
                     "notify_whatsapp"?: boolean | null;
                     "phone"?: string | null;
                     "preferred_locale"?: string | null;
+                    "telegram_closed_at"?: string | null;
                     "telegram_id"?: number | null;
                     "telegram_photo_url"?: string | null;
                     "telegram_username"?: string | null;
@@ -5177,6 +5225,7 @@ export type Database = {
                     "notify_whatsapp"?: boolean | null;
                     "phone"?: string | null;
                     "preferred_locale"?: string | null;
+                    "telegram_closed_at"?: string | null;
                     "telegram_id"?: number | null;
                     "telegram_photo_url"?: string | null;
                     "telegram_username"?: string | null;
@@ -10296,6 +10345,19 @@ export type Database = {
                 };
                 Returns: Json;
             };
+            "ai_spending": {
+                Args: {
+                    "p_now"?: string;
+                };
+                Returns: Json;
+            };
+            "ai_spending_told": {
+                Args: {
+                    "p_micro_usd": number;
+                    "p_month": string;
+                };
+                Returns: undefined;
+            };
             "anonymize_inactive_profiles_pii": {
                 Args: {
                     "p_inactive_days"?: number;
@@ -10349,6 +10411,13 @@ export type Database = {
                 Args: {
                     "p_biz_id": string;
                     "p_start": string;
+                };
+                Returns: undefined;
+            };
+            "assert_client_booking_limits": {
+                Args: {
+                    "p_biz_id": string;
+                    "p_client_id": string;
                 };
                 Returns: undefined;
             };
@@ -12580,6 +12649,12 @@ export type Database = {
                     "p_start": string;
                 };
                 Returns: string;
+            };
+            "home_assistant_record_usage": {
+                Args: {
+                    "p_cost_micro_usd": number;
+                };
+                Returns: undefined;
             };
             "init_business_sections": {
                 Args: {

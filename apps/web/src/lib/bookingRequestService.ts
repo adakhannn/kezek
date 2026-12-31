@@ -34,14 +34,17 @@ const nothingBooked = (code: string | undefined) => code !== undefined && /^[0-9
 type Failure = readonly [error: string, message: string, status: number];
 
 /**
- * The limits of 20261201090000_guest_booking_limits and the number a booking needs (20261231670000) as public answers: the SQL
- * code, never its text.
+ * The limits of 20261201090000_guest_booking_limits, those of an account (20261231920000) and the number a booking needs (20261231670000) as
+ * public answers: the SQL code, never its text.
  * Messages in Russian: src/lib/serverMessages.ts answers them in the request language.
  */
 export const BOOKING_LIMIT_FAILURES: Readonly<Record<string, Failure>> = {
     GUEST_PHONE_BUSINESS_LIMIT: ['guest_phone_business_limit', serverBookingRu['server.booking.guestPhoneBusinessLimit'], 429],
     GUEST_PHONE_DAILY_LIMIT: ['guest_phone_daily_limit', serverBookingRu['server.booking.guestPhoneDailyLimit'], 429],
     GUEST_BUSINESS_DAILY_LIMIT: ['guest_business_daily_limit', serverBookingRu['server.booking.guestBusinessDailyLimit'], 429],
+    // 409, not 429: an app build that does not know these codes shows the words of a 409, and «too many requests» at a 429.
+    CLIENT_BUSINESS_LIMIT: ['client_business_limit', serverBookingRu['server.booking.clientBusinessLimit'], 409],
+    CLIENT_DAILY_LIMIT: ['client_daily_limit', serverBookingRu['server.booking.clientDailyLimit'], 409],
     BOOKING_TOO_FAR_AHEAD: ['booking_too_far_ahead', serverBookingRu['server.booking.tooFarAhead'], 400],
     INVALID_GUEST_PHONE: ['invalid_guest_phone', serverBookingRu['server.booking.guestPhoneInvalid'], 400],
     CLIENT_PHONE_REQUIRED: ['client_phone_required', serverBookingRu['server.booking.clientPhoneRequired'], 400],

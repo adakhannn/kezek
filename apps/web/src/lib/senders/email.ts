@@ -22,11 +22,13 @@ export async function sendEmail(opts: {
 }) {
     const from = getEmailFrom();
     if (!from) throw new Error('EMAIL_FROM is not configured');
-    await getResend().emails.send({
+    // Resend answers a refusal (the daily limit, a bad address) instead of throwing it: without this a letter that never left counted as sent.
+    const { error } = await getResend().emails.send({
         from,
         to: opts.to,
         subject: opts.subject,
         html: opts.html,
         text: opts.text,
     });
+    if (error) throw new Error(`EMAIL_REFUSED: ${error.name}`);
 }

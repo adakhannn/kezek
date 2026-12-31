@@ -1,7 +1,12 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+
 import { bookingRpcResult, bookingRpcFailure } from './bookingRpcMock';
 import { NextResponse } from 'next/server';
 
 import { readBookingRequestIdentity } from '@/lib/bookingRequestHttp';
+import { serverBookingEn } from '@/app/_components/i18n/dictionaries/serverBooking.en';
+import { serverBookingKy } from '@/app/_components/i18n/dictionaries/serverBooking.ky';
 import { serverBookingRu } from '@/app/_components/i18n/dictionaries/serverBooking.ru';
 import { createConfirmedBooking, createInternalBookingRequest, isFinalBookingFailure } from '@/lib/bookingRequestService';
 import { logWarn } from '@/lib/log';
@@ -151,11 +156,14 @@ test('hung RPC is aborted at the deadline, returns uncertain 503 and is never re
     } finally { jest.useRealTimers(); }
 });
 
-// 20261201090000: the guest limits and the horizon answer a stable code and a friendly message, never SQL text.
+// 20261201090000: the guest limits and the horizon answer a stable code and a friendly message, never SQL text. So do the limits of an
+// account (20261231920000), with 409: an app build of before them shows the words of a 409, and only «too many requests» at a 429.
 test.each([
     ['GUEST_PHONE_BUSINESS_LIMIT', 'P0001', 429, 'guest_phone_business_limit', 'server.booking.guestPhoneBusinessLimit'],
     ['GUEST_PHONE_DAILY_LIMIT', 'P0001', 429, 'guest_phone_daily_limit', 'server.booking.guestPhoneDailyLimit'],
     ['GUEST_BUSINESS_DAILY_LIMIT', 'P0001', 429, 'guest_business_daily_limit', 'server.booking.guestBusinessDailyLimit'],
+    ['CLIENT_BUSINESS_LIMIT', 'P0001', 409, 'client_business_limit', 'server.booking.clientBusinessLimit'],
+    ['CLIENT_DAILY_LIMIT', 'P0001', 409, 'client_daily_limit', 'server.booking.clientDailyLimit'],
     ['BOOKING_TOO_FAR_AHEAD', '22023', 400, 'booking_too_far_ahead', 'server.booking.tooFarAhead'],
     ['INVALID_GUEST_PHONE', '22023', 400, 'invalid_guest_phone', 'server.booking.guestPhoneInvalid'],
     ['CLIENT_PHONE_REQUIRED', '22023', 400, 'client_phone_required', 'server.booking.clientPhoneRequired'],
@@ -167,6 +175,17 @@ test.each([
     const body = await (response as NextResponse).json();
     expect(body).toEqual({ ok: false, error, message: serverBookingRu[key] });
     expect(JSON.stringify(body)).not.toContain(message);
+});
+
+test('the words of the account limits name the numbers the database keeps', () => {
+    const sql = readFileSync(path.join(__dirname, '../../../../../supabase/generated/function-definitions.sql'), 'utf8').replace(/\r/g, '');
+    const rule = sql.slice(sql.indexOf('-- signature: public.assert_client_booking_limits(uuid,uuid)\n')).split('\n;\n')[0];
+    const kept = [...rule.matchAll(/>= (\d+) then\s+v_refused := '([A-Z_]+)'/g)].map(([, number, code]) => [code, number]);
+    expect(kept.map(([code]) => code)).toEqual(['CLIENT_BUSINESS_LIMIT', 'CLIENT_DAILY_LIMIT']);
+    for (const [code, number] of kept) {
+        const key = code === 'CLIENT_DAILY_LIMIT' ? 'server.booking.clientDailyLimit' : 'server.booking.clientBusinessLimit';
+        for (const words of [serverBookingRu, serverBookingKy, serverBookingEn]) expect(words[key]).toMatch(new RegExp(`(^|\\D)${number}\\D`));
+    }
 });
 
 test('a business reaching the daily guest limit is reported to monitoring once per refusal, phones are not', async () => {

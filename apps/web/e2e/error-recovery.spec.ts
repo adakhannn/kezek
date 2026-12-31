@@ -21,6 +21,7 @@ import {
     submitBooking,
     walkPublicBookingToSlots,
 } from './flows';
+import { clearClientBookings } from './ownSalon';
 import { readRequiredEnv, skipIfMissingE2EEnv } from './testEnv';
 
 skipIfMissingE2EEnv('error-recovery.spec.ts', [
@@ -28,9 +29,12 @@ skipIfMissingE2EEnv('error-recovery.spec.ts', [
     'E2E_TEST_STAFF_EMAIL',
     'E2E_TEST_CLIENT_EMAIL',
     'E2E_TEST_BUSINESS_SLUG',
+    'SUPABASE_SERVICE_ROLE_KEY',
 ]);
 
 test.describe('Восстановление после ошибок', () => {
+    test.beforeEach(clearClientBookings);
+
     test('страница /staff/finance восстанавливается после сетевой ошибки', async ({ page }) => {
         await signInWithEmailSeed(page, readRequiredEnv('E2E_TEST_STAFF_EMAIL'));
         let failing = true;

@@ -269,8 +269,10 @@ export default function ProfileForm() {
                     full_name: profile.full_name || null,
                     phone: normalizedPhone || null,
                     notify_email: profile.notify_email,
-                    notify_whatsapp: profile.notify_whatsapp,
-                    notify_telegram: profile.notify_telegram,
+                    // A messenger's switch goes only when it was turned here. This page may be older than the last turn of it: a message to the bot opens
+                    // Telegram again, and the "off" still shown here would be saved as the person's own choice (B-125).
+                    ...(profile.notify_whatsapp !== initialProfile.notify_whatsapp ? { notify_whatsapp: profile.notify_whatsapp } : {}),
+                    ...(profile.notify_telegram !== initialProfile.notify_telegram ? { notify_telegram: profile.notify_telegram } : {}),
                     ...(notificationEmailsLoaded
                         ? { notification_emails: selectedNotificationEmails }
                         : {}),
@@ -358,9 +360,14 @@ export default function ProfileForm() {
             }
 
             setMessage(t('cabinet.profile.whatsapp.verifiedSuccess', 'WhatsApp номер подтвержден'));
-            const verifiedProfile = { ...profile, whatsapp_verified: true };
-            setProfile(verifiedProfile);
-            setInitialProfile((current) => ({ ...current, whatsapp_verified: true }));
+            // Until now the switch stood at "off" only because there was nothing to switch: saving it so would keep the new number silent (B-126).
+            const connected = (current: Profile): Profile => ({
+                ...current,
+                whatsapp_verified: true,
+                notify_whatsapp: current.whatsapp_verified ? current.notify_whatsapp : true,
+            });
+            setProfile(connected);
+            setInitialProfile(connected);
             setWhatsAppPhone(normalizedWhatsAppPhone);
             setInitialWhatsAppPhone(normalizedWhatsAppPhone);
             setShowOtpInput(false);
@@ -844,7 +851,9 @@ export default function ProfileForm() {
                                 className="h-5 w-5 shrink-0 rounded border-[var(--border-default)] accent-[var(--accent-fill)]"
                             />
                         </label>
-                        {!profile.whatsapp_verified ? <p className="type-caption px-3 text-[var(--text-secondary)]">{t('cabinet.profile.notifications.whatsapp.notConnected', 'Сначала подключите WhatsApp в разделе способов входа.')}</p> : null}
+                        <p className="type-caption px-3 text-[var(--text-secondary)]">
+                            {profile.whatsapp_verified ? t('cabinet.profile.notifications.whatsapp.hint') : t('cabinet.profile.notifications.whatsapp.notConnected', 'Сначала подключите WhatsApp в разделе способов входа.')}
+                        </p>
                     </div>
 
                     {false && (

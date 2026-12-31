@@ -275,15 +275,15 @@ describe('a prepared message to someone who left the team meanwhile (B-023)', ()
     });
 });
 
-describe('push to a removed app install', () => {
-    test('DeviceNotRegistered fails that delivery only; the event is sent when everyone else got it', async () => {
-        const deps = setup([delivery('email'), delivery('push')]);
+describe('an address that is gone: a removed app install, a blocked bot', () => {
+    test.each([['push', 'push_device_not_registered'], ['telegram', 'telegram_chat_closed']] as const)('%s %s fails that delivery only; the event is sent when everyone else got it', async (channel, code) => {
+        const deps = setup([delivery('email'), delivery(channel)]);
         deps.send.mockImplementation(async (_id: string, item: StoredDelivery) => {
-            if (item.channel === 'push') throw new ProviderDeliveryError('push_device_not_registered', 'failed');
+            if (item.channel === channel) throw new ProviderDeliveryError(code, 'failed');
             return 'provider-receipt';
         });
         await runBookingNotificationWorker(deps);
-        expect(deps.store.fail).toHaveBeenCalledWith(event, 'push:recipient-hash', 'failed', 'push_device_not_registered');
+        expect(deps.store.fail).toHaveBeenCalledWith(event, `${channel}:recipient-hash`, 'failed', code);
         expect(deps.store.finish).toHaveBeenLastCalledWith(event, 'sent', '', 0);
     });
 

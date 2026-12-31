@@ -49,12 +49,66 @@ async function mount() {
     return view;
 }
 
+/** The bodies of the saves so far. */
+function savedProfiles() {
+    return (global.fetch as jest.Mock).mock.calls.filter(([url]) => url === '/api/profile/update').map(([, init]) => JSON.parse(init.body));
+}
+
 it('loads a clean profile once without submitting', async () => {
     await mount();
     expect(mockProfileRead).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('button', { name: text('cabinet.profile.save'), exact: true })).toBeNull();
     expect(global.fetch).toHaveBeenCalledWith('/api/profile/notification-emails');
     expect(global.fetch).toHaveBeenCalledTimes(1);
+});
+
+it.each(['ru', 'ky', 'en'] as const)('the switch of WhatsApp says when it is used, and before the number is connected what to do (%s)', async (language) => {
+    selectLocale(language);
+    const first = await mount();
+    expect(screen.getByText(text('cabinet.profile.notifications.whatsapp.notConnected'))).toBeTruthy();
+    expect(screen.queryByText(text('cabinet.profile.notifications.whatsapp.hint'))).toBeNull();
+    first.unmount();
+    mockProfileRead.mockResolvedValue({ data: { full_name: initialName, phone: null, whatsapp_phone: '+996700000003', whatsapp_verified: true, notify_whatsapp: true, notify_email: false }, error: null });
+    await mount();
+    expect(text('cabinet.profile.notifications.whatsapp.hint')).toMatch(/Telegram.*Kelchi/);
+    expect(screen.getByText(text('cabinet.profile.notifications.whatsapp.hint'))).toBeTruthy();
+    expect(screen.queryByText(text('cabinet.profile.notifications.whatsapp.notConnected'))).toBeNull();
+});
+
+it.each([
+    ['a number connected here is not silent: until now "off" only meant that nothing was connected (B-126)', {}, 'cabinet.profile.connections.connect', true],
+    ['another number keeps the choice of the person', { whatsapp_phone: '+996700000003', whatsapp_verified: true, notify_whatsapp: false }, 'cabinet.profile.whatsapp.confirmNewNumber', false],
+])('%s', async (_name, stored, connect, expected) => {
+    mockProfileRead.mockResolvedValue({ data: { full_name: initialName, phone: null, whatsapp_phone: null, notify_email: false, notify_whatsapp: true, ...stored }, error: null });
+    await mount();
+    const button = (key: string) => screen.getAllByRole('button', { name: text(key), exact: true }).at(-1)!;
+    fireEvent.change(screen.getByRole('textbox', { name: text('cabinet.profile.whatsapp.phone.label'), exact: true }), { target: { value: '700000009' } });
+    fireEvent.click(button(connect));
+    fireEvent.change(await screen.findByRole('textbox', { name: text('cabinet.profile.whatsapp.code.label'), exact: true }), { target: { value: '123456' } });
+    await act(async () => { fireEvent.click(button('cabinet.profile.whatsapp.verify')); });
+    expect((screen.getByRole('checkbox', { name: 'WhatsApp' }) as HTMLInputElement).checked).toBe(expected);
+    // The number alone is saved already: there is nothing left to save.
+    expect(screen.queryByRole('button', { name: text('cabinet.profile.save'), exact: true })).toBeNull();
+    fireEvent.change(screen.getByRole('textbox', { name: text('cabinet.profile.name.label'), exact: true }), { target: { value: 'LIVE TEST DRAFT' } });
+    await act(async () => { fireEvent.click(button('cabinet.profile.save')); });
+    // The switch was not turned here, so it is not saved with the name.
+    expect(savedProfiles()).toEqual([{ full_name: 'LIVE TEST DRAFT', phone: null, notify_email: false, notification_emails: [] }]);
+});
+
+it('saves the switch of a messenger only when it was turned here: the page may be older than a message to the bot, which opens Telegram again (B-125)', async () => {
+    mockProfileRead.mockResolvedValue({ data: { full_name: initialName, phone: null, whatsapp_phone: null, notify_email: false, telegram_id: 7, telegram_verified: true, notify_telegram: false }, error: null });
+    await mount();
+    const save = async () => { await act(async () => { fireEvent.click(screen.getByRole('button', { name: text('cabinet.profile.save'), exact: true })); }); };
+    fireEvent.change(screen.getByRole('textbox', { name: text('cabinet.profile.name.label'), exact: true }), { target: { value: 'LIVE TEST DRAFT' } });
+    await save();
+    expect(savedProfiles().at(-1)).not.toHaveProperty('notify_telegram');
+    fireEvent.click(screen.getByRole('checkbox', { name: /^Telegram/ }));
+    await save();
+    expect(savedProfiles().at(-1)).toMatchObject({ full_name: 'LIVE TEST DRAFT', notify_telegram: true });
+    fireEvent.click(screen.getByRole('checkbox', { name: /^Telegram/ }));
+    await save();
+    expect(savedProfiles().at(-1)).toMatchObject({ notify_telegram: false });
+    expect(savedProfiles()).toHaveLength(3);
 });
 
 it('blocks invalid phone and explicitly resets the local draft', async () => {
