@@ -1,8 +1,8 @@
 import { isTelegramReminderRoute, isTelegramReminderSnoozed } from '@/app/_components/TelegramReminderBanner';
 
-test('the reminder belongs to the cabinet and a booking; «Моя очередь» says itself how the client will be told', () => {
-    expect(['/cabinet', '/cabinet/bookings', '/booking/b-1'].map(isTelegramReminderRoute)).toEqual([true, true, true]);
-    expect(['/cabinet/queue', '/', '/b/salon', null].map(isTelegramReminderRoute)).toEqual([false, false, false, false]);
+test('the reminder belongs to the cabinet, a booking and the home of a master; «Моя очередь» says itself how the client will be told', () => {
+    expect(['/cabinet', '/cabinet/bookings', '/booking/b-1', '/staff'].map(isTelegramReminderRoute)).toEqual([true, true, true, true]);
+    expect(['/cabinet/queue', '/', '/b/salon', '/staff/bookings', '/dashboard', null].map(isTelegramReminderRoute)).toEqual([false, false, false, false, false, false]);
 });
 
 describe('TelegramReminderBanner snooze', () => {

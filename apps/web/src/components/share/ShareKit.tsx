@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { CopyButton } from './CopyButton';
 import { SharePoster } from './SharePoster';
 import { ShareTexts } from './ShareTexts';
+import { QrDialog } from './ShowQr';
 import { useCopy } from './useCopy';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
@@ -28,15 +29,34 @@ type Cabinet = 'owner' | 'administrator' | 'master';
  * «Как рассказать клиентам» in all three cabinets: whose link it is, the link itself and where to put it, the poster and the ready texts.
  * Everything on the page follows the first choice, so nobody prints the poster of one master with the link of another.
  */
-export function ShareKit({ share, cabinet, back, opened }: { share: Share; cabinet: Cabinet; /** Where the page was opened from. */ back: string; opened?: string }) {
+export function ShareKit({ share, cabinet, back, opened, withQr = false }: {
+    share: Share; cabinet: Cabinet; /** Where the page was opened from. */ back: string; opened?: string; /** Somebody came for the code itself: it is on the screen at once. */ withQr?: boolean;
+}) {
     const { t, locale } = useLanguage();
     const [chosen, setChosen] = useState(opened);
+    // Nobody can be booked here yet: the page says so first.
+    const [qrOpen, setQrOpen] = useState(withQr && share.bookable);
     const copy = useCopy();
     const target = share.targets.find(({ id }) => id === chosen) ?? share.targets[0];
     const own = cabinet === 'master';
     const shown = (name: string) => formatStaffName(name, locale);
     const of = (kind: ShareTarget['kind']) => share.targets.filter((item) => item.kind === kind);
     const list = (names: string[]) => names.map(shown).join(', ');
+    const whose = (label: string, helperText?: string) => share.targets.length > 1 ? (
+        <Select label={label} helperText={helperText} value={target.id} onChange={(event) => setChosen(event.target.value)}>
+            {of('business').map(({ id }) => <option key={id} value={id}>{t('share.whole')}</option>)}
+            {of('branch').length ? (
+                <optgroup label={t('dashboard.nav.branches')}>
+                    {of('branch').map(({ id, words }) => <option key={id} value={id}>{shown(words.place ?? '')}</option>)}
+                </optgroup>
+            ) : null}
+            {of('master').length ? (
+                <optgroup label={t('share.masters')}>
+                    {of('master').map(({ id, words, branch }) => <option key={id} value={id}>{[words.name, branch].filter((part) => part !== null).map(shown).join(' · ')}</option>)}
+                </optgroup>
+            ) : null}
+        </Select>
+    ) : null;
 
     const send = async () => {
         if (typeof navigator.share !== 'function') return copy.copy(target.url);
@@ -69,21 +89,7 @@ export function ShareKit({ share, cabinet, back, opened }: { share: Share; cabin
 
             {target ? (
                 <>
-                    {share.targets.length > 1 ? (
-                        <Select label={t('share.whose')} helperText={t(`share.whose.${target.kind}`)} value={target.id} onChange={(event) => setChosen(event.target.value)}>
-                            {of('business').map(({ id }) => <option key={id} value={id}>{t('share.whole')}</option>)}
-                            {of('branch').length ? (
-                                <optgroup label={t('dashboard.nav.branches')}>
-                                    {of('branch').map(({ id, words }) => <option key={id} value={id}>{shown(words.place ?? '')}</option>)}
-                                </optgroup>
-                            ) : null}
-                            {of('master').length ? (
-                                <optgroup label={t('share.masters')}>
-                                    {of('master').map(({ id, words, branch }) => <option key={id} value={id}>{[words.name, branch].filter((part) => part !== null).map(shown).join(' · ')}</option>)}
-                                </optgroup>
-                            ) : null}
-                        </Select>
-                    ) : null}
+                    {whose(t('share.whose'), t(`share.whose.${target.kind}`))}
 
                     <Card padding="md" className="space-y-4">
                         <SectionHeader title={t('share.link')} />
@@ -91,6 +97,7 @@ export function ShareKit({ share, cabinet, back, opened }: { share: Share; cabin
                         <div className="flex flex-wrap items-center gap-2">
                             <CopyButton copy={copy} text={target.url} about={t('share.link')} primary />
                             <Button type="button" variant="outline" onClick={() => void send()}>{t('dashboard.bookingLink.share')}</Button>
+                            <Button type="button" variant="outline" onClick={() => setQrOpen(true)}>{t('share.qr.show')}</Button>
                             <a href={target.url} target="_blank" rel="noopener noreferrer" className={buttonStyles({ variant: 'outline' })}>{t('dashboard.bookingLink.open')}</a>
                         </div>
                         <div className="space-y-2">
@@ -103,6 +110,7 @@ export function ShareKit({ share, cabinet, back, opened }: { share: Share; cabin
 
                     <SharePoster key={target.id} target={target} />
                     <ShareTexts target={target} copy={copy} />
+                    {qrOpen ? <QrDialog target={target} own={own} choice={whose(t('share.qr.whose'))} onClose={() => setQrOpen(false)} /> : null}
                 </>
             ) : null}
         </div>

@@ -8,6 +8,7 @@ import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import Link from '@/components/ui/IntentLink';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Select } from '@/components/ui/Select';
+import { buttonStyles } from '@/components/ui/buttonStyles';
 import type { AdministratorBranch } from '@/lib/administrator/access';
 
 type Tab = 'day' | 'queue' | 'new' | 'messages';
@@ -35,7 +36,12 @@ export function DeskHeader({ tab, branches, branchId, day }: { tab: Tab; branche
             <PageHeader
                 title={t('administrator.title')}
                 description={chosen ? `${chosen.bizName} · ${chosen.name}` : undefined}
-                actions={tab === 'day' ? <DeskAddClient branchId={branchId} /> : undefined}
+                actions={tab === 'day' ? (
+                    <div className="flex flex-wrap gap-2">
+                        <Link href={`/administrator/share?branch=${branchId}&qr=1`} className={buttonStyles({ variant: 'outline' })}>{t('share.qr.master')}</Link>
+                        <DeskAddClient branchId={branchId} />
+                    </div>
+                ) : undefined}
             />
             {branches.length > 1 ? (
                 <Select containerClassName="max-w-sm" label={t('administrator.branch')} value={branchId} onChange={(event) => router.push(deskPath(tab, event.target.value, withDay(tab) ? day : undefined))}>

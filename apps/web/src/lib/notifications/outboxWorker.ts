@@ -1,7 +1,7 @@
 import { OutboxStoreError, type EventOutcome, type OutboxStore, type ReturnReminderSend } from './outboxStore';
 import { PROVIDER_DEADLINE_MS } from './outboxTransport';
-import type { OutboxEvent, PreparedDelivery, StoredDelivery } from './outboxTypes';
-import { ProviderDeliveryError, RECIPIENT_GONE_CODES } from './outboxTypes';
+import type { DeliveryChannel, OutboxEvent, PreparedDelivery, StoredDelivery } from './outboxTypes';
+import { ADDRESS_CLOSED_CODES, ProviderDeliveryError, RECIPIENT_GONE_CODES } from './outboxTypes';
 import { isCancelRequestType, isQueueEventType, isReminderType, isReturnReminderType, isReviewRequestType, type BookingRow, type OutboxEventType, type ReminderType } from './types';
 
 import { logError } from '@/lib/log';
@@ -75,6 +75,13 @@ function createEventProcessor({ store, plan, send, now = Date.now, returnReminde
             if (isReminderType(event.event_type) && await store.bookingDayClosed(event)) {
                 return await finish('obsolete', 'master_day_closed');
             }
+            // «Не смогу принять» (docs/BOOKING_CANCELLATION.md): its planner reads the request of this very event.
+            const request = isCancelRequestType(event.event_type);
+            const planNow = () => returnReminder
+                ? plan(booking, event.event_type, { returnReminder })
+                : request
+                    ? plan(booking, event.event_type, { eventId: event.id })
+                    : plan(booking, event.event_type);
             if (!event.prepared_at) {
                 // A review request is checked once more before it is prepared: a review written meanwhile,
                 // the business turning requests off, an opt-out or a request sent for another visit end it.
@@ -82,57 +89,108 @@ function createEventProcessor({ store, plan, send, now = Date.now, returnReminde
                     const reason = await store.reviewSkipReason(event);
                     if (reason) return await finish('obsolete', reason);
                 }
-                // «Не смогу принять» (docs/BOOKING_CANCELLATION.md): its planner reads the request of this very event.
-                const request = isCancelRequestType(event.event_type);
-                const planned = returnReminder
-                    ? await plan(booking, event.event_type, { returnReminder })
-                    : request
-                        ? await plan(booking, event.event_type, { eventId: event.id })
-                        : await plan(booking, event.event_type);
+                const planned = await planNow();
                 // No channel reaches the client: nothing was asked, so the event must not count as sent.
                 if ((review || queue || returning || request) && planned.length === 0) return await finish('obsolete', 'no_channel');
                 await store.prepare(event, planned);
             }
             const deliveries = await store.deliveries(event);
+            // Reserve time for provider deadline plus both DB acknowledgements.
+            const outOfTime = () => now() + PROVIDER_DEADLINE_MS + 12_000 >= deadline;
+            const failureOf = (error: unknown, channel: DeliveryChannel): ProviderDeliveryError => {
+                if (error instanceof ProviderDeliveryError) return error;
+                logError('BookingNotificationWorker', 'Delivery send failed with an unexpected error', { eventId: event.id, channel, error });
+                return new ProviderDeliveryError('provider_outcome_unknown', channel === 'email' ? 'retry' : 'ambiguous');
+            };
+            // Everybody gets one message (BookingNotificationPlanner.ts), so when a chat or an install turns out to be gone, nothing else is on its way to
+            // that person. By now the address is switched off (sendOutboxDelivery), so a second plan takes their next channel, and one more plan the channel
+            // after it when that one is gone too. What they add goes out here, and the receipt is kept with the message it stands in for. Throws when nothing
+            // went out and it was not for want of an address. Not for requests that issue a link with every plan.
+            const known = new Set(deliveries.map(({ delivery_key }) => delivery_key));
+            const sendInstead = async (): Promise<string | null> => {
+                if (review || returning) return null;
+                let receipt: string | null = null;
+                let refused: ProviderDeliveryError | null = null;
+                for (let again = true; again && receipt === null;) {
+                    again = false;
+                    // The letter first: it stands beside a channel that has not proved itself, and it is the one that may be asked to wait. While nothing has
+                    // gone out the whole message is simply tried again later, and nobody reads it twice.
+                    const others = (await planNow()).filter(({ key }) => !known.has(key)).sort((one, other) => Number(other.channel === 'email') - Number(one.channel === 'email'));
+                    for (const { key, channel, payload } of others) {
+                        known.add(key);
+                        try {
+                            if (outOfTime()) throw new ProviderDeliveryError('work_budget_reached', 'retry');
+                            const id = await send(event.id, { delivery_key: key, channel, payload, status: 'sending', sent_at: null, first_attempt_at: null, last_error_code: null });
+                            receipt ??= `${channel}:${id}`;
+                        } catch (error) {
+                            const failure = failureOf(error, channel);
+                            if (receipt === null && failure.outcome === 'retry') throw failure;
+                            if (ADDRESS_CLOSED_CODES.has(failure.code)) again = true;
+                            else refused ??= failure;
+                        }
+                    }
+                }
+                if (receipt === null && refused) throw refused;
+                return receipt;
+            };
             let failed = false;
+            let gone = false;
             let retry = false;
             let retryAfter = 0;
             for (const delivery of deliveries) {
                 if (delivery.status === 'sent') continue;
                 if (delivery.status === 'failed' || delivery.status === 'ambiguous') {
-                    // A removed app install (push DeviceNotRegistered) stays visible per delivery only.
-                    failed ||= !(delivery.status === 'failed' && RECIPIENT_GONE_CODES.has(delivery.last_error_code ?? ''));
+                    // A removed app install (push DeviceNotRegistered) stays visible per delivery only, and so does a WhatsApp message Meta took and
+                    // refused afterwards (it keeps the date it was taken): a number without WhatsApp must not turn the queue red.
+                    const lost = delivery.status === 'failed' && RECIPIENT_GONE_CODES.has(delivery.last_error_code ?? '');
+                    gone ||= lost;
+                    failed ||= !lost && !(delivery.status === 'failed' && delivery.sent_at);
                     continue;
                 }
-                // Reserve time for provider deadline plus both DB acknowledgements.
-                if (now() + PROVIDER_DEADLINE_MS + 12_000 >= deadline) {
+                if (outOfTime()) {
                     return await finish(retry ? 'retry' : 'continue', retry ? 'provider_retry' : 'work_budget_reached', retryAfter);
                 }
                 const disposition = await store.begin(event, delivery.delivery_key);
                 if (disposition === 'obsolete') return await finish('obsolete', 'booking_revision_changed');
-                if (disposition === 'sent' || disposition === 'recipient_gone') continue;
+                if (disposition === 'sent') continue;
+                if (disposition === 'recipient_gone') { gone = true; continue; }
                 if (disposition === 'failed' || disposition === 'ambiguous') { failed = true; continue; }
                 if (disposition !== 'send') throw new Error('Unknown delivery disposition');
-                let providerId: string;
+                let providerId: string | null = null;
                 try {
                     providerId = await send(event.id, delivery);
                 } catch (error) {
-                    if (!(error instanceof ProviderDeliveryError)) {
-                        logError('BookingNotificationWorker', 'Delivery send failed with an unexpected error',
-                            { eventId: event.id, channel: delivery.channel, error });
+                    let failure = failureOf(error, delivery.channel);
+                    if (ADDRESS_CLOSED_CODES.has(failure.code)) {
+                        try { providerId = await sendInstead(); }
+                        catch (second) {
+                            // The person has another channel and has not been told: busy, or it could not be found out which one, means later; refused needs a look.
+                            // The database keeps only that last answer, so what came before it is in the log.
+                            failure = second instanceof ProviderDeliveryError ? second : new ProviderDeliveryError('next_channel_not_planned', 'retry');
+                            if (failure !== second || failure.outcome !== 'retry') {
+                                logError('BookingNotificationWorker', 'No other channel took the place of a closed one', { eventId: event.id, channel: delivery.channel, error: second });
+                            }
+                        }
                     }
-                    const failure = error instanceof ProviderDeliveryError ? error : new ProviderDeliveryError('provider_outcome_unknown', delivery.channel === 'email' ? 'retry' : 'ambiguous');
-                    await store.fail(event, delivery.delivery_key, failure.outcome, failure.code);
-                    retry ||= failure.outcome === 'retry';
-                    failed ||= failure.outcome !== 'retry' && !RECIPIENT_GONE_CODES.has(failure.code);
-                    retryAfter = Math.max(retryAfter, failure.retryAfterSeconds);
-                    continue;
+                    if (providerId === null) {
+                        await store.fail(event, delivery.delivery_key, failure.outcome, failure.code);
+                        const lost = RECIPIENT_GONE_CODES.has(failure.code);
+                        retry ||= failure.outcome === 'retry';
+                        gone ||= lost;
+                        failed ||= failure.outcome !== 'retry' && !lost;
+                        retryAfter = Math.max(retryAfter, failure.retryAfterSeconds);
+                        continue;
+                    }
                 }
                 // Receipt persistence is outside provider catch: losing this write
                 // must retain 'sending', not turn an accepted message into a safe retry.
                 await store.receipt(event, delivery.delivery_key, providerId);
             }
-            return await finish(retry ? 'retry' : failed ? 'failed' : 'sent', retry ? 'provider_retry' : failed ? 'delivery_requires_review' : '', retryAfter);
+            if (retry) return await finish('retry', 'provider_retry', retryAfter);
+            if (failed) return await finish('failed', 'delivery_requires_review');
+            // The database closes an event as sent only when every message of it went out (OUTBOX_DELIVERIES_PENDING); with one that has nobody left to
+            // read it the event is over all the same (B-133).
+            return gone ? await finish('obsolete', 'recipient_gone') : await finish('sent', '');
         } catch (error) {
             if (error instanceof OutboxStoreError && error.code === 'OUTBOX_LEASE_LOST') return 'lease_lost';
             // R25-13: the cause must reach logs/Sentry, not only the generic worker_incomplete code.

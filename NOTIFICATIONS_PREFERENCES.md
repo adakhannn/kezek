@@ -1,6 +1,6 @@
 # Предпочтения и доставка уведомлений
 
-Статус: текущая модель по исходникам, сверка 2026-11-18. Runtime и доставка провайдерами: `NOT_RUN`. Владелец: backend / notifications. Этот документ описывает существующие различия по каналам и ролям; наличие preference в профиле не означает, что каждый отправщик его применяет.
+Статус: текущая модель по исходникам, сверка 2026-11-18; получатели уведомлений о брони — 2027-01-01. Runtime и доставка провайдерами: `NOT_RUN`. Владелец: backend / notifications. Этот документ описывает существующие различия по каналам и ролям; наличие preference в профиле не означает, что каждый отправщик его применяет.
 
 Контракты: [notify и интеграции](docs/api/AUTH_AND_INTEGRATIONS.md), [профиль и auth flows](docs/api/CLIENT_AND_AUTH_FLOWS.md). Конфигурация: [WhatsApp](WHATSAPP_SETUP.md), [Telegram](TELEGRAM_AUTH_IMPLEMENTATION.md). Эксплуатация и риски: [Operations](docs/OPERATIONS.md), [Engineering findings](docs/ENGINEERING_FINDINGS.md).
 
@@ -10,7 +10,7 @@
 | --- | --- |
 | `profiles.notify_email` | Разрешение email для клиента, мастера и владельца в booking orchestrator; `null`/отсутствие profile дают runtime fallback `true` |
 | `user_notification_emails` | Участники используют строки с `verified=true` и `enabled=true`. Адреса нормализуются и дедуплицируются; если список пуст или чтение завершилось ошибкой, остаётся fallback email роли |
-| `profiles.whatsapp_phone`, `whatsapp_verified`, `notify_whatsapp` | Подтверждённый адрес канала отдельно от контактного `phone`. В booking отправке проверки применяются полностью только к клиенту |
+| `profiles.whatsapp_phone`, `whatsapp_verified`, `notify_whatsapp` | Подтверждённый адрес канала отдельно от контактного `phone`. О брони в WhatsApp пишем только клиенту |
 | `profiles.telegram_id`, `telegram_verified`, `notify_telegram` | Идентификатор Telegram пользователя и состояние привязки. Sender использует ID как private-chat destination, не как произвольный group chat |
 | `businesses.email_notify_to` | Дополнительные email-получатели брони. Это не primary email владельца и не настройка его личного согласия |
 | `profiles.notify_sms` | Сохраняется profile update service, но booking orchestrator ниже не выполняет SMS-отправку. Аналогично наличие типа/экрана push не доказывает push-доставку этим orchestrator |
@@ -21,20 +21,16 @@
 
 ## Кто получает уведомления о брони
 
-[BookingNotificationPlanner](apps/web/src/lib/notifications/BookingNotificationPlanner.ts) планирует доставку в outbox для `hold`, `confirm`, `cancel` и загружает клиента, владельца и мастера через `ParticipantDataService` с service role (cron `booking-notifications`). Прежний `NotificationOrchestrator` удалён 17.11.2026: его никто не вызывал. Получателей выбирают [emailRecipients](apps/web/src/lib/notifications/emailRecipients.ts), [whatsappRecipients](apps/web/src/lib/notifications/whatsappRecipients.ts) и [telegramRecipients](apps/web/src/lib/notifications/telegramRecipients.ts). Прежние отправители `EmailNotificationService`, `WhatsAppNotificationService` и `TelegramNotificationService` удалены 18.11.2026: после перехода на outbox их никто не вызывал.
+Человеку одно сообщение, через первый канал, который до него доходит (решение владельца от 1 января 2027). Порядок, проверки и исключения описаны в одном месте: [README уведомлений, «Человеку одно сообщение»](apps/web/src/lib/notifications/README.md#человеку-одно-сообщение).
 
-| Получатель | Email | WhatsApp | Telegram |
-| --- | --- | --- | --- |
-| Клиент | Enabled verified notification emails; fallback Auth view, затем `booking.client_email`. Нужен `notifyEmail`; клиентская копия содержит `.ics` | Нужны `whatsapp_phone`, `notify_whatsapp=true`, `whatsapp_verified=true` | Нужны Telegram ID, `notify_telegram=true`, `telegram_verified=true` |
-| Мастер | Enabled verified emails по `staff.user_id`; fallback `staff.email`. Profile `notify_email` учитывается | Profile WhatsApp phone либо fallback `staff.phone`. Нужен `notify_whatsapp=true` (пустое значение считается `true`); `whatsapp_verified` не обязателен | Profile по `staff.user_id`; ID и `notify_telegram` обязательны, `telegram_verified` не обязателен |
-| Владелец | Enabled verified emails по `business.owner_id`; fallback Auth admin / Auth view. Profile `notify_email` учитывается | `profiles.whatsapp_phone`. Нужен `notify_whatsapp=true` (пустое значение считается `true`); `whatsapp_verified` не обязателен и не загружается | Profile по owner ID; ID и `notify_telegram` обязательны, `telegram_verified` не обязателен |
-| Дополнительные адреса бизнеса | Нормализованные `email_notify_to`; общего profile opt-out для этих адресов в этой ветке нет | Не используются этой веткой | Не используются этой веткой |
+| Получатель | Порядок каналов |
+| --- | --- |
+| Клиент с аккаунтом | Telegram → приложение → WhatsApp → письмо на подтверждённый адрес |
+| Гость | Telegram, если гость сам привязал чат к записи; иначе никакой: адрес и номер вписаны руками |
+| Мастер, владелец | Telegram → приложение → письмо. WhatsApp никогда |
+| Адреса бизнеса (`businesses.email_notify_to`) | Письмо всегда: это ящики заведения, а не человек. Экрана для них нет |
 
-Для гостевой брони `client_phone` — контакт, он сам не становится проверенным WhatsApp-адресом. Email гостя может использоваться как fallback. При отсутствии связанного `staff.user_id` личные preferences мастера загрузить нельзя, остаются runtime defaults и данные staff.
-
-Email owner исключается из дополнительных адресов бизнеса независимо от того, включён ли его `notify_email`. Финальный email dedup оставляет первого получателя по строке адреса; для fallback адресов не гарантирована единая нормализация регистра. [Telegram dedup](apps/web/src/lib/notifications/telegramRecipients.ts) сначала фильтрует разрешённых получателей, затем оставляет один chat ID в порядке client → staff → owner. WhatsApp отправляется тремя отдельными вызовами без аналогичного dedup: совпавшие номера ролей могут получить несколько сообщений.
-
-Обход WhatsApp preferences для staff/owner — **текущее ограничение, требующее исправления**, а не рекомендуемое правило «служебные сообщения можно отправлять всегда». То же различие verification для Telegram необходимо учитывать при изменении политики. Изменение только loader или UI не меняет проверки sender.
+Доставку планирует [BookingNotificationPlanner](apps/web/src/lib/notifications/BookingNotificationPlanner.ts) в outbox, получателей выбирают [emailRecipients](apps/web/src/lib/notifications/emailRecipients.ts), [whatsappRecipients](apps/web/src/lib/notifications/whatsappRecipients.ts) и [telegramRecipients](apps/web/src/lib/notifications/telegramRecipients.ts), отправляет cron `booking-notifications` ([outboxWorker](apps/web/src/lib/notifications/outboxWorker.ts)).
 
 ## Сохранение профиля
 
@@ -68,6 +64,6 @@ HTTP 200 означает, что событие поставлено в оче�
 
 ## Другие события
 
-Заявки бизнеса/мастера/владельца используют отдельный [businessRoleApplicationNotificationService](apps/web/src/lib/businessRoleApplicationNotificationService.ts). Он проверяет profile preferences и verification для Telegram/WhatsApp и имеет собственные шаблоны и правила получателей. Эти проверки не исправляют booking senders и не позволяют переносить таблицу выше на все сообщения проекта.
+Заявки бизнеса/мастера/владельца используют отдельный [businessRoleApplicationNotificationService](apps/web/src/lib/businessRoleApplicationNotificationService.ts). Он проверяет profile preferences и verification для Telegram/WhatsApp и имеет собственные шаблоны и правила получателей. Таблицу выше нельзя переносить на все сообщения проекта.
 
 Новые каналы и события должны явно определить источник согласия, подтверждение адресата, dedup/idempotency и результат частичной ошибки. До изменения реализации действующим фактом остаётся поведение связанных consumers, а не единая декларация в UI или типах.

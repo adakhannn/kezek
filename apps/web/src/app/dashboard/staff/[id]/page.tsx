@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import StaffDetailPageClient from './StaffDetailPageClient';
 
 import { LoadFailedNotice } from '@/components/LoadFailedNotice';
+import { MasterQr } from '@/components/share/MasterQr';
 import { getBizContextForManagers } from '@/lib/authBiz';
 import { loadDashboardStaffDetail } from '@/lib/dashboardStaffReadService';
 
@@ -38,6 +39,7 @@ export default async function Page({
             hasSchedule={detail.data.hasSchedule}
             access={detail.data.access}
             bizName={business?.name ?? null}
+            qr={<MasterQr bizId={bizId} staffId={id} />}
         />
     );
 }

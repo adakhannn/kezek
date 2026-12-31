@@ -17,6 +17,8 @@ export type ShareTarget = {
     words: PosterWords;
     /** Where the master works, in a business with several branches. */
     branch: string | null;
+    /** The same by id, always known of a master: two branches may share a name. */
+    branchId?: string;
 };
 
 export type Share = {
@@ -87,6 +89,7 @@ export async function loadShare(admin: DbQueryClient, bizId: string, scope: Scop
                 // A business of one person is often called by their name: it is not written twice.
                 words: { name: master.full_name, place: master.full_name.trim() === name.trim() ? null : name, address },
                 branch: several ? branches.data.find(({ id }) => id === master.branch_id)?.name ?? null : null,
+                branchId: master.branch_id,
             })),
         ],
         waiting: names(inPlan.filter(({ id }) => !ready(id))),

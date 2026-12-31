@@ -57,8 +57,8 @@ it('offers the whole business, its branches and the masters clients can book, ea
         { kind: 'business', id: 'biz-1', url: page, words: { name: 'Салон Ак', place: null, address: 'kelchi.kg/b/salon-ak' }, branch: null },
         { kind: 'branch', id: CENTER, url: `${page}?branch=000000c1`, words: { name: 'Салон Ак', place: 'Центр', address: 'kelchi.kg/b/salon-ak' }, branch: null },
         { kind: 'branch', id: SOUTH, url: `${page}?branch=000000c2`, words: { name: 'Салон Ак', place: 'Южный', address: 'kelchi.kg/b/salon-ak' }, branch: null },
-        { kind: 'master', id: AIGUL, url: `${page}?staff=000000a1`, words: { name: 'Айгуль', place: 'Салон Ак', address: 'kelchi.kg/b/salon-ak' }, branch: 'Центр' },
-        { kind: 'master', id: BEK, url: `${page}?staff=000000a2`, words: { name: 'Бек', place: 'Салон Ак', address: 'kelchi.kg/b/salon-ak' }, branch: 'Южный' },
+        { kind: 'master', id: AIGUL, url: `${page}?staff=000000a1`, words: { name: 'Айгуль', place: 'Салон Ак', address: 'kelchi.kg/b/salon-ak' }, branch: 'Центр', branchId: CENTER },
+        { kind: 'master', id: BEK, url: `${page}?staff=000000a2`, words: { name: 'Бек', place: 'Салон Ак', address: 'kelchi.kg/b/salon-ak' }, branch: 'Южный', branchId: SOUTH },
     ]);
     // A link of somebody without a schedule would show no time at all.
     expect(share?.waiting).toEqual(['Чолпон']);
@@ -71,7 +71,7 @@ it('does not offer the only branch apart from the business', async () => {
     tables.branches = { data: [{ id: CENTER, name: 'Центр' }] };
     tables.staff = { data: [{ id: AIGUL, full_name: 'Айгуль', branch_id: CENTER }] };
     const share = await loadShare(admin, 'biz-1');
-    expect(share?.targets.map(({ kind, branch }) => [kind, branch])).toEqual([['business', null], ['master', null]]);
+    expect(share?.targets.map(({ kind, branch, branchId }) => [kind, branch, branchId])).toEqual([['business', null, undefined], ['master', null, CENTER]]);
 });
 
 it('does not write the name of a person twice when the business is called after them', async () => {

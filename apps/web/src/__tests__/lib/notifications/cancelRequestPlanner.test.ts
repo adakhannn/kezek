@@ -42,15 +42,16 @@ beforeEach(() => {
 const channels = (deliveries: { channel: string; payload: Record<string, unknown> }[]) =>
     deliveries.map(({ channel, payload }) => `${channel}:${[payload.to ?? payload.chat_id].flat().join()}`).sort();
 
-test('one channel for each person: the app, else Telegram, else e-mail; never the client', async () => {
+test('one channel for each person: Telegram, else the app, else e-mail; never the client', async () => {
     rpc.mockResolvedValue({ data: notice({ recipients: ['owner', 'manager', 'admin'] }), error: null });
     profiles.push(
-        { id: 'owner', full_name: 'Ада', preferred_locale: 'ky', notify_email: true, telegram_id: 7, notify_telegram: true, telegram_verified: true },
+        { id: 'owner', full_name: 'Ада', preferred_locale: 'ky', notify_email: true, telegram_id: 7, notify_telegram: false, telegram_verified: true },
         { id: 'manager', full_name: 'Бек', preferred_locale: null, notify_email: true, telegram_id: 8, notify_telegram: true, telegram_verified: true },
         { id: 'admin', full_name: 'Эля', preferred_locale: 'en', notify_email: true, telegram_id: 9, notify_telegram: false, telegram_verified: true },
     );
     emails.push({ user_id: 'manager', email: 'manager@kezek.test' }, { user_id: 'admin', email: 'admin@kezek.test' });
-    jest.mocked(listPushTokens).mockResolvedValue([{ user_id: 'owner', token: 'ExponentPushToken[a]' }] as never);
+    const updated_at = new Date().toISOString();
+    jest.mocked(listPushTokens).mockResolvedValue([{ user_id: 'owner', token: 'ExponentPushToken[a]', updated_at }, { user_id: 'manager', token: 'ExponentPushToken[b]', updated_at }]);
     const deliveries = await planCancelRequest(admin, booking, 'cancel_request', 'event-1');
     expect(rpc).toHaveBeenCalledWith('booking_cancel_request_notice', { p_event_id: 'event-1' });
     expect(channels(deliveries)).toEqual(['email:admin@kezek.test', 'push:ExponentPushToken[a]', 'telegram:8']);

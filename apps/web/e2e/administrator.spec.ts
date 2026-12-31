@@ -244,6 +244,20 @@ test('администратор: приглашение, работа с зап
         await expect(owner.getByText('E2E Другое имя')).toHaveCount(0);
     });
 
+    await test.step('показывает клиенту у стойки QR мастера, и только из своего филиала', async () => {
+        await open(desk, '/administrator');
+        await desk.getByRole('link', { name: 'QR мастера' }).click({ timeout: 60_000 });
+        const code = desk.getByRole('dialog', { name: 'QR-код для записи' });
+        const address = code.getByTestId('qr-url');
+        await expect(code.getByRole('img', { name: 'QR-код: E2E Вторая' })).toBeVisible({ timeout: 60_000 });
+        await expect(address).toContainText('?staff=');
+        const before = await address.textContent();
+        await expect(code.getByRole('option', { name: /E2E Дальний/ })).toHaveCount(0);
+        await code.getByLabel('Чей QR-код').selectOption({ label: 'E2E Первый · E2E Центр' });
+        await expect(code.getByRole('img', { name: 'QR-код: E2E Первый' })).toBeVisible();
+        expect(await address.textContent()).not.toBe(before);
+    });
+
     await test.step('подтверждает ждущую, отмечает «Пришёл» и открывает один номер', async () => {
         await open(desk, `/administrator/booking/${salon.hold}`);
         await desk.getByRole('button', { name: 'Подтвердить запись' }).click({ timeout: 60_000 });

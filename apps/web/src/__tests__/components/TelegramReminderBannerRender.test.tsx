@@ -6,6 +6,10 @@ import { TelegramReminderBanner } from '@/app/_components/TelegramReminderBanner
 const mockPush = jest.fn();
 let mockPathname = '/cabinet';
 jest.mock('next/navigation', () => ({ useRouter: () => ({ push: mockPush }), usePathname: () => mockPathname }));
+jest.mock('@/app/_components/i18n/LanguageProvider', () => {
+    const { ru } = jest.requireActual('@/app/_components/i18n/dictionaries');
+    return { useLanguage: () => ({ locale: 'ru', t: (key: string) => ru[key] ?? key }) };
+});
 // The server decides whether the reminder is due (ReminderBanners); the banner never queries.
 jest.mock('@/lib/supabaseClient', () => ({
     get supabase() { throw new Error('TelegramReminderBanner must not use the Supabase client'); },
@@ -38,6 +42,15 @@ test('"remind later" hides it and snoozes it for this account only', () => {
     expect(screen.queryByText('Не пропускайте изменения записи')).toBeNull();
     render(<TelegramReminderBanner userId="user-2" />);
     expect(screen.getByText('Не пропускайте изменения записи')).toBeTruthy();
+});
+
+test('a master is told about new bookings, not about changes of their own', () => {
+    mockPathname = '/staff';
+    render(<TelegramReminderBanner userId="user-1" />);
+    expect(screen.getByText('Новые записи в Telegram')).toBeTruthy();
+    expect(screen.queryByText('Не пропускайте изменения записи')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Подключить Telegram' }));
+    expect(mockPush).toHaveBeenCalledWith('/cabinet/profile#telegram-connection');
 });
 
 test('an expired snooze shows the reminder again', () => {

@@ -143,7 +143,7 @@ export const cabinetEn: Record<keyof typeof cabinetRu, string> = {
     'cabinet.profile.email.hint': 'Email cannot be changed',
     'cabinet.profile.notifications.title': 'Notifications',
     'cabinet.profile.notifications.email': 'Email notifications',
-    'cabinet.profile.notifications.emailHint': 'Receive notifications by email',
+    'cabinet.profile.notifications.emailHint': 'A letter about a booking comes only if you have neither Telegram nor push notifications.',
     'cabinet.profile.notifications.whatsapp': 'WhatsApp notifications',
     'cabinet.profile.notifications.whatsappHint': 'We write here about your visits only if app notifications are off and Telegram is not connected: Kelchi pays for every such message.',
     'cabinet.profile.save': 'Save',

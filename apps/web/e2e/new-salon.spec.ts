@@ -5,7 +5,8 @@
  *   ведёт дальше, а в конце «Готово! Клиенты могут записаться» и ссылка;
  * - ссылку мастера открыл не тот человек: владелец видит чужой аккаунт на карточке и отключает его, тот больше не входит;
  * - мастер принимает приглашение по новой ссылке со своего телефона; второй человек по той же ссылке не войдёт;
- * - клиент записывается по ссылке салона; владелец и мастер видят его запись и звонят ему, а не в салон.
+ * - мастер показывает QR на своём телефоне, такой же есть у владельца на карточке;
+ * - клиент по этому коду попадает к мастеру и записывается; владелец и мастер видят его запись и звонят ему, а не в салон.
  *
  * Свой салон и свои аккаунты на каждый запуск. E2E_SHOTS_DIR=<dir>: экраны 375 px.
  */
@@ -118,6 +119,8 @@ test('новый салон: заявка, филиал, услуга, маст�
         await save(owner, 'Сохранить');
         await followTo('Услуги', 'Добавить услугу');
 
+        // The form of the branch has a «Название» too, and stands until the next page comes.
+        await expect(owner.getByRole('heading', { level: 1, name: 'Новая услуга' })).toBeVisible(FIRST);
         await owner.getByLabel('Название', { exact: true }).fill('Стрижка', FIRST);
         await owner.getByLabel('Цена, сом').fill('500');
         await save(owner, 'Сохранить');
@@ -157,6 +160,14 @@ test('новый салон: заявка, филиал, услуга, маст�
         await expect(person).toHaveURL(/\/staff$/, FIRST);
         await expect(person.getByRole('heading', { name: 'Нет доступа к кабинету сотрудника' })).toHaveCount(0);
     };
+    /** Where a camera leads from «Показать QR»: the code is drawn for the public address of the site. */
+    const codeOf = async (person: Page, title: string) => {
+        await person.getByTestId('show-qr').click(FIRST);
+        const code = person.getByRole('dialog', { name: title });
+        const address = new URL(await code.getByTestId('qr-url').textContent(FIRST) ?? '');
+        await expect(code.getByRole('img', { name: 'QR-код: Чолпон Е2Е' })).toBeVisible();
+        return address.pathname + address.search;
+    };
     const accountOfCard = async () => (await admin.from('staff').select('user_id').eq('biz_id', (await business()).id).single()).data?.user_id;
     const other = await phoneOf(browser, otherAccount.email);
 
@@ -182,10 +193,13 @@ test('новый салон: заявка, филиал, услуга, маст�
         await expect(other.getByRole('heading', { name: 'Нет доступа к кабинету сотрудника' })).toBeVisible(FIRST);
     });
 
-    await test.step('мастер входит по новой ссылке со своего телефона', async () => {
+    let code = '';
+    await test.step('мастер входит по новой ссылке со своего телефона и открывает свой QR', async () => {
         const token = await invite();
         const master = await phoneOf(browser, masterAccount.email);
         await accept(master, token);
+        code = await codeOf(master, 'Ваш QR-код');
+        await shot(master, '7-qr');
         await master.context().close();
 
         // The link was for one person.
@@ -194,14 +208,16 @@ test('новый салон: заявка, филиал, услуга, маст�
         await expect(other.getByRole('button', { name: 'Принять' })).toHaveCount(0);
         await other.context().close();
         expect(await accountOfCard()).toBe(masterAccount.id);
+        expect(await codeOf(owner, 'QR-код для записи')).toBe(code);
+        expect(code).toContain(`/b/${(await business()).slug}?staff=`);
     });
 
-    await test.step('первый клиент записывается, его видят владелец и мастер', async () => {
-        const { slug } = await business();
+    await test.step('первый клиент приходит по QR мастера и записывается, его видят владелец и мастер', async () => {
         const guest = await phoneOf(browser);
         // The page of the salon and its free days are kept for a short time: the salon has just been filled.
         await expect(async () => {
-            await open(guest, `/b/${slug}`);
+            await open(guest, code);
+            await expect(guest.getByText('Мастер: Чолпон Е2Е')).toBeVisible({ timeout: 10_000 });
             const row = guest.getByRole('checkbox', { name: /^Стрижка/ });
             await expect(row).toBeVisible({ timeout: 10_000 });
             if (await row.getAttribute('aria-checked') !== 'true') await row.click();
@@ -214,7 +230,7 @@ test('новый салон: заявка, филиал, услуга, маст�
         await submitBooking(guest);
         await completeGuestBooking(guest, 'Нургуль Е2Е', clientPhone);
         const id = await expectBookingCreated(guest);
-        await shot(guest, '7-client');
+        await shot(guest, '8-client');
         await guest.context().close();
 
         await open(owner, `/booking/${id}`);
@@ -226,7 +242,7 @@ test('новый салон: заявка, филиал, услуга, маст�
         const master = await phoneOf(browser, masterAccount.email);
         await open(master, '/staff/bookings');
         await expect(master.getByText('Нургуль Е2Е').first()).toBeVisible(FIRST);
-        await shot(master, '8-master');
+        await shot(master, '9-master');
         await master.context().close();
     });
     await owner.context().close();

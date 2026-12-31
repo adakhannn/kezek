@@ -39,18 +39,19 @@ describe('legal pages state the facts of the code', () => {
     });
 
     test.each([
-        ['ru', '31 декабря 2026'],
-        ['ky', '2026-ж., 31-декабрь'],
-        ['en', 'December 31, 2026'],
+        ['ru', '1 января 2027'],
+        ['ky', '2027-ж., 1-январь'],
+        ['en', 'January 1, 2027'],
     ] as const)('%s: the update date is the fixed date in the owner style', (locale, expected) => {
         expect(formatLegalUpdatedAt(locale)).toBe(expected);
     });
 
     // All three were brought in line with the code on 29 December 2026 (docs/BUGS.md B-107); how long data is kept: 30 December (DATA_RETENTION.md);
     // what the browser remembers of a signed-in person (docs/OPERATIONS.md, W-007), who is written to in WhatsApp and how many bookings one makes online: 31 December.
+    // The terms: a message about a booking comes once, 1 January 2027.
     const dates = {
         privacy: ['31 декабря 2026', 'December 31, 2026', '2026-ж., 31-декабрь'],
-        terms: ['31 декабря 2026', 'December 31, 2026', '2026-ж., 31-декабрь'],
+        terms: ['1 января 2027', 'January 1, 2027', '2027-ж., 1-январь'],
         'data-deletion': ['30 декабря 2026', 'December 30, 2026', '2026-ж., 30-декабрь'],
     } as const;
 
@@ -70,11 +71,11 @@ describe('legal pages state the facts of the code', () => {
     });
 
     it.each(pages)('%s shows the fixed update date, not the day it is opened', async (name, Page) => {
-        jest.useFakeTimers({ now: new Date('2027-03-15T09:00:00Z') });
+        jest.useFakeTimers({ now: new Date('2028-03-15T09:00:00Z') });
         const [ruDate, enDate, kyDate] = dates[name];
         const ru = await textOf(Page, 'ru');
         expect(ru).toContain(`Последнее обновление: ${ruDate}`);
-        expect(ru).not.toContain('2027');
+        expect(ru).not.toContain('2028');
         expect(await textOf(Page, 'en')).toContain(`Last updated: ${enDate}`);
         expect(await textOf(Page, 'ky')).toContain(`Акыркы жаңыртуу: ${kyDate}`);
     });

@@ -12,6 +12,22 @@
 
 Приложение открывает эти же страницы в браузере уже со входом: «Обзор» → «Тексты и плакаты», карточка мастера и вкладка «Работа» → «Ссылка и плакат». Своего экрана в нём нет: плакат — это PDF, а кнопке «Скопировать» нужен модуль, которого нет в сборке.
 
+## QR мастера на экране
+
+«Показать QR»: код этого мастера во всю ширину телефона. Клиент наводит камеру и попадает на его услуги и свободное время. Слова владельца, 1 января 2027: «qr сотрудника может сделать и сам сотрудник, и владелец, и админ».
+
+| Кто | Где кнопка |
+| --- | --- |
+| Мастер | «Главная», под именем: «Показать QR» |
+| Владелец | «Команда» → карточка мастера: «Показать QR» |
+| Администратор | «Записи», рядом с «Добавить клиента»: «QR мастера». Мастер выбирается над кодом |
+
+- У мастера и на карточке ссылка приходит вместе со страницей, а код рисует сам телефон: окно открывается сразу, даже без интернета. Страница этой ссылки не ждёт ([MasterQr](../apps/web/src/components/share/MasterQr.tsx)).
+- «Скачать картинкой» — PNG 1024 × 1024 для визитки; в имени файла имя мастера. Под кодом адрес словами, если камера не работает.
+- Пока код на экране, телефон не гаснет.
+- К мастеру пока нельзя записаться (нет услуг или графика, закрыт тарифом, само заведение ещё не готово) — кнопки нет: код вёл бы в пустоту. Чего не хватает, сказано на «Ссылка и плакат».
+- Такая же кнопка есть на самой странице «Как рассказать клиентам», там код и бизнеса, и филиала.
+
 ## Правила страницы
 
 - «Чья ссылка» выбирается один раз. Ссылка, плакат и тексты ниже всегда про одно и то же: нельзя напечатать плакат одного мастера с кодом другого.
@@ -44,6 +60,6 @@
 
 - Ссылки: [shareLinks.ts](../packages/shared-client/src/shareLinks.ts); тексты для клиентов и строки плаката: [shareTexts.ts](../packages/shared-client/src/shareTexts.ts). Оба файла общие для сайта и приложения.
 - Чьи ссылки показать: [shareTargets.ts](../apps/web/src/lib/shareTargets.ts). Право на бизнес проверяет страница до него.
-- Страница: [ShareKit](../apps/web/src/components/share/ShareKit.tsx), плакат — [posterDrawing.ts](../apps/web/src/components/share/posterDrawing.ts) и [posterPdf.ts](../apps/web/src/components/share/posterPdf.ts); подписи — `share.{ru,ky,en}.ts` в словарях.
+- Страница: [ShareKit](../apps/web/src/components/share/ShareKit.tsx), код на экране — [ShowQr](../apps/web/src/components/share/ShowQr.tsx), плакат — [posterDrawing.ts](../apps/web/src/components/share/posterDrawing.ts) и [posterPdf.ts](../apps/web/src/components/share/posterPdf.ts); подписи — `share.{ru,ky,en}.ts` в словарях.
 - Приложение: [useOpenShare.ts](../apps/mobile/src/hooks/useOpenShare.ts).
 - Проверки: [shareLinks.test.ts](../packages/shared-client/src/shareLinks.test.ts), [shareTexts.test.ts](../packages/shared-client/src/shareTexts.test.ts), [components/share](../apps/web/src/__tests__/components/share/ShareKit.test.tsx), [shareTargets.test.ts](../apps/web/src/__tests__/lib/shareTargets.test.ts), [sharePages.test.tsx](../apps/web/src/__tests__/app/sharePages.test.tsx).

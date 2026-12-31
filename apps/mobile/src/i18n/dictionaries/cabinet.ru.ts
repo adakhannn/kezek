@@ -147,7 +147,7 @@ export const cabinetRu = {
     'cabinet.profile.email.hint': 'Email нельзя изменить',
     'cabinet.profile.notifications.title': 'Уведомления',
     'cabinet.profile.notifications.email': 'Уведомления по email',
-    'cabinet.profile.notifications.emailHint': 'Получать уведомления на email',
+    'cabinet.profile.notifications.emailHint': 'Письмо о записи придёт, только если нет Telegram и push-уведомлений.',
     'cabinet.profile.notifications.whatsapp': 'Уведомления в WhatsApp',
     'cabinet.profile.notifications.whatsappHint': 'О ваших визитах пишем сюда, только если выключены уведомления приложения и не подключён Telegram: каждое такое сообщение оплачивает Kelchi.',
     'cabinet.profile.save': 'Сохранить',

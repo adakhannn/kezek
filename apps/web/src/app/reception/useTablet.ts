@@ -34,22 +34,6 @@ export function usePersonLanguage(person: DeskLocale | null): void {
     }, [person]);
 }
 
-/** The screen does not go dark while the QR waits for people. A browser that cannot promise it is no reason to say anything. */
-export function useAwake(): void {
-    useEffect(() => {
-        let lock: WakeLockSentinel | null = null;
-        let over = false;
-        const ask = () => {
-            if (document.visibilityState !== 'visible' || !('wakeLock' in navigator)) return;
-            navigator.wakeLock.request('screen').then((next) => { if (over) void next.release(); else lock = next; }, () => undefined);
-        };
-        ask();
-        // The browser lets it go whenever the page is hidden.
-        document.addEventListener('visibilitychange', ask);
-        return () => { over = true; document.removeEventListener('visibilitychange', ask); void lock?.release().catch(() => undefined); };
-    }, []);
-}
-
 /** A tablet is never closed, so it takes a new version of the page by itself: while nobody is at it, and once for each version. */
 export function useNewVersion(mine: string | null, server: string | null | undefined, free: boolean): void {
     useEffect(() => {

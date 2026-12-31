@@ -2,7 +2,7 @@ import type { pushRu } from './push.ru';
 
 export const pushKy: Record<keyof typeof pushRu, string> = {
     'push.switch.label': 'Push-билдирмелер',
-    'push.switch.hint': 'Ушул телефондо жазылуунун ырасталышы, жокко чыгарылышы жана эскертмелер',
+    'push.switch.hint': 'Ушул телефондо жазылуунун ырасталышы, жокко чыгарылышы жана эскертмелер. Telegram күйүк болсо, алар ошол жакка келет.',
     'push.denied.title': 'Билдирмелер өчүрүлгөн',
     'push.denied.message': 'Телефондун жөндөөлөрүнөн Kelchi үчүн билдирмелерге уруксат бериңиз.',
     'push.denied.openSettings': 'Жөндөөлөрдү ачуу',

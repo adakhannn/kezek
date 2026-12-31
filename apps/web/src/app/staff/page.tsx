@@ -4,6 +4,7 @@ import { formatInTimeZone } from 'date-fns-tz';
 import StaffCabinet from './StaffCabinet';
 
 import { LoadFailedNotice } from '@/components/LoadFailedNotice';
+import { MasterQr } from '@/components/share/MasterQr';
 import { getStaffPageContext } from '@/lib/authBiz';
 import { logError } from '@/lib/log';
 import { readStaffPrivateFields } from '@/lib/staffPrivateFields';
@@ -124,6 +125,7 @@ export default async function Page() {
             services={services}
             upcoming={upcoming}
             past={past}
+            qr={<MasterQr bizId={bizId} staffId={staffId} own />}
         />
     );
 }

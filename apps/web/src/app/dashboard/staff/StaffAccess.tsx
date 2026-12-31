@@ -46,7 +46,8 @@ export function StaffAccess({ staff, bizName, access = NOBODY, active = true }: 
     const [copied, setCopied] = useState<boolean | null>(null);
     const [error, setError] = useState<string | null>(null);
 
-    const until = (text: string, iso: string) => text.replace('{date}', () => formatVisitDate(iso, locale, tz));
+    // «8 янв.» brings a dot of its own: the sentence does not end with two.
+    const until = (text: string, iso: string) => text.replace('{date}', () => formatVisitDate(iso, locale, tz)).replace('..', '.');
     const link = takenBack ? null : access.link;
     const waiting = !takenBack && (access.invited || access.link !== null);
     const detached = detachedFrom !== null && (detachedFrom === access || !access.has_account);

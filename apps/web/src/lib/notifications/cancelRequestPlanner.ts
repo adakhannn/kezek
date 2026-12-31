@@ -20,7 +20,7 @@ async function readNotice(admin: SupabaseClient, eventId: string): Promise<Notic
 /**
  * The deliveries of «Мастер не сможет принять» (to the owner, admins, managers and the branch's admins) and of the
  * answer «Запись остаётся» (to the master); docs/BOOKING_CANCELLATION.md. One message per person, through the first
- * channel that reaches them: the app, else Telegram, else e-mail. When a request reaches nobody that way it goes to the
+ * channel that reaches them: Telegram, else the app, else e-mail. When a request reaches nobody that way it goes to the
  * business's own notification addresses. Never to the client. Empty: the request was settled meanwhile, or nobody to tell.
  */
 export async function planCancelRequest(admin: SupabaseClient, booking: BookingRow, type: CancelRequestEventType, eventId: string): Promise<PreparedDelivery[]> {

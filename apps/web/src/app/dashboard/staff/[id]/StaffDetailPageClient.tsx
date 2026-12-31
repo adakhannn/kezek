@@ -3,7 +3,7 @@
 import { DEFAULT_PERCENT_MASTER } from '@core-domain/finance/defaults';
 import { readablePhone } from '@shared-client/phoneInput';
 import { formatVisitDate } from '@shared-client/visitFormat';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 
 import { RestoreStaffButton } from '../RestoreStaffButton';
 import { StaffAccess } from '../StaffAccess';
@@ -68,7 +68,7 @@ function ratingAdvice(score: number | null): string {
 }
 
 /** The card of a master in the order it is needed: can they be booked, how do they get in, the details, the work, the dismissal. */
-export default function StaffDetailPageClient({ staff, branches, reviews, ratingScore, ratingWeights, walkIn, hasSchedule = null, access, bizName = null }: {
+export default function StaffDetailPageClient({ staff, branches, reviews, ratingScore, ratingWeights, walkIn, hasSchedule = null, access, bizName = null, qr }: {
     staff: StaffData;
     branches: Branch[];
     reviews: Review[];
@@ -80,6 +80,8 @@ export default function StaffDetailPageClient({ staff, branches, reviews, rating
     hasSchedule?: boolean | null;
     access: Access;
     bizName?: string | null;
+    /** «Показать QR»: the code that leads a client to this master. */
+    qr?: ReactNode;
 }) {
     const { t } = useLanguage();
     const financeIsOff = useDashboardSections()?.finance === 'off';
@@ -100,6 +102,7 @@ export default function StaffDetailPageClient({ staff, branches, reviews, rating
                 <Link href={`${page}/slots`} className={other}>{t('staff.detail.nav.slots')}</Link>
                 {financeIsOff ? null : <Link href={`${page}/finance`} className={other}>{t('staff.detail.nav.finance')}</Link>}
                 {staff.is_active && hasSchedule !== false ? <Link href={`/dashboard/share?for=${staff.id}`} className={other}>{t('share.openMaster')}</Link> : null}
+                {staff.is_active && hasSchedule !== false ? qr : null}
                 {activeBranches.length > 1 ? (
                     <TransferStaffDialog staffId={staff.id} currentBranchId={staff.branch_id} branches={activeBranches.map(({ id, name }) => ({ id, name }))} />
                 ) : null}

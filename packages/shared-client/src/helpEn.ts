@@ -167,6 +167,7 @@ export const HELP_EN: HelpTexts = {
                     'Copy the link and put it in your Instagram and WhatsApp profile: a client sees your services and free time at once.',
                     'Somebody asks when you are free? The same page has a ready answer: copy it and send it.',
                     'Print the small posters with the QR code and put one by the mirror.',
+                    { site: 'Is the client next to you? On the {staffHome} page press {showQr}: they point the phone camera and book you.' },
                 ],
                 note: 'You move to another branch of the same place? The link and the poster stay the same.',
             },
@@ -339,6 +340,7 @@ export const HELP_EN: HelpTexts = {
                     'At the bottom of the {tabDay} tab press {sharePage} and choose a branch or a master.',
                     'Somebody asks in a message when they can come? Copy the ready answer with the link and send it.',
                     'Print the poster with the QR code and put it on the counter.',
+                    'Is the client at the counter? On the {tabDay} tab press {masterQr} and choose the master: the client points the phone camera and books by themselves.',
                 ],
             },
             {
@@ -420,7 +422,7 @@ export const HELP_EN: HelpTexts = {
                     },
                     'Hang the large poster at the entrance and put the small ones by the mirrors.',
                 ],
-                note: 'Every master has their own link and poster. Choose the master at the top of that page, or let them open it themselves: {shareMaster} in their workspace.',
+                note: 'Every master has their own link, poster and QR code. Choose the master at the top of that page, or let them open it themselves: {shareMaster} in their workspace.',
             },
             {
                 id: 'services',
@@ -536,6 +538,7 @@ export const HELP_EN: HelpTexts = {
                     },
                     'New bookings, moves, cancellations and masters’ requests come there.',
                 ],
+                note: 'Each message comes once. Is Telegram connected? Then we do not repeat it in the app and by e-mail.',
             },
             {
                 id: 'tablet',

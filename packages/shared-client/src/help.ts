@@ -102,6 +102,7 @@ export const HELP_LABELS = {
     canTake: { site: 'booking.cancelRequest.withdraw', app: 'cancelRequest.withdraw' },
     reviewQr: both('staff.reviewQr.button'),
     shareMaster: both('share.openMaster'),
+    showQr: { site: 'share.qr.show' },
     supplies: both('supplies.title'),
     addSupply: both('supplies.add'),
 
@@ -122,6 +123,7 @@ export const HELP_LABELS = {
     workScreen: { site: 'queue.desk.work' },
     workClose: { site: 'queue.desk.workClose' },
     sharePage: { site: 'share.title' },
+    masterQr: { site: 'share.qr.master' },
     leaveRole: { site: 'administrator.leave' },
 
     // Owners

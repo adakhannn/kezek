@@ -1,5 +1,6 @@
 'use client';
 
+import type { ReactNode } from 'react';
 
 import StaffAvatarUpload from './avatar/StaffAvatarUpload';
 import { StaffOnboarding } from './components/StaffOnboarding';
@@ -42,6 +43,7 @@ export default function StaffCabinet({
                                          services,
                                          upcoming,
                                          past,
+                                         qr,
                                      }: {
     userId: string;
     staffId: string;
@@ -54,6 +56,8 @@ export default function StaffCabinet({
     services: ServiceInfo[];
     upcoming: unknown[];
     past: unknown[];
+    /** «Показать QR»: the code of this master for the client next to them. */
+    qr?: ReactNode;
 }) {
     const { t, locale } = useLanguage();
 
@@ -98,6 +102,7 @@ export default function StaffCabinet({
                             <h1 className="text-2xl sm:text-3xl font-bold text-[var(--text-primary)] mb-2">
                                 {formatStaffName(staffName) || t('staff.cabinet.title', 'Работа')}
                             </h1>
+                            {qr}
                         </div>
                     </div>
                     

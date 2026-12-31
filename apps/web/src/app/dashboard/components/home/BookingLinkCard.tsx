@@ -4,6 +4,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { useRef, useState } from 'react';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
+import { downloadQr } from '@/components/share/downloadQr';
 import { Button } from '@/components/ui/Button';
 import Link from '@/components/ui/IntentLink';
 import { buttonStyles } from '@/components/ui/buttonStyles';
@@ -25,42 +26,6 @@ type Props = {
 type Status = 'copied' | 'copyFailed' | null;
 
 const QR_SIZE = 192;
-const QR_EXPORT_SIZE = 1024;
-
-/** The QR code as a PNG file (an SVG one if the browser cannot draw it on a canvas). */
-async function downloadQr(svg: SVGSVGElement, fileName: string) {
-    const markup = new XMLSerializer().serializeToString(svg);
-    const svgUrl = URL.createObjectURL(new Blob([markup], { type: 'image/svg+xml;charset=utf-8' }));
-    const save = (href: string, name: string) => {
-        const link = document.createElement('a');
-        link.href = href;
-        link.download = name;
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-    };
-    try {
-        const image = new Image();
-        await new Promise<void>((resolve, reject) => {
-            image.onload = () => resolve();
-            image.onerror = () => reject(new Error('QR image failed to load'));
-            image.src = svgUrl;
-        });
-        const canvas = document.createElement('canvas');
-        canvas.width = QR_EXPORT_SIZE;
-        canvas.height = QR_EXPORT_SIZE;
-        const context = canvas.getContext('2d');
-        if (!context) throw new Error('Canvas is unavailable');
-        context.fillStyle = '#ffffff';
-        context.fillRect(0, 0, QR_EXPORT_SIZE, QR_EXPORT_SIZE);
-        context.drawImage(image, 0, 0, QR_EXPORT_SIZE, QR_EXPORT_SIZE);
-        save(canvas.toDataURL('image/png'), `${fileName}.png`);
-    } catch {
-        save(svgUrl, `${fileName}.svg`);
-    } finally {
-        setTimeout(() => URL.revokeObjectURL(svgUrl), 1000);
-    }
-}
 
 /**
  * «Ваша ссылка для клиентов» on the owner home (package 3): the public booking link to share in

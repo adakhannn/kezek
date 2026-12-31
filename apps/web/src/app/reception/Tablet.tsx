@@ -7,10 +7,11 @@ import { DoorScreen } from './DoorScreen';
 import { OpenScreen } from './OpenScreen';
 import { PlaceScreen } from './PlaceScreen';
 import { useDoor } from './useDoor';
-import { useAwake, useNewVersion, usePersonLanguage } from './useTablet';
+import { useNewVersion, usePersonLanguage } from './useTablet';
 
 import type { DoorOpening } from '@/lib/reception/doorTypes';
 import type { DeskReady } from '@/lib/reception/screenTypes';
+import { useAwake } from '@/lib/useAwake';
 
 /** How long the person before is told that they are in the queue, or that their screen has closed. Whoever opens the tablet next does not wait for it. */
 const LEFT_MS = 15_000;

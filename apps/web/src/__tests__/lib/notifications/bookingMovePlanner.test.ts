@@ -10,6 +10,8 @@ jest.mock('@/lib/env', () => ({
     getWhatsAppBookingTemplateName: () => 'kezek_booking_confirmed', getWhatsAppBookingTemplateLanguage: () => 'ru',
 }));
 
+/** What became of the last messages given to Meta: `sent` proves that WhatsApp delivers. */
+let whatsApp: string | null = null;
 const profiles: Record<string, Record<string, unknown>> = {};
 const emails: Record<string, string[]> = {};
 let notice: Record<string, unknown> | null;
@@ -18,9 +20,10 @@ const rpc = jest.fn(async (name: string) => name === 'booking_move_notice' ? { d
 const from = (table: string) => {
     let ids: string[] = [];
     const rows = () => table === 'profiles' ? ids.flatMap((id) => profiles[id] ? [{ id, ...profiles[id] }] : [])
-        : table === 'user_notification_emails' ? ids.flatMap((id) => (emails[id] ?? []).map((email) => ({ user_id: id, email }))) : [];
+        : table === 'user_notification_emails' ? ids.flatMap((id) => (emails[id] ?? []).map((email) => ({ user_id: id, email })))
+        : table === 'booking_notification_deliveries' && whatsApp ? [{ status: whatsApp }] : [];
     const query = {
-        select: () => query,
+        select: () => query, not: () => query, gte: () => query, lte: () => query, order: () => query, limit: () => query,
         eq: (column: string, value: string) => { if (column === 'id' || column === 'user_id') ids = [value]; return query; },
         in: (_column: string, values: string[]) => { ids = values; return query; },
         maybeSingle: async () => ({ data: rows()[0] ?? null, error: null }),
@@ -56,6 +59,7 @@ async function sent(): Promise<Sent[]> {
 }
 
 beforeEach(() => {
+    whatsApp = null;
     for (const store of [profiles, emails]) for (const key of Object.keys(store)) delete store[key];
     for (const id of ['client', 'owner', 'manager', 'admin', 'old', 'new']) profiles[id] = profile();
     notice = moved();
@@ -82,17 +86,35 @@ test('one message a person, each with their own text; the manager who moved it g
     expect(owner.text).toContain('Кто перенёс: Бек, администратор');
 });
 
-test('the client hears on every channel of theirs, with the new time in the calendar file', async () => {
+test('the client hears once, by the first channel that reaches them; a letter has the new time in its calendar file', async () => {
     emails.client = ['client@kezek.test'];
-    profiles.client = profile({ telegram_id: 5, whatsapp_phone: '+996555000111', whatsapp_verified: true, notify_whatsapp: true, preferred_locale: 'ky' });
-    const plan = await planBookingNotifications(admin, booking, 'confirm');
-    const own = plan.filter(({ payload }) => ['client@kezek.test', '5', '996555000111', 'ExponentPushToken[client]'].includes(String([payload.to ?? payload.chat_id].flat()[0])));
-    // WhatsApp is for a client whom neither Telegram nor the app reaches.
-    expect(own.map(({ channel }) => channel)).toEqual(['email', 'telegram', 'push']);
-    expect(own[0].payload.subject).toBe('Kelchi: Салон жазылууңузду жылдырды');
-    const ics = Buffer.from((own[0].payload.attachments as { content: string }[])[0].content, 'base64').toString();
+    const own = async () => (await planBookingNotifications(admin, booking, 'confirm'))
+        .filter(({ payload }) => ['client@kezek.test', '5', '996555000111', 'ExponentPushToken[client]'].includes(String([payload.to ?? payload.chat_id].flat()[0])));
+    const contacts = { whatsapp_phone: '+996555000111', whatsapp_verified: true, notify_whatsapp: true, preferred_locale: 'ky' };
+    profiles.client = profile({ telegram_id: 5, ...contacts });
+    expect((await own()).map(({ channel }) => channel)).toEqual(['telegram']);
+    profiles.client = profile(contacts);
+    expect((await own()).map(({ channel }) => channel)).toEqual(['push']);
+    profiles.client = profile({ preferred_locale: 'ky' });
+    jest.mocked(listPushTokens).mockResolvedValue([]);
+    const [letter, ...more] = await own();
+    expect([letter.channel, more]).toEqual(['email', []]);
+    expect(letter.payload.subject).toBe('Kelchi: Салон жазылууңузду жылдырды');
+    const ics = Buffer.from((letter.payload.attachments as { content: string }[])[0].content, 'base64').toString();
     expect(ics).toContain('DTSTART:20340102T060000Z');
     expect(ics).toContain('SEQUENCE:3');
+});
+
+test('WhatsApp does not take the place of the letter: its template says nothing of the move and the reason', async () => {
+    emails.client = ['client@kezek.test'];
+    profiles.client = profile({ whatsapp_phone: '+996555000111', whatsapp_verified: true, notify_whatsapp: true });
+    jest.mocked(listPushTokens).mockResolvedValue([]);
+    whatsApp = 'sent';
+    const own = async () => (await sent()).map(({ to }) => to).filter((to) => /996555000111|client@/.test(to));
+    expect(await own()).toEqual(['whatsapp:996555000111', 'email:client@kezek.test']);
+    // An ordinary confirmation: WhatsApp has proved itself, the letter is not needed.
+    notice = null;
+    expect(await own()).toEqual(['whatsapp:996555000111']);
 });
 
 test('a typed reason is escaped for Telegram; «клиент попросил» tells them to object', async () => {
@@ -123,6 +145,15 @@ test('a master who is also a manager, or the one who moved it, or the client, is
     expect((await sent()).map(({ to }) => to)).toEqual(['push:ExponentPushToken[client]', 'push:ExponentPushToken[new]', 'push:ExponentPushToken[owner]']);
     notice = moved({ manager_ids: ['owner', 'client'] });
     expect((await sent()).filter(({ to }) => to.includes('[client]')).map(({ title }) => title)).toEqual(['Салон перенёс вашу запись']);
+});
+
+test('Telegram before the app; an app not opened for two months gets the push and a letter beside it', async () => {
+    profiles.new = profile({ telegram_id: 7 });
+    emails.admin = ['admin@kezek.test'];
+    const old = new Date(Date.now() - 61 * 86_400_000).toISOString();
+    jest.mocked(listPushTokens).mockImplementation(async (_admin, ids) => ['new', 'owner', 'admin'].filter((id) => ids.includes(id)).map((id) => id === 'admin' ? { ...push(id), updated_at: old } : push(id)) as never);
+    notice = moved({ old_master: null });
+    expect((await sent()).map(({ to }) => to)).toEqual(['telegram:7', 'push:ExponentPushToken[owner]', 'push:ExponentPushToken[admin]', 'email:admin@kezek.test']);
 });
 
 test('without the app: Telegram, else e-mail, the card of a master without an account, else the addresses of the business', async () => {

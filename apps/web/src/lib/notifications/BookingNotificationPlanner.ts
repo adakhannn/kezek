@@ -12,7 +12,7 @@ import { deliveryKey as keyFor, planTeamDeliveries, type TeamRecipient } from '.
 import { uniqueTelegramRecipients } from './telegramRecipients';
 import { isReminderType, type BookingDetails, type BookingEventType, type BookingRow, type ParticipantData } from './types';
 import { first, normalizeEmails } from './utils';
-import { appReachesClient, whatsappRecipientPhone } from './whatsappRecipients';
+import { appReaches, whatsAppDelivers, whatsappRecipientPhone } from './whatsappRecipients';
 import { bookingWhatsAppTemplateName, buildBookingWhatsAppTemplatePayload } from './whatsappTemplates';
 
 import { readWhatsAppAllowance } from '@/lib/billing/planAccess';
@@ -58,9 +58,10 @@ export async function prepareBookingNotificationContext(participants: Participan
 /**
  * The deliveries of one outbox event. Confirmations, cancellations and holds go to client, staff,
  * owner and the business addresses; reminders (24 h / 2 h before the visit) to the client only,
- * on the same channels and with the same opt-outs. Each channel is one block over the same
- * participants plus its transport branch; push goes to the client and, for confirm/cancel, the master, the owner and the business managers;
- * WhatsApp, which costs money, only to a client whom neither the app nor Telegram reaches.
+ * on the same channels and with the same opt-outs.
+ * One message a person (owner decision of 1 January 2027), through the first channel that reaches them: Telegram, the app, WhatsApp (the client only:
+ * it costs money), a letter. Telegram comes before the app because it says when a chat is closed, while a phone with its notifications switched off
+ * says nothing. When an address turns out to be gone, the worker plans once more (outboxWorker.ts) and the next channel is taken.
  * A cancellation (docs/BOOKING_CANCELLATION.md) tells the client the reason and where to book again, and the team who
  * cancelled and why; the team member who did it gets no message about their own action. A confirmation of a booking the
  * business moved tells the client where it was, and the team hears through one channel a person (planMoveForTeam).
@@ -75,27 +76,25 @@ export async function planBookingNotifications(admin: SupabaseClient, booking: B
     const cancellation = type === 'cancel' ? await readBookingCancellation(admin, booking.id) : null;
     details.cancellation = cancellation;
     const didIt = (userId: string | null | undefined) => cancellation?.by === 'business' && !!userId && userId === cancellation.actorId;
-    const own = { client: false, staff: didIt(details.staff?.user_id), owner: didIt(biz?.owner_id), administrator: false };
+    const own = { staff: didIt(details.staff?.user_id), owner: didIt(biz?.owner_id) };
     const staffData = own.staff || move ? NO_RECIPIENT : team.staffData;
     const ownerData = own.owner || move ? NO_RECIPIENT : team.ownerData;
-    // An empty EMAIL_FROM means e-mail notifications are off (env.ts): plan no e-mail deliveries
-    // rather than ones with from: '' that fail at the provider on every event (R25-13).
-    const from = getEmailFrom().trim();
-    // A reminder needs no calendar file (the confirmation carried it) and no business addresses.
-    const emailRecipients = buildEmailRecipients(clientData, team.staffData, team.ownerData, reminder ? null : biz)
-        .filter(recipient => !own[recipient.role] && (!move || recipient.role === 'client'))
-        .map(recipient => reminder ? { ...recipient, withIcs: false } : recipient);
     // Who must still belong to the team when a retry goes out; an address the business itself listed is not a person's.
     const person = (role: string): { recipient?: TeamRecipientAccess } => {
         const userId = role === 'staff' ? details.staff?.user_id : role === 'owner' ? biz?.owner_id : null;
         return userId ? { recipient: { userId, access: role === 'staff' ? 'staff' : 'manager' } } : {};
     };
-    const businessAddresses = new Set(normalizeEmails(biz?.email_notify_to ?? []).map(address => address.toLowerCase()));
-    const deliveries: PreparedDelivery[] = !from ? [] : emailRecipients.map(recipient => ({
-        ...(businessAddresses.has(recipient.email) ? {} : person(recipient.role)), key: keyFor('email', recipient.email), channel: 'email',
-        payload: buildBookingEmailPayload(recipient, details, type, { from, replyTo: team.ownerData.email ?? undefined }),
-    }));
+    const deliveries: PreparedDelivery[] = [];
     const telegram = uniqueTelegramRecipients(clientData, staffData, ownerData);
+    // Whom a message is already on its way to; a chat two of them share tells both. `proven`: the addresses that are surely this person's. One that
+    // anybody can type, into a profile or on the card of a master, must not take a letter away from its real reader.
+    const people = [
+        { userId: booking.client_id, data: clientData, proven: clientData.notificationEmails, did: false },
+        { userId: details.staff?.user_id, data: staffData, proven: team.staffData.notificationEmails, did: own.staff },
+        { userId: biz?.owner_id, data: ownerData, proven: [...team.ownerData.notificationEmails, team.ownerData.email ?? ''], did: own.owner },
+    ].map(one => ({ ...one, told: telegram.some(({ data }) => data.telegramId === one.data.telegramId) }));
+    const isTold = (userId: string | null) => people.some(one => one.told && !!userId && one.userId === userId);
+    const tell = (userId: string | null) => people.forEach(one => { one.told ||= !!userId && one.userId === userId; });
     for (const { role, data } of telegram) {
         deliveries.push({ ...person(role), key: keyFor('telegram', String(data.telegramId)), channel: 'telegram', payload: {
             chat_id: data.telegramId, text: buildTelegramText(details, type, notificationLocale(data.locale), role === 'client' ? 'client' : 'team'), parse_mode: 'HTML', disable_web_page_preview: true,
@@ -103,7 +102,7 @@ export async function planBookingNotifications(admin: SupabaseClient, booking: B
             ...(reminder && role === 'client' ? { reply_markup: reminderKeyboard(booking.id, canMove(booking), notificationLocale(data.locale)) } : {}),
         } });
     }
-    // Push to the app (owner decision 2026-11-25): the client for confirm, cancel and both reminders,
+    // Push to the app (owner decision 2026-11-25), for whoever Telegram does not reach: the client for confirm, cancel and both reminders,
     // the master's linked account for confirm and cancel; a hold is not pushed. For confirm and cancel
     // also the owner and the co-owner accounts of the business (O2, 2026-11-26), so a new or
     // cancelled booking reaches whoever manages it from the app. No profile flag exists for push; a
@@ -118,7 +117,7 @@ export async function planBookingNotifications(admin: SupabaseClient, booking: B
         ...managers.map(manager => ({ userId: manager.userId, locale: manager.locale, audience: 'team' as const, access: 'manager' as const })),
     ];
     const pushRecipients = pushPeople.filter((recipient): recipient is PushPerson & { userId: string } =>
-        Boolean(recipient.userId) && !(recipient.audience === 'team' && didIt(recipient.userId)));
+        Boolean(recipient.userId) && !isTold(recipient.userId) && !(recipient.audience === 'team' && didIt(recipient.userId)));
     const tokens = pushRecipients.length > 0 ? await listPushTokens(admin, pushRecipients.map(recipient => recipient.userId)) : [];
     const pushed = new Set<string>();
     for (const { userId, locale, audience, access } of pushRecipients) {
@@ -131,16 +130,37 @@ export async function planBookingNotifications(admin: SupabaseClient, booking: B
                 sound: 'default', priority: 'high', channelId: 'default',
             } });
         }
+        if (appReaches(tokens, userId)) tell(userId);
     }
-    // WhatsApp comes last: Kelchi pays Meta for every message and a business has so many a month (docs/billing/TARIFFS.md §4), so they are kept
+    // WhatsApp: Kelchi pays Meta for every message and a business has so many a month (docs/billing/TARIFFS.md §4), so they are kept
     // for the clients who have neither the app nor Telegram. Only as an approved template (R25-07). No template for this type, or no messages
     // left (null = no limit): this channel alone is left out.
     const templateName = bookingWhatsAppTemplateName(type);
-    const reached = telegram.some(({ role }) => role === 'client') || appReachesClient(tokens, booking.client_id);
-    const phone = reached ? null : whatsappRecipientPhone(clientData)?.replace(/\D/g, '');
+    const phone = people[0].told ? null : whatsappRecipientPhone(clientData)?.replace(/\D/g, '');
     if (templateName && phone && (!biz?.id || await readWhatsAppAllowance(admin, biz.id) !== 0)) {
-        deliveries.push({ key: keyFor('whatsapp', phone), channel: 'whatsapp',
+        const key = keyFor('whatsapp', phone);
+        deliveries.push({ key, channel: 'whatsapp',
             payload: buildBookingWhatsAppTemplatePayload(phone, details, type, templateName, notificationLocale(clientData.locale)) });
+        // The template says nothing of a move and its reason, so the letter that does goes as well.
+        if (!move && await whatsAppDelivers(admin, key)) tell(booking.client_id);
+    }
+    // Letters are for whoever nothing above reaches and who does not know already. A proven address of somebody who does gets none, whoever it is listed
+    // for; an address on the card of a master proves nothing: it is often the owner's or the mailbox of the whole business, which keep their own letter.
+    // An empty EMAIL_FROM means e-mail notifications are off (env.ts): plan no e-mail deliveries
+    // rather than ones with from: '' that fail at the provider on every event (R25-13).
+    const from = getEmailFrom().trim();
+    const [client, master, owner] = people.map(({ told, did }) => told || did);
+    const readAlready = new Set(people.flatMap(({ told, did, proven }) => told || did ? proven : []).map(address => address.trim().toLowerCase()));
+    const businessAddresses = new Set(normalizeEmails(biz?.email_notify_to ?? []).map(address => address.toLowerCase()));
+    // A reminder needs no calendar file (the confirmation carried it) and no business addresses.
+    const emailRecipients = !from ? [] : buildEmailRecipients(
+        client ? NO_RECIPIENT : clientData, master ? NO_RECIPIENT : team.staffData, owner ? NO_RECIPIENT : team.ownerData, reminder ? null : biz)
+        .filter(recipient => (!move || recipient.role === 'client') && !readAlready.has(recipient.email));
+    for (const recipient of emailRecipients) {
+        deliveries.push({
+            ...(businessAddresses.has(recipient.email) ? {} : person(recipient.role)), key: keyFor('email', recipient.email), channel: 'email',
+            payload: buildBookingEmailPayload(reminder ? { ...recipient, withIcs: false } : recipient, details, type, { from, replyTo: team.ownerData.email ?? undefined }),
+        });
     }
     if (move) deliveries.push(...await planMoveForTeam(admin, details, move, from, deliveries.map(({ key }) => key)));
     if (deliveries.length > 200) throw new Error('NOTIFICATION_RECIPIENT_LIMIT');

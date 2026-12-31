@@ -30,14 +30,15 @@ function mockParticipants(client: ParticipantData, staff: ParticipantData, owner
     jest.spyOn(ParticipantDataService.prototype, 'getOwnerData').mockResolvedValue(owner);
 }
 
-test('client, staff and owner each get their own language on every channel; null and the office address stay Russian', async () => {
+test('client, staff and owner each get their own language in a letter and in Telegram; null and the office address stay Russian', async () => {
     const admin = { rpc: async () => ({ data: null, error: null }) } as never;
-    const staff = participant({ locale: 'en', email: 'staff@example.invalid', telegramId: 2 });
-    const owner = participant({ locale: null, email: 'owner@example.invalid', telegramId: 3 });
-    mockParticipants(participant({ locale: 'ky', email: 'client@example.invalid', notificationEmails: ['client@example.invalid'], telegramId: 1, telegramVerified: true }), staff, owner);
-    const plan = await planBookingNotifications(admin, booking, 'confirm');
+    const planned = async (chat: (telegramId: number) => Partial<ParticipantData>) => {
+        mockParticipants(participant({ locale: 'ky', email: 'client@example.invalid', notificationEmails: ['client@example.invalid'], ...chat(1) }),
+            participant({ locale: 'en', email: 'staff@example.invalid', ...chat(2) }), participant({ locale: null, email: 'owner@example.invalid', ...chat(3) }));
+        return planBookingNotifications(admin, booking, 'confirm');
+    };
 
-    const emails = plan.filter(value => value.channel === 'email').map(value => value.payload);
+    const emails = (await planned(() => ({}))).filter(value => value.channel === 'email').map(value => value.payload);
     expect(emails.map(payload => [(payload.to as string[])[0], payload.subject])).toEqual([
         ['client@example.invalid', 'Kelchi: Жазылуу ырасталды'],
         ['staff@example.invalid', 'Kelchi: Booking confirmed'],
@@ -48,7 +49,7 @@ test('client, staff and owner each get their own language on every channel; null
     expect(emails[1].text).toContain('Service: Haircut');
     expect(emails[2].text).toContain('Услуга: Стрижка');
 
-    const telegram = plan.filter(value => value.channel === 'telegram').map(value => value.payload);
+    const telegram = (await planned(telegramId => ({ telegramId, telegramVerified: true }))).filter(value => value.channel === 'telegram').map(value => value.payload);
     expect(telegram.map(payload => [payload.chat_id, (payload.text as string).split(':')[0]])).toEqual([
         [1, 'Жазылуу ырасталды'], [2, 'Booking confirmed'], [3, 'Запись подтверждена'],
     ]);

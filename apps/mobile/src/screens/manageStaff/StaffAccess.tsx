@@ -43,7 +43,8 @@ export function StaffAccess({ bizId, bizName, tz, staff, access = NOBODY, active
     const [busy, setBusy] = useState<'link' | 'cancel' | 'detach' | null>(null);
     const [error, setError] = useState<string | null>(null);
 
-    const date = (iso: string) => formatVisitDate(iso, locale, tz);
+    // «8 янв.» brings a dot of its own: the sentence does not end with two.
+    const until = (key: 'manageStaff.staff.access.once' | 'manageStaff.staff.access.waiting', iso: string) => t(key, { date: formatVisitDate(iso, locale, tz) }).replace('..', '.');
     const link = takenBack ? null : access.link;
     const waiting = !takenBack && (access.invited || access.link !== null);
     const detached = detachedFrom !== null && (detachedFrom === access || !access.has_account);
@@ -125,7 +126,7 @@ export function StaffAccess({ bizId, bizName, tz, staff, access = NOBODY, active
             <View style={styles.root} testID="staff-access">
                 <Text style={ui.text} accessibilityLiveRegion="polite">{t('manageStaff.staff.access.ready')}</Text>
                 <Button title={t('manageStaff.staff.access.send')} onPress={() => void send(made.link)} fullWidth testID="staff-access-send" />
-                <Text style={ui.muted}>{t('manageStaff.staff.access.once', { date: date(made.expires_at) })}</Text>
+                <Text style={ui.muted}>{until('manageStaff.staff.access.once', made.expires_at)}</Text>
                 {error ? <FeedbackBanner variant="danger" message={error} compact /> : null}
             </View>
         );
@@ -134,7 +135,7 @@ export function StaffAccess({ bizId, bizName, tz, staff, access = NOBODY, active
         <View style={styles.root} testID="staff-access">
             {detached ? <Text style={ui.text} accessibilityLiveRegion="polite">{t('manageStaff.staff.access.detached')}</Text> : null}
             <Text style={ui.text}>
-                {link ? t('manageStaff.staff.access.waiting', { date: date(link.expires_at) }) : t(waiting ? 'manageStaff.staff.access.invited' : 'manageStaff.staff.access.none')}
+                {link ? until('manageStaff.staff.access.waiting', link.expires_at) : t(waiting ? 'manageStaff.staff.access.invited' : 'manageStaff.staff.access.none')}
             </Text>
             <Button
                 title={t(link ? 'manageStaff.staff.access.renew' : 'manageStaff.staff.access.make')}

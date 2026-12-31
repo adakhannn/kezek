@@ -265,32 +265,159 @@ describe('reminders', () => {
 });
 
 describe('a prepared message to someone who left the team meanwhile (B-023)', () => {
-    test('is not sent; the others get theirs and the event is sent', async () => {
+    test('is not sent; the others get theirs and the event is over', async () => {
         const deps = setup([delivery('telegram'), delivery('email')]);
         deps.store.begin.mockResolvedValueOnce('recipient_gone');
         await runBookingNotificationWorker(deps);
         expect(deps.send).toHaveBeenCalledTimes(1);
         expect(deps.send).toHaveBeenCalledWith('event', expect.objectContaining({ channel: 'email' }));
-        expect(deps.store.finish).toHaveBeenLastCalledWith(event, 'sent', '', 0);
+        expect(deps.plan).not.toHaveBeenCalled();
+        expect(deps.store.finish).toHaveBeenLastCalledWith(event, 'obsolete', 'recipient_gone', 0);
     });
 });
 
 describe('an address that is gone: a removed app install, a blocked bot', () => {
-    test.each([['push', 'push_device_not_registered'], ['telegram', 'telegram_chat_closed']] as const)('%s %s fails that delivery only; the event is sent when everyone else got it', async (channel, code) => {
+    const CLOSED = [['push', 'push_device_not_registered'], ['telegram', 'telegram_chat_closed']] as const;
+    /** The address of `channel` is closed; every other message is taken. */
+    const closed = (channel: string, code: string) => async (_id: string, item: StoredDelivery) => {
+        if (item.channel === channel) throw new ProviderDeliveryError(code, 'failed');
+        return `${item.channel}-receipt`;
+    };
+
+    // The database takes «sent» only when every message went out (OUTBOX_DELIVERIES_PENDING, B-133): the event used to be tried eight times and to end failed.
+    test.each(CLOSED)('%s %s fails that delivery only; when nothing else reaches the person, the event is over and not red', async (channel, code) => {
         const deps = setup([delivery('email'), delivery(channel)]);
-        deps.send.mockImplementation(async (_id: string, item: StoredDelivery) => {
-            if (item.channel === channel) throw new ProviderDeliveryError(code, 'failed');
-            return 'provider-receipt';
-        });
+        deps.send.mockImplementation(closed(channel, code));
+        // The second plan finds the message that is there already, and nothing new.
+        deps.plan.mockResolvedValue([{ key: 'email:recipient-hash', channel: 'email', payload: {} }]);
         await runBookingNotificationWorker(deps);
+        expect(deps.plan).toHaveBeenCalledTimes(1);
+        expect(deps.send).toHaveBeenCalledTimes(2);
         expect(deps.store.fail).toHaveBeenCalledWith(event, `${channel}:recipient-hash`, 'failed', code);
+        expect(deps.store.finish).toHaveBeenLastCalledWith(event, 'obsolete', 'recipient_gone', 0);
+    });
+
+    test.each(CLOSED)('%s %s: a second plan takes the next channel, and its receipt closes the message it stands in for', async (channel, code) => {
+        const deps = setup([delivery(channel)]);
+        deps.send.mockImplementation(closed(channel, code));
+        const letter = { key: 'email:other-hash', channel: 'email' as const, payload: { to: ['a@example.invalid'] } };
+        deps.plan.mockResolvedValue([letter]);
+        await runBookingNotificationWorker(deps);
+        expect(deps.send).toHaveBeenLastCalledWith('event', expect.objectContaining({ delivery_key: letter.key, channel: 'email', payload: letter.payload }));
+        expect(deps.store.receipt).toHaveBeenCalledWith(event, `${channel}:recipient-hash`, 'email:email-receipt');
+        expect(deps.store.fail).not.toHaveBeenCalled();
         expect(deps.store.finish).toHaveBeenLastCalledWith(event, 'sent', '', 0);
+    });
+
+    test('two addresses close in one event: the letter that already went out in place of the first is not sent again', async () => {
+        const deps = setup([delivery('telegram'), { ...delivery('telegram'), delivery_key: 'telegram:second' }]);
+        deps.send.mockImplementation(closed('telegram', 'telegram_chat_closed'));
+        deps.plan.mockResolvedValue([{ key: 'email:one', channel: 'email', payload: {} }]);
+        await runBookingNotificationWorker(deps);
+        expect(deps.send.mock.calls.map(([, item]) => item.delivery_key)).toEqual(['telegram:recipient-hash', 'email:one', 'telegram:second']);
+        expect(deps.store.finish).toHaveBeenLastCalledWith(event, 'obsolete', 'recipient_gone', 0);
+    });
+
+    /** One person: Telegram, else every install, else the letter, without the addresses that turned out to be closed. */
+    const person = (installs: string[], rest = ['email:own']) => {
+        const shut = new Set<string>();
+        const deps = setup([delivery('telegram')]);
+        deps.plan.mockImplementation(async () => {
+            const left = installs.filter((key) => !shut.has(key));
+            return (left.length ? left : rest).map((key) => ({ key, channel: key.split(':')[0], payload: {} }));
+        });
+        const answers: Record<string, () => string> = {};
+        deps.send.mockImplementation(async (_id: string, { delivery_key, channel }: StoredDelivery) => {
+            if (channel === 'telegram') throw new ProviderDeliveryError('telegram_chat_closed', 'failed');
+            if (answers[delivery_key]) return answers[delivery_key]();
+            if (delivery_key.includes('old')) { shut.add(delivery_key); throw new ProviderDeliveryError('push_device_not_registered', 'failed'); }
+            return 'id';
+        });
+        const reached = () => deps.send.mock.calls.map(([, item]) => item.delivery_key).filter((key) => !key.startsWith('telegram:'));
+        return { deps, answers, reached };
+    };
+    const refuse = (code: string, outcome: 'retry' | 'failed' | 'ambiguous', seconds = 0) => () => { throw new ProviderDeliveryError(code, outcome, seconds); };
+
+    test.each([
+        ['the app is deleted too: the letter goes', ['push:old'], ['push:old', 'email:own'], 'email:id'],
+        ['an old phone stands before the one in use', ['push:old', 'push:new'], ['push:old', 'push:new'], 'push:id'],
+        ['an old phone stands after the one in use', ['push:new', 'push:old'], ['push:new', 'push:old'], 'push:id'],
+        ['two phones, both long gone: the letter goes', ['push:old', 'push:old-2'], ['push:old', 'push:old-2', 'email:own'], 'email:id'],
+    ])('the bot is blocked and %s', async (_name, installs, tried, receipt) => {
+        const { deps, reached } = person(installs);
+        await runBookingNotificationWorker(deps);
+        expect(reached()).toEqual(tried);
+        expect(deps.store.receipt).toHaveBeenCalledWith(event, 'telegram:recipient-hash', receipt);
+        expect(deps.store.finish).toHaveBeenLastCalledWith(event, 'sent', '', 0);
+    });
+
+    test('WhatsApp beside a letter that is asked to wait: nothing goes out until the letter can, so nobody reads the same message eight times', async () => {
+        const { deps, answers, reached } = person([], ['whatsapp:own', 'email:own']);
+        answers['email:own'] = refuse('provider_rate_limited', 'retry', 60);
+        for (let run = 0; run < 3; run++) await runBookingNotificationWorker(deps);
+        expect(reached()).toEqual(['email:own', 'email:own', 'email:own']);
+        expect(deps.store.finish).toHaveBeenLastCalledWith(event, 'retry', 'provider_retry', 60);
+        delete answers['email:own'];
+        await runBookingNotificationWorker(deps);
+        await runBookingNotificationWorker(deps);
+        expect(reached().slice(3)).toEqual(['email:own', 'whatsapp:own']);
+        expect(deps.store.finish).toHaveBeenLastCalledWith(event, 'sent', '', 0);
+    });
+
+    test('one of two next channels is enough: refused for good or busy after the first has gone out, it is not a failure', async () => {
+        for (const [key, answer, receipt] of [['email:own', refuse('provider_http_422', 'failed'), 'whatsapp:id'], ['whatsapp:own', refuse('provider_rate_limited', 'retry', 60), 'email:id']] as const) {
+            const { deps, answers, reached } = person([], ['whatsapp:own', 'email:own']);
+            answers[key] = answer;
+            await runBookingNotificationWorker(deps);
+            expect(reached()).toEqual(['email:own', 'whatsapp:own']);
+            expect(deps.store.receipt).toHaveBeenCalledWith(event, 'telegram:recipient-hash', receipt);
+            expect(deps.store.finish).toHaveBeenLastCalledWith(event, 'sent', '', 0);
+        }
+    });
+
+    test('no time is left for another provider: the message waits for the next run, whole', async () => {
+        const { deps, reached } = person([]);
+        const slow = deps.send.getMockImplementation()!;
+        let clock = 0;
+        deps.now = () => clock;
+        deps.send.mockImplementation(async (id: string, item: StoredDelivery) => { clock += 26_000; return slow(id, item); });
+        await runBookingNotificationWorker(deps);
+        expect(reached()).toEqual([]);
+        expect(deps.store.fail).toHaveBeenCalledWith(event, 'telegram:recipient-hash', 'retry', 'work_budget_reached');
+        expect(deps.store.finish).toHaveBeenLastCalledWith(event, 'retry', 'provider_retry', 0);
+    });
+
+    test('the next channel is busy or could not be found out: the message is tried again later; refused: the event needs a look, as with any message', async () => {
+        const letter = { key: 'email:other-hash', channel: 'email', payload: {} };
+        const run = async (second: () => Promise<string>, plan = async () => [letter]) => {
+            const deps = setup([delivery('telegram')]);
+            deps.plan.mockImplementation(plan);
+            deps.send.mockImplementation(async (_id: string, item: StoredDelivery) => item.channel === 'telegram' ? closed('telegram', 'telegram_chat_closed')('', item) : second());
+            await runBookingNotificationWorker(deps);
+            return deps.store;
+        };
+        const busy = await run(async () => { throw new ProviderDeliveryError('provider_rate_limited', 'retry', 60); });
+        expect(busy.fail).toHaveBeenCalledWith(event, 'telegram:recipient-hash', 'retry', 'provider_rate_limited');
+        expect(busy.finish).toHaveBeenLastCalledWith(event, 'retry', 'provider_retry', 60);
+        expect(logError).not.toHaveBeenCalled();
+        const offline = await run(async () => 'never', async () => { throw new Error('offline'); });
+        expect(offline.fail).toHaveBeenCalledWith(event, 'telegram:recipient-hash', 'retry', 'next_channel_not_planned');
+        expect(offline.finish).toHaveBeenLastCalledWith(event, 'retry', 'provider_retry', 0);
+        const refused = await run(async () => { throw new ProviderDeliveryError('provider_http_403', 'failed'); });
+        expect(refused.fail).toHaveBeenCalledWith(event, 'telegram:recipient-hash', 'failed', 'provider_http_403');
+        expect(refused.finish).toHaveBeenLastCalledWith(event, 'failed', 'delivery_requires_review', 0);
+        expect(jest.mocked(logError).mock.calls.map(([, message]) => message)).toEqual(Array(2).fill('No other channel took the place of a closed one'));
+        expect(logError).toHaveBeenLastCalledWith('BookingNotificationWorker', expect.any(String), expect.objectContaining({ eventId: 'event', channel: 'telegram' }));
     });
 
     test('a later run does not turn the event failed because of that stored delivery, but other failures still do', async () => {
         const gone = { ...delivery('push', 'failed'), last_error_code: 'push_device_not_registered' };
         const left = { ...delivery('email', 'failed'), last_error_code: 'recipient_access_lost' };
         let deps = setup([gone, left, delivery('telegram')]);
+        await runBookingNotificationWorker(deps);
+        expect(deps.store.finish).toHaveBeenLastCalledWith(event, 'obsolete', 'recipient_gone', 0);
+        // Meta took this one and refused it afterwards: the number has no WhatsApp, the queue is in order.
+        deps = setup([{ ...delivery('whatsapp', 'failed'), sent_at: '2034-01-01', last_error_code: 'whatsapp_131026' }, delivery('email')]);
         await runBookingNotificationWorker(deps);
         expect(deps.store.finish).toHaveBeenLastCalledWith(event, 'sent', '', 0);
         deps = setup([{ ...delivery('push', 'failed'), last_error_code: 'push_InvalidCredentials' }]);

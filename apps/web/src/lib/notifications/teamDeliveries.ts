@@ -8,6 +8,7 @@ import { notificationLocale, type NotificationLocale } from './notificationText'
 import type { PreparedDelivery, TeamRecipientAccess } from './outboxTypes';
 import type { BookingDetails, BookingMessageType, RoleKey } from './types';
 import { normalizeEmails } from './utils';
+import { appReaches } from './whatsappRecipients';
 
 import { listPushTokens } from '@/lib/pushTokens';
 
@@ -43,8 +44,8 @@ export async function readContacts(admin: SupabaseClient, userIds: string[], own
 }
 
 /**
- * One message per person, through the first channel that reaches them: the app, else Telegram, else e-mail
- * (docs/BOOKING_CANCELLATION.md). A person listed twice gets the first; an address, chat or install another message of the
+ * One message per person, through the first channel that reaches them: Telegram, else the app, else e-mail, the order of every message about a
+ * booking (BookingNotificationPlanner.ts, docs/BOOKING_CANCELLATION.md). A person listed twice gets the first; an address, chat or install another message of the
  * event already uses (`taken`) is left out. When nobody is reached, `fallback` (the business's addresses) gets an e-mail.
  */
 export async function planTeamDeliveries(admin: SupabaseClient, recipients: TeamRecipient[], type: BookingMessageType, options: {
@@ -68,16 +69,17 @@ export async function planTeamDeliveries(admin: SupabaseClient, recipients: Team
         const installs = tokens.filter((row) => row.user_id === person.userId);
         const card = contact?.notifyEmail === false ? [] : normalizeEmails([person.email]);
         const emails = contact?.emails.length ? contact.emails : card;
-        if (installs.length) {
-            const { title, body } = buildPushMessage(person.details, type, locale, 'team');
-            for (const { token } of installs) plan({ ...(recipient ? { recipient } : {}), key: deliveryKey('push', token), channel: 'push', payload: {
-                to: token, title, body, data: { bookingId, type }, sound: 'default', priority: 'high', channelId: 'default',
-            } });
-        } else if (contact?.telegramId) {
+        if (contact?.telegramId) {
             plan({ ...(recipient ? { recipient } : {}), key: deliveryKey('telegram', String(contact.telegramId)), channel: 'telegram', payload: {
                 chat_id: contact.telegramId, text: buildTelegramText(person.details, type, locale, 'team'), parse_mode: 'HTML', disable_web_page_preview: true,
             } });
-        } else if (from) {
+            continue;
+        }
+        const { title, body } = buildPushMessage(person.details, type, locale, 'team');
+        for (const { token } of installs) plan({ ...(recipient ? { recipient } : {}), key: deliveryKey('push', token), channel: 'push', payload: {
+            to: token, title, body, data: { bookingId, type }, sound: 'default', priority: 'high', channelId: 'default',
+        } });
+        if (from && !appReaches(tokens, person.userId)) {
             for (const address of emails) email(address, contact?.name ?? person.name ?? null, locale, person.role, person.details, recipient);
         }
     }

@@ -2,7 +2,7 @@ import type { pushRu } from './push.ru';
 
 export const pushEn: Record<keyof typeof pushRu, string> = {
     'push.switch.label': 'Push notifications',
-    'push.switch.hint': 'Booking confirmations, cancellations and reminders on this phone',
+    'push.switch.hint': 'Booking confirmations, cancellations and reminders on this phone. If Telegram is on, they come there.',
     'push.denied.title': 'Notifications are off',
     'push.denied.message': 'Allow notifications for Kelchi in your phone settings.',
     'push.denied.openSettings': 'Open settings',

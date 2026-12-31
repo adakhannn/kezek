@@ -68,7 +68,21 @@ describe('an administrator', () => {
         await page(AdministratorSharePage({ searchParams: query({ branch: 'branch-2' }) }));
         expect(administratorPage).toHaveBeenCalledWith('/administrator/share');
         expect(loadShare).toHaveBeenCalledWith('service', 'biz-2', { branchIds: ['branch-1', 'branch-2'] });
-        expect(shown()).toEqual({ share: SHARE, cabinet: 'administrator', back: '/administrator?branch=branch-2', opened: 'branch-2' });
+        expect(shown()).toEqual({ share: SHARE, cabinet: 'administrator', back: '/administrator?branch=branch-2', opened: 'branch-2', withQr: false });
+    });
+
+    it('comes by «QR мастера»: the code is on the screen at once, of a master of the branch they work in, else of the branch itself', async () => {
+        // Two branches may share a name, so a master is found by the branch itself.
+        const branches = [{ id: 'branch-1', bizId: 'biz-1', name: 'Салон' }, { id: 'branch-2', bizId: 'biz-1', name: 'Салон' }];
+        jest.mocked(administratorPage).mockResolvedValue({ admin: 'service', branches } as never);
+        const master = (id: string, branchId: string) => ({ kind: 'master', id, branch: 'Салон', branchId });
+        const opened = async (targets: object[]) => {
+            jest.mocked(loadShare).mockResolvedValue({ ...SHARE, targets } as never);
+            await page(AdministratorSharePage({ searchParams: query({ branch: 'branch-2', qr: '1' }) }));
+            return [shown()?.opened, shown()?.withQr];
+        };
+        expect(await opened([{ kind: 'branch', id: 'branch-2', branch: null }, master('in-the-first', 'branch-1'), master('in-the-second', 'branch-2')])).toEqual(['in-the-second', true]);
+        expect(await opened([master('in-the-first', 'branch-1')])).toEqual(['branch-2', true]);
     });
 
     it('without a branch reads nothing', async () => {
