@@ -1,7 +1,11 @@
 /** @jest-environment jsdom */
 import { act, renderHook } from '@testing-library/react';
 
+import { holdDate } from '@/__tests__/helpers/heldDate';
 import { useFinancePageViewState } from '@/app/staff/finance/hooks/useFinancePageViewState';
+
+// Not in February: a stored «30 February» must not become a day of that month.
+holdDate('2026-10-18T06:00:00Z');
 
 const scope = 'business-a:staff-a';
 const historical = new Date('2026-10-13T06:00:00Z');

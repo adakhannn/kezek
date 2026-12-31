@@ -2,6 +2,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 import { fail, NETWORK, ok, routedFetch } from '@/__tests__/helpers/favoritesFixtures';
+import { holdDate } from '@/__tests__/helpers/heldDate';
 import { openView, RR_TOKEN } from '@/__tests__/helpers/returnReminderFixtures';
 import robots from '@/app/robots';
 import ReturnReminderPage, { generateMetadata } from '@/app/rr/[token]/page';
@@ -16,6 +17,8 @@ jest.mock('@/app/_components/i18n/server', () => {
     const { ru } = jest.requireActual('@/app/_components/i18n/dictionaries/ru');
     return { getT: async () => (key: string) => ru[key] ?? key };
 });
+
+holdDate('2026-12-10T06:00:00Z');
 
 const VIEW = 'POST /api/return-reminders/view';
 const OPT_OUT = 'POST /api/return-reminders/opt-out';

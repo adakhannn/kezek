@@ -7,6 +7,7 @@ import { suppliesEn as mobileEn } from '../../../../../mobile/src/i18n/dictionar
 import { suppliesKy as mobileKy } from '../../../../../mobile/src/i18n/dictionaries/supplies.ky';
 import { suppliesRu as mobileRu } from '../../../../../mobile/src/i18n/dictionaries/supplies.ru';
 
+import { holdDate } from '@/__tests__/helpers/heldDate';
 import { supplyItem } from '@/__tests__/helpers/supplyFixtures';
 import { en } from '@/app/_components/i18n/dictionaries/en';
 import { ky } from '@/app/_components/i18n/dictionaries/ky';
@@ -34,6 +35,8 @@ import {
     supplyItemLines,
     type SuppliesT,
 } from '@/lib/supplies/suppliesView';
+
+holdDate('2026-12-09T06:00:00Z');
 
 const t: SuppliesT = (key) => (ru as Record<string, string>)[key] ?? key;
 const tEn: SuppliesT = (key) => (en as Record<string, string>)[key] ?? key;

@@ -6,6 +6,7 @@ jest.mock('@/app/_components/i18n/LanguageProvider', () => ({ useLanguage: jest.
 import type { DeskDay, DeskDayMaster, DeskOverview } from '@shared-client/reception';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
+import { holdDate } from '@/__tests__/helpers/heldDate';
 import { ru } from '@/app/_components/i18n/dictionaries';
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { DeskSettings } from '@/app/dashboard/reception/DeskSettings';
@@ -155,6 +156,7 @@ describe('the day', () => {
 });
 
 describe('the tablets and the people', () => {
+    holdDate('2026-12-25T06:00:00Z');
     beforeEach(() => { fetchMock.mockImplementation((url: string) => reply({ ok: true, data: url.endsWith('preview') ? { created_at: '2026-12-17T04:00:00Z', expires_at: '2026-12-17T04:10:00Z' } : { changed: true } })); });
 
     it('the owner sees the code checked before the tablet is connected to a named branch', async () => {

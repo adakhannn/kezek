@@ -96,6 +96,14 @@ At minimum:
 
 And add or update tests for the shared module when appropriate.
 
+### If a test has fixed dates
+
+A test whose data carry fixed dates holds the calendar at the day they belong to: `holdDate('2026-12-12T06:00:00Z')` from
+`apps/web/src/__tests__/helpers/heldDate.ts` (website) or `apps/mobile/src/__tests__/heldDate.ts` (app). Only `Date` stands
+still, the timers stay real. With the real clock such a test passes only for a while: on 1 January 2027 the dates of December
+got their year, a package ran out, and twelve tests failed right after a release. A database check of the edge of a day or
+a month also says what it expects between midnight in Bishkek and midnight in UTC, six hours later.
+
 ## Architecture Rules
 
 Prefer these boundaries:

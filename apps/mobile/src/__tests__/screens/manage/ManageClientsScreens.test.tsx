@@ -16,6 +16,7 @@ import ManageClientsScreen from '../../../screens/manage/clients/ManageClientsSc
 import { clientCardRef, clientKeyForRef } from '../../../screens/manage/clients/clientsData';
 import { resetCurrentBusiness } from '../../../screens/manage/currentBusiness';
 import ManageVisitPackagesScreen from '../../../screens/manage/visitPackages/ManageVisitPackagesScreen';
+import { holdDate } from '../../heldDate';
 import { createTestQueryClient } from '../../testQueryClient';
 
 jest.mock('../../../lib/api', () => ({ apiRequest: jest.fn() }));
@@ -30,6 +31,9 @@ jest.mock('@react-navigation/native', () => ({
 const mockShowToast = jest.fn();
 jest.mock('../../../contexts/ConfirmContext', () => ({ useConfirm: () => ({ confirm: jest.fn(async () => true) }) }));
 jest.mock('../../../contexts/ToastContext', () => ({ useToast: () => ({ showToast: mockShowToast }) }));
+
+// The visits are of 2026, the package is good until 31 December.
+holdDate('2026-12-12T06:00:00Z');
 
 const api = apiRequest as jest.MockedFunction<typeof apiRequest>;
 const rpc = supabase.rpc as jest.Mock;

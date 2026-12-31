@@ -1,6 +1,7 @@
 /** @jest-environment jsdom */
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
+import { holdDate } from '@/__tests__/helpers/heldDate';
 import { failReply, fetchCalls, okReply, queuedFetch, supplyBoard, supplyItem } from '@/__tests__/helpers/supplyFixtures';
 import StaffSuppliesClient from '@/app/staff/supplies/StaffSuppliesClient';
 
@@ -10,6 +11,9 @@ jest.mock('@/app/_components/i18n/LanguageProvider', () => {
     return { useLanguage: () => value };
 });
 jest.mock('@/app/staff/staffSelectionContext', () => ({ useSelectedStaffId: () => 'staff-1' }));
+
+// The shopping of the fixtures is planned for 18 December 2026.
+holdDate('2026-12-10T06:00:00Z');
 
 const fetcher = queuedFetch(() => okReply(supplyBoard()));
 

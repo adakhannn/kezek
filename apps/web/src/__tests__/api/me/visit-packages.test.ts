@@ -1,3 +1,4 @@
+import { holdDate } from '@/__tests__/helpers/heldDate';
 import { GET } from '@/app/api/me/visit-packages/route';
 import {
   createMockRequest,
@@ -12,6 +13,9 @@ jest.mock('@/lib/supabaseHelpers', () => ({
 }));
 
 import { createSupabaseAdminClient, createSupabaseServerClient } from '@/lib/supabaseHelpers';
+
+// The package of the client is good until 31 December 2026.
+holdDate('2026-12-01T06:00:00Z');
 
 describe('/api/me/visit-packages', () => {
   const supabase = createMockSupabase();

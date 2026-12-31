@@ -1,3 +1,4 @@
+import { holdDate } from '@/__tests__/helpers/heldDate';
 import { openView } from '@/__tests__/helpers/returnReminderFixtures';
 import {
     formatReturnPeriod,
@@ -12,6 +13,8 @@ import { ru } from '@/app/_components/i18n/dictionaries/ru';
 
 const tFor = (dictionary: Record<string, string>) => (key: string) => dictionary[key] ?? key;
 const T = { ru: tFor(ru as Record<string, string>), ky: tFor(ky as Record<string, string>), en: tFor(en as Record<string, string>) };
+
+holdDate('2026-12-10T06:00:00Z');
 
 test('period table: the server rule (days < 14, whole weeks ≤ 63, months from 60, else weeks)', () => {
     const days = [7, 13, 14, 21, 28, 30, 45, 60, 63, 90, 120, 365];
@@ -41,6 +44,9 @@ test('the page sentence in three languages, the service in the reader’s langua
 test('last visit date in the business zone', () => {
     expect(lastVisitLine(openView({ lastVisitAt: '2026-11-12T20:30:00Z' }), 'ru', T.ru)).toBe('Последний визит 13 нояб.');
     expect(lastVisitLine(openView({ lastVisitAt: '2026-11-12T20:30:00Z' }), 'en', T.en)).toBe('Last visit Nov 13');
+    // A visit of another year says which one.
+    jest.setSystemTime(new Date('2027-01-05T06:00:00Z'));
+    expect(lastVisitLine(openView({ lastVisitAt: '2026-11-12T20:30:00Z' }), 'ru', T.ru)).toBe('Последний визит 13 нояб. 2026');
 });
 
 test('owner day field: empty → null, 7..365 whole days, else invalid', () => {

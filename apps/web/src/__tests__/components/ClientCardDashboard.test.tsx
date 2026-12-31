@@ -6,6 +6,7 @@
  */
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
+import { holdDate } from '@/__tests__/helpers/heldDate';
 import { clientsEn } from '@/app/_components/i18n/dictionaries/clients.en';
 import { clientsKy } from '@/app/_components/i18n/dictionaries/clients.ky';
 import { clientsRu } from '@/app/_components/i18n/dictionaries/clients.ru';
@@ -20,6 +21,9 @@ import { trackEvent } from '@/lib/analyticsTrackEvent';
 jest.mock('@/app/_components/i18n/LanguageProvider', () => ({ useLanguage: jest.fn() }));
 jest.mock('@/components/BusinessTimeZoneContext', () => ({ useBusinessTimeZone: () => 'Asia/Bishkek' }));
 jest.mock('@/lib/analyticsTrackEvent', () => ({ trackEvent: jest.fn(async () => undefined) }));
+
+// The visits of the card are of November 2026, the next one is on 20 December.
+holdDate('2026-12-12T06:00:00Z');
 
 const BIZ = '123e4567-e89b-42d3-a456-426614174000';
 const ACCOUNT = '123e4567-e89b-42d3-a456-426614174001';

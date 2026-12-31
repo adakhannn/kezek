@@ -215,8 +215,10 @@ const usage = (b, status, at = 'now()') => `insert into public.assistant_usage(b
         assert.equal((await quota('studio')).used, 1, 'Bishkek: the instant after its month start counts, the one before does not');
         assert.equal((await quota('utc')).used, (await sql(`select (${edge} >= date_trunc('month', now() at time zone 'UTC') at time zone 'UTC')::int`)) === '1' ? 1 : 0,
             'UTC: the same instant counts only if it is in the UTC month');
-        assert.equal(await sql(`select (${edge} >= date_trunc('month', now() at time zone 'UTC') at time zone 'UTC')`), 'f',
-            'the edge instant is in the previous UTC month');
+        // In the first six hours of a month in Bishkek UTC is still in the month before, and there the instant counts, too.
+        const apart = await sql(`select date_trunc('month', now() at time zone '${TZ}') <> date_trunc('month', now() at time zone 'UTC')`);
+        assert.equal(await sql(`select (${edge} >= date_trunc('month', now() at time zone 'UTC') at time zone 'UTC')`), apart,
+            'the edge instant is in the previous UTC month, unless UTC itself is still there');
         q = await quota('studio');
         assert.equal(q.resets_at, await sql(`select to_jsonb((date_trunc('month', now() at time zone '${TZ}') + interval '1 month') at time zone '${TZ}') #>> '{}'`),
             'resets at the next local month start');

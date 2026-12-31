@@ -17,6 +17,7 @@ import StaffDaysOffScreen from '../../../screens/staffDaysOff/StaffDaysOffScreen
 import { CELL_LOOK, cellView } from '../../../screens/staffDaysOff/dayOffCells';
 import { createTranslate } from '../../../i18n';
 import { staffCard, staffCardsQuery } from '../../staffCards';
+import { holdDate } from '../../heldDate';
 import { createTestQueryClient } from '../../testQueryClient';
 import { W, W1, cell, dayOf, httpError, masterBoard, occupant, week, window } from '../dayOffFixtures';
 
@@ -32,6 +33,9 @@ const mockConfirm = jest.fn();
 const mockShowToast = jest.fn();
 jest.mock('../../../contexts/ConfirmContext', () => ({ useConfirm: () => ({ confirm: mockConfirm }) }));
 jest.mock('../../../contexts/ToastContext', () => ({ useToast: () => ({ showToast: mockShowToast }) }));
+
+// The «now» of the boards (dayOffFixtures).
+holdDate('2026-12-15T06:00:00Z');
 
 const api = apiRequest as jest.MockedFunction<typeof apiRequest>;
 const from = supabase.from as jest.Mock;

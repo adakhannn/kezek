@@ -18,6 +18,7 @@ import { fetchBookingClient } from '../../../screens/manage/clients/bookingClien
 import { clientCardRef, clientKeyForRef } from '../../../screens/manage/clients/clientsData';
 import { resetCurrentBusiness } from '../../../screens/manage/currentBusiness';
 import { ShiftQuickSections } from '../../../screens/shiftQuick/ShiftQuickSections';
+import { holdDate } from '../../heldDate';
 import { createTestQueryClient } from '../../testQueryClient';
 
 jest.mock('../../../lib/api', () => ({ apiRequest: jest.fn() }));
@@ -33,6 +34,9 @@ const mockShowToast = jest.fn();
 const mockConfirm = jest.fn(async () => true);
 jest.mock('../../../contexts/ConfirmContext', () => ({ useConfirm: () => ({ confirm: mockConfirm }) }));
 jest.mock('../../../contexts/ToastContext', () => ({ useToast: () => ({ showToast: mockShowToast }) }));
+
+// The visits of the card are of October and November 2026.
+holdDate('2026-12-12T06:00:00Z');
 
 const api = apiRequest as jest.MockedFunction<typeof apiRequest>;
 const rpc = supabase.rpc as jest.Mock;

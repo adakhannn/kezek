@@ -17,6 +17,7 @@ import { clientCardRef, clientKeyForRef } from '../../../screens/manage/clients/
 import ManageStaffSlotsScreen from '../../../screens/manageStaff/ManageStaffSlotsScreen';
 import AddToQueueSheet from '../../../screens/queue/AddToQueueSheet';
 import QueueStaffCard from '../../../screens/queue/QueueStaffCard';
+import { holdDate } from '../../heldDate';
 import { createTestQueryClient } from '../../testQueryClient';
 
 jest.mock('../../../lib/api', () => ({ apiRequest: jest.fn() }));
@@ -33,6 +34,9 @@ const mockShowToast = jest.fn();
 const mockConfirm = jest.fn(async (_options: { title: string; message: string }) => true);
 jest.mock('../../../contexts/ConfirmContext', () => ({ useConfirm: () => ({ confirm: mockConfirm }) }));
 jest.mock('../../../contexts/ToastContext', () => ({ useToast: () => ({ showToast: mockShowToast }) }));
+
+// The visits of the card are of November 2026, the cards were merged on 10 December.
+holdDate('2026-12-12T06:00:00Z');
 
 const api = apiRequest as jest.MockedFunction<typeof apiRequest>;
 const BASE = { bizId: 'biz-1', bizName: 'Low Fade', tz: 'Asia/Bishkek' };

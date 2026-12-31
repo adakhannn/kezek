@@ -17,6 +17,7 @@ import ManageSuppliesScreen from '../../../screens/manageSupplies/ManageSupplies
 import { parseTotalAmount } from '../../../screens/manageSupplies/ManageSuppliesSheets';
 import { SUPPLIES_POLL_MS, supplyPollInterval } from '../../../screens/supplies/StaffSuppliesScreen';
 import { useSuppliesEntry } from '../../../screens/supplies/useSuppliesEntry';
+import { holdDate } from '../../heldDate';
 import { createTestQueryClient } from '../../testQueryClient';
 import { boardResponse, httpError, supplyItem, supplyRound } from '../suppliesFixtures';
 
@@ -33,6 +34,9 @@ const mockConfirm = jest.fn();
 const mockShowToast = jest.fn();
 jest.mock('../../../contexts/ConfirmContext', () => ({ useConfirm: () => ({ confirm: mockConfirm }) }));
 jest.mock('../../../contexts/ToastContext', () => ({ useToast: () => ({ showToast: mockShowToast }) }));
+
+// The «today» of the boards (suppliesFixtures).
+holdDate('2026-12-09T06:00:00Z');
 
 const api = apiRequest as jest.MockedFunction<typeof apiRequest>;
 const network = useNetworkState as jest.Mock;
