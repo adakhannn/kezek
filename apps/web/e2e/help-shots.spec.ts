@@ -98,11 +98,21 @@ async function deskDay(page: Page, day: string) {
 }
 
 /** A name is `<role>-<topic>`, as in app/help/shots.ts. */
+/** Puts the words of the example in place of the test ones, once the page has finished drawing itself: a later drawing would bring them back. */
+async function reword(target: Locator, was: string, now: string): Promise<void> {
+    await expect(target).toBeVisible();
+    await target.page().waitForLoadState('networkidle');
+    const element = await target.elementHandle();
+    await element!.evaluate((node, [from, to]) => { node.textContent = node.textContent!.replace(from, to); }, [was, now]);
+    await target.page().waitForTimeout(1_500);
+    expect(await element!.textContent()).toContain(now);
+}
+
 const SCENES: Record<string, (scene: Scene) => Promise<Shot>> = {
     'owner-link': async ({ owner: { page, open }, salon, word }) => {
         await open('/dashboard');
         const block = page.getByTestId('booking-link-card');
-        await block.getByText(salon.slug).evaluate((address, slug) => { address.textContent = address.textContent!.replace(slug, 'primer'); }, salon.slug);
+        await reword(block.getByText(salon.slug), salon.slug, 'primer');
         return { from: block, marks: [[2, block.getByRole('button', { name: word('copyLink') })], [3, block.getByRole('link', { name: word('shareOpen') })]] };
     },
     'owner-services': async ({ owner: { page, open }, word }) => {
@@ -122,9 +132,10 @@ const SCENES: Record<string, (scene: Scene) => Promise<Shot>> = {
         const day = page.getByTestId(`team-cell-${businessDate(1)}`).first();
         return { from: page.getByTestId('team-week-range'), marks: [[2, day], [3, page.getByRole('heading', { name: word('closeBranch') })]] };
     },
-    'owner-administrator': async ({ owner: { page, open }, word }) => {
+    'owner-administrator': async ({ owner: { page, open }, salon, word }) => {
         await open('/dashboard/staff');
         const block = page.getByTestId('administrators');
+        await reword(block.getByText(salon.deskEmail), salon.deskEmail, 'nurgul@example.com');
         return { from: block, marks: [[1, block.getByRole('button', { name: word('inviteAdministrator') })]] };
     },
     'owner-bookings': async ({ owner: { page, open }, salon, word }) => {
@@ -178,7 +189,7 @@ const SCENES: Record<string, (scene: Scene) => Promise<Shot>> = {
     'master-link': async ({ master: { page, open }, salon, text }) => {
         await open('/staff/share');
         const address = page.getByTestId('share-url');
-        await address.evaluate((element, slug) => { element.textContent = element.textContent!.replace(slug, 'primer'); }, salon.slug);
+        await reword(address, salon.slug, 'primer');
         return { from: page.getByRole('heading', { name: text('share.link'), exact: true }), marks: [[2, press(page, text('dashboard.bookingLink.copy'))]] };
     },
     'master-queue': async ({ master: { page, open }, word }) => {
@@ -280,7 +291,11 @@ test('снимки для инструкций', async ({ browser }) => {
                     await maskPhones(page);
                     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
                     for (const [step, target] of marks) await mark(step, target);
+                    const places = () => Promise.all([from, ...marks.map(([, target]) => target)].map((target) => target.evaluate((element) => Math.round(element.getBoundingClientRect().top + window.scrollY))));
+                    const marked = await places();
                     await picture(page, converter, from, path.join(OUT, locale, `${name}.webp`), HEIGHT, under, air);
+                    // A page that drew itself anew after the marks leaves them beside the buttons.
+                    expect(await places()).toEqual(marked);
                 } catch (error) {
                     for (const [who, { page }] of Object.entries({ owner, master, desk })) {
                         if (process.env.HELP_SHOTS_DEBUG && name.startsWith(who === 'desk' ? 'administrator' : who)) await page.screenshot({ path: path.join(process.env.HELP_SHOTS_DEBUG, `${name}.png`), clip: { x: 0, y: 0, width: 390, height: 2400 } });
