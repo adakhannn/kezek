@@ -1,5 +1,5 @@
 import { QRCodeSVG } from 'qrcode.react';
-import type { CSSProperties, Ref } from 'react';
+import type { CSSProperties, RefObject } from 'react';
 
 import { BrandLogo } from '@/app/_components/BrandMark';
 
@@ -11,7 +11,7 @@ const ON_VIOLET = { '--brand-line': '#ffffff', color: '#ffffff' } as CSSProperti
  * The code itself stays black on white with four empty dots around it, as cameras want it.
  */
 export function QrFrame({ url, label, name, place, codeRef }: {
-    url: string; /** What a screen reader says instead of the code. */ label: string; /** Whose code it is. */ name?: string | null; place?: string | null; codeRef?: Ref<SVGSVGElement>;
+    url: string; /** What a screen reader says instead of the code. */ label: string; /** Whose code it is. */ name?: string | null; place?: string | null; codeRef?: RefObject<SVGSVGElement | null>;
 }) {
     return (
         <div className="w-full max-w-80 rounded-3xl bg-[#6d35d0] p-3 pb-4 text-center" data-testid="qr-frame">
