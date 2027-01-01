@@ -5,6 +5,15 @@ export const HELP_EN: HelpTexts = {
     client: {
         title: 'For clients',
         lead: 'How to book, join the queue, move or cancel a visit.',
+        chapters: { booking: 'Booking', queue: 'Live queue', visits: 'Your visits', gifts: 'Gifts and discounts', account: 'Account' },
+        gives: {
+            title: 'What Kelchi does for you',
+            items: [
+                ['Booked in a minute', 'Free times are in front of you, no calls needed'],
+                ['A reminder before the visit', 'A day and two hours ahead'],
+                ['Plans changed?', 'Move or cancel the visit yourself'],
+            ],
+        },
         topics: [
             {
                 id: 'book',
@@ -136,12 +145,50 @@ export const HELP_EN: HelpTexts = {
                     'To delete the account, press {deleteAccount} there. You can take it back for seven days, then your personal data is erased.',
                 ],
             },
+            {
+                id: 'find',
+                title: 'Find a place nearby',
+                steps: [
+                    {
+                        site: 'Press {map} at the bottom of any page. Allow your location to see what is near.',
+                        app: 'On the {home} tab type a service, such as “haircut”, or a street.',
+                    },
+                    'Open a place: prices, masters, reviews, address and hours are there.',
+                ],
+            },
+            {
+                id: 'certificate',
+                title: 'You were given a certificate',
+                steps: [
+                    'Open the link you were sent, or point the phone camera at the QR code. It shows how much is left and until which day.',
+                    'Book from that very page, as usual.',
+                    'Show the QR code to the master at the visit: they take off the price. What is left stays for the next time.',
+                ],
+                note: 'The service costs more? Pay the difference there. Do not pass the code on: whoever has it can pay with it. Lost it? Write to the place and they will give you a new one.',
+            },
         ],
     },
 
     master: {
         title: 'For masters',
         lead: 'Bookings, shifts, the live queue, days off and earnings.',
+        chapters: { start: 'Getting started', day: 'Your working day', money: 'Shift and money', time: 'Schedule and supplies' },
+        gives: {
+            title: 'What you get',
+            items: [
+                ['Clients book themselves', 'By your link and QR code, at any hour'],
+                ['Never two people at one time', 'A client sees only the free times'],
+                ['Your earnings at a glance', 'Your share is counted after every client'],
+            ],
+        },
+        plan: {
+            title: 'Your day in short',
+            items: [
+                ['In the morning', 'Open the shift and look at the bookings'],
+                ['After every client', 'Add them to the shift and check the sum'],
+                ['In the evening', 'Close the shift and see what you earned'],
+            ],
+        },
         topics: [
             {
                 id: 'start',
@@ -218,6 +265,19 @@ export const HELP_EN: HelpTexts = {
                 note: 'The place pays for the discount: your share is counted from the price before it.',
             },
             {
+                id: 'certificates',
+                title: 'A client with a gift certificate',
+                steps: [
+                    'Add the client to the shift as usual and save the line with the full price.',
+                    {
+                        site: 'Point the phone camera at the QR code of the certificate and press {certificateToShift}. Without a camera: open the client’s line, {lineCertificate}, and enter the 12 characters under the QR.',
+                        app: 'Press {lineCertificate} on the line and enter the 12 characters under the QR code.',
+                    },
+                    'Press {applyCertificate}. Kelchi says how much was taken off and how much the guest pays.',
+                ],
+                note: 'Your share is counted from the full price. Tips are not paid with a certificate. Made a mistake? Remove the certificate: the sum goes back to it.',
+            },
+            {
                 id: 'queue',
                 title: 'Live queue',
                 steps: [
@@ -275,12 +335,59 @@ export const HELP_EN: HelpTexts = {
                 ],
                 note: 'The section is there only if the owner has turned it on.',
             },
+            {
+                id: 'notifications',
+                title: 'Hear about new bookings',
+                steps: [
+                    {
+                        site: 'Open {myBookings}, then {profile}, and connect Telegram in {signInMethods}.',
+                        app: 'On the {cabinet} tab press {openProfile} and turn on {push} or {telegramNotifications}.',
+                    },
+                    'Your new bookings, moves, cancellations and answers about days off will come there.',
+                ],
+            },
+            {
+                id: 'notes',
+                title: 'A note about a client',
+                steps: [
+                    "Open a booking and press {clientCard}: past visits and the team's notes are there.",
+                    'Press {addNote} and write what will help next time, such as the shade of the dye.',
+                    'Mark it {important} and it is seen before the visit, right in the booking.',
+                ],
+                note: 'The client does not see the notes. Do not write about health.',
+            },
+            {
+                id: 'mistake',
+                title: 'A mistake in the shift',
+                steps: [
+                    "While the shift is open, press the client's line, correct the sum, the payment or the tip, and save.",
+                    'The shift is closed already? Tell the owner: they can open it again.',
+                ],
+                note: 'Forgot to close it? Kelchi closes the shift itself, but the hours may differ. Better close it the same day.',
+            },
         ],
     },
 
     administrator: {
         title: 'For administrators',
         lead: 'The day of the branch, new bookings, the queue and the tablet. The administrator dashboard opens on the site, from a phone or a computer.',
+        chapters: { start: 'Getting started', bookings: 'Bookings', queue: 'Queue', clients: 'Clients' },
+        gives: {
+            title: 'What you do in Kelchi',
+            items: [
+                ['You run the bookings of every master', 'Book, move, cancel and mark visits'],
+                ['You run the live queue', 'Add a person, call the next one'],
+                ['Only the owner sees the money', 'Reports, the client list and settings are theirs too'],
+            ],
+        },
+        plan: {
+            title: 'Your day in short',
+            items: [
+                ['In the morning', "Answer new bookings and the masters' requests"],
+                ['During the day', 'Book those who call and run the queue'],
+                ['In the evening', 'Mark who came and who did not'],
+            ],
+        },
         topics: [
             {
                 id: 'start',
@@ -393,6 +500,15 @@ export const HELP_EN: HelpTexts = {
                     'No longer work here? Press {leaveRole} at the bottom of the page.',
                 ],
             },
+            {
+                id: 'notifications',
+                title: 'Hear about news at once',
+                steps: [
+                    'Open {myBookings} in the menu, then {profile}, and connect Telegram in {signInMethods}.',
+                    "The bookings of your branch, moves, cancellations and the masters' requests will come there.",
+                ],
+                note: "These messages do not show the client's number: open it in the booking.",
+            },
         ],
     },
 
@@ -401,6 +517,23 @@ export const HELP_EN: HelpTexts = {
         lead: {
             site: 'Add your business, open online booking, set up the team and see the money.',
             app: 'Add your business, open online booking, set up the team and see the money. All the sections open on the {business} tab.',
+        },
+        chapters: { start: 'Getting started', team: 'Services and team', bookings: 'Bookings and queue', clients: 'Clients', money: 'Money', control: 'Reports and settings' },
+        gives: {
+            title: 'What you get',
+            items: [
+                ['Clients book themselves', 'By a link, without calls and messages'],
+                ['The whole team in one calendar', 'Masters, administrator, queue and days off'],
+                ['The money is counted', "Revenue, cash and each master's share"],
+            ],
+        },
+        plan: {
+            title: 'Where to start',
+            items: [
+                ['Today', 'Branch, services, masters and schedule'],
+                ['Tomorrow', 'The link in Instagram and WhatsApp, a poster at the door'],
+                ['In a week', 'Read the first report and hide the sections you do not need'],
+            ],
         },
         topics: [
             {
@@ -551,6 +684,21 @@ export const HELP_EN: HelpTexts = {
                 note: 'A package can be sold only to a client with a Kelchi account: they see how many visits are left.',
             },
             {
+                id: 'certificates',
+                title: 'Gift certificates',
+                steps: [
+                    'Open {settings}, the {sections} block, and turn on {giftCertificates}: the section appears in the menu.',
+                    'Open it and press {sellCertificate}: choose the sum and how it was paid, and enter who the gift is for. The buyer pays you directly, Kelchi only records it.',
+                    {
+                        site: 'Send the picture with the QR code or print it. The QR shows the guest what is left and lets them book.',
+                        app: 'Send the link, or open the picture with the QR code and print it. The QR shows the guest what is left and lets them book.',
+                    },
+                    'The guest has come? The master takes the price off in the shift. What is left waits for the next visit, and if the service costs more, the guest pays the rest.',
+                    'Lost, ran out of time or changed their mind? Open the certificate in the list: {certificateLost}, {certificateExtend} and {certificateRefund} are there.',
+                ],
+                note: 'A certificate is good for a year in all your branches. Its sale is not revenue: revenue and the master’s share appear on the day of the visit. {finance} shows how much you still owe guests.',
+            },
+            {
                 id: 'promotions',
                 title: 'Promotions',
                 steps: [
@@ -634,12 +782,96 @@ export const HELP_EN: HelpTexts = {
                 ],
                 more: 'reception',
             },
+            {
+                id: 'page',
+                title: 'Your page: photos and contacts',
+                steps: [
+                    'Open {settings}. In {aboutBusiness} upload your logo and write a few words about yourself.',
+                    'In {cover} put a wide photo of the room or the entrance: it is seen first.',
+                    'In {contacts} give a phone and WhatsApp for clients. Nobody sees your own number.',
+                    'In {audience} mark whom you serve: women, men or everyone.',
+                ],
+                note: 'Want the page to open only by your link and stay out of the catalog? Write to us.',
+            },
+            {
+                id: 'join',
+                title: 'Requests to join the team',
+                steps: [
+                    'A person can ask to join you: they press {joinBusiness} and choose your place.',
+                    'Open {teamRequests}, see who it is, and accept or decline.',
+                ],
+                note: "It is faster to invite them yourself: the link is in the master's card.",
+            },
+            {
+                id: 'days-off',
+                title: 'Masters pick their days off',
+                steps: [
+                    'Open {schedule}, then {daysOffSettings}.',
+                    'Turn on {daysOffEnabled} and set how many days off they may take.',
+                    'A master marks a free day alone. Kelchi makes sure that not everyone leaves at once.',
+                ],
+                note: 'Not turned on? Then a master asks for a day off and you decide.',
+            },
+            {
+                id: 'requests',
+                title: 'Who cancels bookings',
+                steps: [
+                    'A master cannot take a client? They press {cannotTake} and you get a message.',
+                    'Open the booking and decide: hand it to another master, move it, cancel it or keep it.',
+                    'Do you trust masters to cancel? Open {settings}, the block {whoCancels}.',
+                ],
+                note: 'The client always sees the reason, and the booking shows who cancelled it.',
+            },
+            {
+                id: 'notes',
+                title: 'Notes about a client',
+                steps: [
+                    'Open the card in {clients} or from a booking.',
+                    'Press {addNote}: the favorite master, a colour, habits.',
+                    'Mark it {important} and the master sees it before the visit.',
+                ],
+                note: 'The client does not see the notes.',
+            },
+            {
+                id: 'shift-fix',
+                title: "Correct a master's shift",
+                steps: [
+                    'Open {staff}, choose the master and press {staffFinance}.',
+                    'The shift is closed but a sum is wrong? Choose the day, press {reopenShift}, correct the line and close the shift again.',
+                    'Do masters open shifts away from work? Check the distance: {settings}, the block {shiftDistance}.',
+                ],
+            },
+            {
+                id: 'digest',
+                title: 'The week in review',
+                steps: [
+                    'Every Monday morning you get a summary: bookings, no-shows and clients who have not come for a while.',
+                    'Choose where to send it in {settings}, the block {digest}.',
+                ],
+            },
+            {
+                id: 'tariff',
+                title: 'Plan and payment',
+                steps: [
+                    'Open {tariff}: your plan, its limits and invoices are there.',
+                    'Until the plans start, everything is free. There is nothing to pay.',
+                ],
+            },
         ],
     },
 
     reception: {
         title: 'The tablet at the entrance',
         lead: 'A visitor points their phone camera at the code and joins the queue on the tablet. Staff open their work screen on it.',
+        chapters: { setup: 'Setting up', daily: 'Every day', trouble: 'Trouble' },
+        gives: {
+            title: 'Why have a tablet',
+            items: [
+                ['Nobody is missed', 'Every visitor is in the system'],
+                ['Everyone sees the queue', 'People see their place on their phone'],
+                ['Strangers open nothing', "The work screen opens only from a colleague's phone"],
+            ],
+        },
         topics: [
             {
                 id: 'connect',

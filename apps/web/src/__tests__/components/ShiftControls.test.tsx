@@ -2,6 +2,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 
 import { ShiftControls } from '@/app/staff/finance/components/ShiftControls';
+import { ShiftHeader } from '@/app/staff/finance/components/ShiftHeader';
 import { staffRu } from '@/app/_components/i18n/dictionaries/staff.ru';
 
 jest.mock('@/app/_components/i18n/LanguageProvider', () => ({
@@ -40,6 +41,22 @@ it('keeps an existing open shift actionable even if schedule later becomes a day
     render(<ShiftControls {...base} hasShift isOpen isDayOff />);
     expect(screen.queryByText(staffRu['staff.finance.shift.dayOff'])).toBeNull();
     expect(screen.getByRole('button', {name:'Закрыть смену'})).toBeTruthy();
+});
+
+it('does not open a shift of a former day, and still opens a closed one again', () => {
+    const { rerender } = render(<ShiftControls {...base} pastDay staffId="staff" />);
+    expect(screen.queryByRole('button')).toBeNull();
+    rerender(<ShiftControls {...base} pastDay hasShift isClosed staffId="staff" />);
+    expect(screen.getByRole('button', {name:staffRu['staff.finance.shift.reopen']})).toBeTruthy();
+});
+
+it('lets the owner choose the day of a master\'s shift; a master sees the day only', () => {
+    const header = { shiftDate: new Date('2026-12-31T12:00:00'), onShiftDateChange: jest.fn(), shift: null, status: 'none' as const };
+    const { rerender } = render(<ShiftHeader {...header} staffId="staff" />);
+    expect(screen.getByTestId('date-picker')).toBeTruthy();
+    rerender(<ShiftHeader {...header} />);
+    expect(screen.queryByTestId('date-picker')).toBeNull();
+    expect(screen.getByText('31.12.2026')).toBeTruthy();
 });
 
 it('keeps manager closed-shift reopening control', () => {

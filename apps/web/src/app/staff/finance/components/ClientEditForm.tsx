@@ -7,6 +7,8 @@ import type { ShiftItem, Booking, ServiceName } from '../types';
 import { deduplicateServiceNameString, getServiceName } from '../utils';
 import { validateShiftItem } from '../utils/validation';
 
+import { LineCertificate } from './LineCertificate';
+
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { useBusinessTimeZone } from '@/components/BusinessTimeZoneContext';
 import { AlertBanner } from '@/components/ui/AlertBanner';
@@ -505,6 +507,8 @@ function ClientEditFormInner({
                         />
                     </div>
 
+                    {isOpen && !isReadOnly ? <LineCertificate item={item} idx={idx} disabled={isSaving} /> : null}
+
                     {benefitLabel && (
                         // R11 + visit packages fix pack: «Скидка по клубной карте «План»», «Визит по пакету «План»» or a promotion.
                         <p className="text-xs text-[var(--text-secondary)]" data-testid="shift-item-discount">
@@ -591,6 +595,8 @@ export const ClientEditForm = memo(ClientEditFormInner, (prevProps: ClientEditFo
         prevProps.item.benefitKind === nextProps.item.benefitKind &&
         prevProps.item.benefitName === nextProps.item.benefitName &&
         prevProps.item.packageAmount === nextProps.item.packageAmount &&
+        prevProps.item.certificateId === nextProps.item.certificateId &&
+        prevProps.item.certificateAmount === nextProps.item.certificateAmount &&
         prevProps.item.createdAt === nextProps.item.createdAt &&
         prevProps.idx === nextProps.idx &&
         prevProps.isOpen === nextProps.isOpen &&

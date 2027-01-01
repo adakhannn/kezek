@@ -33,8 +33,55 @@ export type HelpTopic = {
     more?: HelpRole;
 };
 
-export type HelpGuide = { title: string; lead: HelpLine; topics: readonly HelpTopic[] };
+/** Three short points under a heading: what the role gets, or where to start. */
+export type HelpPoints = { title: string; items: readonly (readonly [heading: string, text: string])[] };
+
+export type HelpGuide = {
+    title: string;
+    lead: HelpLine;
+    /** The names of the chapters; which topics are in them is in HELP_CHAPTERS. */
+    chapters: Readonly<Record<string, string>>;
+    gives: HelpPoints;
+    plan?: HelpPoints;
+    topics: readonly HelpTopic[];
+};
 export type HelpTexts = Readonly<Record<HelpRole, HelpGuide>>;
+
+/** The chapters of a guide and the order of its topics, the same in every language. */
+export const HELP_CHAPTERS: Readonly<Record<HelpRole, readonly (readonly [chapter: string, topics: readonly string[]])[]>> = {
+    client: [
+        ['booking', ['find', 'book', 'guest', 'reminders']],
+        ['visits', ['change', 'again', 'review']],
+        ['queue', ['queue', 'tablet']],
+        ['gifts', ['certificate', 'packages']],
+        ['account', ['sign-in', 'account']],
+    ],
+    master: [
+        ['start', ['start', 'notifications', 'link']],
+        ['day', ['bookings', 'queue', 'notes', 'cannot', 'review']],
+        ['money', ['shift', 'discounts', 'certificates', 'mistake']],
+        ['time', ['schedule', 'supplies']],
+    ],
+    administrator: [
+        ['start', ['start', 'notifications', 'limits']],
+        ['bookings', ['day', 'new', 'change', 'requests', 'phone']],
+        ['queue', ['queue', 'tablet']],
+        ['clients', ['clients', 'link', 'messages']],
+    ],
+    owner: [
+        ['start', ['apply', 'launch', 'page', 'link', 'notifications']],
+        ['team', ['services', 'branches', 'team', 'join', 'administrator', 'schedule', 'days-off']],
+        ['bookings', ['bookings', 'requests', 'queue', 'tablet']],
+        ['clients', ['clients', 'notes', 'packages', 'certificates', 'promotions', 'reviews']],
+        ['money', ['money', 'shift-fix', 'tariff']],
+        ['control', ['reports', 'digest', 'supplies', 'sections']],
+    ],
+    reception: [
+        ['setup', ['connect', 'place']],
+        ['daily', ['visitor', 'booked', 'staff']],
+        ['trouble', ['trouble']],
+    ],
+};
 
 const TEXTS: Readonly<Record<HelpLocale, HelpTexts>> = { ru: HELP_RU, ky: HELP_KY, en: HELP_EN };
 
@@ -75,6 +122,8 @@ export const HELP_LABELS = {
     deleteAccount: { site: 'cabinet.profile.deletion.request', app: 'parity.deletion.request' },
     myPackages: both('cabinet.packages.title'),
 
+    map: { site: 'footer.map' },
+
     // Masters
     work: { site: 'header.staffCabinet', app: 'nav.staffTab' },
     accept: { site: 'cabinet.staffLink.accept', app: 'cabinet.invitations.accept' },
@@ -86,6 +135,9 @@ export const HELP_LABELS = {
     openShift: { site: 'staff.finance.shift.open', app: 'staff.shiftQuick.openShift' },
     shiftClients: { site: 'staff.finance.tabs.clients' },
     addShiftClient: { site: 'staff.finance.clients.add', app: 'staff.shiftQuick.addClient' },
+    certificateToShift: { site: 'certificates.page.toShift' },
+    lineCertificate: { site: 'certificates.line.open', app: 'certificates.line.button' },
+    applyCertificate: both('certificates.line.apply'),
     closeShift: { site: 'staff.finance.shift.close', app: 'staff.shiftQuick.closeShift' },
     statistics: { site: 'staff.finance.tabs.stats', app: 'staff.workspace.stats' },
     staffHome: { site: 'staff.nav.home' },
@@ -106,6 +158,10 @@ export const HELP_LABELS = {
     showQr: { site: 'share.qr.show' },
     supplies: both('supplies.title'),
     addSupply: both('supplies.add'),
+
+    clientCard: { site: 'clients.card.open', app: 'clientCard.open' },
+    addNote: { site: 'clients.notes.add', app: 'clientCard.notes.add' },
+    important: { site: 'clients.notes.important', app: 'clientCard.notes.important' },
 
     // Administrators (the site only)
     administratorCabinet: { site: 'header.administratorCabinet' },
@@ -167,6 +223,11 @@ export const HELP_LABELS = {
     addClient: { site: 'clients.add.button', app: 'clientCard.add.button' },
     importClients: { site: 'clients.import.button', app: 'clientCard.import.button' },
     visitPackages: { site: 'dashboard.nav.visitPackages', app: 'ops.menu.visitPackages' },
+    giftCertificates: both('certificates.title'),
+    sellCertificate: both('certificates.sell'),
+    certificateLost: both('certificates.reissue'),
+    certificateExtend: both('certificates.extend'),
+    certificateRefund: both('certificates.refund'),
     createPackage: { site: 'dashboard.visitPackages.create', app: 'ops.packages.create' },
     sellPackage: { site: 'dashboard.visitPackages.sell.button', app: 'ops.packages.sell.button' },
     branchPromotions: { site: 'branches.promotions.title', app: 'catalog.branches.promotions.title' },
@@ -184,6 +245,20 @@ export const HELP_LABELS = {
     manageSupplies: both('manageSupplies.title'),
     startShopping: both('manageSupplies.start'),
     finishShopping: both('manageSupplies.finish'),
+    aboutBusiness: { site: 'business.profileSettings.heading', app: 'catalog.business.profile.heading' },
+    cover: { site: 'business.coverSettings.heading', app: 'catalog.business.cover.heading' },
+    contacts: { site: 'business.contactSettings.heading', app: 'catalog.business.contactSettings.heading' },
+    audience: { site: 'business.audience.heading', app: 'catalog.business.audience.heading' },
+    joinBusiness: { site: 'footer.joinBusiness', app: 'parity.workspaces.joinBusiness' },
+    teamRequests: { site: 'dashboard.nav.roleApplications', app: 'ops.menu.roleApplications' },
+    daysOffSettings: both('teamSchedule.daysOffSettings'),
+    daysOffEnabled: both('manageDaysOff.enabled'),
+    whoCancels: { site: 'booking.cancelRequest.settingTitle', app: 'cancelRequest.settingTitle' },
+    staffFinance: { site: 'staff.detail.nav.finance', app: 'manageStaff.staff.detail.nav.finance' },
+    reopenShift: { site: 'staff.finance.shift.reopen', app: 'manageStaff.staff.finance.shift.reopen' },
+    shiftDistance: { site: 'business.shiftLocation.heading', app: 'catalog.business.shiftLocation.heading' },
+    digest: both('reports.digest.settings.title'),
+    tariff: { site: 'dashboard.nav.billing', app: 'sections.billing' },
     sections: both('sections.title'),
     turnOff: both('sections.turnOff'),
 
@@ -200,10 +275,14 @@ export type HelpLabel = keyof typeof HELP_LABELS;
 
 /** A piece of a line: plain words, or the text of a button. */
 export type HelpPart = { text: string; label: boolean };
+export type HelpTopicView = { id: string; title: string; steps: HelpPart[][]; note: HelpPart[] | null; more: HelpRole | null };
 export type HelpView = {
     title: string;
     lead: HelpPart[];
-    topics: { id: string; title: string; steps: HelpPart[][]; note: HelpPart[] | null; more: HelpRole | null }[];
+    gives: HelpPoints;
+    plan: HelpPoints | null;
+    /** A chapter without a topic in this place is left out. */
+    chapters: { id: string; title: string; topics: HelpTopicView[] }[];
 };
 
 export function isHelpRole(value: string): value is HelpRole {
@@ -233,15 +312,19 @@ function partsOf(line: string, place: HelpPlace, textOf: (key: string) => string
 export function helpGuide(role: HelpRole, locale: HelpLocale, place: HelpPlace, textOf: (key: string) => string): HelpView {
     const guide = TEXTS[locale][role];
     const parts = (line: string) => partsOf(line, place, textOf);
+    const topicOf = (id: string): HelpTopicView[] => {
+        const topic = guide.topics.find((one) => one.id === id);
+        const steps = (topic?.steps ?? []).map((line) => lineOf(line, place)).filter((line): line is string => !!line);
+        if (!topic || !steps.length) return [];
+        const note = lineOf(topic.note, place);
+        return [{ id, title: topic.title, steps: steps.map(parts), note: note ? parts(note) : null, more: topic.more ?? null }];
+    };
     return {
         title: guide.title,
         lead: parts(lineOf(guide.lead, place) ?? ''),
-        topics: guide.topics.flatMap((topic) => {
-            const steps = topic.steps.map((line) => lineOf(line, place)).filter((line): line is string => !!line);
-            if (!steps.length) return [];
-            const note = lineOf(topic.note, place);
-            return [{ id: topic.id, title: topic.title, steps: steps.map(parts), note: note ? parts(note) : null, more: topic.more ?? null }];
-        }),
+        gives: guide.gives,
+        plan: guide.plan ?? null,
+        chapters: HELP_CHAPTERS[role].map(([id, topics]) => ({ id, title: guide.chapters[id], topics: topics.flatMap(topicOf) })).filter(({ topics }) => topics.length > 0),
     };
 }
 

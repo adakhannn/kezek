@@ -24,6 +24,7 @@ import { formatMoney, formatShare, salonShareWithConsumables } from '../opsKit/m
 import { FinanceOffNote, useFinanceOff } from '../sections/FinanceOffNote';
 import { LoadError, ScreenSkeleton } from '../opsKit/ui';
 import { fetchAllStaffFinance, type FinancePeriod, type StaffStat } from './financeData';
+import FinanceCertificatesSection from './FinanceCertificatesSection';
 import FinancePackagesSection from './FinancePackagesSection';
 import FinancePayoutsSection from './FinancePayoutsSection';
 import FinancePeriodPicker from './FinancePeriodPicker';
@@ -241,6 +242,9 @@ export default function ManageFinanceScreen() {
 
             {/* «Продажи пакетов», «Аванс по пакетам (остаток)» and the visits with «Отменить списание». */}
             <FinancePackagesSection bizId={params.bizId} period={period} anchor={shownAnchor} branchId={branchId} timeZone={params.tz} />
+
+            {/* Gift certificates: sold, spent and refunded in the period, and what is still owed. */}
+            <FinanceCertificatesSection route={{ bizId: params.bizId, bizName: params.bizName, tz: params.tz ?? null }} period={period} anchor={shownAnchor} branchId={branchId} />
         </Screen>
     );
 }

@@ -23,6 +23,9 @@ export type ShiftItem = {
     benefitNameKy?: string | null;
     benefitNameEn?: string | null;
     packageAmount?: number;
+    /** Read-only: the gift certificate on the line and the part it pays (docs/GIFT_CERTIFICATES.md). */
+    certificateId?: string | null;
+    certificateAmount?: number;
 };
 
 export type TodayShift = {

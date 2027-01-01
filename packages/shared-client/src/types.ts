@@ -355,7 +355,12 @@ export type BookingCorrectionResultDto = {
     /** Given back to the client (to «Не пришёл») or used (to «Выполнено»). */
     benefit: { kind: 'package' | 'promotion'; name_ru: string | null; name_ky: string | null; name_en: string | null } | null;
     /** The line that leaves the shift or enters it. `restored`: an earlier correction took it out, and it returns as it was. */
-    line: { amount: number; discount: number; tips: number; consumables: number; payment_method: string; restored: boolean } | null;
+    line: { amount: number; discount: number; tips: number; consumables: number; payment_method: string; restored: boolean;
+        /** The part of the line a gift certificate pays; absent before 20261231930000. */
+        certificate?: number;
+        /** What the certificate paid for this line before and cannot pay any more: the guest owes it. */
+        certificate_short?: number;
+    } | null;
     /** The owner gives the price of the visit, before its discount; `base` is the one counted here, 0 when nothing says it. */
     sum: { base: number } | null;
     shift: {

@@ -295,6 +295,7 @@ export const billingEn = {
     'billing.feature.promotions': 'Promotions',
     'billing.feature.analyticsFull': 'Full analytics',
     'billing.feature.visitPackages': 'Visit packages (sold to clients)',
+    'billing.feature.giftCertificates': 'Gift certificates',
     'billing.feature.branchAnalytics': 'Analytics by branch and master',
     'billing.feature.prioritySupport': 'Priority support, help with setup',
     'billing.upgrade.staffLimit': 'The {plan} plan allows up to {limit} active masters.',

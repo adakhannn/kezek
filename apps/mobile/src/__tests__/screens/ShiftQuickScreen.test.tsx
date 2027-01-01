@@ -602,6 +602,48 @@ describe('ShiftQuickScreen', () => {
             expect(savedBody().items[0]).not.toHaveProperty('paymentMethod');
         });
 
+        test('a gift certificate is put on a saved line by its code, read again from the server, and taken off', async () => {
+            const sent: unknown[] = [];
+            let row: Record<string, unknown> = { ...manualRow, serviceAmount: 700 };
+            mockedApiRequest.mockImplementation(async (endpoint: string, options) => {
+                if (endpoint === '/api/staff/finance') {
+                    return { ok: true, data: financeData({ today: { exists: true, status: 'open', shift: { ...openShift, ledger_revision: 3 + sent.length }, items: [row] } }) };
+                }
+                if (endpoint !== '/api/staff/shift/certificate') return { ok: true };
+                const body = JSON.parse(options?.body as string);
+                expect(options?.headers).toEqual(expect.objectContaining(staffHeader));
+                sent.push(body);
+                row = body.code ? { ...row, certificateId: 'cert-1', certificateAmount: 500 } : { ...manualRow, serviceAmount: 700 };
+                return { ok: true, data: { itemId: 'item-m', certificateId: body.code ? 'cert-1' : null, certificateAmount: body.code ? 500 : 0, left: 0, revision: 3 + sent.length } };
+            });
+            renderWithProviders(<ShiftQuickScreen />);
+
+            fireEvent.press(await screen.findByTestId('shift-line-certificate-item-m'));
+            fireEvent.changeText(screen.getByTestId('line-certificate-code'), 'abc');
+            fireEvent.press(screen.getByTestId('line-certificate-apply'));
+            expect(screen.getByText('В коде 12 букв и цифр. Проверьте его.')).toBeTruthy();
+            expect(sent).toEqual([]);
+            fireEvent.changeText(screen.getByTestId('line-certificate-code'), 'https://kelchi.kg/g/7KQM2X9DVT4B');
+            fireEvent.press(screen.getByTestId('line-certificate-apply'));
+
+            expect(await screen.findByText('Списано 500 сом. На сертификате осталось 0 сом.')).toBeTruthy();
+            expect(await screen.findByText('Гость доплачивает 200 сом')).toBeTruthy();
+            fireEvent.press(screen.getByTestId('line-certificate-remove'));
+            expect(await screen.findByText('Сертификат снят, сумма вернулась на него.')).toBeTruthy();
+            expect(sent).toEqual([{ itemId: 'item-m', code: '7KQM2X9DVT4B', expectedRevision: 3 }, { itemId: 'item-m', code: null, expectedRevision: 4 }]);
+            expect(await getOfflineQueue(queueOwner)).toEqual([]);
+        });
+
+        test('the part a certificate paid is shown and never sent back with the line', async () => {
+            mockShift([{ ...manualRow, certificateId: 'cert-1', certificateAmount: 300 }]);
+            renderWithProviders(<ShiftQuickScreen />);
+            expect(await screen.findByText('Сертификат: 300 сом')).toBeTruthy();
+            fireEvent.press(screen.getByText(TEXT.edit));
+            fireEvent.press(await screen.findByText(TEXT.saveChanges));
+            await waitFor(() => expect(mockedApiRequest).toHaveBeenCalledWith('/api/staff/shift/items', expect.objectContaining({ method: 'POST' })));
+            expect(Object.keys(savedBody().items[0]).filter((key) => key.startsWith('certificate'))).toEqual([]);
+        });
+
         test('the server refusing a booking row change (409) is explained and nothing is queued', async () => {
             const locked = 'Строку с записью клиента нельзя удалить или привязать к другой записи после сохранения.';
             mockShift([manualRow], () => { throw Object.assign(new Error(locked), { status: 409 }); });

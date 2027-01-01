@@ -95,7 +95,7 @@ export const legalEn = {
     'legal.privacy.periods.account.label': 'Account and profile:',
     'legal.privacy.periods.account.text': 'while you use the account. After a deletion request, 7 days. If you have not signed in or booked for 3 years, the name and phone in the profile are erased.',
     'legal.privacy.periods.visits.label': 'Bookings:',
-    'legal.privacy.periods.visits.text': 'name, phone, e-mail and your request for the booking are kept for 7 years after the visit. A place in the live queue is a booking too. The number in a review left without an account, and the name in shift records and on a visit package, are kept just as long. The booking itself stays with the business without personal data.',
+    'legal.privacy.periods.visits.text': 'name, phone, e-mail and your request for the booking are kept for 7 years after the visit. A place in the live queue is a booking too. The number in a review left without an account, and the name in shift records and on a visit package, are kept just as long. The names a business wrote on a gift certificate, 1 year after it expires or is refunded. The booking itself stays with the business without personal data.',
     'legal.privacy.periods.guest.label': 'Chat with the bot:',
     'legal.privacy.periods.guest.text': 'the conversation about a booking in WhatsApp and Telegram, up to 30 days. If you booked on the website without an account and asked for messages in Telegram, the identifier of that chat, 30 days after the visit.',
     'legal.privacy.periods.notes.label': 'Business notes about you:',

@@ -2,7 +2,8 @@
 
 
 import type { Shift } from '../types';
-import { financeDateLabel } from '../utils/calendar';
+
+import { ShiftDay } from './ShiftDay';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { formatLocalizedDate } from '@/lib/kyDateFormat';
@@ -17,7 +18,7 @@ interface ShiftHeaderProps {
     staffId?: string;
 }
 
-export function ShiftHeader({ timezone, shiftDate, shift, status }: ShiftHeaderProps) {
+export function ShiftHeader({ timezone, shiftDate, onShiftDateChange, shift, status, staffId }: ShiftHeaderProps) {
     const { t, locale } = useLanguage();
 
     return (
@@ -30,8 +31,7 @@ export function ShiftHeader({ timezone, shiftDate, shift, status }: ShiftHeaderP
                         </span>
                     </div>
                     <div className="text-base text-[var(--text-secondary)]">
-                        {/* The business time zone decides the day; its raw IANA name is not shown. */}
-                        {financeDateLabel(shiftDate)?.split('-').reverse().join('.')}
+                        <ShiftDay date={shiftDate} timezone={timezone ?? 'Asia/Bishkek'} choose={!!staffId} onChange={onShiftDateChange} />
                     </div>
                     {status === 'open' && shift && (
                         <div className="text-xs text-[var(--text-muted)] mt-1">

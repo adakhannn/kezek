@@ -6,7 +6,7 @@
 
 export type BillingStatus = 'trialing' | 'active' | 'past_due' | 'free';
 export type BillingCycle = 'month' | 'year';
-export type BillingFeature = 'finance' | 'promotions' | 'analytics_full' | 'visit_packages' | 'branch_analytics' | 'priority_support';
+export type BillingFeature = 'finance' | 'promotions' | 'analytics_full' | 'visit_packages' | 'gift_certificates' | 'branch_analytics' | 'priority_support';
 
 export type BillingPlanName = { code: string; name_ru: string; name_ky: string; name_en: string };
 

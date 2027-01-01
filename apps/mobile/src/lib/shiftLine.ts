@@ -80,6 +80,8 @@ export function shiftLineNotes(
         id?: string | null;
         bookingId?: string | null;
         serviceAmount?: unknown;
+        /** The part a gift certificate pays. */
+        certificateAmount?: unknown;
     } & ShiftLineBenefit,
     money: (value: number) => string,
     t: Translate,
@@ -100,7 +102,9 @@ export function shiftLineNotes(
                 : t('finance.packageVisitLine', { plan: benefit.name })
             : null
         : null;
+    const certificate = positiveAmount(item.certificateAmount ?? item.certificate_amount);
     return [
+        certificate > 0 ? t('certificates.line.paid', { amount: money(certificate) }) : null,
         method !== 'cash' && !(prepaidLine && method === 'package') ? t(PAYMENT_METHOD_LABEL[method]) : null,
         prepaidLine,
         tip > 0 ? t('finance.tipLine', { amount: money(tip) }) : null,
@@ -128,6 +132,7 @@ export type ShiftLineBenefit = {
     benefit_name_ky?: unknown;
     benefit_name_en?: unknown;
     package_amount?: unknown;
+    certificate_amount?: unknown;
 };
 
 function text(value: unknown): string | null {
@@ -153,5 +158,6 @@ export function rowBenefit(row: object): ShiftLineBenefit {
         benefit_name_ky: source.benefit_name_ky,
         benefit_name_en: source.benefit_name_en,
         package_amount: source.package_amount,
+        certificate_amount: source.certificate_amount,
     };
 }

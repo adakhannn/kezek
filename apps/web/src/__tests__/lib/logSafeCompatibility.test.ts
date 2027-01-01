@@ -1,5 +1,6 @@
 import { logSafe, logDebugSafe, logWarnSafe, logErrorSafe, sanitizeObject, maskToken, maskUrl } from '@/lib/logSafe';
 import { logDebug, logWarn, logError } from '@/lib/log';
+import { sanitizeText } from '@shared-client/logSafe';
 
 beforeEach(() => {
     jest.spyOn(console, 'log').mockImplementation(() => undefined);
@@ -27,6 +28,13 @@ test('legacy production diagnostics keep their levels and redact nested credenti
         expect(output).toContain('503');
     }
     expect(payload.nested.access_token).toBe('synthetic-access-credential');
+});
+
+test('the code of a gift certificate is money and stays out of the logs', () => {
+    for (const text of ['GET /g/7KQM2X9DVT4B 200', '/api/dashboard/gift-certificates?finished=0&search=7KQM2X9DVT4B&limit=50', '/staff/finance?gift=7KQM-2X9D-VT4B']) {
+        expect(sanitizeText(text)).not.toMatch(/7KQM/);
+    }
+    expect(sanitizeText('/api/dashboard/gift-certificates?search=Nurai')).toContain('search=Nurai');
 });
 
 // ARCH-04: server logs in production (Vercel) carry sanitized details and warnings; they used

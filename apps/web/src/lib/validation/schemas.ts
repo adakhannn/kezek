@@ -146,6 +146,9 @@ export const shiftItemSchema = z.object({
     benefitNameKy: z.string().max(500).optional().nullable(),
     benefitNameEn: z.string().max(500).optional().nullable(),
     packageAmount: z.number().nonnegative().max(1000000000000).optional().nullable(),
+    // Read-only (gift certificates): set by POST /api/staff/shift/certificate; echoed values are ignored.
+    certificateId: z.string().uuid().optional().nullable(),
+    certificateAmount: z.number().nonnegative().max(1000000000000).optional().nullable(),
     // 20261227090200 (S6): after a package visit of this line's booking was reverted, the package to debit it from
     // again (a package of this business). Absent keeps the saved choice; null clears it. Without a choice the line
     // stays at its normal price.

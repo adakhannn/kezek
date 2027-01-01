@@ -11,7 +11,7 @@
       "description": "Same origin. Clients configure their own approved base URL."
     }
   ],
-  "x-reviewed-source-sha256": "ba05f825a8d2a4b97989126b33b398df603a7a9a367e420aeed3e0d06b25b7cf",
+  "x-reviewed-source-sha256": "ec5758f37cd064352518df6e5b9782f47497ac4e5d7cc5fab47a66393fdf8b89",
   "x-reviewed-sources": [
     "apps/web/src/app/api/quick-book-guest/route.ts",
     "apps/web/src/app/api/quick-hold/route.ts",
@@ -597,7 +597,7 @@
       }
     }
   },
-  "x-explicit-operation-count": 473,
+  "x-explicit-operation-count": 481,
   "x-reviewed-operation-count": 4,
   "paths": {
     "/.well-known/assetlinks.json": {
@@ -5945,6 +5945,25 @@
         "x-manual-contract": "docs/api/STAFF_AND_FINANCE.md"
       }
     },
+    "/api/dashboard/finance/certificates": {
+      "get": {
+        "tags": [
+          "Inventory only"
+        ],
+        "summary": "Inventory only — see the source-reviewed manual contract",
+        "description": "Authentication, inputs, errors and side effects are described in docs/api/STAFF_AND_FINANCE.md. No typed contract is declared here; absence of a security declaration does not imply public access.",
+        "x-contract-status": "inventory-only",
+        "parameters": [],
+        "responses": {
+          "default": {
+            "description": "Unmodeled response. Consult the linked manual contract and source."
+          }
+        },
+        "x-next-route": "/api/dashboard/finance/certificates",
+        "x-source-file": "apps/web/src/app/api/dashboard/finance/certificates/route.ts",
+        "x-manual-contract": "docs/api/STAFF_AND_FINANCE.md"
+      }
+    },
     "/api/dashboard/finance/lines": {
       "get": {
         "tags": [
@@ -6000,6 +6019,158 @@
         "x-next-route": "/api/dashboard/finance/payouts",
         "x-source-file": "apps/web/src/app/api/dashboard/finance/payouts/route.ts",
         "x-manual-contract": "docs/api/STAFF_AND_FINANCE.md"
+      }
+    },
+    "/api/dashboard/gift-certificates": {
+      "get": {
+        "tags": [
+          "Inventory only"
+        ],
+        "summary": "Inventory only — see the source-reviewed manual contract",
+        "description": "Authentication, inputs, errors and side effects are described in docs/api/BUSINESS_WORKFLOWS.md. No typed contract is declared here; absence of a security declaration does not imply public access.",
+        "x-contract-status": "inventory-only",
+        "parameters": [],
+        "responses": {
+          "default": {
+            "description": "Unmodeled response. Consult the linked manual contract and source."
+          }
+        },
+        "x-next-route": "/api/dashboard/gift-certificates",
+        "x-source-file": "apps/web/src/app/api/dashboard/gift-certificates/route.ts",
+        "x-manual-contract": "docs/api/BUSINESS_WORKFLOWS.md"
+      },
+      "post": {
+        "tags": [
+          "Inventory only"
+        ],
+        "summary": "Inventory only — see the source-reviewed manual contract",
+        "description": "Authentication, inputs, errors and side effects are described in docs/api/BUSINESS_WORKFLOWS.md. No typed contract is declared here; absence of a security declaration does not imply public access.",
+        "x-contract-status": "inventory-only",
+        "parameters": [],
+        "responses": {
+          "default": {
+            "description": "Unmodeled response. Consult the linked manual contract and source."
+          }
+        },
+        "x-next-route": "/api/dashboard/gift-certificates",
+        "x-source-file": "apps/web/src/app/api/dashboard/gift-certificates/route.ts",
+        "x-manual-contract": "docs/api/BUSINESS_WORKFLOWS.md"
+      }
+    },
+    "/api/dashboard/gift-certificates/{id}": {
+      "get": {
+        "tags": [
+          "Inventory only"
+        ],
+        "summary": "Inventory only — see the source-reviewed manual contract",
+        "description": "Authentication, inputs, errors and side effects are described in docs/api/BUSINESS_WORKFLOWS.md. No typed contract is declared here; absence of a security declaration does not imply public access.",
+        "x-contract-status": "inventory-only",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Route segment only; semantic validation is not modeled."
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "Unmodeled response. Consult the linked manual contract and source."
+          }
+        },
+        "x-next-route": "/api/dashboard/gift-certificates/[id]",
+        "x-source-file": "apps/web/src/app/api/dashboard/gift-certificates/[id]/route.ts",
+        "x-manual-contract": "docs/api/BUSINESS_WORKFLOWS.md"
+      }
+    },
+    "/api/dashboard/gift-certificates/{id}/cancel": {
+      "post": {
+        "tags": [
+          "Inventory only"
+        ],
+        "summary": "Inventory only — see the source-reviewed manual contract",
+        "description": "Authentication, inputs, errors and side effects are described in docs/api/BUSINESS_WORKFLOWS.md. No typed contract is declared here; absence of a security declaration does not imply public access.",
+        "x-contract-status": "inventory-only",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Route segment only; semantic validation is not modeled."
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "Unmodeled response. Consult the linked manual contract and source."
+          }
+        },
+        "x-next-route": "/api/dashboard/gift-certificates/[id]/cancel",
+        "x-source-file": "apps/web/src/app/api/dashboard/gift-certificates/[id]/cancel/route.ts",
+        "x-manual-contract": "docs/api/BUSINESS_WORKFLOWS.md"
+      }
+    },
+    "/api/dashboard/gift-certificates/{id}/extend": {
+      "post": {
+        "tags": [
+          "Inventory only"
+        ],
+        "summary": "Inventory only — see the source-reviewed manual contract",
+        "description": "Authentication, inputs, errors and side effects are described in docs/api/BUSINESS_WORKFLOWS.md. No typed contract is declared here; absence of a security declaration does not imply public access.",
+        "x-contract-status": "inventory-only",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Route segment only; semantic validation is not modeled."
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "Unmodeled response. Consult the linked manual contract and source."
+          }
+        },
+        "x-next-route": "/api/dashboard/gift-certificates/[id]/extend",
+        "x-source-file": "apps/web/src/app/api/dashboard/gift-certificates/[id]/extend/route.ts",
+        "x-manual-contract": "docs/api/BUSINESS_WORKFLOWS.md"
+      }
+    },
+    "/api/dashboard/gift-certificates/{id}/reissue": {
+      "post": {
+        "tags": [
+          "Inventory only"
+        ],
+        "summary": "Inventory only — see the source-reviewed manual contract",
+        "description": "Authentication, inputs, errors and side effects are described in docs/api/BUSINESS_WORKFLOWS.md. No typed contract is declared here; absence of a security declaration does not imply public access.",
+        "x-contract-status": "inventory-only",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Route segment only; semantic validation is not modeled."
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "Unmodeled response. Consult the linked manual contract and source."
+          }
+        },
+        "x-next-route": "/api/dashboard/gift-certificates/[id]/reissue",
+        "x-source-file": "apps/web/src/app/api/dashboard/gift-certificates/[id]/reissue/route.ts",
+        "x-manual-contract": "docs/api/BUSINESS_WORKFLOWS.md"
       }
     },
     "/api/dashboard/overview": {
@@ -11032,6 +11203,25 @@
         },
         "x-next-route": "/api/staff/self",
         "x-source-file": "apps/web/src/app/api/staff/self/route.ts",
+        "x-manual-contract": "docs/api/STAFF_AND_FINANCE.md"
+      }
+    },
+    "/api/staff/shift/certificate": {
+      "post": {
+        "tags": [
+          "Inventory only"
+        ],
+        "summary": "Inventory only — see the source-reviewed manual contract",
+        "description": "Authentication, inputs, errors and side effects are described in docs/api/STAFF_AND_FINANCE.md. No typed contract is declared here; absence of a security declaration does not imply public access.",
+        "x-contract-status": "inventory-only",
+        "parameters": [],
+        "responses": {
+          "default": {
+            "description": "Unmodeled response. Consult the linked manual contract and source."
+          }
+        },
+        "x-next-route": "/api/staff/shift/certificate",
+        "x-source-file": "apps/web/src/app/api/staff/shift/certificate/route.ts",
         "x-manual-contract": "docs/api/STAFF_AND_FINANCE.md"
       }
     },

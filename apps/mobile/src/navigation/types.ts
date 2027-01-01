@@ -156,6 +156,7 @@ export type RootStackParamList = {
     /** Old route: replaces itself with ManageStaffFinanceStats. */
     ManageFinanceStaff: ManageRouteParams & { staffId: string; staffName?: string | null };
     ManageVisitPackages: ManageRouteParams & { tab?: 'sold' };
+    ManageGiftCertificates: ManageRouteParams;
     /** A visit package type: new without planId, else edited. */
     ManageVisitPackagePlan: ManageRouteParams & { planId?: string };
     ManageRoleApplications: ManageRouteParams;

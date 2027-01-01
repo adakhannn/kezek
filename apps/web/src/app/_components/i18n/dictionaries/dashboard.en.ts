@@ -35,6 +35,7 @@ export const dashboardEn = {
     'dashboard.nav.staff': 'Staff',
     'dashboard.nav.staffShort': 'Staff',
     'dashboard.nav.visitPackages': 'Visit packages',
+    'dashboard.nav.giftCertificates': 'Certificates',
     'dashboard.quickActions.addService': 'Add service',
     'dashboard.quickActions.addServiceHint': 'specify price and duration',
     'dashboard.quickActions.addStaff': 'Add staff',

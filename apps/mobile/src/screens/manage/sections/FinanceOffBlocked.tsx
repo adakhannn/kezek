@@ -12,12 +12,13 @@ import { formatMoney } from '../opsKit/money';
  * Why «Финансы» cannot be switched off now, and where each reason is settled, as on the website (docs/BUSINESS_SECTIONS.md).
  * It only shows: «Записать выплату» opens the form with the sum, the owner records it himself.
  */
-export default function FinanceOffBlocked({ finance, visible, onClose, onPay, onPackages }: {
+export default function FinanceOffBlocked({ finance, visible, onClose, onPay, onPackages, onCertificates }: {
     finance: FinanceObligations | null;
     visible: boolean;
     onClose: () => void;
     onPay: (debt: FinanceObligations['debts'][number]) => void;
     onPackages: () => void;
+    onCertificates: () => void;
 }) {
     const { t, locale } = useLanguage();
     if (!finance) return null;
@@ -54,6 +55,12 @@ export default function FinanceOffBlocked({ finance, visible, onClose, onPay, on
                             <View style={styles.block}>
                                 <Text style={styles.text}>{t('sections.financeOpen.prepaid', { packages: finance.prepaid_packages, visits: finance.prepaid_visits })}</Text>
                                 <Button title={t('sections.financeOpen.packages')} onPress={onPackages} variant="outline" testID="finance-off-packages" />
+                            </View>
+                        ) : null}
+                        {finance.certificates > 0 ? (
+                            <View style={styles.block}>
+                                <Text style={styles.text}>{t('sections.financeOpen.certificates', { count: finance.certificates, amount: formatMoney(finance.certificates_left, t) })}</Text>
+                                <Button title={t('sections.financeOpen.openCertificates')} onPress={onCertificates} variant="outline" testID="finance-off-certificates" />
                             </View>
                         ) : null}
                     </ScrollView>

@@ -19,6 +19,7 @@ export const billingRu = {
     'billing.feature.promotions': 'Акции',
     'billing.feature.analytics_full': 'Полная аналитика',
     'billing.feature.visit_packages': 'Пакеты визитов',
+    'billing.feature.gift_certificates': 'Подарочные сертификаты',
     'billing.feature.branch_analytics': 'Аналитика по филиалам и мастерам',
     'billing.feature.priority_support': 'Приоритетная поддержка',
 

@@ -37,6 +37,7 @@ export const serverBookingRu = {
     'server.booking.correctionAmountInvalid': 'Проверьте стоимость визита и способ оплаты.',
     'server.booking.correctionShiftChanged': 'Смена изменилась, пока окно было открыто. Проверьте новые суммы и подтвердите ещё раз.',
     'server.booking.correctionPackageCancelled': 'Продажа пакета, из которого списан этот визит, отменена. Вернуть визит некуда, поэтому статус не изменить.',
+    'server.booking.correctionCertificateCancelled': 'Остаток сертификата, которым оплачен этот визит, уже вернули деньгами. Вернуть оплату некуда, поэтому статус изменить нельзя.',
     'server.booking.correctionFinanceOff': 'Раздел «Финансы» выключен, а деньги этого визита уже в закрытой смене. Включите раздел, чтобы исправить статус.',
     'server.booking.correctionBusy': 'Запись или смена сейчас меняется в другом месте. Повторите через несколько секунд.',
     'server.booking.clientNotAllowed': 'Этого клиента здесь нельзя выбрать. Впишите имя и телефон.',

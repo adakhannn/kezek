@@ -41,19 +41,19 @@ const FEATURES = [
     { key: 'client_chat', on: false, block: 'not_in_plan' },
 ];
 const FINANCE: FinanceObligations = {
-    open_shifts: [], debts: [], prepaid_packages: 0, prepaid_clients: 0, prepaid_visits: 0, unfinished_visits: 2,
+    open_shifts: [], debts: [], prepaid_packages: 0, prepaid_clients: 0, prepaid_visits: 0, certificates: 0, certificates_left: 0, unfinished_visits: 2,
     advances: [{ staff_id: 's-2', name: 'Нурбек', amount: 300 }],
 };
 const OWED: FinanceObligations = {
-    ...FINANCE, prepaid_packages: 1, prepaid_visits: 4, open_shifts: [{ staff_id: 's-1', name: 'Азамат', date: '2026-12-16' }],
+    ...FINANCE, prepaid_packages: 1, prepaid_visits: 4, certificates: 2, certificates_left: 1500, open_shifts: [{ staff_id: 's-1', name: 'Азамат', date: '2026-12-16' }],
     debts: [{ staff_id: 's-3', name: 'Мира', is_active: false, amount: 1500 }],
 };
 const settings = (off: string[] = []) => ({
     ok: true,
-    sections: ['supplies', 'visit_packages', 'promotions', 'assistant', 'reports', 'finance'].map((key) => ({ key, state: off.includes(key) ? 'off' : 'on' })),
+    sections: ['supplies', 'visit_packages', 'gift_certificates', 'promotions', 'assistant', 'reports', 'finance'].map((key) => ({ key, state: off.includes(key) ? 'off' : 'on' })),
     features: FEATURES,
     supplies_pending: 3,
-    obligations: { packages: 4, package_clients: 3, package_visits: 11, promotions: 2, promotion_bookings: 5 },
+    obligations: { packages: 4, package_clients: 3, package_visits: 11, promotions: 2, promotion_bookings: 5, certificates: 2, certificates_left: 1500 },
     finance: FINANCE,
 });
 
@@ -90,7 +90,7 @@ describe('the menu of the Business tab', () => {
         const always = ['bookings', 'clients', 'messages', 'staff', 'schedule', 'reception', 'overview', 'roleApplications', 'services', 'branches', 'settings', 'billing'];
         expect(MANAGE_MENU.filter((item) => !item.section).map((item) => item.key)).toEqual(always);
         expect(Object.fromEntries(MANAGE_MENU.filter((item) => item.section).map((item) => [item.key, item.section]))).toEqual({
-            supplies: 'supplies', finance: 'finance', analytics: 'reports', assistant: 'assistant', visitPackages: 'visit_packages',
+            supplies: 'supplies', finance: 'finance', analytics: 'reports', assistant: 'assistant', visitPackages: 'visit_packages', giftCertificates: 'gift_certificates',
         });
     });
 
@@ -98,7 +98,7 @@ describe('the menu of the Business tab', () => {
         expect(MANAGE_MENU.filter((item) => !item.rare).map((item) => item.key)).toEqual(
             ['bookings', 'clients', 'messages', 'staff', 'schedule', 'reception', 'finance', 'supplies', 'analytics', 'assistant']);
         expect(MANAGE_MENU.filter((item) => item.rare).map((item) => item.key)).toEqual(
-            ['overview', 'roleApplications', 'services', 'branches', 'visitPackages', 'settings', 'billing']);
+            ['overview', 'roleApplications', 'services', 'branches', 'visitPackages', 'giftCertificates', 'settings', 'billing']);
     });
 
     it('hides what the owner switched off and leads back to it', async () => {
@@ -238,13 +238,17 @@ describe('finance switched off', () => {
     it('the reasons lead to the payout with the sum and to the packages', () => {
         const onPay = jest.fn();
         const onPackages = jest.fn();
-        show(<FinanceOffBlocked finance={OWED} visible onClose={jest.fn()} onPay={onPay} onPackages={onPackages} />);
+        const onCertificates = jest.fn();
+        show(<FinanceOffBlocked finance={OWED} visible onClose={jest.fn()} onPay={onPay} onPackages={onPackages} onCertificates={onCertificates} />);
         expect(screen.getByText(/Открытые смены: Азамат \(/)).toBeTruthy();
         expect(screen.getByText(/^Мира \(уже не работает\): 1.?500/)).toBeTruthy();
         fireEvent.press(screen.getByTestId('finance-off-pay-s-3'));
         expect(onPay).toHaveBeenCalledWith(OWED.debts[0]);
         fireEvent.press(screen.getByTestId('finance-off-packages'));
         expect(onPackages).toHaveBeenCalled();
+        expect(screen.getByText(/Действующие подарочные сертификаты: 2, на них осталось 1.?500/)).toBeTruthy();
+        fireEvent.press(screen.getByTestId('finance-off-certificates'));
+        expect(onCertificates).toHaveBeenCalled();
     });
 });
 
@@ -329,6 +333,15 @@ describe('ManageSectionsScreen', () => {
         expect(message).toContain('Клиентов с неиспользованными визитами: 3, визитов осталось: 11.');
     });
 
+    it('gift certificates: what is left on the sold ones is said before switching off', async () => {
+        mockConfirm.mockResolvedValue(false);
+        mockApi({ '/api/dashboard/sections': settings() });
+        open();
+        fireEvent(await screen.findByTestId('section-switch-gift_certificates'), 'press');
+        await waitFor(() => expect(mockConfirm).toHaveBeenCalledTimes(1));
+        expect(mockConfirm.mock.calls[0][0].message).toMatch(/Проданные сертификаты действуют[\s\S]*Действующих сертификатов: 2, на них осталось 1.?500/);
+    });
+
     it('promotions: what clients see, and that they do not start again by themselves', async () => {
         mockConfirm.mockResolvedValue(false);
         mockApi({ '/api/dashboard/sections': settings() });
@@ -371,7 +384,7 @@ describe('ManageSectionsScreen', () => {
         answer.sections[1].state = 'closing';
         mockApi({ '/api/dashboard/sections': answer });
         open();
-        expect(await screen.findByText('Выключен. Пункт останется в меню, пока у клиентов есть неиспользованные визиты.')).toBeTruthy();
+        expect(await screen.findByText('Выключен. Пункт останется в меню, пока клиенты не используют купленное.')).toBeTruthy();
         fireEvent(screen.getByTestId('section-switch-visit_packages'), 'press');
         await waitFor(() => expect(puts()).toEqual([['/api/dashboard/sections', { section: 'visit_packages', on: true }]]));
     });

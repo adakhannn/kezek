@@ -9,11 +9,12 @@ export const HELP_SHOT = { width: 780, height: 1120 };
  * helpShots.test.ts compares this list with the files.
  */
 export const HELP_SHOTS: Partial<Record<HelpRole, readonly string[]>> = {
-    master: ['bookings', 'link', 'shift', 'queue', 'schedule', 'cannot', 'review', 'supplies'],
+    client: ['book', 'certificate'],
+    master: ['bookings', 'notes', 'link', 'shift', 'queue', 'schedule', 'cannot', 'review', 'supplies'],
     administrator: ['day', 'new', 'change', 'phone', 'queue', 'clients', 'link'],
     owner: [
-        'link', 'services', 'branches', 'team', 'administrator', 'schedule', 'bookings', 'clients', 'packages', 'promotions', 'money', 'reports', 'reviews', 'supplies',
-        'sections',
+        'page', 'link', 'services', 'branches', 'team', 'administrator', 'schedule', 'days-off', 'bookings', 'requests', 'clients', 'notes', 'packages', 'certificates', 'promotions', 'money', 'shift-fix', 'reports', 'digest',
+        'reviews', 'supplies', 'sections',
     ],
 };
 

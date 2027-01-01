@@ -8,6 +8,8 @@ interface ShiftControlsProps {
     isOpen: boolean;
     isClosed: boolean;
     isDayOff: boolean;
+    /** A shift is opened today only; a former one may be opened again. */
+    pastDay?: boolean;
     /** The day is free because the branch is closed. */
     branchClosed?: boolean;
     loading: boolean;
@@ -23,6 +25,7 @@ export function ShiftControls({
     isOpen,
     isClosed,
     isDayOff,
+    pastDay = false,
     branchClosed = false,
     loading,
     saving,
@@ -36,7 +39,7 @@ export function ShiftControls({
     // Открыть смену можно только если на дату ещё нет смены.
     // При закрытой смене показываем не «Открыть», а отдельную кнопку переоткрытия,
     // чтобы не создавать ощущение двух смен за день.
-    const canShowShiftAvailability = !hasShift;
+    const canShowShiftAvailability = !hasShift && !pastDay;
 
     return (
         <div className="flex gap-2 items-center flex-wrap">

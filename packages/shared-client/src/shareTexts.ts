@@ -48,6 +48,15 @@ export const POSTER_LINES = {
     small: { ru: 'Пока вы здесь, запишитесь на следующий раз', ky: 'Азыр эле кийинки жолкуга жазылып коюңуз' },
 } as const;
 
+/** On the picture of a gift certificate (docs/GIFT_CERTIFICATES.md): the buyer and the guest may speak either. */
+export const CERTIFICATE_LINES = {
+    title: { ru: 'Подарочный сертификат', ky: 'Белек сертификаты' },
+    giver: { ru: 'От кого: {name}', ky: 'Кимден: {name}' },
+    code: { ru: 'Остаток и запись по QR', ky: 'Калдыгы жана жазылуу: QR' },
+    until: { ru: 'Действует до {date}', ky: '{date} чейин жарактуу' },
+    som: 'сом',
+} as const;
+
 /** To say aloud: when a visit ends, and next to the code. */
 const SAYINGS: Record<ShareTextLocale, readonly string[]> = {
     ru: ['Когда вас ждать в следующий раз? Давайте сразу запишу.', 'Наведите телефон сюда, увидите свободное время.'],

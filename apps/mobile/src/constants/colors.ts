@@ -65,7 +65,7 @@ export const colors = {
 
     /**
      * «Живые таблички» (direction §5.1): the violet front of the home screen, the amber signs on it and the ropes the plates hang on.
-     * Only the home screen and its header; on every other screen violet stays free time and amber «сегодня».
+     * Only the home screen with its header and «Помощь»; on every other screen violet stays free time and amber «сегодня».
      */
     home: {
         front: '#3f1a8f',

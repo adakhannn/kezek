@@ -17,6 +17,7 @@ export const billingEn: Record<keyof typeof billingRu, string> = {
     'billing.feature.promotions': 'Promotions',
     'billing.feature.analytics_full': 'Full analytics',
     'billing.feature.visit_packages': 'Visit packages',
+    'billing.feature.gift_certificates': 'Gift certificates',
     'billing.feature.branch_analytics': 'Branch and master analytics',
     'billing.feature.priority_support': 'Priority support',
 

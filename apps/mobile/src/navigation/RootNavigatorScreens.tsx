@@ -74,6 +74,7 @@ import ManageCashReportScreen from '../screens/manage/finance/ManageCashReportSc
 import ManageOverviewScreen from '../screens/manage/overview/ManageOverviewScreen';
 import ManageRoleApplicationsScreen from '../screens/manage/roleApplications/ManageRoleApplicationsScreen';
 import ManageVisitPackagePlanScreen from '../screens/manage/visitPackages/ManageVisitPackagePlanScreen';
+import ManageGiftCertificatesScreen from '../screens/manage/certificates/ManageGiftCertificatesScreen';
 import ManageVisitPackagesScreen from '../screens/manage/visitPackages/ManageVisitPackagesScreen';
 import AuthNavigator from './AuthNavigator';
 import MainNavigator from './MainNavigator';
@@ -235,6 +236,7 @@ const MANAGE_OPS_SCREENS = [
     { name: 'ManageFinance', component: withSessionGate(withManageSection(ManageFinanceScreen, 'finance', { past: true }), 'workspace'), title: 'ops.menu.finance' },
     { name: 'ManageCashReport', component: withSessionGate(withManageSection(ManageCashReportScreen, 'finance', { past: true }), 'workspace'), title: 'finance.cash.title' },
     { name: 'ManageFinanceStaff', component: withSessionGate(ManageFinanceStaffScreen, 'workspace'), title: 'ops.menu.financeStaff' },
+    { name: 'ManageGiftCertificates', component: withSessionGate(withManageSection(ManageGiftCertificatesScreen, 'gift_certificates'), 'workspace'), title: 'certificates.title' },
     { name: 'ManageVisitPackages', component: withSessionGate(withManageSection(ManageVisitPackagesScreen, 'visit_packages'), 'workspace'), title: 'ops.menu.visitPackages' },
     { name: 'ManageVisitPackagePlan', component: withSessionGate(withManageSection(ManageVisitPackagePlanScreen, 'visit_packages', { createsNew: true }), 'workspace'), title: 'ops.menu.visitPackagePlan' },
     { name: 'ManageRoleApplications', component: withSessionGate(ManageRoleApplicationsScreen, 'workspace'), title: 'ops.menu.roleApplications' },

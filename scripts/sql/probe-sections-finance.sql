@@ -16,7 +16,7 @@ declare
     v_shift uuid := gen_random_uuid(); v_visit uuid := gen_random_uuid(); v_service uuid := gen_random_uuid();
     v_real bigint; v_day date := (now() at time zone 'Asia/Bishkek')::date; v_json jsonb; v_refused integer := 0; v_case text; v_payout uuid := gen_random_uuid(); v_before uuid := gen_random_uuid();
 begin
-    -- Shape: RLS on, clients reach nothing, four triggers.
+    -- Shape: RLS on, clients reach nothing, five triggers (the fifth is of 20261231930000_gift_certificates).
     if not (select c.relrowsecurity from pg_class c where c.oid = 'public.business_finance_off_periods'::regclass) then
         raise exception 'PROBE: RLS is off';
     end if;
@@ -30,7 +30,7 @@ begin
        or not has_function_privilege('service_role', 'public.read_finance_off_periods(uuid,uuid,date,date,uuid,uuid)', 'execute') then
         raise exception 'PROBE: grants differ';
     end if;
-    if (select count(*) from pg_trigger t where t.tgname like 'enforce_finance_on_%' and not t.tgisinternal and t.tgenabled = 'O') <> 4 then
+    if (select count(*) from pg_trigger t where t.tgname like 'enforce_finance_on_%' and not t.tgisinternal and t.tgenabled = 'O') <> 5 then
         raise exception 'PROBE: triggers differ';
     end if;
     select (select count(*) from public.business_sections) + (select count(*) from public.business_finance_off_periods) into v_real;

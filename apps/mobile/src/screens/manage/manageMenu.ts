@@ -60,6 +60,8 @@ export const MANAGE_MENU: ManageMenuItem[] = [
     { key: 'services', icon: 'list', label: 'catalog.dashboard.nav.services', route: 'ManageServices', rare: true },
     { key: 'branches', icon: 'business', label: 'catalog.dashboard.nav.branches', route: 'ManageBranches', rare: true },
     { key: 'visitPackages', icon: 'pricetags', label: 'ops.menu.visitPackages', route: 'ManageVisitPackages', section: 'visit_packages', rare: true },
+    // /dashboard/gift-certificates «Подарочные сертификаты»: the sale on a sum, the remainders, refunds.
+    { key: 'giftCertificates', icon: 'gift', label: 'certificates.title', route: 'ManageGiftCertificates', section: 'gift_certificates', rare: true },
     // /dashboard/settings: the owner (or a super admin) only.
     { key: 'settings', icon: 'settings', label: 'catalog.dashboard.nav.settings', route: 'ManageSettings', roles: ['owner'], rare: true },
     // /dashboard/billing: owner and admin see the plan; only the owner changes it (the server decides).

@@ -1,0 +1,229 @@
+/* «Помощь» (docs/HELP.md): the violet front with the amber sign, the numbered steps and the phone, in the look of the presentations. */
+.front {
+    background: var(--facade);
+    color: var(--facade-text);
+    padding: 1.25rem 1rem 2.25rem;
+}
+
+.hang {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.rope {
+    display: block;
+    width: 9.5rem;
+    height: 3.25rem;
+    margin-bottom: -0.625rem;
+}
+
+.sign {
+    max-width: 100%;
+    transform: rotate(-2deg);
+    border-radius: 1.75rem;
+    background: var(--sign);
+    padding: 1rem 1.75rem 1.125rem;
+    color: var(--sign-deep);
+    font-size: clamp(2rem, 9vw, 3.75rem);
+    font-weight: 760;
+    line-height: 1.05;
+    letter-spacing: -0.03em;
+    text-align: center;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+}
+
+.lead {
+    margin: 1.5rem auto 0;
+    max-width: 36rem;
+    color: var(--facade-text);
+    font-size: 1.125rem;
+    line-height: 1.6;
+    text-align: center;
+    text-wrap: balance;
+}
+
+/* The name of a chapter is a small sign of the same kind. */
+.chapter {
+    display: inline-block;
+    transform: rotate(-1.5deg);
+    border-radius: 0.875rem;
+    background: var(--sign);
+    padding: 0.375rem 1rem 0.4375rem;
+    color: var(--sign-deep);
+    font-size: 1.375rem;
+    font-weight: 720;
+    line-height: 1.25;
+    letter-spacing: -0.02em;
+}
+
+.number {
+    display: inline-flex;
+    width: 2.25rem;
+    height: 2.25rem;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: var(--facade);
+    color: var(--facade-text);
+    font-size: 1.0625rem;
+    font-weight: 700;
+}
+
+.note {
+    display: flex;
+    gap: 0.75rem;
+    border-radius: 1rem;
+    background: color-mix(in srgb, var(--sign) 20%, var(--surface-card));
+    padding: 0.875rem 1rem;
+    color: var(--text-primary);
+    font-size: 1rem;
+    line-height: 1.5;
+}
+
+/* The phone stands on violet, as on a slide. */
+.stage {
+    display: flex;
+    justify-content: center;
+    border-radius: 1.5rem;
+    background: var(--facade);
+    padding: 1.5rem 1.25rem;
+}
+
+.phone {
+    width: 100%;
+    max-width: 17rem;
+    border-radius: 2rem;
+    background: #0e1014;
+    padding: 0.5rem;
+}
+
+.phone img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 1.5rem;
+    background: #f4f5f7;
+}
+
+.plan {
+    border-radius: 1.5rem;
+    background: var(--sign);
+    padding: 1.25rem 1.375rem 1.375rem;
+    color: var(--sign-deep);
+}
+
+.closing {
+    border-radius: 1.75rem;
+    background: var(--facade);
+    padding: 1.75rem 1.5rem;
+    color: var(--facade-text);
+}
+
+.write {
+    display: inline-flex;
+    min-height: 3rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: 1rem;
+    background: var(--sign);
+    padding: 0.5rem 1.375rem;
+    color: var(--sign-deep);
+    font-size: 1.0625rem;
+    font-weight: 650;
+}
+
+.write:focus-visible {
+    outline: 3px solid var(--facade-text);
+    outline-offset: 2px;
+}
+
+.fold > summary {
+    list-style: none;
+}
+
+.fold > summary::-webkit-details-marker {
+    display: none;
+}
+
+.fold[open] .arrow {
+    transform: rotate(180deg);
+}
+
+@media (min-width: 640px) {
+    .front {
+        padding: 1.5rem 1.5rem 3rem;
+    }
+
+    .sign {
+        border-radius: 2.25rem;
+        padding: 1.375rem 3rem 1.5rem;
+    }
+
+    .lead {
+        font-size: 1.25rem;
+    }
+
+    .closing {
+        padding: 2.5rem;
+    }
+}
+
+/* Browsers leave the colours of backgrounds out of print: the sheet is black on white. */
+@media print {
+    .front,
+    .plan {
+        background: none;
+        padding: 0;
+        color: #000;
+    }
+
+    .hang {
+        display: block;
+    }
+
+    .rope,
+    .stage {
+        display: none;
+    }
+
+    .sign,
+    .chapter {
+        transform: none;
+        background: none;
+        padding: 0;
+        color: #000;
+        font-size: 1.625rem;
+        text-align: left;
+    }
+
+    .chapter {
+        font-size: 1.25rem;
+    }
+
+    .lead {
+        margin: 0.25rem 0 0;
+        max-width: none;
+        color: #000;
+        font-size: 0.9375rem;
+        text-align: left;
+    }
+
+    .number {
+        width: 1.5rem;
+        height: 1.5rem;
+        border: 1px solid #000;
+        background: none;
+        color: #000;
+        font-size: 0.8125rem;
+    }
+
+    .note {
+        background: none;
+        padding: 0;
+        color: #000;
+        font-size: 0.875rem;
+    }
+}

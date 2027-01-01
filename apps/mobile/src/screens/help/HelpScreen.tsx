@@ -2,13 +2,12 @@ import { useLayoutEffect, useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { type RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { HELP_APP_ROLES, HELP_ROLES, helpGuide, type HelpAppRole, type HelpPart, type HelpRole, helpTexts, type HelpView } from '@shared-client/help';
+import { HELP_APP_ROLES, HELP_ROLES, helpGuide, type HelpAppRole, type HelpPart, type HelpRole, helpTexts, type HelpTopicView, type HelpView } from '@shared-client/help';
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import Button from '../../components/ui/Button';
 import ListRow, { ListGroup } from '../../components/ui/ListRow';
 import Screen from '../../components/ui/Screen';
-import ScreenIntro from '../../components/ui/ScreenIntro';
 import Section from '../../components/ui/Section';
 import { MIN_TOUCH_TARGET } from '../../constants/accessibility';
 import { colors } from '../../constants/colors';
@@ -20,6 +19,7 @@ import { whatsAppUrl } from '../../lib/contactLinks';
 import { webPageUrl } from '../../lib/webLinks';
 import { createNavigationHeaderTitle } from '../../navigation/mainNavigatorConfig';
 import type { RootStackParamList } from '../../navigation/types';
+import { HelpChapter, HelpFront, HelpGives, HelpPlan } from './HelpParts';
 
 const ICONS: Record<HelpRole, keyof typeof Ionicons.glyphMap> = {
     client: 'calendar-outline', master: 'person-outline', administrator: 'clipboard-outline', owner: 'storefront-outline', reception: 'tablet-portrait-outline',
@@ -45,7 +45,7 @@ function Index() {
     const { t } = useLanguage();
     return (
         <Screen testID="help-screen">
-            <ScreenIntro>{t('help.lead')}</ScreenIntro>
+            <HelpFront title={t('help.title')} lead={t('help.lead')} />
             <GuideRows roles={HELP_ROLES} />
             <Ask />
         </Screen>
@@ -122,12 +122,19 @@ function Guide({ role, topic }: { role: HelpAppRole; topic?: string }) {
     }, [navigation, guide.title]);
     return (
         <Screen testID="help-guide">
-            <ScreenIntro>{plain(guide.lead)}</ScreenIntro>
-            <ListGroup>
-                {guide.topics.map((item) => (
-                    <Topic key={item.id} topic={item} open={opened === item.id} onToggle={() => setOpened(opened === item.id ? null : item.id)} />
-                ))}
-            </ListGroup>
+            <HelpFront title={guide.title} lead={plain(guide.lead)} />
+            <HelpGives points={guide.gives} />
+            {guide.chapters.map((chapter) => (
+                <View key={chapter.id} style={styles.chapter}>
+                    <HelpChapter title={chapter.title} />
+                    <ListGroup>
+                        {chapter.topics.map((item) => (
+                            <Topic key={item.id} topic={item} open={opened === item.id} onToggle={() => setOpened(opened === item.id ? null : item.id)} />
+                        ))}
+                    </ListGroup>
+                </View>
+            ))}
+            {guide.plan ? <HelpPlan points={guide.plan} /> : null}
             <Ask />
             <Section title={t('help.others')}>
                 <GuideRows roles={HELP_ROLES.filter((other) => other !== role)} />
@@ -137,7 +144,7 @@ function Guide({ role, topic }: { role: HelpAppRole; topic?: string }) {
 }
 
 /** A question of the guide; its steps unfold under it, one topic at a time. */
-function Topic({ topic, open, onToggle }: { topic: HelpView['topics'][number]; open: boolean; onToggle: () => void }) {
+function Topic({ topic, open, onToggle }: { topic: HelpTopicView; open: boolean; onToggle: () => void }) {
     const { t, locale } = useLanguage();
     const openGuide = useOpenGuide();
     return (
@@ -160,7 +167,7 @@ function Topic({ topic, open, onToggle }: { topic: HelpView['topics'][number]; o
                             <Line parts={parts} style={styles.text} />
                         </View>
                     ))}
-                    {topic.note ? <View style={styles.note}><Line parts={topic.note} style={styles.noteText} /></View> : null}
+                    {topic.note ? <View style={styles.note}><Ionicons name="bulb-outline" size={18} color={colors.home.sign} /><Line parts={topic.note} style={styles.noteText} /></View> : null}
                     {topic.more ? (
                         <Button title={t('help.more', { guide: helpTexts(locale)[topic.more].title })} variant="outline" fullWidth onPress={() => openGuide(topic.more!)} />
                     ) : null}
@@ -182,15 +189,16 @@ function Line({ parts, style }: { parts: HelpPart[]; style: (typeof styles)['tex
 }
 
 const styles = StyleSheet.create({
+    chapter: { gap: space.md },
     head: { minHeight: MIN_TOUCH_TARGET + space.sm, flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, paddingVertical: space.md },
     pressed: { opacity: colors.interactive.pressedOpacity },
-    title: { ...typeScale.bodyStrong, color: colors.text.primary, flex: 1 },
+    title: { ...typeScale.headline, color: colors.text.primary, flex: 1 },
     body: { gap: space.md, paddingHorizontal: space.lg, paddingBottom: space.lg },
     step: { flexDirection: 'row', gap: space.md },
-    number: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface.elevated },
-    numberText: { ...typeScale.label, fontWeight: '600', color: colors.text.secondary },
-    text: { ...typeScale.body, color: colors.text.primary, flex: 1 },
-    label: { fontWeight: '600', color: colors.text.primary },
-    note: { borderRadius: radii.md, backgroundColor: colors.surface.elevated, paddingHorizontal: space.md, paddingVertical: space.sm },
-    noteText: { ...typeScale.callout, fontWeight: '400', color: colors.text.secondary },
+    number: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.home.front },
+    numberText: { ...typeScale.bodyStrong, color: colors.home.onFront },
+    text: { ...typeScale.body, color: colors.text.primary, flex: 1, paddingTop: 4 },
+    label: { fontWeight: '600', color: colors.home.sign },
+    note: { flexDirection: 'row', gap: space.sm, borderRadius: radii.md, backgroundColor: colors.surface.elevated, paddingHorizontal: space.md, paddingVertical: space.sm },
+    noteText: { ...typeScale.callout, fontWeight: '400', color: colors.text.primary, flex: 1 },
 });

@@ -274,6 +274,9 @@ export function StaffFinanceShiftCard({
                                                             {shiftLineBenefitLabel({ discountAmount: item.discount_amount, discountSource: item.discount_source, benefitKind: item.benefit_kind, benefitName: item.benefit_name, benefitNameKy: item.benefit_name_ky, benefitNameEn: item.benefit_name_en, packageAmount: item.package_amount, serviceAmount: item.service_amount }, locale, t)}
                                                         </span>
                                                     ) : null}
+                                                    {(item.certificate_amount ?? 0) > 0 ? (
+                                                        <span className="mt-0.5 block text-xs text-[var(--text-muted)]" data-testid="shift-line-certificate">{t('certificates.line.paid', 'Сертификат: {amount}').replace('{amount}', () => formatMoney(item.certificate_amount, locale, t))}</span>
+                                                    ) : null}
                                                     {shift.status === 'open' && item.discount_source === 'promotion' && item.booking_id ? (
                                                         <PromotionRevertControl bookingId={item.booking_id} t={t} onReverted={onHoursUpdated} />
                                                     ) : null}

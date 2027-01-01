@@ -17,6 +17,7 @@ export const billingKy: Record<keyof typeof billingRu, string> = {
     'billing.feature.promotions': 'Акциялар',
     'billing.feature.analytics_full': 'Толук аналитика',
     'billing.feature.visit_packages': 'Визит пакеттери',
+    'billing.feature.gift_certificates': 'Белек сертификаттары',
     'billing.feature.branch_analytics': 'Филиалдар жана чеберлер боюнча аналитика',
     'billing.feature.priority_support': 'Артыкчылыктуу колдоо',
 

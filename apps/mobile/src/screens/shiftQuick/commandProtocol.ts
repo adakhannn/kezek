@@ -46,7 +46,7 @@ export function captureShiftLedger(data: FinanceData | null | undefined, t: Tran
  * `forDisplay` keeps the server's read-only discount and package method for showing a saved ledger.
  */
 export function serializeShiftItems(items: ShiftItem[], options: { forDisplay?: boolean } = {}): ShiftItem[] {
-    return items.map(({ id, clientId, clientName, serviceName, serviceAmount, consumablesAmount, bookingId, paymentMethod, tipAmount, discountAmount, discountSource, benefitKind, benefitName, benefitNameKy, benefitNameEn, packageAmount }) => ({
+    return items.map(({ id, clientId, clientName, serviceName, serviceAmount, consumablesAmount, bookingId, paymentMethod, tipAmount, discountAmount, discountSource, benefitKind, benefitName, benefitNameKy, benefitNameEn, packageAmount, certificateId, certificateAmount }) => ({
         ...(id ? { id } : {}), ...(clientId ? { clientId } : {}),
         clientName, serviceName, serviceAmount, consumablesAmount, bookingId: bookingId ?? null,
         ...linePaymentFields(paymentMethod, tipAmount),
@@ -55,6 +55,7 @@ export function serializeShiftItems(items: ShiftItem[], options: { forDisplay?: 
         // The booking's benefit is read-only: shown, never sent back (the strict command schema refuses it).
         ...(options.forDisplay && benefitKind ? { benefitKind, benefitName, benefitNameKy, benefitNameEn } : {}),
         ...(options.forDisplay && positiveAmount(packageAmount) > 0 ? { packageAmount } : {}),
+        ...(options.forDisplay && (certificateId || positiveAmount(certificateAmount) > 0) ? { certificateId, certificateAmount } : {}),
     }));
 }
 

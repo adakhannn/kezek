@@ -57,17 +57,17 @@ export async function readSectionObligations(admin: DbRpcClient, bizId: string):
     return null;
 }
 
-/** «Пакеты визитов» off with sold packages left is «closing»: still shown, to serve them. Unread counts as left. */
+/** «Пакеты визитов» or «Подарочные сертификаты» off with something sold and not used is «closing»: still shown, to serve it. Unread counts as left. */
 export function sectionObligations(obligations: SectionObligations | null) {
-    return { visit_packages: obligations === null || obligations.packages > 0 };
+    return { visit_packages: obligations === null || obligations.packages > 0, gift_certificates: obligations === null || obligations.certificates > 0 };
 }
 
-/** The states of a business from its saved switches. What clients hold is asked only while packages are off. */
+/** The states of a business from its saved switches. What clients hold is asked only while one of the two is off. */
 export async function sectionStates(admin: DbRpcClient, bizId: string, rows: SectionRow[] | null): Promise<SectionStates> {
-    const packagesOff = sectionOff(rows, 'visit_packages');
+    const sellingOff = sectionOff(rows, 'visit_packages') || sectionOff(rows, 'gift_certificates');
     return resolveSections({
         deployment: deploymentSections(), rows,
-        obligations: packagesOff ? sectionObligations(await readSectionObligations(admin, bizId)) : undefined,
+        obligations: sellingOff ? sectionObligations(await readSectionObligations(admin, bizId)) : undefined,
     });
 }
 
@@ -140,8 +140,8 @@ export async function readFinanceOffPeriods(admin: DbRpcClient, scope: {
 }
 
 /**
- * A business just created starts without «Закупки» and «Пакеты визитов» (docs/BUSINESS_SECTIONS.md). Called by both
- * commands that create one. Never stops them: the worst result is two sections the owner can switch off himself.
+ * A business just created starts without «Закупки», «Пакеты визитов» and «Подарочные сертификаты» (docs/BUSINESS_SECTIONS.md). Called by both
+ * commands that create one. Never stops them: the worst result is three sections the owner can switch off himself.
  */
 export async function initBusinessSections(admin: DbRpcClient, bizId: string): Promise<void> {
     try {

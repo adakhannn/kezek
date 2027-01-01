@@ -16,7 +16,7 @@ import { ru } from '../src/app/_components/i18n/dictionaries/ru';
 
 import { expect, test, type Locator, type Page } from './fixtures';
 import { businessDate } from './flows';
-import { connect, createSalon, LOCALES, maskPhones, phone, picture, removeSalons, type Locale } from './sampleSalon';
+import { connect, createSalon, CUT, LOCALES, maskPhones, phone, picture, removeSalons, type Locale } from './sampleSalon';
 import { skipIfMissingE2EEnv } from './testEnv';
 
 skipIfMissingE2EEnv('help-shots.spec.ts', ['HELP_SHOTS', 'E2E_TEST_PASSWORD', 'NEXT_PUBLIC_SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY']);
@@ -33,16 +33,16 @@ const locales = LOCALES.filter((locale) => !process.env.HELP_SHOTS_LOCALES || pr
 
 type Salon = Awaited<ReturnType<typeof createSalon>>;
 type View = { page: Page; open: (address: string) => Promise<void> };
-type Scene = { salon: Salon; owner: View; master: View; desk: View; word: (name: HelpLabel) => string; text: (key: string) => string };
+type Scene = { salon: Salon; locale: Locale; code: string; owner: View; master: View; desk: View; guest: View; word: (name: HelpLabel) => string; text: (key: string) => string };
 /** Where the picture begins and which steps are marked on it. */
 type Shot = { from: Locator; under?: boolean; air?: number; marks: [step: number, target: Locator][] };
 
-const WORDS: Record<Locale, { prepaid: string; card: string; seventh: string; first: string; gloves: string; dye: string; foil: string; reviews: [string, string, string] }> = {
-    ru: { prepaid: '5 стрижек', card: 'Клубная карта', seventh: 'Каждый 7-й визит бесплатно', first: 'Скидка на первый визит', gloves: 'Перчатки', dye: 'Краска, тёплый каштан', foil: 'Фольга',
+const WORDS: Record<Locale, { prepaid: string; card: string; seventh: string; first: string; gloves: string; dye: string; foil: string; gifts: [string, string]; reviews: [string, string, string] }> = {
+    ru: { prepaid: '5 стрижек', card: 'Клубная карта', seventh: 'Каждый 7-й визит бесплатно', first: 'Скидка на первый визит', gloves: 'Перчатки', dye: 'Краска, тёплый каштан', foil: 'Фольга', gifts: ['Гульнара', 'Мээрим, с днём рождения!'],
         reviews: ['Всё быстро и аккуратно.', 'Спасибо, цвет получился именно такой.', 'Приду ещё.'] },
-    ky: { prepaid: '5 чач кыркуу', card: 'Клубдук карта', seventh: 'Ар бир 7-визит акысыз', first: 'Биринчи визитке арзандатуу', gloves: 'Кол каптар', dye: 'Боёк, жылуу каштан', foil: 'Фольга',
+    ky: { prepaid: '5 чач кыркуу', card: 'Клубдук карта', seventh: 'Ар бир 7-визит акысыз', first: 'Биринчи визитке арзандатуу', gloves: 'Кол каптар', dye: 'Боёк, жылуу каштан', foil: 'Фольга', gifts: ['Гульнара', 'Мээрим, туулган күнүң менен!'],
         reviews: ['Баары тез жана тыкан.', 'Рахмат, түсү так ошондой чыкты.', 'Дагы келем.'] },
-    en: { prepaid: '5 haircuts', card: 'Club card', seventh: 'Every 7th visit free', first: 'First visit discount', gloves: 'Gloves', dye: 'Dye, warm chestnut', foil: 'Foil',
+    en: { prepaid: '5 haircuts', card: 'Club card', seventh: 'Every 7th visit free', first: 'First visit discount', gloves: 'Gloves', dye: 'Dye, warm chestnut', foil: 'Foil', gifts: ['Gulnara', 'Meerim, happy birthday!'],
         reviews: ['Quick and neat.', 'Thank you, exactly the colour I wanted.', 'I will come again.'] },
 };
 
@@ -57,6 +57,12 @@ async function furnish(admin: SupabaseClient, salon: Salon, locale: Locale) {
     await insert('visit_package_plans', { biz_id: biz, name_ru: words.card, visit_count: 10, validity_days: 365, discount_type: 'percent', discount_value: 10 });
     await insert('branch_promotions', { biz_id: biz, branch_id: branch, promotion_type: 'free_after_n_visits', params: { visit_count: 7 }, title_ru: words.seventh, is_active: true });
     await insert('branch_promotions', { biz_id: biz, branch_id: branch, promotion_type: 'first_visit_discount', params: { discount_percent: 10 }, title_ru: words.first, is_active: true });
+    let code = '';
+    for (const [amount, recipient] of [[3000, words.gifts[0]], [1000, words.gifts[1]]] as const) {
+        const sale = await admin.rpc('sell_gift_certificate', { p_biz_id: biz, p_actor_id: owner, p_amount: amount, p_payment_method: 'cash', p_branch_id: branch, p_recipient_name: recipient, p_giver_name: null, p_request_id: crypto.randomUUID() });
+        if (sale.error) throw sale.error;
+        code ||= (sale.data as { certificate: { code: string } }).certificate.code;
+    }
     const round = await insert('supply_rounds', { biz_id: biz, branch_id: branch, status: 'open', planned_date: businessDate(2) });
     for (const [name, urgency, qty] of [[words.gloves, 'out', '2'], [words.dye, 'low', '4'], [words.foil, 'none', null]] as const) {
         await insert('supply_items', { round_id: round, biz_id: biz, branch_id: branch, name, name_key: name.toLowerCase(), urgency, qty, created_by: owner, created_by_kind: 'manager' });
@@ -64,6 +70,7 @@ async function furnish(admin: SupabaseClient, salon: Salon, locale: Locale) {
     for (const [index, { id }] of salon.visits.slice(0, 3).entries()) {
         await insert('reviews', { booking_id: id, rating: index === 0 ? 4 : 5, comment: words.reviews[index], guest_phone: `+99670000${String(5000 + index)}` });
     }
+    return { code };
 }
 
 /** The number of the step stands on what the step names: the reader sees at once where to press. */
@@ -115,6 +122,62 @@ const SCENES: Record<string, (scene: Scene) => Promise<Shot>> = {
         await reword(block.getByText(salon.slug), salon.slug, 'primer');
         return { from: block, marks: [[2, block.getByRole('button', { name: word('copyLink') })], [3, block.getByRole('link', { name: word('shareOpen') })]] };
     },
+    'owner-page': async ({ owner: { page, open }, word }) => {
+        await open('/dashboard/settings');
+        const heading = page.getByRole('heading', { name: word('aboutBusiness') });
+        return { from: heading, marks: [[1, heading]] };
+    },
+    'owner-days-off': async ({ owner: { page, open } }) => {
+        await open('/dashboard/staff/days-off');
+        return { from: page.getByTestId('days-off-settings'), marks: [[2, page.getByTestId('days-off-enabled')]] };
+    },
+    'owner-requests': async ({ owner: { page, open }, word }) => {
+        await open('/dashboard/settings');
+        const block = page.getByTestId('booking-cancel-setting');
+        return { from: block, marks: [[3, block.getByText(word('whoCancels')).first()]] };
+    },
+    'owner-digest': async ({ owner: { page, open }, word }) => {
+        await open('/dashboard/settings');
+        // The settings are longer than the screen of the other pictures.
+        await page.setViewportSize({ width: 390, height: 9000 });
+        const block = page.getByTestId('weekly-digest-settings');
+        return { from: block, marks: [[2, block.getByRole('heading', { name: word('digest') }).or(block.getByText(word('digest'), { exact: true })).first()]] };
+    },
+    'owner-notes': async ({ owner: { page, open }, salon, word }) => {
+        await open('/dashboard/clients');
+        await page.getByTestId('client-row').filter({ hasText: salon.star }).first().click();
+        const add = press(page, word('addNote'));
+        await expect(add).toBeVisible();
+        return { from: add, air: 260, marks: [[2, add]] };
+    },
+    'owner-shift-fix': async ({ owner: { page, open }, salon, word, text }) => {
+        await open(`/dashboard/staff/${salon.aigul}/finance`);
+        await press(page, text('staff.finance.tabs.shift')).click();
+        await page.getByTestId('date-picker').click();
+        // Yesterday may be a day of the month before.
+        const calendar = page.getByRole('dialog');
+        if (salon.day.slice(0, 7) !== businessDate().slice(0, 7)) await calendar.getByRole('button', { name: text('datePicker.prevMonth') }).click();
+        await calendar.locator(`[data-day="${salon.day}"] button`).click();
+        const reopen = press(page, word('reopenShift'));
+        await expect(reopen).toBeVisible();
+        return { from: reopen, air: 290, marks: [[2, reopen]] };
+    },
+    'client-book': async ({ guest: { page, open }, salon, locale, word }) => {
+        await open(`/b/${salon.slug}`);
+        // The bar with the button stands at the bottom of the screen, so the screen is as high as the picture.
+        await page.setViewportSize({ width: 390, height: HEIGHT });
+        const services = page.getByTestId('services-section');
+        await services.getByRole('checkbox', { name: CUT[locale] }).click();
+        const next = page.getByTestId('choose-time');
+        await expect(next).toContainText(word('chooseTime'));
+        await services.evaluate((element) => window.scrollTo({ top: element.getBoundingClientRect().top + window.scrollY - 120, behavior: 'instant' }));
+        return { from: next, air: HEIGHT, marks: [[2, next]] };
+    },
+    'client-certificate': async ({ guest: { page, open }, code, text }) => {
+        await page.setViewportSize({ width: 390, height: 5000 });
+        await open(`/g/${code}`);
+        return { from: page.getByTestId('certificate-page'), air: 0, marks: [[2, press(page, text('certificates.page.book'))]] };
+    },
     'owner-services': async ({ owner: { page, open }, word }) => {
         await open('/dashboard/services');
         return { from: page.getByRole('heading', { level: 1 }), marks: [[1, page.getByRole('link', { name: word('addService') }).first()]] };
@@ -153,6 +216,11 @@ const SCENES: Record<string, (scene: Scene) => Promise<Shot>> = {
         await open('/dashboard/visit-packages');
         return { from: page.getByRole('main'), air: 0, marks: [[2, page.getByRole('link', { name: word('createPackage') }).first()]] };
     },
+    'owner-certificates': async ({ owner: { page, open }, word }) => {
+        await open('/dashboard/gift-certificates');
+        await expect(page.getByTestId('certificate-row').first()).toBeVisible();
+        return { from: page.getByRole('heading', { level: 1 }), marks: [[2, page.getByRole('button', { name: word('sellCertificate') }).first()]] };
+    },
     'owner-promotions': async ({ owner: { page, open }, salon, word }) => {
         await open(`/dashboard/branches/${salon.branch}`);
         const heading = page.getByRole('heading', { name: word('branchPromotions') });
@@ -185,6 +253,14 @@ const SCENES: Record<string, (scene: Scene) => Promise<Shot>> = {
     'master-bookings': async ({ master: { page, open }, word }) => {
         await open('/staff/bookings');
         return { from: title(page), marks: [[3, press(page, word('createBooking'))]] };
+    },
+    'master-notes': async ({ master: { page, open }, salon, word }) => {
+        await open('/staff/bookings');
+        await press(page, word('pastBookings')).click();
+        await page.getByRole('button', { name: salon.star }).first().click();
+        const add = press(page, word('addNote'));
+        await expect(add).toBeVisible();
+        return { from: add, air: 260, marks: [[2, add]] };
     },
     'master-link': async ({ master: { page, open }, salon, text }) => {
         await open('/staff/share');
@@ -271,21 +347,22 @@ test('снимки для инструкций', async ({ browser }) => {
         await removeSalons(admin);
         for (const locale of locales) {
             const salon = await createSalon(admin, locale);
-            await furnish(admin, salon, locale);
+            const { code } = await furnish(admin, salon, locale);
             const text = (key: string) => DICTIONARIES[locale][key] ?? key;
             const word = (name: HelpLabel) => text((HELP_LABELS[name] as { site?: string }).site ?? '');
             const owner = await phone(browser, locale, salon.email, 5000);
             const master = await phone(browser, locale, salon.masterEmail, 5000);
             const desk = await phone(browser, locale, salon.deskEmail, 5000);
+            const guest = await phone(browser, locale, undefined, 5000);
             // A place that is missing is named at once, not after a minute.
-            for (const { page } of [owner, master, desk]) {
+            for (const { page } of [owner, master, desk, guest]) {
                 page.setDefaultTimeout(15_000);
                 page.setDefaultNavigationTimeout(90_000);
             }
             for (const [name, scene] of Object.entries(SCENES)) {
                 if (only.length && !only.includes(name)) continue;
                 try {
-                    const { from, under, air = 26, marks } = await scene({ salon, owner, master, desk, word, text });
+                    const { from, under, air = 26, marks } = await scene({ salon, locale, code, owner, master, desk, guest, word, text });
                     const page = from.page();
                     await expect(from).toBeVisible();
                     await maskPhones(page);
@@ -297,7 +374,7 @@ test('снимки для инструкций', async ({ browser }) => {
                     // A page that drew itself anew after the marks leaves them beside the buttons.
                     expect(await places()).toEqual(marked);
                 } catch (error) {
-                    for (const [who, { page }] of Object.entries({ owner, master, desk })) {
+                    for (const [who, { page }] of Object.entries({ owner, master, desk, client: guest })) {
                         if (process.env.HELP_SHOTS_DEBUG && name.startsWith(who === 'desk' ? 'administrator' : who)) await page.screenshot({ path: path.join(process.env.HELP_SHOTS_DEBUG, `${name}.png`), clip: { x: 0, y: 0, width: 390, height: 2400 } });
                     }
                     failed.push(`${locale} ${name}: ${String(error).split('\n')[0].slice(0, 200)}`);
@@ -306,6 +383,7 @@ test('снимки для инструкций', async ({ browser }) => {
             await owner.context.close();
             await master.context.close();
             await desk.context.close();
+            await guest.context.close();
         }
     } finally {
         await blank.close();

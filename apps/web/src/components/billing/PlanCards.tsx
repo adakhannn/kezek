@@ -13,7 +13,7 @@ import { featureLabel } from '@/lib/billing/planUpgrade';
 type T = (key: string, fallback?: string) => string;
 
 /** Paid features in the order of the tariff table (TARIFFS §2). */
-export const PAID_FEATURES = ['finance', 'promotions', 'analytics_full', 'visit_packages', 'branch_analytics', 'priority_support'] as const;
+export const PAID_FEATURES = ['finance', 'promotions', 'analytics_full', 'visit_packages', 'gift_certificates', 'branch_analytics', 'priority_support'] as const;
 
 /** What every plan has, including the free one. */
 export function baseFeatures(t: T): string[] {

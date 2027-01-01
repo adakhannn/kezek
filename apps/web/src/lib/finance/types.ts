@@ -29,6 +29,8 @@ export type StaffFinanceStatsShiftItem = {
     benefit_name_en?: string | null;
     /** The prepaid part of service_amount (paid from a package); 0 otherwise. */
     package_amount?: number;
+    /** The part a gift certificate paid. */
+    certificate_amount?: number | null;
 };
 
 export type StaffFinanceStatsShift = {

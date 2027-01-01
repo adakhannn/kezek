@@ -558,6 +558,7 @@ describe('the next client can be typed while the previous one is being saved (B-
         let saves = 0;
         api.mockImplementation(async (path, options) => {
             if (path === '/api/staff/finance') return { ok: true, data: server };
+            if (path !== '/api/staff/shift/items') return { ok: true };
             saves += 1;
             return saves === 1 ? first.promise : response(JSON.parse(String(options?.body)));
         });

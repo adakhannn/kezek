@@ -15,7 +15,7 @@ const plan = (code: string, name: string, month: number, year: number, staff: nu
 export const FIXTURE_PLANS: BillingCatalogPlan[] = [
     plan('start', 'Старт', 0, 0, 2, []),
     plan('studio', 'Студия', 990, 9900, 5, ['finance', 'promotions', 'analytics_full']),
-    plan('salon', 'Салон', 2490, 24900, 12, ['finance', 'promotions', 'analytics_full', 'visit_packages', 'branch_analytics']),
+    plan('salon', 'Салон', 2490, 24900, 12, ['finance', 'promotions', 'analytics_full', 'visit_packages', 'gift_certificates', 'branch_analytics']),
 ];
 
 export function billingOverviewFixture(patch: Partial<BillingOverview> = {}): BillingOverview {

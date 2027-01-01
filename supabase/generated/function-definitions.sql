@@ -119,6 +119,90 @@ AS $function$
 $function$
 ;
 
+-- signature: private.apply_certificate_to_line()
+CREATE OR REPLACE FUNCTION private.apply_certificate_to_line()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_certificate public.gift_certificates;
+    v_shift record;
+    v_attach boolean;
+    v_refusal text;
+    v_left numeric;
+    v_due numeric;
+begin
+    if tg_op = 'DELETE' then
+        if old.certificate_id is not null and old.certificate_amount > 0 then
+            select * into v_certificate from public.gift_certificates where id = old.certificate_id for update;
+            -- Its remainder was paid out; this part would come back to a certificate nobody can use.
+            if v_certificate.cancelled_at is not null then raise exception using errcode = 'PT409', message = 'CERTIFICATE_CANCELLED'; end if;
+        end if;
+        return old;
+    end if;
+    if tg_op = 'UPDATE' and old.certificate_amount > 0 and new.certificate_id is distinct from old.certificate_id then
+        -- The same when it is taken off the line: the guest would owe money that the certificate has already paid.
+        select * into v_certificate from public.gift_certificates where id = old.certificate_id for update;
+        if v_certificate.cancelled_at is not null then raise exception using errcode = 'PT409', message = 'CERTIFICATE_CANCELLED'; end if;
+    end if;
+    if new.certificate_id is null then
+        new.certificate_amount := 0;
+        return new;
+    end if;
+    v_attach := tg_op = 'INSERT' or new.certificate_id is distinct from old.certificate_id;
+    if not v_attach and row(new.service_amount, new.package_amount, new.consumables_amount, new.payment_method)
+        is not distinct from row(old.service_amount, old.package_amount, old.consumables_amount, old.payment_method) then
+        new.certificate_amount := old.certificate_amount;
+        return new;
+    end if;
+    select * into v_certificate from public.gift_certificates where id = new.certificate_id for update;
+    v_left := private.gift_certificate_left(new.certificate_id, new.id);
+    if v_attach then
+        select sh.biz_id, sh.shift_date into v_shift from public.staff_shifts sh where sh.id = new.shift_id;
+        v_refusal := case
+            when v_certificate.id is null or v_certificate.biz_id is distinct from v_shift.biz_id then 'CERTIFICATE_NOT_FOUND'
+            when v_certificate.cancelled_at is not null then 'CERTIFICATE_CANCELLED'
+            when v_certificate.valid_until < v_shift.shift_date then 'CERTIFICATE_EXPIRED'
+            when (v_certificate.sold_at at time zone public.finance_business_timezone(v_certificate.biz_id))::date > v_shift.shift_date then 'CERTIFICATE_SOLD_LATER'
+            when v_left <= 0 then 'CERTIFICATE_EMPTY' end;
+        if v_refusal is not null then
+            -- A line that returns to its shift (correct_booking_status_command) comes back without a certificate that cannot pay any more:
+            -- the visit must not stay «Не пришёл» because of it.
+            if tg_op = 'INSERT' then
+                new.certificate_id := null;
+                new.certificate_amount := 0;
+                return new;
+            end if;
+            raise exception using errcode = 'PT409', message = v_refusal;
+        end if;
+    end if;
+    -- The same split as in read_daily_cash_report: a «package» line is prepaid whole.
+    v_due := new.service_amount + new.consumables_amount
+        - case when new.payment_method = 'package' then new.service_amount else least(new.package_amount, new.service_amount) end;
+    new.certificate_amount := greatest(least(v_due, v_left), 0);
+    return new;
+end;
+$function$
+;
+
+-- signature: private.assert_certificate_manager(uuid,uuid)
+CREATE OR REPLACE FUNCTION private.assert_certificate_manager(p_biz_id uuid, p_actor_id uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ STABLE
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+begin
+    if coalesce(nullif(current_setting('role', true), 'none'), session_user) not in ('service_role', 'postgres', 'supabase_admin')
+        or p_biz_id is null or not public.finance_can_manage_business(p_actor_id, p_biz_id) then
+        raise exception using errcode = '42501', message = 'FINANCE_FORBIDDEN';
+    end if;
+end;
+$function$
+;
+
 -- signature: private.assert_shift_open_nearby(uuid,uuid,double precision,double precision,double precision)
 CREATE OR REPLACE FUNCTION private.assert_shift_open_nearby(p_biz uuid, p_branch uuid, p_lat double precision, p_lon double precision, p_accuracy_m double precision)
  RETURNS void
@@ -3381,6 +3465,47 @@ end;
 $function$
 ;
 
+-- signature: private.gift_certificate_code(text)
+CREATE OR REPLACE FUNCTION private.gift_certificate_code(p_code text)
+ RETURNS text
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    select translate(regexp_replace(upper(left(coalesce(p_code, ''), 60)), '[^0-9A-Z]', '', 'g'), 'OIL', '011')
+$function$
+;
+
+-- signature: private.gift_certificate_json(uuid)
+CREATE OR REPLACE FUNCTION private.gift_certificate_json(p_id uuid)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    select jsonb_build_object('id', c.id, 'code', c.code, 'version', c.version, 'amount', c.amount, 'left', case when c.cancelled_at is null then l.left_amount else 0 end,
+        'used', c.amount - coalesce(c.refund_amount, 0) - l.left_amount, 'paymentMethod', c.payment_method, 'recipientName', c.recipient_name, 'giverName', c.giver_name,
+        'validUntil', c.valid_until, 'soldAt', c.sold_at, 'branchId', c.branch_id, 'cancelledAt', c.cancelled_at, 'refundAmount', c.refund_amount, 'cancelReason', c.cancel_reason,
+        'state', case when c.cancelled_at is not null then 'cancelled' when l.left_amount <= 0 then 'used'
+            when c.valid_until < (statement_timestamp() at time zone public.finance_business_timezone(c.biz_id))::date then 'expired' else 'active' end)
+      from public.gift_certificates c, lateral (select private.gift_certificate_left(c.id) as left_amount) l
+     where c.id = p_id
+$function$
+;
+
+-- signature: private.gift_certificate_left(uuid,uuid)
+CREATE OR REPLACE FUNCTION private.gift_certificate_left(p_id uuid, p_without_line uuid DEFAULT NULL::uuid)
+ RETURNS numeric
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    select c.amount - coalesce(c.refund_amount, 0) - coalesce((select sum(i.certificate_amount) from public.staff_shift_items i
+               where i.certificate_id = c.id and i.id is distinct from p_without_line), 0)
+      from public.gift_certificates c where c.id = p_id
+$function$
+;
+
 -- signature: private.guard_business_tz_change()
 CREATE OR REPLACE FUNCTION private.guard_business_tz_change()
  RETURNS trigger
@@ -3553,6 +3678,50 @@ end;
 $function$
 ;
 
+-- signature: private.lock_gift_certificate(uuid,uuid,uuid,integer)
+CREATE OR REPLACE FUNCTION private.lock_gift_certificate(p_biz_id uuid, p_actor_id uuid, p_certificate_id uuid, p_version integer)
+ RETURNS public.gift_certificates
+ LANGUAGE plpgsql
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare v_row public.gift_certificates;
+begin
+    perform private.assert_certificate_manager(p_biz_id, p_actor_id);
+    select * into v_row from public.gift_certificates where id = p_certificate_id and biz_id = p_biz_id for update;
+    if not found then raise exception using errcode = 'P0002', message = 'CERTIFICATE_NOT_FOUND'; end if;
+    if v_row.cancelled_at is not null then raise exception using errcode = 'PT409', message = 'CERTIFICATE_CANCELLED'; end if;
+    if p_version is distinct from v_row.version then raise exception using errcode = 'PT409', message = 'CERTIFICATE_STALE'; end if;
+    return v_row;
+end;
+$function$
+;
+
+-- signature: private.log_certificate_line()
+CREATE OR REPLACE FUNCTION private.log_certificate_line()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_staff uuid;
+    v_old numeric := case when tg_op <> 'INSERT' then old.certificate_amount else 0 end;
+    v_new numeric := case when tg_op <> 'DELETE' then new.certificate_amount else 0 end;
+    v_old_id uuid := case when tg_op <> 'INSERT' then old.certificate_id end;
+    v_new_id uuid := case when tg_op <> 'DELETE' then new.certificate_id end;
+begin
+    if v_old_id is not distinct from v_new_id and v_old = v_new then return null; end if;
+    select sh.staff_id into v_staff from public.staff_shifts sh where sh.id = case when tg_op = 'DELETE' then old.shift_id else new.shift_id end;
+    insert into public.gift_certificate_events (certificate_id, kind, actor_id, staff_id, amount)
+    select d.certificate_id, 'line', coalesce(nullif(current_setting('kezek.certificate_actor', true), ''), nullif(current_setting('kezek.booking_actor', true), ''))::uuid, v_staff, sum(d.delta)
+      from (values (v_old_id, -v_old), (v_new_id, v_new)) d(certificate_id, delta)
+     where d.certificate_id is not null
+     group by d.certificate_id having sum(d.delta) <> 0;
+    return null;
+end;
+$function$
+;
+
 -- signature: private.masters_at_work(uuid[],uuid,date)
 CREATE OR REPLACE FUNCTION private.masters_at_work(p_masters uuid[], p_branch uuid, p_day date)
  RETURNS uuid[]
@@ -3573,6 +3742,18 @@ begin
     end loop;
     return v_here;
 end;
+$function$
+;
+
+-- signature: private.new_gift_certificate_code()
+CREATE OR REPLACE FUNCTION private.new_gift_certificate_code()
+ RETURNS text
+ LANGUAGE sql
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    -- The bytes of a random uuid that hold neither its version nor its variant.
+    select string_agg(substr('0123456789ABCDEFGHJKMNPQRSTVWXYZ', (get_byte(r.bytes, n) & 31) + 1, 1), '' order by n)
+      from (select uuid_send(gen_random_uuid()) as bytes) r, unnest(array[0, 1, 2, 3, 4, 5, 10, 11, 12, 13, 14, 15]) n
 $function$
 ;
 
@@ -11307,6 +11488,9 @@ AS $function$
         select c.id, c.client_id, c.remaining_visits
           from public.client_visit_packages c join public.visit_package_plans p on p.id = c.plan_id, today
          where p.biz_id = p_biz and c.kind = 'prepaid' and c.cancelled_at is null and c.remaining_visits > 0 and c.valid_until >= today.day
+    ), certificates as (
+        select g.id, private.gift_certificate_left(g.id) as left_amount
+          from public.gift_certificates g, today where g.biz_id = p_biz and g.cancelled_at is null and g.valid_until >= today.day
     )
     select jsonb_build_object(
         'open_shifts', coalesce((select jsonb_agg(jsonb_build_object('staff_id', st.id, 'name', st.full_name, 'date', sh.shift_date)
@@ -11320,6 +11504,8 @@ AS $function$
         'prepaid_packages', (select count(*) from packages),
         'prepaid_clients', (select count(distinct coalesce(client_id, id)) from packages),
         'prepaid_visits', (select coalesce(sum(remaining_visits), 0) from packages),
+        'certificates', (select count(*) from certificates where left_amount > 0),
+        'certificates_left', (select coalesce(sum(left_amount), 0) from certificates),
         'unfinished_visits', (select count(*) from public.bookings b
             where b.biz_id = p_biz and b.status = 'confirmed' and b.start_at < now() and b.start_at > now() - interval '30 days'))
 $function$
@@ -11747,6 +11933,9 @@ AS $function$
         select c.id, c.client_id, c.remaining_visits
           from public.client_visit_packages c join public.visit_package_plans p on p.id = c.plan_id, today
          where p.biz_id = p_biz and c.cancelled_at is null and c.remaining_visits > 0 and c.valid_until >= today.day
+    ), certificates as (
+        select g.id, private.gift_certificate_left(g.id) as left_amount
+          from public.gift_certificates g, today where g.biz_id = p_biz and g.cancelled_at is null and g.valid_until >= today.day
     ), promotions as (
         select p.id, p.branch_id, (p.valid_to is null or p.valid_to >= today.day) as current
           from public.branch_promotions p, today
@@ -11756,6 +11945,8 @@ AS $function$
         'packages', (select count(*) from packages),
         'package_clients', (select count(distinct coalesce(client_id, id)) from packages),
         'package_visits', (select coalesce(sum(remaining_visits), 0) from packages),
+        'certificates', (select count(*) from certificates where left_amount > 0),
+        'certificates_left', (select coalesce(sum(left_amount), 0) from certificates),
         'promotions', (select count(*) from promotions),
         'promotion_bookings', (select count(*) from public.bookings b
             where b.biz_id = p_biz and b.status in ('hold', 'confirmed') and b.start_at > now() and b.client_id is not null
@@ -12620,6 +12811,34 @@ begin
     values (p_biz, v_claim.id, p_staff, v_claim.day, 'cancelled', p_actor, false, false, v_claim.forced);
     perform private.day_off_notify_freed(p_biz, v_claim.id, p_staff, v_claim.day, v_window);
     return jsonb_build_object('ok', true, 'claim_id', v_claim.id, 'day', v_claim.day);
+end;
+$function$
+;
+
+-- signature: public.cancel_gift_certificate(uuid,uuid,uuid,integer,text,numeric)
+CREATE OR REPLACE FUNCTION public.cancel_gift_certificate(p_biz_id uuid, p_actor_id uuid, p_certificate_id uuid, p_version integer, p_reason text, p_expected_refund numeric)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+ SET lock_timeout TO '5s'
+AS $function$
+declare
+    v_row public.gift_certificates := private.lock_gift_certificate(p_biz_id, p_actor_id, p_certificate_id, p_version);
+    v_reason text := btrim(coalesce(p_reason, ''));
+    v_refund numeric;
+begin
+    if length(v_reason) not between 3 and 500 then raise exception using errcode = '22023', message = 'CERTIFICATE_REASON_REQUIRED'; end if;
+    -- The price of a line in an open shift may still change, and with it the remainder.
+    if exists (select 1 from public.staff_shift_items i join public.staff_shifts sh on sh.id = i.shift_id where i.certificate_id = v_row.id and sh.status = 'open') then
+        raise exception using errcode = 'PT409', message = 'CERTIFICATE_IN_OPEN_SHIFT';
+    end if;
+    v_refund := private.gift_certificate_left(v_row.id);
+    if p_expected_refund is distinct from v_refund then raise exception using errcode = 'PT409', message = 'CERTIFICATE_STALE'; end if;
+    update public.gift_certificates set cancelled_at = statement_timestamp(), cancelled_by = p_actor_id, cancel_reason = v_reason, refund_amount = v_refund, version = version + 1
+     where id = v_row.id;
+    insert into public.gift_certificate_events (certificate_id, kind, actor_id, amount) values (v_row.id, 'cancelled', p_actor_id, v_refund);
+    return private.gift_certificate_json(v_row.id);
 end;
 $function$
 ;
@@ -15330,7 +15549,7 @@ begin
         elsif v_sign = 1 then
             -- The tips and the materials of a line that left the shift return with it whatever the price is now.
             insert into public.staff_shift_items (shift_id, booking_id, client_name, service_name, service_amount, consumables_amount, tip_amount,
-                payment_method, benefit_price, discount_amount, package_amount, benefit_base)
+                payment_method, benefit_price, discount_amount, package_amount, benefit_base, certificate_id)
             values (v_shift.id, p_booking_id, v_name,
                 left(coalesce(
                     (select string_agg(s.name_ru, ', ' order by bs.order_index nulls last, bs.id) from public.booking_services bs
@@ -15340,7 +15559,9 @@ begin
                 coalesce((v_kept #>> '{line,consumables_amount}')::numeric, 0), coalesce((v_kept #>> '{line,tip_amount}')::numeric, 0),
                 case when coalesce((v_benefit ->> 'package_only')::boolean, false) then 'package' else v_method end,
                 (v_benefit ->> 'final')::numeric, coalesce((v_benefit ->> 'discount')::numeric, 0),
-                coalesce((v_benefit ->> 'package_amount')::numeric, 0), (v_benefit ->> 'base')::numeric)
+                coalesce((v_benefit ->> 'package_amount')::numeric, 0), (v_benefit ->> 'base')::numeric,
+                -- 20261231930000: it pays again as far as it still can (private.apply_certificate_to_line).
+                (v_kept #>> '{line,certificate_id}')::uuid)
             returning * into v_line;
         end if;
 
@@ -15395,7 +15616,10 @@ begin
                 'name_ru', coalesce(p.title_ru, v_given ->> 'promotion_title'), 'name_ky', p.title_ky, 'name_en', p.title_en)
                 from (select 1) one left join public.branch_promotions p on p.id = (v_given ->> 'promotion_id')::uuid) end,
         'line', case when v_sign <> 0 then jsonb_build_object('amount', v_line.service_amount, 'discount', v_line.discount_amount,
-            'tips', v_line.tip_amount, 'consumables', v_line.consumables_amount, 'payment_method', v_line.payment_method, 'restored', v_restored) end,
+            'tips', v_line.tip_amount, 'consumables', v_line.consumables_amount, 'payment_method', v_line.payment_method, 'certificate', v_line.certificate_amount,
+            -- What it paid before and cannot pay any more: the guest owes it.
+            'certificate_short', greatest(least(coalesce((v_kept #>> '{line,certificate_amount}')::numeric, 0), v_line.service_amount - v_line.package_amount + v_line.consumables_amount) - v_line.certificate_amount, 0),
+            'restored', v_restored) end,
         -- The owner gives the price (before the benefit); «base» is the one counted here, 0 when nothing says it. A restored line asks nothing.
         'sum', case when v_sign = 1 and not v_restored then jsonb_build_object('base', v_base) end,
         'shift', case when v_shift.id is not null then jsonb_build_object('id', v_shift.id, 'day', v_shift.shift_date, 'status', v_shift.status,
@@ -16642,6 +16866,7 @@ begin
        or exists (select 1 from public.client_referrals where branch_id = p_branch_id)
        or exists (select 1 from public.staff_payouts where branch_id = p_branch_id)
        or exists (select 1 from public.client_visit_packages where branch_id = p_branch_id)
+       or exists (select 1 from public.gift_certificates where branch_id = p_branch_id)
        or exists (select 1 from public.staff st
                    where st.branch_id = p_branch_id
                      and (exists (select 1 from public.bookings where staff_id = st.id)
@@ -16686,6 +16911,7 @@ begin
        or exists (select 1 from public.client_promotion_usage where biz_id = p_biz_id)
        or exists (select 1 from public.client_referrals where biz_id = p_biz_id)
        or exists (select 1 from public.staff_payouts where biz_id = p_biz_id)
+       or exists (select 1 from public.gift_certificates where biz_id = p_biz_id)
        or exists (select 1 from public.client_visit_packages cvp join public.visit_package_plans p on p.id = cvp.plan_id
                    where p.biz_id = p_biz_id) then
         raise exception using errcode = 'P0001', message = 'BUSINESS_HAS_HISTORY';
@@ -18381,7 +18607,7 @@ begin
     select coalesce(jsonb_agg(jsonb_build_object(
         'shiftDate',sh.shift_date,'branchName',br.name,'staffName',st.full_name,'shiftStatus',sh.status,'autoClosed',sh.auto_closed,
         'clientName',i.client_name,'serviceName',i.service_name,'serviceAmount',i.service_amount,'discountAmount',i.discount_amount,
-        'consumablesAmount',i.consumables_amount,'tipAmount',i.tip_amount,'paymentMethod',i.payment_method,'packageAmount',i.package_amount,
+        'consumablesAmount',i.consumables_amount,'tipAmount',i.tip_amount,'paymentMethod',i.payment_method,'packageAmount',i.package_amount,'certificateAmount',i.certificate_amount,
         'percentMaster',sh.percent_master,'bookingId',i.booking_id,'createdAt',i.created_at)
         order by sh.shift_date,br.name nulls last,st.full_name,i.created_at,i.id),'[]'::jsonb) into v_result
     from public.staff_shift_items i
@@ -18391,6 +18617,29 @@ begin
     where sh.biz_id=p_biz_id and sh.shift_date between p_date_from and p_date_to
       and (p_branch_id is null or coalesce(sh.branch_id,st.branch_id)=p_branch_id);
     return v_result;
+end;
+$function$
+;
+
+-- signature: public.extend_gift_certificate(uuid,uuid,uuid,integer,date)
+CREATE OR REPLACE FUNCTION public.extend_gift_certificate(p_biz_id uuid, p_actor_id uuid, p_certificate_id uuid, p_version integer, p_valid_until date)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+ SET lock_timeout TO '5s'
+AS $function$
+declare
+    v_row public.gift_certificates := private.lock_gift_certificate(p_biz_id, p_actor_id, p_certificate_id, p_version);
+    v_today date := (statement_timestamp() at time zone public.finance_business_timezone(p_biz_id))::date;
+begin
+    -- Only longer: the guest was promised the date on the picture.
+    if p_valid_until is null or p_valid_until <= v_row.valid_until or p_valid_until < v_today or p_valid_until > v_today + 1830 then
+        raise exception using errcode = '22023', message = 'CERTIFICATE_DATE_INVALID';
+    end if;
+    update public.gift_certificates set valid_until = p_valid_until, version = version + 1 where id = v_row.id;
+    insert into public.gift_certificate_events (certificate_id, kind, actor_id, valid_until) values (v_row.id, 'extended', p_actor_id, p_valid_until);
+    return private.gift_certificate_json(v_row.id);
 end;
 $function$
 ;
@@ -18990,6 +19239,14 @@ begin
                         where c.completed and c.completed_at < v_before
                           and not exists (select 1 from public.user_suspensions s where s.user_id = c.user_id)
                         limit p_limit for update skip locked);
+    get diagnostics v_count = row_count;
+    v_total := v_total + v_count;
+
+    -- Names typed on a gift certificate and the words of its refund, a year after it ended (20261231930000). The money stays.
+    update public.gift_certificates set recipient_name = null, giver_name = null, cancel_reason = case when cancelled_at is not null then '' end
+     where id in (select g.id from public.gift_certificates g
+                   where coalesce(g.cancelled_at::date, g.valid_until) < v_before::date and (g.recipient_name is not null or g.giver_name is not null or g.cancel_reason <> '')
+                   limit p_limit for update skip locked);
     get diagnostics v_count = row_count;
     return v_total + v_count;
 end;
@@ -20346,7 +20603,7 @@ CREATE OR REPLACE FUNCTION public.init_business_sections(p_biz uuid)
  SET search_path TO 'pg_catalog', 'public'
 AS $function$
     insert into public.business_sections (biz_id, section, is_on)
-    values (p_biz, 'supplies', false), (p_biz, 'visit_packages', false)
+    values (p_biz, 'supplies', false), (p_biz, 'visit_packages', false), (p_biz, 'gift_certificates', false)
     on conflict (biz_id, section) do nothing
 $function$
 ;
@@ -20684,6 +20941,40 @@ begin
     perform private.billing_event(null, p_actor, 'billing.launched', jsonb_build_object(
         'launched_at', v_set.launched_at, 'trials_started', v_count, 'trial_days', v_set.launch_trial_days));
     return jsonb_build_object('already_launched', false, 'launched_at', v_set.launched_at, 'trials_started', v_count);
+end;
+$function$
+;
+
+-- signature: public.list_gift_certificates(uuid,uuid,boolean,text,timestamp with time zone,uuid,integer)
+CREATE OR REPLACE FUNCTION public.list_gift_certificates(p_biz_id uuid, p_actor_id uuid, p_finished boolean DEFAULT false, p_search text DEFAULT NULL::text, p_before timestamp with time zone DEFAULT NULL::timestamp with time zone, p_before_id uuid DEFAULT NULL::uuid, p_limit integer DEFAULT 50)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_search text := nullif(btrim(p_search), '');
+    v_code text := private.gift_certificate_code(p_search);
+    v_limit integer := least(greatest(coalesce(p_limit, 50), 1), 100);
+begin
+    perform private.assert_certificate_manager(p_biz_id, p_actor_id);
+    return (with all_rows as materialized (
+        select c.id, c.sold_at, private.gift_certificate_json(c.id) as j, c.recipient_name, c.giver_name, c.code from public.gift_certificates c where c.biz_id = p_biz_id
+    ), page as (
+        select r.* from all_rows r
+         where (r.j ->> 'state' <> 'active') = coalesce(p_finished, false)
+           and (v_search is null or position(lower(v_search) in lower(concat_ws(' ', r.recipient_name, r.giver_name))) > 0
+                or (length(v_code) >= 4 and position(v_code in r.code) > 0))
+           and (p_before is null or (r.sold_at, r.id) < (p_before, p_before_id))
+         order by r.sold_at desc, r.id desc limit v_limit + 1
+    )
+    select jsonb_build_object(
+        'items', coalesce((select jsonb_agg(p.j order by p.sold_at desc, p.id desc) from (select * from page order by sold_at desc, id desc limit v_limit) p), '[]'::jsonb),
+        'hasMore', (select count(*) > v_limit from page),
+        -- What the business owes to guests now.
+        'owed', coalesce((select sum((r.j ->> 'left')::numeric) from all_rows r where r.j ->> 'state' = 'active'), 0),
+        'active', (select count(*) from all_rows r where r.j ->> 'state' = 'active'),
+        'finished', (select count(*) from all_rows r where r.j ->> 'state' <> 'active')));
 end;
 $function$
 ;
@@ -22678,15 +22969,17 @@ begin
         select s.branch_id,i.payment_method,coalesce(i.service_amount,0) as service,coalesce(i.consumables_amount,0) as consumables,
             coalesce(i.tip_amount,0) as tip,
             case when i.payment_method='package' then coalesce(i.service_amount,0)
-                else least(coalesce(i.package_amount,0),coalesce(i.service_amount,0)) end as prepaid
+                else least(coalesce(i.package_amount,0),coalesce(i.service_amount,0)) end as prepaid,
+            i.certificate_amount as certificate
         from shifts s join public.staff_shift_items i on i.shift_id=s.id
     ), lines as materialized (
-        -- Where each part of a line's money went (FINANCE_RULES «Способ оплаты и касса»).
+        -- Where each part of a line's money went (FINANCE_RULES «Способ оплаты и касса»). 20261231930000: what a gift
+        -- certificate paid came in on the day it was sold; a «package» line is prepaid whole, only its materials are cash.
         select branch_id,
-            case when payment_method='cash' then service-prepaid else 0 end
-                + case when payment_method in ('cash','package') then consumables else 0 end as cash,
-            case when payment_method='card' then service-prepaid+consumables+tip else 0 end as card,
-            case when payment_method='transfer' then service-prepaid+consumables+tip else 0 end as transfer,
+            case when payment_method in ('cash','package') then service-prepaid+consumables-certificate else 0 end as cash,
+            case when payment_method='card' then service-prepaid+consumables-certificate+tip else 0 end as card,
+            case when payment_method='transfer' then service-prepaid+consumables-certificate+tip else 0 end as transfer,
+            certificate,
             prepaid as package_amount,
             (payment_method='package' or prepaid>0) as package_visit,
             tip,
@@ -22707,6 +23000,12 @@ begin
         from public.client_visit_packages cvp join public.visit_package_plans pl on pl.id=cvp.plan_id
         where pl.biz_id=p_biz_id and cvp.cancelled_at is not null and coalesce(cvp.refund_amount,0)>0
           and (cvp.cancelled_at at time zone v_tz)::date=p_date
+    ), certificate_sales as materialized (
+        select g.branch_id,g.amount,g.payment_method from public.gift_certificates g
+        where g.biz_id=p_biz_id and (g.sold_at at time zone v_tz)::date=p_date
+    ), certificate_refunds as materialized (
+        select g.branch_id,g.refund_amount,g.payment_method from public.gift_certificates g
+        where g.biz_id=p_biz_id and g.refund_amount>0 and (g.cancelled_at at time zone v_tz)::date=p_date
     ), buckets as (
         select b.id,b.name from public.branches b
         where b.biz_id=p_biz_id and (p_branch_id is null or b.id=p_branch_id)
@@ -22715,7 +23014,8 @@ begin
         select null::uuid,null::text
         where p_branch_id is null and (exists(select 1 from shifts where branch_id is null)
             or exists(select 1 from payouts where branch_id is null) or exists(select 1 from package_sales where branch_id is null)
-            or exists(select 1 from package_refunds where branch_id is null))
+            or exists(select 1 from package_refunds where branch_id is null)
+            or exists(select 1 from certificate_sales where branch_id is null) or exists(select 1 from certificate_refunds where branch_id is null))
     ), per_branch as (
         select k.id,k.name,
             coalesce((select sum(cash) from lines l where l.branch_id is not distinct from k.id),0) as cash,
@@ -22732,6 +23032,11 @@ begin
             coalesce((select sum(sale_price) from package_sales s where s.branch_id is not distinct from k.id and s.payment_method='cash'),0) as package_sales_cash,
             coalesce((select sum(refund_amount) from package_refunds r where r.branch_id is not distinct from k.id),0) as package_refunds,
             coalesce((select sum(refund_amount) from package_refunds r where r.branch_id is not distinct from k.id and r.payment_method='cash'),0) as package_refunds_cash,
+            coalesce((select sum(certificate) from lines l where l.branch_id is not distinct from k.id),0) as certificate_amount,
+            coalesce((select sum(amount) from certificate_sales s where s.branch_id is not distinct from k.id),0) as certificate_sales,
+            coalesce((select sum(amount) from certificate_sales s where s.branch_id is not distinct from k.id and s.payment_method='cash'),0) as certificate_sales_cash,
+            coalesce((select sum(refund_amount) from certificate_refunds r where r.branch_id is not distinct from k.id),0) as certificate_refunds,
+            coalesce((select sum(refund_amount) from certificate_refunds r where r.branch_id is not distinct from k.id and r.payment_method='cash'),0) as certificate_refunds_cash,
             (select count(*) from lines l where l.branch_id is not distinct from k.id) as lines_count,
             (select count(*) from shifts s where s.branch_id is not distinct from k.id) as shifts_count,
             (select count(*) from shifts s where s.branch_id is not distinct from k.id and s.status='open') as open_shifts
@@ -22745,7 +23050,10 @@ begin
             'cashPayouts',cash_payouts,'cashCorrections',cash_corrections,
             'packageSales',package_sales,'packageSalesCash',package_sales_cash,
             'packageRefunds',package_refunds,'packageRefundsCash',package_refunds_cash,
-            'expectedCash',cash+package_sales_cash-package_refunds_cash-cash_payouts,
+            'certificateAmount',certificate_amount,
+            'certificateSales',certificate_sales,'certificateSalesCash',certificate_sales_cash,
+            'certificateRefunds',certificate_refunds,'certificateRefundsCash',certificate_refunds_cash,
+            'expectedCash',cash+package_sales_cash-package_refunds_cash+certificate_sales_cash-certificate_refunds_cash-cash_payouts,
             'linesCount',lines_count,'shiftsCount',shifts_count,'openShifts',open_shifts) order by id is null,name,id),'[]'::jsonb))
         into v_result from per_branch;
     -- Package sales recorded without a branch (also inside the «Без филиала» entry); kept for older clients.
@@ -22897,6 +23205,99 @@ select jsonb_build_object(
     'closedStats',coalesce((select jsonb_agg(to_jsonb(c) order by c.staff_id) from closed c),'[]'::jsonb),
     'shifts',coalesce((select jsonb_agg(to_jsonb(d) order by d.shift_date desc,d.id) from details d),'[]'::jsonb)
 ));
+end;
+$function$
+;
+
+-- signature: public.read_gift_certificate_finance(uuid,uuid,date,date,uuid)
+CREATE OR REPLACE FUNCTION public.read_gift_certificate_finance(p_biz_id uuid, p_actor_id uuid, p_date_from date, p_date_to date, p_branch_id uuid DEFAULT NULL::uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare v_tz text; v_as_of date;
+begin
+    perform private.assert_certificate_manager(p_biz_id, p_actor_id);
+    if p_date_from is null or p_date_to is null or p_date_to - p_date_from not between 0 and 365 then
+        raise exception using errcode = '22023', message = 'REPORT_SCOPE_OR_RANGE_INVALID';
+    end if;
+    if p_branch_id is not null and not exists (select 1 from public.branches where id = p_branch_id and biz_id = p_biz_id) then
+        raise exception using errcode = '42501', message = 'REPORT_SCOPE_INVALID';
+    end if;
+    v_tz := public.finance_business_timezone(p_biz_id);
+    v_as_of := least(p_date_to, (statement_timestamp() at time zone v_tz)::date);
+    return (with c as materialized (
+        select g.*, (g.sold_at at time zone v_tz)::date as sold_day, (g.cancelled_at at time zone v_tz)::date as cancelled_day
+          from public.gift_certificates g where g.biz_id = p_biz_id and (p_branch_id is null or g.branch_id = p_branch_id)
+    ), uses as materialized (
+        select i.certificate_id, i.certificate_amount as amount, sh.shift_date from public.staff_shift_items i join public.staff_shifts sh on sh.id = i.shift_id
+         where i.certificate_amount > 0 and i.certificate_id in (select c.id from c)
+    ), balance as (
+        select c.id, c.valid_until, c.amount - coalesce((select sum(u.amount) from uses u where u.certificate_id = c.id and u.shift_date <= v_as_of), 0) as left_amount
+          from c where c.sold_day <= v_as_of and (c.cancelled_day is null or c.cancelled_day > v_as_of)
+    ), used as (
+        -- Where the guest came, as in read_daily_cash_report: a certificate is good in every branch.
+        select i.certificate_amount as amount from public.staff_shift_items i join public.staff_shifts sh on sh.id = i.shift_id left join public.staff st on st.id = sh.staff_id
+         where sh.biz_id = p_biz_id and sh.shift_date between p_date_from and p_date_to and i.certificate_amount > 0
+           and (p_branch_id is null or coalesce(sh.branch_id, st.branch_id) = p_branch_id)
+    )
+    select jsonb_build_object('dateFrom', p_date_from, 'dateTo', p_date_to, 'branchId', p_branch_id, 'asOf', v_as_of,
+        'sales', (select jsonb_build_object('count', count(*), 'total', coalesce(sum(amount), 0), 'cash', coalesce(sum(amount) filter (where payment_method = 'cash'), 0),
+                'card', coalesce(sum(amount) filter (where payment_method = 'card'), 0), 'transfer', coalesce(sum(amount) filter (where payment_method = 'transfer'), 0))
+            from c where sold_day between p_date_from and p_date_to),
+        'refunds', (select jsonb_build_object('count', count(*), 'total', coalesce(sum(refund_amount), 0), 'cash', coalesce(sum(refund_amount) filter (where payment_method = 'cash'), 0),
+                'card', coalesce(sum(refund_amount) filter (where payment_method = 'card'), 0), 'transfer', coalesce(sum(refund_amount) filter (where payment_method = 'transfer'), 0))
+            from c where cancelled_day between p_date_from and p_date_to),
+        'used', (select jsonb_build_object('count', count(*), 'total', coalesce(sum(amount), 0)) from used),
+        'advanceRemaining', coalesce((select sum(left_amount) from balance where valid_until >= v_as_of), 0),
+        'advanceCertificates', (select count(*) from balance where valid_until >= v_as_of and left_amount > 0),
+        'expiredUnused', coalesce((select sum(left_amount) from balance where valid_until < v_as_of), 0)));
+end;
+$function$
+;
+
+-- signature: public.read_gift_certificate_page(text,uuid)
+CREATE OR REPLACE FUNCTION public.read_gift_certificate_page(p_code text, p_actor_id uuid DEFAULT NULL::uuid)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    select (private.gift_certificate_json(c.id) - array['id', 'version', 'paymentMethod', 'soldAt', 'branchId', 'cancelReason', 'refundAmount', 'cancelledAt'])
+        || jsonb_build_object('bizId', b.id, 'bizName', b.name, 'bizSlug', b.slug,
+            -- A colleague who opened it with the phone's camera is offered to take the price off.
+            'staffId', (select s.id from public.staff s where s.biz_id = b.id and s.user_id = p_actor_id and s.is_active order by s.id limit 1),
+            'manager', public.finance_can_manage_business(p_actor_id, b.id))
+      from public.gift_certificates c join public.businesses b on b.id = c.biz_id
+     where c.code = private.gift_certificate_code(p_code)
+$function$
+;
+
+-- signature: public.read_gift_certificate(uuid,uuid,uuid)
+CREATE OR REPLACE FUNCTION public.read_gift_certificate(p_biz_id uuid, p_actor_id uuid, p_certificate_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare v_result jsonb;
+begin
+    perform private.assert_certificate_manager(p_biz_id, p_actor_id);
+    select private.gift_certificate_json(c.id) || jsonb_build_object(
+        'soldByName', (select pr.full_name from public.profiles pr where pr.id = c.sold_by),
+        'inOpenShift', exists (select 1 from public.staff_shift_items i join public.staff_shifts sh on sh.id = i.shift_id where i.certificate_id = c.id and sh.status = 'open'),
+        'uses', coalesce((select jsonb_agg(jsonb_build_object('id', i.id, 'date', sh.shift_date, 'amount', i.certificate_amount, 'serviceName', i.service_name,
+                'price', i.service_amount, 'staffName', st.full_name) order by sh.shift_date desc, i.created_at desc, i.id)
+            from public.staff_shift_items i join public.staff_shifts sh on sh.id = i.shift_id join public.staff st on st.id = sh.staff_id
+           where i.certificate_id = c.id and i.certificate_amount > 0), '[]'::jsonb),
+        'events', coalesce((select jsonb_agg(jsonb_build_object('at', e.at, 'kind', e.kind, 'amount', e.amount, 'validUntil', e.valid_until,
+                'actorName', pr.full_name, 'staffName', st.full_name) order by e.at desc, e.id desc)
+            from (select * from public.gift_certificate_events where certificate_id = c.id order by at desc, id desc limit 100) e
+            left join public.profiles pr on pr.id = e.actor_id left join public.staff st on st.id = e.staff_id), '[]'::jsonb))
+      into v_result from public.gift_certificates c where c.id = p_certificate_id and c.biz_id = p_biz_id;
+    if v_result is null then raise exception using errcode = 'P0002', message = 'CERTIFICATE_NOT_FOUND'; end if;
+    return v_result;
 end;
 $function$
 ;
@@ -23921,6 +24322,23 @@ begin
      returning failed_attempts into failures;
     return coalesce(failures, 5);
 end $function$
+;
+
+-- signature: public.reissue_gift_certificate(uuid,uuid,uuid,integer)
+CREATE OR REPLACE FUNCTION public.reissue_gift_certificate(p_biz_id uuid, p_actor_id uuid, p_certificate_id uuid, p_version integer)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+ SET lock_timeout TO '5s'
+AS $function$
+declare v_row public.gift_certificates := private.lock_gift_certificate(p_biz_id, p_actor_id, p_certificate_id, p_version);
+begin
+    update public.gift_certificates set code = private.new_gift_certificate_code(), version = version + 1 where id = v_row.id;
+    insert into public.gift_certificate_events (certificate_id, kind, actor_id) values (v_row.id, 'reissued', p_actor_id);
+    return private.gift_certificate_json(v_row.id);
+end;
+$function$
 ;
 
 -- signature: public.reject_application_with_policy(text,uuid,uuid,text,integer)
@@ -25479,6 +25897,7 @@ begin
         'id',id,'clientName',coalesce(client_name,''),'serviceName',coalesce(service_name,''),
         'serviceAmount',service_amount,'consumablesAmount',consumables_amount,
         'tipAmount',tip_amount,'paymentMethod',payment_method,'discountAmount',discount_amount,'packageAmount',package_amount,
+        'certificateAmount',certificate_amount,
         'bookingId',booking_id,'note',note,'createdAt',created_at
     ) order by created_at desc,id),'[]'::jsonb) into v_items
     from public.staff_shift_items where shift_id=(v_result->>'shift_id')::uuid;
@@ -25657,6 +26076,54 @@ begin
             last_end:=z;
         end loop;
     end loop;
+end;
+$function$
+;
+
+-- signature: public.sell_gift_certificate(uuid,uuid,numeric,text,uuid,text,text,uuid)
+CREATE OR REPLACE FUNCTION public.sell_gift_certificate(p_biz_id uuid, p_actor_id uuid, p_amount numeric, p_payment_method text, p_branch_id uuid, p_recipient_name text, p_giver_name text, p_request_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+ SET lock_timeout TO '5s'
+AS $function$
+declare
+    v_row public.gift_certificates;
+    v_branch uuid := p_branch_id;
+    v_branches integer;
+    v_recipient text := nullif(btrim(p_recipient_name), '');
+    v_giver text := nullif(btrim(p_giver_name), '');
+begin
+    perform private.assert_certificate_manager(p_biz_id, p_actor_id);
+    if p_request_id is null or p_amount is null or p_amount::text in ('NaN', 'Infinity', '-Infinity') or p_amount <> trunc(p_amount) or p_amount not between 1 and 1000000
+        or p_payment_method is null or p_payment_method not in ('cash', 'card', 'transfer') or length(v_recipient) > 80 or length(v_giver) > 80 then
+        raise exception using errcode = '22023', message = 'CERTIFICATE_SALE_INVALID';
+    end if;
+    -- The same press again (double click, an answer that was lost) returns what it sold.
+    perform pg_advisory_xact_lock(hashtextextended('gift_certificate:' || p_request_id::text, 0));
+    select * into v_row from public.gift_certificates where request_id = p_request_id;
+    if found then
+        if row(v_row.biz_id, v_row.amount, v_row.payment_method, v_row.recipient_name, v_row.giver_name)
+            is distinct from row(p_biz_id, p_amount::numeric(12,2), p_payment_method, v_recipient, v_giver)
+            or (p_branch_id is not null and v_row.branch_id is distinct from p_branch_id) then
+            raise exception using errcode = 'PT409', message = 'CERTIFICATE_REQUEST_REUSED';
+        end if;
+        return jsonb_build_object('replayed', true, 'certificate', private.gift_certificate_json(v_row.id));
+    end if;
+    -- Whose cash took the money: as in sell_visit_package.
+    if v_branch is null then
+        select count(*), (array_agg(id))[1] into v_branches, v_branch from public.branches where biz_id = p_biz_id and is_active is true;
+        if v_branches > 1 then raise exception using errcode = '22023', message = 'CERTIFICATE_BRANCH_REQUIRED'; end if;
+    elsif not exists (select 1 from public.branches where id = v_branch and biz_id = p_biz_id and is_active is true) then
+        raise exception using errcode = '22023', message = 'CERTIFICATE_BRANCH_INVALID';
+    end if;
+    insert into public.gift_certificates (biz_id, branch_id, code, amount, payment_method, recipient_name, giver_name, valid_until, sold_at, sold_by, request_id)
+    values (p_biz_id, v_branch, private.new_gift_certificate_code(), p_amount, p_payment_method, v_recipient, v_giver,
+        ((statement_timestamp() at time zone public.finance_business_timezone(p_biz_id))::date + interval '1 year')::date, statement_timestamp(), p_actor_id, p_request_id)
+    returning * into v_row;
+    insert into public.gift_certificate_events (certificate_id, kind, actor_id, amount, valid_until) values (v_row.id, 'sold', p_actor_id, v_row.amount, v_row.valid_until);
+    return jsonb_build_object('replayed', false, 'certificate', private.gift_certificate_json(v_row.id));
 end;
 $function$
 ;
@@ -25975,7 +26442,7 @@ begin
     if not private.business_section_can_edit(p_biz, p_actor) then
         raise exception using errcode = '42501', message = 'SECTION_FORBIDDEN';
     end if;
-    if p_on is null or p_section is null or p_section not in ('supplies', 'visit_packages', 'promotions', 'assistant', 'reports', 'finance') then
+    if p_on is null or p_section is null or p_section not in ('supplies', 'visit_packages', 'gift_certificates', 'promotions', 'assistant', 'reports', 'finance') then
         raise exception using errcode = '22023', message = 'SECTION_INVALID';
     end if;
     if p_section = 'promotions' and not p_on then
@@ -25987,7 +26454,8 @@ begin
     if p_section = 'finance' and not p_on and private.business_section_on(p_biz, 'finance') then
         -- Read after the lock: a shift, a payout or a sale in flight is either committed (and counted) or will be refused.
         v_open := public.business_finance_obligations(p_biz);
-        if v_open -> 'open_shifts' <> '[]'::jsonb or v_open -> 'debts' <> '[]'::jsonb or (v_open ->> 'prepaid_packages')::integer > 0 then
+        if v_open -> 'open_shifts' <> '[]'::jsonb or v_open -> 'debts' <> '[]'::jsonb or (v_open ->> 'prepaid_packages')::integer > 0
+            or (v_open ->> 'certificates')::integer > 0 then
             raise exception using errcode = 'PT409', message = 'SECTION_FINANCE_OPEN';
         end if;
         insert into public.business_finance_off_periods (biz_id, off_from) values (p_biz, now());
@@ -26323,6 +26791,42 @@ begin
      where biz_id = p_biz and name_ru = v_name;
     get diagnostics v_updated = row_count;
     return jsonb_build_object('mode', p_mode, 'days', p_days, 'updated', v_updated);
+end;
+$function$
+;
+
+-- signature: public.set_shift_line_certificate(uuid,uuid,uuid,uuid,text,bigint)
+CREATE OR REPLACE FUNCTION public.set_shift_line_certificate(p_biz_id uuid, p_staff_id uuid, p_actor_id uuid, p_item_id uuid, p_code text, p_expected_revision bigint)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+ SET lock_timeout TO '5s'
+AS $function$
+declare
+    v_shift public.staff_shifts;
+    v_certificate uuid;
+    v_line public.staff_shift_items;
+begin
+    if auth.role() is distinct from 'service_role' or p_actor_id is null then raise exception using errcode = '42501', message = 'FINANCE_FORBIDDEN'; end if;
+    perform public.assert_finance_access(p_biz_id, p_staff_id, p_actor_id);
+    -- The lock order of save and close: the master, the shift, then the line and the certificate.
+    perform 1 from public.staff where id = p_staff_id and biz_id = p_biz_id for update;
+    select sh.* into v_shift from public.staff_shifts sh join public.staff_shift_items i on i.shift_id = sh.id
+     where i.id = p_item_id and sh.staff_id = p_staff_id and sh.biz_id = p_biz_id for update of sh;
+    if not found then raise exception using errcode = 'PT409', message = 'SHIFT_STALE'; end if;
+    if v_shift.status <> 'open' then raise exception using errcode = 'PT409', message = 'SHIFT_CLOSED'; end if;
+    if p_expected_revision is distinct from v_shift.ledger_revision then raise exception using errcode = 'PT409', message = 'SHIFT_STALE'; end if;
+    if p_code is not null then
+        select c.id into v_certificate from public.gift_certificates c where c.code = private.gift_certificate_code(p_code) and c.biz_id = p_biz_id;
+        if not found then raise exception using errcode = 'P0002', message = 'CERTIFICATE_NOT_FOUND'; end if;
+    end if;
+    perform set_config('kezek.certificate_actor', p_actor_id::text, true);
+    update public.staff_shift_items set certificate_id = v_certificate where id = p_item_id returning * into v_line;
+    perform set_config('kezek.certificate_actor', '', true);
+    return jsonb_build_object('itemId', v_line.id, 'certificateId', v_line.certificate_id, 'certificateAmount', v_line.certificate_amount,
+        'left', case when v_line.certificate_id is not null then private.gift_certificate_left(v_line.certificate_id) end,
+        'revision', (select sh.ledger_revision from public.staff_shifts sh where sh.id = v_shift.id));
 end;
 $function$
 ;

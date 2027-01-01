@@ -604,6 +604,32 @@ Service client ставит `status: cancelled` и `decided_at` ожидающе
 
 Ошибки: 400 validation/период; 401/403 от wrapper; 403 «Нет доступа к отчёту по пакетам»; 500 «Не удалось получить отчёт по пакетам» (текст БД только в логе). Источники: [route](../../apps/web/src/app/api/dashboard/finance/packages/route.ts), [service](../../apps/web/src/lib/finance/visitPackageFinanceService.ts), [SQL](../../supabase/migrations/20261219090000_visit_package_prepayment.sql).
 
+### GET `/api/dashboard/finance/certificates`
+
+<!-- api-contract: GET /api/dashboard/finance/certificates -->
+
+Подарочные сертификаты за период ([правила](../GIFT_CERTIFICATES.md)).
+
+| Поле | Значение |
+| --- | --- |
+| Доступ | Manager wrapper; SQL `read_gift_certificate_finance`: владелец или платформенный админ |
+| Query | как у `/packages`: `dateFrom`, `dateTo`, `branchId?` |
+| Успех | `data`: `{ sales, refunds: { count, total, cash, card, transfer }, used: { count, total }, advanceRemaining, advanceCertificates, expiredUnused }` |
+| Ошибки | 400; 401; 403; 500 |
+
+### POST `/api/staff/shift/certificate`
+
+<!-- api-contract: POST /api/staff/shift/certificate -->
+
+Ставит сертификат на сохранённую строку открытой смены или снимает его. Сумму считает база.
+
+| Поле | Значение |
+| --- | --- |
+| Доступ | Без `staffId` — мастер в своей смене (заголовок `x-kezek-staff-id` выбирает карточку); с `staffId` — владелец. Limiter `normal` |
+| Тело | strict `{ itemId, code: строка \| null, expectedRevision, staffId? }`; `null` снимает; код понимается и внутри ссылки |
+| Успех | `data`: `{ itemId, certificateId, certificateAmount, left, revision }` |
+| Ошибки | 404 `not_found`; 409 `CERTIFICATE_CANCELLED`, `CERTIFICATE_EXPIRED`, `CERTIFICATE_SOLD_LATER`, `CERTIFICATE_EMPTY`, `SHIFT_STALE`, `SHIFT_CLOSED`; 503, если сертификат занят другой командой |
+
 ### POST `/api/dashboard/visit-packages/uses/[id]/revert`
 
 <!-- api-contract: POST /api/dashboard/visit-packages/uses/[id]/revert -->

@@ -47,7 +47,7 @@ test('without «apply» it is a question: nothing is corrected, and the answer s
     const response = await post({ attended: false });
     expect(response.status).toBe(200);
     const { ok, ...rest } = changes;
-    expect(await response.json()).toEqual({ ok, data: { ...rest, booking_id: BOOKING } });
+    expect(await response.json()).toEqual({ ok, data: { ...rest, booking_id: BOOKING, line: { ...rest.line, certificate: 0, certificate_short: 0 } } });
     expect(rpc.mock.calls).toEqual([['correct_booking_status_command', {
         p_booking_id: BOOKING, p_biz_id: 'biz-1', p_actor_id: 'owner-1', p_attended: false, p_reason: 'Исправлен статус записи', p_apply: false,
         p_amount: null, p_payment_method: null, p_expected_revision: null,
@@ -95,6 +95,7 @@ test.each([
     [{ message: 'CORRECTION_AMOUNT_INVALID', code: '22023' }, 400, 'amount_invalid', 'Проверьте стоимость'],
     [{ message: 'SHIFT_STALE', code: 'PT409' }, 409, 'shift_changed', 'Смена изменилась'],
     [{ message: 'PACKAGE_CANCELLED', code: 'PT409' }, 409, 'package_cancelled', 'Продажа пакета'],
+    [{ message: 'CERTIFICATE_CANCELLED', code: 'PT409' }, 409, 'certificate_cancelled', 'Остаток сертификата'],
     [{ message: 'SECTION_OFF: finance', code: 'PT409' }, 409, 'section_off', 'Включите раздел'],
     [{ message: 'canceling statement due to lock timeout', code: '55P03' }, 503, 'service_unavailable', 'Повторите'],
     [{ message: 'deadlock detected', code: '40P01' }, 503, 'service_unavailable', 'Повторите'],

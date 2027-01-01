@@ -31,6 +31,7 @@ export const dashboardKy = {
     'dashboard.nav.staff': 'Кызматкерлер',
     'dashboard.nav.staffShort': 'Команда',
     'dashboard.nav.visitPackages': 'Визит пакеттери',
+    'dashboard.nav.giftCertificates': 'Сертификаттар',
     'dashboard.quickActions.addService': 'Кызматты кошуу',
     'dashboard.quickActions.addServiceHint': 'баасы менен узактыгын көрсөтүү',
     'dashboard.quickActions.addStaff': 'Кызматкерди кошуу',

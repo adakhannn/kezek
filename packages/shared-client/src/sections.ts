@@ -6,10 +6,10 @@
  */
 
 /** Every section of the design and the ones that can be switched (set_business_section has the same list). */
-export const BUSINESS_SECTIONS = ['supplies', 'visit_packages', 'promotions', 'assistant', 'reports', 'finance'] as const;
+export const BUSINESS_SECTIONS = ['supplies', 'visit_packages', 'gift_certificates', 'promotions', 'assistant', 'reports', 'finance'] as const;
 export type BusinessSection = (typeof BUSINESS_SECTIONS)[number];
 
-export const SWITCHABLE_SECTIONS = ['supplies', 'visit_packages', 'promotions', 'assistant', 'reports', 'finance'] as const satisfies readonly BusinessSection[];
+export const SWITCHABLE_SECTIONS = ['supplies', 'visit_packages', 'gift_certificates', 'promotions', 'assistant', 'reports', 'finance'] as const satisfies readonly BusinessSection[];
 export type SwitchableSection = (typeof SWITCHABLE_SECTIONS)[number];
 
 /**
@@ -138,12 +138,15 @@ export type SectionObligations = {
     /** Active promotions, and clients' future bookings in the branches where they apply. */
     promotions: number;
     promotion_bookings: number;
+    /** Gift certificates that can still pay, and the money left on them. */
+    certificates: number;
+    certificates_left: number;
 };
 
 export function parseSectionObligations(value: unknown): SectionObligations | null {
     if (!value || typeof value !== 'object') return null;
     const record = value as Record<string, unknown>;
-    const keys = ['packages', 'package_clients', 'package_visits', 'promotions', 'promotion_bookings'] as const;
+    const keys = ['packages', 'package_clients', 'package_visits', 'promotions', 'promotion_bookings', 'certificates', 'certificates_left'] as const;
     if (keys.some((key) => typeof record[key] !== 'number')) return null;
     return Object.fromEntries(keys.map((key) => [key, record[key]])) as SectionObligations;
 }
@@ -156,6 +159,9 @@ export type FinanceObligations = {
     prepaid_packages: number;
     prepaid_clients: number;
     prepaid_visits: number;
+    /** Another refusal: gift certificates that can still pay, and the money left on them. */
+    certificates: number;
+    certificates_left: number;
     /** Not refusals: masters who owe the business, and past visits nobody finished. */
     advances: Array<{ staff_id: string; name: string; amount: number }>;
     unfinished_visits: number;
@@ -164,7 +170,7 @@ export type FinanceObligations = {
 export function parseFinanceObligations(value: unknown): FinanceObligations | null {
     if (!value || typeof value !== 'object') return null;
     const record = value as Record<string, unknown>;
-    const counts = ['prepaid_packages', 'prepaid_clients', 'prepaid_visits', 'unfinished_visits'] as const;
+    const counts = ['prepaid_packages', 'prepaid_clients', 'prepaid_visits', 'certificates', 'certificates_left', 'unfinished_visits'] as const;
     const lists = ['open_shifts', 'debts', 'advances'] as const;
     if (counts.some((key) => typeof record[key] !== 'number') || lists.some((key) => !Array.isArray(record[key]))) return null;
     return Object.fromEntries([...counts, ...lists].map((key) => [key, record[key]])) as FinanceObligations;
@@ -172,7 +178,7 @@ export function parseFinanceObligations(value: unknown): FinanceObligations | nu
 
 /** Whether the database would refuse to switch «Финансы» off now; it checks again itself. */
 export function financeOffBlocked(open: FinanceObligations | null): boolean {
-    return open !== null && (open.open_shifts.length > 0 || open.debts.length > 0 || open.prepaid_packages > 0);
+    return open !== null && (open.open_shifts.length > 0 || open.debts.length > 0 || open.prepaid_packages > 0 || open.certificates > 0);
 }
 
 // ---------------------------------------------------------------- the time «Финансы» were off

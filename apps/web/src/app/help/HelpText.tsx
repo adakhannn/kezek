@@ -8,7 +8,7 @@ export function HelpText({ parts, locale }: { parts: HelpPart[]; locale: HelpLoc
     const [open, close] = QUOTES[locale];
     return parts.map(({ text, label }, index) => (
         <Fragment key={index}>
-            {label ? <b className="font-semibold text-[var(--text-primary)]">{open}{text}{close}</b> : text}
+            {label ? <b className="font-semibold text-[var(--free)] print:text-black">{open}{text}{close}</b> : text}
         </Fragment>
     ));
 }

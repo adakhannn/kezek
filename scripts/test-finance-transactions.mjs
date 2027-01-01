@@ -5,7 +5,7 @@ import { spawn } from 'node:child_process';
 import { setupFinanceFixture, ids, day, asActor, migration, installPackageSale } from './lib/finance-transaction-fixture.mjs';
 import { race as raceSessions } from './lib/finance-race.mjs';
 import { POSTGRES_IMAGE } from './lib/isolated-postgres.cjs';
-import { applyMigrationFunctionsWhereExist, applyOldScheduleRemoval, applyStatusCorrection, assertLiveFunctions, installLiveFunction } from './lib/live-schema.cjs';
+import { applyGiftCertificateFunctions, applyMigrationFunctionsWhereExist, applyOldScheduleRemoval, applyStatusCorrection, assertLiveFunctions, installLiveFunction } from './lib/live-schema.cjs';
 const container=`kezek-finance-test-${randomUUID()}`;
 function docker(args,input='') {
  return new Promise((resolve,reject)=>{
@@ -499,6 +499,8 @@ ${await migration('20261227090200_visit_package_review_fixes.sql')}`);
  await sql(`set check_function_bodies=off;\n${await migration('20261231560000_shift_money_one_formula.sql')}`);
  // 20261231200000 redefined it last (the booking history names who closed the shift).
  await installLiveFunction(sql,'public.close_staff_shift_command(uuid,uuid,bigint,jsonb,jsonb)');
+ // The files above put back the bodies from before the gift certificates.
+ await applyGiftCertificateFunctions(sql);
  assert.equal(await sql(`select string_agg(payment_method,',' order by id) from staff_shift_items where id in ('${ids.item}','${rA}')`),'cash,package');
  console.log('PASS data fix: discount-card lines are cash, prepaid visits stay package');
  // The outbox gives up on a row whose worker crashed during the last attempt (P2-3).

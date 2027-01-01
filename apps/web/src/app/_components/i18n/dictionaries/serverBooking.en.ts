@@ -37,6 +37,7 @@ export const serverBookingEn = {
     'server.booking.correctionAmountInvalid': 'Check the price of the visit and how it was paid.',
     'server.booking.correctionShiftChanged': 'The shift changed while the window was open. Check the new sums and confirm again.',
     'server.booking.correctionPackageCancelled': 'The sale of the package this visit was taken from is cancelled. There is nowhere to return the visit, so the status cannot be changed.',
+    'server.booking.correctionCertificateCancelled': 'What was left on the certificate that paid for this visit has already been refunded. There is nowhere to return the payment, so the status cannot be changed.',
     'server.booking.correctionFinanceOff': 'The “Finance” section is off, and the money of this visit is already in a closed shift. Switch the section on to correct the status.',
     'server.booking.correctionBusy': 'The booking or the shift is being changed elsewhere. Try again in a few seconds.',
     'server.booking.clientNotAllowed': 'This client cannot be selected here. Enter a name and a phone number.',

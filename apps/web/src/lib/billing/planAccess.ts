@@ -9,7 +9,7 @@ import type { DbRpcClient } from '@/lib/supabaseTypes';
  * What a plan allows, as public.business_plan_access returns it (service role). Before tariffs are
  * launched every limit is null (unlimited) and every feature is present: nothing is enforced.
  */
-export type PlanFeature = 'finance' | 'promotions' | 'analytics_full' | 'visit_packages' | 'branch_analytics' | 'priority_support';
+export type PlanFeature = 'finance' | 'promotions' | 'analytics_full' | 'visit_packages' | 'gift_certificates' | 'branch_analytics' | 'priority_support';
 
 export type PlanAccess = {
     launched: boolean;
@@ -25,6 +25,7 @@ export const FEATURE_MIN_PLAN: Record<PlanFeature, string> = {
     promotions: 'studio',
     analytics_full: 'studio',
     visit_packages: 'salon',
+    gift_certificates: 'salon',
     branch_analytics: 'salon',
     priority_support: 'network',
 };
@@ -33,6 +34,7 @@ const FEATURE_MESSAGES: Partial<Record<PlanFeature, string>> = {
     finance: serverBillingRu['server.billing.featureFinance'],
     promotions: serverBillingRu['server.billing.featurePromotions'],
     visit_packages: serverBillingRu['server.billing.featureVisitPackages'],
+    gift_certificates: serverBillingRu['server.billing.featureGiftCertificates'],
 };
 
 /** The plan access of a business, or null when it cannot be read (the caller decides; never throws). */

@@ -55,6 +55,21 @@ export function SectionOff({ section, ownerBizId, pastHref }: { section: Switcha
     );
 }
 
+/** «Подарочные сертификаты» off while sold ones have money left: no sale, the rest works below. */
+export function CertificatesClosing({ ownerBizId }: { ownerBizId?: string }) {
+    const { t } = useLanguage();
+    const { busy, error, turnOn } = useTurnOn('gift_certificates');
+    return (
+        <div className="space-y-3" data-testid="certificates-closing">
+            {error ? <AlertBanner variant="danger" message={error} compact /> : null}
+            <AlertBanner variant="info" title={t('certificates.closing.title')} message={t('certificates.closing.text')} />
+            {ownerBizId ? (
+                <Button type="button" variant="outline" isLoading={busy} onClick={() => void turnOn(ownerBizId)} data-testid="section-turn-on">{t('sections.turnOn')}</Button>
+            ) : null}
+        </div>
+    );
+}
+
 /** «Пакеты визитов» off while clients still have visits (closing): nothing is sold, the sold ones are served below. packages: null = unread. */
 export function PackagesClosing({ packages, ownerBizId }: { packages: number | null; ownerBizId?: string }) {
     const { t } = useLanguage();

@@ -346,6 +346,7 @@ function mapShiftForStats({
                 ? { benefit_kind: item.benefit_kind, benefit_name: item.benefit_name ?? null, benefit_name_ky: item.benefit_name_ky ?? null, benefit_name_en: item.benefit_name_en ?? null }
                 : {}),
             package_amount: Number(item.package_amount ?? 0),
+            certificate_amount: Number(item.certificate_amount ?? 0),
             tip_amount: Number(item.tip_amount ?? 0),
             payment_method: isShiftPaymentMethod(item.payment_method) ? item.payment_method : 'cash',
             note: item.note || null,

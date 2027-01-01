@@ -20,9 +20,9 @@ const settings = {
     sections: [{ key: 'supplies', state: 'on' }, { key: 'assistant', state: 'off' }, { key: 'reports', state: 'on' }, { key: 'visit_packages', state: 'on' }, { key: 'promotions', state: 'on' }, { key: 'finance', state: 'on' }],
     features: [{ key: 'walk_in_queue', mode: 'off' }, { key: 'digest_email', on: true }, { key: 'digest_push', on: false }, { key: 'whatsapp_chat', on: false, block: 'not_connected' }],
     supplies_pending: 4,
-    obligations: { packages: 4, package_clients: 3, package_visits: 11, promotions: 2, promotion_bookings: 5 },
+    obligations: { packages: 4, package_clients: 3, package_visits: 11, promotions: 2, promotion_bookings: 5, certificates: 0, certificates_left: 0 },
     finance: {
-        open_shifts: [], debts: [], prepaid_packages: 0, prepaid_clients: 0, prepaid_visits: 0, unfinished_visits: 2,
+        open_shifts: [], debts: [], prepaid_packages: 0, prepaid_clients: 0, prepaid_visits: 0, certificates: 0, certificates_left: 0, unfinished_visits: 2,
         advances: [{ staff_id: 's-2', name: 'Нурбек', amount: 300 }],
     } as FinanceObligations,
 };
@@ -116,7 +116,7 @@ describe('SectionsSettingsClient', () => {
         fetchMock.mockImplementation(async () => answer({ ...settings, sections: [{ key: 'visit_packages', state: 'closing' }] }));
         await open();
         expect((screen.getByTestId('section-switch-visit_packages') as HTMLInputElement).checked).toBe(false);
-        expect(screen.getByText('Выключен. Пункт останется в меню, пока у клиентов есть неиспользованные визиты.')).toBeTruthy();
+        expect(screen.getByText('Выключен. Пункт останется в меню, пока клиенты не используют купленное.')).toBeTruthy();
     });
 
     it('switches a section on at once, and a feature where its own settings do', async () => {

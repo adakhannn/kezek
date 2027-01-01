@@ -9,6 +9,7 @@ export const serverBillingRu = {
     'server.billing.staffLimitOther': 'Достигнут лимит активных мастеров тарифа: {limit}. Смените тариф или отключите мастера.',
     'server.billing.featurePromotions': 'Создание акций доступно на тарифе «Студия» и выше.',
     'server.billing.featureVisitPackages': 'Пакеты визитов доступны на тарифе «Команда» и выше.',
+    'server.billing.featureGiftCertificates': 'Подарочные сертификаты доступны на тарифе «Команда» и выше.',
     'server.billing.featureFinance': 'Изменение финансов и расчёт зарплаты доступны на тарифе «Студия» и выше.',
 
     // Owner and manager commands

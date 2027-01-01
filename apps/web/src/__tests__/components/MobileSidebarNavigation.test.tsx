@@ -67,7 +67,7 @@ describe('sections the owner switched off (docs/BUSINESS_SECTIONS.md)', () => {
 
     it('every menu item is either always there or belongs to a section', () => {
         const everything = render(<MobileSidebar bizId="business-one" sections={ALL_ON} />);
-        expect(hrefs(everything.container)).toEqual(new Set([...ALWAYS, '/dashboard/finance', '/dashboard/supplies', '/dashboard/analytics', '/dashboard/assistant', '/dashboard/visit-packages']));
+        expect(hrefs(everything.container)).toEqual(new Set([...ALWAYS, '/dashboard/finance', '/dashboard/supplies', '/dashboard/analytics', '/dashboard/assistant', '/dashboard/gift-certificates', '/dashboard/visit-packages']));
         everything.unmount();
         const nothing = render(<MobileSidebar bizId="business-one" sections={off(...BUSINESS_SECTIONS)} />);
         expect(hrefs(nothing.container)).toEqual(new Set(ALWAYS));

@@ -2,11 +2,11 @@
 
 Статус: автоматически построенная карта исходников. Генератор читает TypeScript AST и локальные re-export; приложение и handlers не выполняются.
 
-В текущем дереве: **411 route-файлов, 495 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
+В текущем дереве: **418 route-файлов, 503 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
 
 Для каждой пары есть один api-contract marker в тематическом справочнике. Это контроль полноты навигации; факты контракта сверены чтением исходников, runtime NOT_RUN.
 
-Контрольная сумма 1042 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `7e1e8640f9066e18cf90a0ff736ee564f7c504ca3aaea3e315d38e869e759dbd`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
+Контрольная сумма 1051 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `dd1bc3076d5db51a80484dd0de4abc8067dd5e437871f260ad415edf890f4ee4`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
 
 [Руководство API](../../API_DOCUMENTATION.md) объясняет границы контрактов. Колонка «Делегирование» содержит вызванные из route функции с префиксом run и re-export; это указатель чтения, не полный граф вызовов или доказательство авторизации.
 
@@ -222,9 +222,15 @@
 | `/api/dashboard/finance/[id]/stats` | GET | [route](../../apps/web/src/app/api/dashboard/finance/[id]/stats/route.ts) | [re-export](../../apps/web/src/app/api/dashboard/staff/[id]/finance/stats/route.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/finance/all` | GET | [route](../../apps/web/src/app/api/dashboard/finance/all/route.ts) | [re-export](../../apps/web/src/app/api/dashboard/staff/finance/all/route.ts) | [справочник](STAFF_AND_FINANCE.md) |
 | `/api/dashboard/finance/cash-report` | GET | [route](../../apps/web/src/app/api/dashboard/finance/cash-report/route.ts) | [runCashReportHttp](../../apps/web/src/lib/finance/cashReportService.ts) | [справочник](STAFF_AND_FINANCE.md) |
+| `/api/dashboard/finance/certificates` | GET | [route](../../apps/web/src/app/api/dashboard/finance/certificates/route.ts) | [runCertificateFinanceHttp](../../apps/web/src/lib/giftCertificatesHttp.ts) | [справочник](STAFF_AND_FINANCE.md) |
 | `/api/dashboard/finance/lines` | GET | [route](../../apps/web/src/app/api/dashboard/finance/lines/route.ts) | [runShiftLinesHttp](../../apps/web/src/lib/finance/cashReportService.ts) | [справочник](STAFF_AND_FINANCE.md) |
 | `/api/dashboard/finance/packages` | GET | [route](../../apps/web/src/app/api/dashboard/finance/packages/route.ts) | [runVisitPackageFinanceHttp](../../apps/web/src/lib/finance/visitPackageFinanceService.ts) | [справочник](STAFF_AND_FINANCE.md) |
 | `/api/dashboard/finance/payouts` | GET | [route](../../apps/web/src/app/api/dashboard/finance/payouts/route.ts) | [runBusinessPayoutsHttp](../../apps/web/src/lib/finance/payoutsService.ts) | [справочник](STAFF_AND_FINANCE.md) |
+| `/api/dashboard/gift-certificates/[id]/cancel` | POST | [route](../../apps/web/src/app/api/dashboard/gift-certificates/[id]/cancel/route.ts) | [runCancelCertificateHttp](../../apps/web/src/lib/giftCertificatesHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
+| `/api/dashboard/gift-certificates/[id]/extend` | POST | [route](../../apps/web/src/app/api/dashboard/gift-certificates/[id]/extend/route.ts) | [runExtendCertificateHttp](../../apps/web/src/lib/giftCertificatesHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
+| `/api/dashboard/gift-certificates/[id]/reissue` | POST | [route](../../apps/web/src/app/api/dashboard/gift-certificates/[id]/reissue/route.ts) | [runReissueCertificateHttp](../../apps/web/src/lib/giftCertificatesHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
+| `/api/dashboard/gift-certificates/[id]` | GET | [route](../../apps/web/src/app/api/dashboard/gift-certificates/[id]/route.ts) | [runReadCertificateHttp](../../apps/web/src/lib/giftCertificatesHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
+| `/api/dashboard/gift-certificates` | GET, POST | [route](../../apps/web/src/app/api/dashboard/gift-certificates/route.ts) | [runListCertificatesHttp, runSellCertificateHttp](../../apps/web/src/lib/giftCertificatesHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/overview` | GET | [route](../../apps/web/src/app/api/dashboard/overview/route.ts) | Внутри route; читать исходник | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/queue/[id]/call` | POST | [route](../../apps/web/src/app/api/dashboard/queue/[id]/call/route.ts) | [runReceptionQueueActionHttp](../../apps/web/src/lib/walkInQueue/walkInQueueHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/queue/[id]/done` | POST | [route](../../apps/web/src/app/api/dashboard/queue/[id]/done/route.ts) | [runReceptionQueueActionHttp](../../apps/web/src/lib/walkInQueue/walkInQueueHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
@@ -413,6 +419,7 @@
 | `/api/staff/queue` | GET, POST | [route](../../apps/web/src/app/api/staff/queue/route.ts) | [runStaffQueueAddHttp, runStaffQueueHttp](../../apps/web/src/lib/walkInQueue/walkInQueueHttp.ts) | [справочник](STAFF_AND_FINANCE.md) |
 | `/api/staff/ranking-consent` | GET, POST | [route](../../apps/web/src/app/api/staff/ranking-consent/route.ts) | [runStaffRankingConsentHttp, runStaffRankingStateHttp](../../apps/web/src/lib/rankings/rankingsHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/staff/self` | POST | [route](../../apps/web/src/app/api/staff/self/route.ts) | [runSelfStaffCardHttp](../../apps/web/src/lib/staffSelfCardHttpService.ts) | [справочник](STAFF_AND_FINANCE.md) |
+| `/api/staff/shift/certificate` | POST | [route](../../apps/web/src/app/api/staff/shift/certificate/route.ts) | [runLineCertificateHttp](../../apps/web/src/lib/giftCertificatesHttp.ts) | [справочник](STAFF_AND_FINANCE.md) |
 | `/api/staff/shift/close` | POST | [route](../../apps/web/src/app/api/staff/shift/close/route.ts) | [runStaffShiftCloseHttp](../../apps/web/src/lib/staffShiftCloseHttpService.ts) | [справочник](STAFF_AND_FINANCE.md) |
 | `/api/staff/shift/items` | POST | [route](../../apps/web/src/app/api/staff/shift/items/route.ts) | [runStaffShiftItemsHttp](../../apps/web/src/lib/staffShiftItemsHttpService.ts) | [справочник](STAFF_AND_FINANCE.md) |
 | `/api/staff/shift/open` | POST | [route](../../apps/web/src/app/api/staff/shift/open/route.ts) | [runStaffShiftOpenHttp](../../apps/web/src/lib/staffShiftOpenHttpService.ts) | [справочник](STAFF_AND_FINANCE.md) |

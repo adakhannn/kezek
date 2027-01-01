@@ -42,11 +42,11 @@ it.each(HELP_ROLES.flatMap((role) => (['ru', 'ky', 'en'] as const).map((locale) 
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(helpTexts(locale)[role].title);
     expect(container.textContent).not.toMatch(/\{\w*\}|help\.\w|\w+\.\w+\.\w+/);
     // The contents lead to the topics of this page.
-    const contents = within(screen.getByRole('navigation')).getAllByRole('link');
+    const contents = [...screen.getByRole('navigation').querySelectorAll('a')];
     expect(contents.length).toBeGreaterThan(4);
     for (const link of contents) {
         const topic = container.querySelector(link.getAttribute('href')!);
-        expect(topic?.querySelector('h2')?.textContent).toBe(link.textContent);
+        expect(topic?.querySelector('h3')?.textContent).toBe(link.textContent);
         expect(topic!.querySelectorAll('ol > li').length).toBeGreaterThan(0);
     }
     expect((await guideMetadata({ params: Promise.resolve({ role }) })).title).toContain(helpTexts(locale)[role].title);
@@ -70,6 +70,6 @@ it('a topic with a picture shows the screen in the language of the page, one wit
     const { container } = render(await guide('owner'));
     const picture = container.querySelector<HTMLImageElement>('#link img')!;
     expect([picture.getAttribute('src'), picture.getAttribute('loading'), picture.width, picture.height]).toEqual(['/help/ky/owner-link.webp', 'lazy', 780, 1120]);
-    expect(picture.alt).toContain(container.querySelector('#link h2')!.textContent);
+    expect(picture.alt).toContain(container.querySelector('#link h3')!.textContent);
     expect(container.querySelector('#apply img')).toBeNull();
 });

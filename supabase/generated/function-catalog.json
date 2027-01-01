@@ -139,6 +139,46 @@
       "strict": false,
       "volatility": "s"
     },
+    "private.apply_certificate_to_line()": {
+      "arguments": "",
+      "body": "bc85eb557fed4a00392d989b3e3aa9aa",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "trigger",
+      "strict": false,
+      "volatility": "v"
+    },
+    "private.assert_certificate_manager(uuid,uuid)": {
+      "arguments": "p_biz_id uuid, p_actor_id uuid",
+      "body": "aa3e8e1f3d97a894cbc3baa36612d3b3",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": false,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "void",
+      "strict": false,
+      "volatility": "s"
+    },
     "private.assert_shift_open_nearby(uuid,uuid,double precision,double precision,double precision)": {
       "arguments": "p_biz uuid, p_branch uuid, p_lat double precision, p_lon double precision, p_accuracy_m double precision",
       "body": "fa76b91f2832621a70696ac96855ba83",
@@ -3039,6 +3079,66 @@
       "strict": false,
       "volatility": "v"
     },
+    "private.gift_certificate_code(text)": {
+      "arguments": "p_code text",
+      "body": "4c1467d06928adaaf2e4df1a5da880a6",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": false,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "text",
+      "strict": false,
+      "volatility": "i"
+    },
+    "private.gift_certificate_json(uuid)": {
+      "arguments": "p_id uuid",
+      "body": "3733b655c4c8d232f34ce7cd12323739",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": false,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "s"
+    },
+    "private.gift_certificate_left(uuid,uuid)": {
+      "arguments": "p_id uuid, p_without_line uuid DEFAULT NULL::uuid",
+      "body": "97aa12c017503eab36d6e6daa7c52824",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": false,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "numeric",
+      "strict": false,
+      "volatility": "s"
+    },
     "private.guard_business_tz_change()": {
       "arguments": "",
       "body": "2b5d8b1aff38a5af6de2fe7239001591",
@@ -3179,6 +3279,46 @@
       "strict": false,
       "volatility": "s"
     },
+    "private.lock_gift_certificate(uuid,uuid,uuid,integer)": {
+      "arguments": "p_biz_id uuid, p_actor_id uuid, p_certificate_id uuid, p_version integer",
+      "body": "383c549b2249fd2408d8ec29eb86f9f2",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": false,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "public.gift_certificates",
+      "strict": false,
+      "volatility": "v"
+    },
+    "private.log_certificate_line()": {
+      "arguments": "",
+      "body": "88c52f1310883420995949a1bd4dce6d",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "trigger",
+      "strict": false,
+      "volatility": "v"
+    },
     "private.masters_at_work(uuid[],uuid,date)": {
       "arguments": "p_masters uuid[], p_branch uuid, p_day date",
       "body": "150568452825bfda721629a86e89dcf8",
@@ -3198,6 +3338,26 @@
       "result": "uuid[]",
       "strict": false,
       "volatility": "s"
+    },
+    "private.new_gift_certificate_code()": {
+      "arguments": "",
+      "body": "95acfe0a1ca6567b4ac3014620959c6d",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": false,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "text",
+      "strict": false,
+      "volatility": "v"
     },
     "private.notification_work_due()": {
       "arguments": "",
@@ -7425,7 +7585,7 @@
     },
     "public.business_finance_obligations(uuid)": {
       "arguments": "p_biz uuid",
-      "body": "e7c73e2a7a9fb010fb6502d882d46ada",
+      "body": "54b4be3ce4b51781833d9d234ff2ba5c",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -7505,7 +7665,7 @@
     },
     "public.business_section_obligations(uuid)": {
       "arguments": "p_biz uuid",
-      "body": "af2592767aaa97f12db0b40491d35f27",
+      "body": "5920257cc43e59e187c9dadeb72e7896",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -7858,6 +8018,27 @@
     "public.cancel_day_off(uuid,uuid,uuid,uuid)": {
       "arguments": "p_actor uuid, p_biz uuid, p_staff uuid, p_claim uuid",
       "body": "2d4812b84b57528665a169545704e19a",
+      "config": [
+        "lock_timeout=5s",
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.cancel_gift_certificate(uuid,uuid,uuid,integer,text,numeric)": {
+      "arguments": "p_biz_id uuid, p_actor_id uuid, p_certificate_id uuid, p_version integer, p_reason text, p_expected_refund numeric",
+      "body": "c4276566fc212a995cb057be40e2f6aa",
       "config": [
         "lock_timeout=5s",
         "search_path=pg_catalog, public"
@@ -9224,7 +9405,7 @@
     },
     "public.correct_booking_status_command(uuid,uuid,uuid,boolean,text,boolean,numeric,text,bigint)": {
       "arguments": "p_booking_id uuid, p_biz_id uuid, p_actor_id uuid, p_attended boolean, p_reason text, p_apply boolean DEFAULT false, p_amount numeric DEFAULT NULL::numeric, p_payment_method text DEFAULT NULL::text, p_expected_revision bigint DEFAULT NULL::bigint",
-      "body": "ed28164937cf7ce2811edf2ea1e483d5",
+      "body": "6593c8c2840a215d86793c456b940a05",
       "config": [
         "lock_timeout=5s",
         "search_path=pg_catalog, public"
@@ -9635,7 +9816,7 @@
     },
     "public.delete_branch_without_history(uuid,uuid)": {
       "arguments": "p_biz_id uuid, p_branch_id uuid",
-      "body": "8643e1c2322a4ae2272c405e134f7361",
+      "body": "503f5aa1a3c0deba47aca87dc6ed01c5",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -9655,7 +9836,7 @@
     },
     "public.delete_business_without_history(uuid)": {
       "arguments": "p_biz_id uuid",
-      "body": "a0086b9f1b8d980f0630e9130bddd850",
+      "body": "f8bbe448f89d662dbaacaa7bdccab92c",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -10465,7 +10646,7 @@
     },
     "public.export_shift_lines(uuid,uuid,date,date,uuid)": {
       "arguments": "p_biz_id uuid, p_actor_id uuid, p_date_from date, p_date_to date, p_branch_id uuid DEFAULT NULL::uuid",
-      "body": "4419100d7b1c37513d4e368453d0b7d3",
+      "body": "c58fe7ca7e4fea990b59e461358a635f",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -10482,6 +10663,27 @@
       "result": "jsonb",
       "strict": false,
       "volatility": "s"
+    },
+    "public.extend_gift_certificate(uuid,uuid,uuid,integer,date)": {
+      "arguments": "p_biz_id uuid, p_actor_id uuid, p_certificate_id uuid, p_version integer, p_valid_until date",
+      "body": "ee5bffa1dd8001d83f65da49f3664c1e",
+      "config": [
+        "lock_timeout=5s",
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
     },
     "public.fail_booking_notification_delivery(uuid,uuid,text,text,text)": {
       "arguments": "p_event_id uuid, p_lease_token uuid, p_delivery_key text, p_outcome text, p_error_code text",
@@ -10830,7 +11032,7 @@
     },
     "public.forget_old_journals(integer,integer)": {
       "arguments": "p_days integer, p_limit integer DEFAULT 5000",
-      "body": "4137409e936ac4c772998d226cf332a0",
+      "body": "e5a5949c03e5594c10290d2cc7d16a80",
       "config": [
         "search_path=pg_catalog, public, pg_temp"
       ],
@@ -11428,7 +11630,7 @@
     },
     "public.init_business_sections(uuid)": {
       "arguments": "p_biz uuid",
-      "body": "040f79ab1a9d6731e87562dc7c880f53",
+      "body": "0b2c71662bf3a607ac9b5bf9e5ec8d3a",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -11584,6 +11786,26 @@
       "result": "jsonb",
       "strict": false,
       "volatility": "v"
+    },
+    "public.list_gift_certificates(uuid,uuid,boolean,text,timestamp with time zone,uuid,integer)": {
+      "arguments": "p_biz_id uuid, p_actor_id uuid, p_finished boolean DEFAULT false, p_search text DEFAULT NULL::text, p_before timestamp with time zone DEFAULT NULL::timestamp with time zone, p_before_id uuid DEFAULT NULL::uuid, p_limit integer DEFAULT 50",
+      "body": "435ab0af1ee0c1b5bc10e31398ed1d68",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "s"
     },
     "public.lock_shift_for_item_write()": {
       "arguments": "",
@@ -12424,7 +12646,7 @@
     },
     "public.read_daily_cash_report(uuid,uuid,date,uuid)": {
       "arguments": "p_biz_id uuid, p_actor_id uuid, p_date date, p_branch_id uuid DEFAULT NULL::uuid",
-      "body": "a92086dfa610ac76c0f29ba5731a9ed0",
+      "body": "a875f04c8ad08528389ee35fd9b91d9b",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -12477,6 +12699,66 @@
       },
       "kind": "f",
       "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "s"
+    },
+    "public.read_gift_certificate(uuid,uuid,uuid)": {
+      "arguments": "p_biz_id uuid, p_actor_id uuid, p_certificate_id uuid",
+      "body": "d5d9c8bc4c1e5ce4da81522e26421b19",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "s"
+    },
+    "public.read_gift_certificate_finance(uuid,uuid,date,date,uuid)": {
+      "arguments": "p_biz_id uuid, p_actor_id uuid, p_date_from date, p_date_to date, p_branch_id uuid DEFAULT NULL::uuid",
+      "body": "bcaccc865c7e650873df8a451f891f7a",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "s"
+    },
+    "public.read_gift_certificate_page(text,uuid)": {
+      "arguments": "p_code text, p_actor_id uuid DEFAULT NULL::uuid",
+      "body": "f38a0515bbc2c86802fe0c41741176c4",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "sql",
       "owner": "postgres",
       "result": "jsonb",
       "strict": false,
@@ -13020,6 +13302,27 @@
       "language": "plpgsql",
       "owner": "postgres",
       "result": "integer",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.reissue_gift_certificate(uuid,uuid,uuid,integer)": {
+      "arguments": "p_biz_id uuid, p_actor_id uuid, p_certificate_id uuid, p_version integer",
+      "body": "aefc819db058c15b04f62e1d11eae99c",
+      "config": [
+        "lock_timeout=5s",
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
       "strict": false,
       "volatility": "v"
     },
@@ -13672,7 +13975,7 @@
     },
     "public.save_staff_shift_command(uuid,uuid,date,jsonb,uuid,boolean,bigint,uuid)": {
       "arguments": "p_staff_id uuid, p_biz_id uuid, p_shift_date date, p_items jsonb, p_actor_id uuid DEFAULT NULL::uuid, p_allow_create boolean DEFAULT false, p_expected_revision bigint DEFAULT NULL::bigint, p_expected_shift_id uuid DEFAULT NULL::uuid",
-      "body": "47e0f4a65b227513eeef7cd2e12cf9b4",
+      "body": "1745d72c44662e6a6381c8b4559836b6",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -13850,6 +14153,27 @@
       "strict": false,
       "volatility": "i"
     },
+    "public.sell_gift_certificate(uuid,uuid,numeric,text,uuid,text,text,uuid)": {
+      "arguments": "p_biz_id uuid, p_actor_id uuid, p_amount numeric, p_payment_method text, p_branch_id uuid, p_recipient_name text, p_giver_name text, p_request_id uuid",
+      "body": "9fa7ddda72028edd07901925d00413d9",
+      "config": [
+        "lock_timeout=5s",
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
     "public.sell_visit_package(uuid,uuid,uuid,uuid,text,uuid,uuid,boolean,numeric,text,text)": {
       "arguments": "p_biz_id uuid, p_actor_id uuid, p_client_id uuid, p_plan_id uuid, p_payment_method text DEFAULT NULL::text, p_branch_id uuid DEFAULT NULL::uuid, p_request_id uuid DEFAULT NULL::uuid, p_check_price boolean DEFAULT false, p_expected_price numeric DEFAULT NULL::numeric, p_client_email text DEFAULT NULL::text, p_client_phone text DEFAULT NULL::text",
       "body": "08c8b60a793989c77e36f2d3ceb8d541",
@@ -14014,7 +14338,7 @@
     },
     "public.set_business_section(uuid,text,boolean,uuid)": {
       "arguments": "p_biz uuid, p_section text, p_on boolean, p_actor uuid",
-      "body": "f3cfe6005e5485110d9763ad3cda711e",
+      "body": "0b3c0cc03a857144f58bcd2faee4a2c5",
       "config": [
         "lock_timeout=5s",
         "search_path=pg_catalog, public"
@@ -14198,6 +14522,27 @@
     "public.set_service_group_return_reminder(uuid,uuid,text,integer)": {
       "arguments": "p_biz uuid, p_service uuid, p_mode text, p_days integer",
       "body": "115312d81db15b803c5c59b9fb3d0310",
+      "config": [
+        "lock_timeout=5s",
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.set_shift_line_certificate(uuid,uuid,uuid,uuid,text,bigint)": {
+      "arguments": "p_biz_id uuid, p_staff_id uuid, p_actor_id uuid, p_item_id uuid, p_code text, p_expected_revision bigint",
+      "body": "861a7cfa47398b856c691e868ed1033e",
       "config": [
         "lock_timeout=5s",
         "search_path=pg_catalog, public"

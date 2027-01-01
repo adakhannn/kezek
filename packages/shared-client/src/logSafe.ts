@@ -129,6 +129,9 @@ const REVIEW_LINK_RE = /\/r\/[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])/g;
 const RETURN_REMINDER_LINK_RE = /\/rr\/[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])/g;
 // A weekly digest unsubscribe link (docs/digest/WEEKLY_DIGEST.md): the token turns the owner's letter off.
 const DIGEST_UNSUBSCRIBE_LINK_RE = /\/unsubscribe\/[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])/g;
+// A gift certificate /g/<code> (docs/GIFT_CERTIFICATES.md): whoever has the code can pay with it.
+const CERTIFICATE_LINK_RE = /\/g\/[0-9A-Za-z-]{12,16}(?![0-9A-Za-z-])/g;
+const CERTIFICATE_PARAM_RE = /([?&](?:gift|search)=)[0-9A-Za-z-]{12,16}(?=&|#|\s|"|$)/gi;
 const MAX_TEXT_LENGTH = 2000;
 
 /**
@@ -147,6 +150,8 @@ export function sanitizeText(value: string): string {
         .replace(REVIEW_LINK_RE, '/r/[REDACTED]')
         .replace(RETURN_REMINDER_LINK_RE, '/rr/[REDACTED]')
         .replace(DIGEST_UNSUBSCRIBE_LINK_RE, '/unsubscribe/[REDACTED]')
+        .replace(CERTIFICATE_LINK_RE, '/g/[REDACTED]')
+        .replace(CERTIFICATE_PARAM_RE, '$1[REDACTED]')
         .replace(BEARER_RE, 'Bearer [REDACTED]')
         .replace(SENSITIVE_ASSIGNMENT_RE, (_match, prefix: string) => `${prefix}[REDACTED]`)
         .replace(JWT_RE, '[REDACTED_JWT]')

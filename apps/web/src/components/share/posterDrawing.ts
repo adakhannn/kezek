@@ -25,14 +25,14 @@ export type PosterWords = {
 /** The code as qrcode.react draws it: how many dots are in a row, and the dots as an SVG path in units of one dot. */
 export type PosterCode = { dots: number; path: string };
 
-const VIOLET = '#6d35d0';
-const AMBER = '#ffb547';
-const DEEP = '#3f1a8f';
-const WHITE = '#ffffff';
+export const VIOLET = '#6d35d0';
+export const AMBER = '#ffb547';
+export const DEEP = '#3f1a8f';
+export const WHITE = '#ffffff';
 /** A camera needs four empty dots around the code. */
 const QUIET_ZONE = 4;
 /** From one line to the next, in letter sizes. */
-const LINE = 1.1;
+export const LINE = 1.1;
 
 // ---------- the size of the words ----------
 
@@ -89,17 +89,17 @@ export function fitText(widthOf: (text: string) => number, text: string, box: Te
 
 // ---------- the pen ----------
 
-type Pen = { context: CanvasRenderingContext2D; family: string };
-type Ink = { weight: number; colour: string };
+export type Pen = { context: CanvasRenderingContext2D; family: string };
+export type Ink = { weight: number; colour: string };
 
-function setFont({ context, family }: Pen, size: number, weight: number) {
+export function setFont({ context, family }: Pen, size: number, weight: number) {
     context.font = `${weight} ${size}px ${family}`;
     // Bold lines are set a little closer, like the headings of the site. Older browsers leave them as they are.
     if ('letterSpacing' in context) context.letterSpacing = `${weight >= 700 ? -0.02 * size : 0}px`;
 }
 
 /** The text in the middle of `x`, its lines around the middle of the height they have. */
-function write(pen: Pen, text: string, x: number, middle: number, box: TextBox, { weight, colour }: Ink) {
+export function write(pen: Pen, text: string, x: number, middle: number, box: TextBox, { weight, colour }: Ink) {
     const { context } = pen;
     setFont(pen, 100, weight);
     const { lines, size } = fitText((line) => context.measureText(line).width / 100, text, box);
@@ -112,10 +112,10 @@ function write(pen: Pen, text: string, x: number, middle: number, box: TextBox, 
     lines.forEach((line, index) => context.fillText(line, x, first + index * size * LINE));
 }
 
-const line = (width: number, largest: number, smallest: number): TextBox => ({ width, height: largest * LINE, lines: 1, largest, smallest });
+export const line = (width: number, largest: number, smallest: number): TextBox => ({ width, height: largest * LINE, lines: 1, largest, smallest });
 
 /** roundRect() is missing in the browsers of older phones. */
-function plate(context: CanvasRenderingContext2D, x: number, y: number, width: number, height: number, radius: number, colour: string) {
+export function plate(context: CanvasRenderingContext2D, x: number, y: number, width: number, height: number, radius: number, colour: string) {
     context.beginPath();
     context.moveTo(x + radius, y);
     context.arcTo(x + width, y, x + width, y + height, radius);
@@ -127,14 +127,14 @@ function plate(context: CanvasRenderingContext2D, x: number, y: number, width: n
     context.fill();
 }
 
-function nail(context: CanvasRenderingContext2D, x: number, y: number, radius: number) {
+export function nail(context: CanvasRenderingContext2D, x: number, y: number, radius: number) {
     context.beginPath();
     context.arc(x, y, radius, 0, 2 * Math.PI);
     context.fillStyle = WHITE;
     context.fill();
 }
 
-function lineOf(context: CanvasRenderingContext2D, width: number, colour: string) {
+export function lineOf(context: CanvasRenderingContext2D, width: number, colour: string) {
     context.strokeStyle = colour;
     context.lineWidth = width;
     context.lineCap = 'round';
@@ -142,7 +142,7 @@ function lineOf(context: CanvasRenderingContext2D, width: number, colour: string
 }
 
 /** The code on its white square. */
-function drawCode(context: CanvasRenderingContext2D, code: PosterCode, x: number, y: number, size: number, radius: number) {
+export function drawCode(context: CanvasRenderingContext2D, code: PosterCode, x: number, y: number, size: number, radius: number) {
     plate(context, x, y, size, size, radius, WHITE);
     // Every dot takes a whole number of pixels: the edges stay sharp in print.
     const dot = Math.floor(size / (code.dots + 2 * QUIET_ZONE));
@@ -156,7 +156,7 @@ function drawCode(context: CanvasRenderingContext2D, code: PosterCode, x: number
 }
 
 /** The sign and the word like the logo of the site (157 × 48, app/_components/BrandMark.tsx), around the point. */
-function drawLogo(context: CanvasRenderingContext2D, x: number, y: number, width: number) {
+export function drawLogo(context: CanvasRenderingContext2D, x: number, y: number, width: number) {
     const scale = width / 157;
     context.save();
     context.translate(x - width / 2, y - 24 * scale);

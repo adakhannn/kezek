@@ -29,6 +29,7 @@ import { favoritesRu } from './favorites.ru';
 import { promotionRu } from './promotion.ru';
 import { returnRemindersRu } from './returnReminders.ru';
 import { visitPackagesRu } from './visitPackages.ru';
+import { giftCertificatesRu } from './giftCertificates.ru';
 import { clientCardRu } from './clientCard.ru';
 import { reportsRu } from './reports.ru';
 import { assistantRu } from './assistant.ru';
@@ -72,6 +73,7 @@ export const ru = {
     ...promotionRu,
     ...returnRemindersRu,
     ...visitPackagesRu,
+    ...giftCertificatesRu,
     ...clientCardRu,
     ...reportsRu,
     ...assistantRu,

@@ -49,6 +49,12 @@ export function FinanceOffBlocked({ open, finance, links = false, onClose }: {
                             <p className="type-caption">{t('sections.financeOpen.debtsHint')}</p>
                         </div>
                     ) : null}
+                    {finance.certificates > 0 ? (
+                        <div data-testid="finance-off-blocked-certificates">
+                            <p>{t('sections.financeOpen.certificates').replace('{count}', String(finance.certificates)).replace('{amount}', () => money(finance.certificates_left))}</p>
+                            {links ? <Link className={link} href="/dashboard/gift-certificates">{t('sections.financeOpen.openCertificates')}</Link> : null}
+                        </div>
+                    ) : null}
                     {finance.prepaid_packages > 0 ? (
                         <div data-testid="finance-off-blocked-prepaid">
                             <p>{t('sections.financeOpen.prepaid').replace('{packages}', String(finance.prepaid_packages)).replace('{visits}', String(finance.prepaid_visits))}</p>

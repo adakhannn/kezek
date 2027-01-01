@@ -35,6 +35,8 @@
 | `POST /api/dashboard/staff/[id]/payouts` | Записать выплату, аванс или корректировку (владелец, журнал только дополняется) | [service](../apps/web/src/lib/finance/payoutsService.ts), [SQL](../supabase/migrations/20261218090000_staff_payouts.sql) |
 | `GET /api/staff/payouts` | Свои «Выплачено» и «К выплате» (мастер) | [service](../apps/web/src/lib/finance/payoutsService.ts), [SQL](../supabase/migrations/20261218090000_staff_payouts.sql) |
 | `GET /api/dashboard/finance/packages` | Продажи пакетов, списания визитов и аванс по пакетам за период (владелец) | [service](../apps/web/src/lib/finance/visitPackageFinanceService.ts), [SQL](../supabase/migrations/20261219090000_visit_package_prepayment.sql) |
+| `GET /api/dashboard/finance/certificates` | Сертификаты за период: продажи, возвраты, списания, остаток (владелец) | [HTTP](../apps/web/src/lib/giftCertificatesHttp.ts), [SQL](../supabase/migrations/20261231930000_gift_certificates.sql) |
+| `POST /api/staff/shift/certificate` | Поставить сертификат на строку открытой смены или снять | [HTTP](../apps/web/src/lib/giftCertificatesHttp.ts), [SQL](../supabase/migrations/20261231930000_gift_certificates.sql) |
 | `POST /api/dashboard/visit-packages/uses/[id]/revert` | Отмена ошибочного списания визита с причиной (владелец) | [service](../apps/web/src/lib/finance/visitPackageFinanceService.ts), [SQL](../supabase/migrations/20261219090000_visit_package_prepayment.sql) |
 
 ## Волна 2a (2026-12-16): строки смены, условия, касса

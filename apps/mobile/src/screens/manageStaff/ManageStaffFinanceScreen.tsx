@@ -7,6 +7,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { formatInTimeZone } from 'date-fns-tz';
 import { resolveBusinessTimeZone } from '@shared-client/timezone';
 
+import LineCertificateSheet, { certificateLine } from '../../components/LineCertificateSheet';
 import SegmentedTabs from '../../components/SegmentedTabs';
 import { PaymentMethodField, TipField } from '../../components/ShiftLineFields';
 import Avatar from '../../components/ui/Avatar';
@@ -32,9 +33,12 @@ import { radii, space } from '../../constants/theme';
 import { useConfirm } from '../../contexts/ConfirmContext';
 import { useToast } from '../../contexts/ToastContext';
 import { useLanguage } from '../../i18n';
+import { setLineCertificate } from '../../lib/lineCertificate';
 import { linePaymentMethod, shiftLineNotes } from '../../lib/shiftLine';
 import type { RootStackParamList } from '../../navigation/types';
 import { businessTodayYmd } from '../../utils/businessWeek';
+import { businessCommand } from '../manage/assistant/assistantApi';
+import { useBusinessSections } from '../manage/sections/useBusinessSections';
 import { readManagedDayAhead } from '../queue/queueApi';
 import { shiftCloseNotes } from '../queue/shiftCloseNotes';
 import { closeManagedShift, fetchManagedFinance, openManagedShift, saveManagedShiftItems } from './api';
@@ -90,6 +94,8 @@ export default function ManageStaffFinanceScreen() {
     const [editor, setEditor] = useState<Editor | null>(null);
     const [editorError, setEditorError] = useState<string | null>(null);
     const [refreshing, setRefreshing] = useState(false);
+    const [certificateFor, setCertificateFor] = useState<string | null>(null);
+    const certificatesOff = useBusinessSections({ bizId: params.bizId }).isOff('gift_certificates');
 
     const finance = useQuery({
         queryKey: staffQueryKeys.finance(params.bizId, params.staffId, date),
@@ -211,6 +217,17 @@ export default function ManageStaffFinanceScreen() {
             return false;
         } finally {
             setBusy(null);
+            await reload();
+        }
+    };
+
+    /** A gift certificate on a saved line, or off it; the rows and sums are read again in both cases. */
+    const setCertificate = async (itemId: string, code: string | null) => {
+        if (!shift || !isOpen) throw new Error(t('certificates.line.failed'));
+        try {
+            return await setLineCertificate({ itemId, code, expectedRevision: shift.ledger_revision, staffId: params.staffId },
+                (path, init) => businessCommand(params.bizId, path, init));
+        } finally {
             await reload();
         }
     };
@@ -586,6 +603,9 @@ export default function ManageStaffFinanceScreen() {
                                         <View style={styles.itemActions}>
                                             <Button title={t('manageStaff.staff.finance.clients.edit')} onPress={() => startEdit(index, item)} disabled={locked} variant="ghost" size="sm" />
                                             <Button title={t('manageStaff.staff.finance.clients.duplicate')} onPress={() => startEdit(index, item, true)} disabled={locked} variant="ghost" size="sm" />
+                                            {item.id && !certificatesOff ? (
+                                                <Button title={t('certificates.line.button')} onPress={() => setCertificateFor(item.id ?? null)} disabled={locked} variant="ghost" size="sm" testID={`staff-line-certificate-${item.id}`} />
+                                            ) : null}
                                             {isSavedBookingRow(item) ? null : (
                                                 <Button title={t('manageStaff.staff.finance.clients.delete')} onPress={() => void deleteItem(index)} disabled={locked} variant="ghost" size="sm" textStyle={styles.dangerText} />
                                             )}
@@ -597,6 +617,8 @@ export default function ManageStaffFinanceScreen() {
                     ) : null}
                 </Section>
             )}
+
+            <LineCertificateSheet line={certificateLine(items, certificateFor)} onClose={() => setCertificateFor(null)} onSet={setCertificate} />
 
             <ListGroup>
                 <ListRow

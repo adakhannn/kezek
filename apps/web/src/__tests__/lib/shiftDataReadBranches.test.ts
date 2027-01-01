@@ -180,7 +180,7 @@ test('open shift hours and joined-item order are read projections; payload prese
     const { client, reads } = makeClient({
         'staff:single': { data: { percent_master: 60, percent_salon: 40, hourly_rate: 300 }, error: null },
         'staff_shifts:single': { data: { ...saved, status: 'open', closed_at: null,
-            staff_shift_items: [{ ...item, id: 'a' }, { ...item, id: 'b' },
+            staff_shift_items: [{ ...item, id: 'a' }, { ...item, id: 'b', certificate_id: 'gift', certificate_amount: 700 },
                 { ...item, id: 'recent', created_at: '2026-10-18T05:00:00Z' }] }, error: null },
     });
     const result = await getShiftData({ ...options, supabase: client });
@@ -192,7 +192,7 @@ test('open shift hours and joined-item order are read projections; payload prese
     expect(reads.some(read => read.table === 'staff_shift_items')).toBe(false);
     expect(buildFinanceResponsePayload(result).today.items[1]).toEqual({
         id: 'b', clientName: '', serviceName: '', serviceAmount: 0, consumablesAmount: 0,
-        bookingId: null, createdAt: item.created_at, discountAmount: 0, tipAmount: 0, paymentMethod: 'cash', packageAmount: 0,
+        bookingId: null, createdAt: item.created_at, discountAmount: 0, tipAmount: 0, paymentMethod: 'cash', packageAmount: 0, certificateId: 'gift', certificateAmount: 700,
     });
 });
 

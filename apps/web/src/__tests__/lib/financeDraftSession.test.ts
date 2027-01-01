@@ -1,4 +1,4 @@
-import { FinanceDraftSession, FinanceWriteError, type FinanceTransport } from '@/app/staff/finance/services/financeDraftSession';
+import { CertificateRefusal, FinanceDraftSession, FinanceWriteError, type FinanceTransport } from '@/app/staff/finance/services/financeDraftSession';
 import type { Shift, ShiftItem } from '@/app/staff/finance/types';
 
 const shift = (revision = 7): Shift => ({ id: '11111111-1111-4111-8111-111111111111', ledger_revision: revision,
@@ -13,6 +13,7 @@ function setup() {
         open: jest.fn().mockResolvedValue(undefined),
         save: jest.fn().mockImplementation(async (items, version) => ({ shiftId: shift().id, revision: version.expectedRevision + 2, items })),
         close: jest.fn().mockImplementation(async (_items, version) => ({ ...shift(version.expectedRevision + 1), status: 'closed' })),
+        certificate: jest.fn(),
     };
     const session = new FinanceDraftSession(transport);
     session.receive({ shift: shift(), items: [row] });
@@ -149,4 +150,60 @@ test('clean absent-shift draft follows an explicitly received server day', () =>
     session.receive({ shift: null, items: [], calendarDate: '2026-11-09' });
     session.receive({ shift: null, items: [], calendarDate: '2026-11-10' });
     expect(session.getSnapshot()).toMatchObject({ calendarDate: '2026-11-10', blocked: null });
+});
+
+describe('a gift certificate on a line', () => {
+    const answer = { itemId: row.id!, certificateId: 'c', certificateAmount: 100, left: 900, revision: 10 };
+    const second: ShiftItem = { ...row, id: '33333333-3333-4333-8333-333333333333', clientName: 'Second' };
+
+    test('saves the draft first, then the certificate; the lines keep their places', async () => {
+        const { session, transport } = setup();
+        transport.certificate.mockResolvedValue(answer);
+        session.setItems([{ ...row, serviceAmount: 200 }, second]);
+        transport.load.mockResolvedValue({ shift: shift(10), items: [second, { ...row, serviceAmount: 200, certificateAmount: 100 }] });
+        await expect(session.certificate(session.getSnapshot().items[0], '7KQM2X9DVT4B')).resolves.toEqual(answer);
+        expect(transport.save).toHaveBeenCalledTimes(1);
+        expect(transport.certificate).toHaveBeenCalledWith(row.id, '7KQM2X9DVT4B', expect.objectContaining({ expectedRevision: 9 }));
+        expect(session.getSnapshot()).toMatchObject({ blocked: null, operation: null, shift: { ledger_revision: 10 }, items: [{ id: row.id, certificateAmount: 100 }, { id: second.id }] });
+        expect(session.dirty).toBe(false);
+    });
+    test('a line never saved gets its id first', async () => {
+        const { session, transport } = setup();
+        transport.certificate.mockResolvedValue(answer);
+        const fresh: ShiftItem = { ...second, id: undefined, clientId: second.id! };
+        transport.save.mockImplementationOnce(async (items) => ({ shiftId: shift().id, revision: 9, items: items.map((item) => ({ ...item, id: item.id ?? item.clientId })) }));
+        session.setItems([fresh, row]);
+        await session.certificate(fresh, '7KQM2X9DVT4B');
+        expect(transport.certificate).toHaveBeenCalledWith(second.id, '7KQM2X9DVT4B', expect.anything());
+    });
+    test('what is typed while the certificate is on its way stays in the draft', async () => {
+        const { session, transport } = setup();
+        const second: ShiftItem = { ...row, id: '33333333-3333-4333-8333-333333333333', clientName: 'Second' };
+        session.receive({ shift: shift(8), items: [row, second] });
+        const way = deferred<typeof answer>();
+        transport.certificate.mockImplementationOnce(() => way.promise);
+        transport.load.mockResolvedValue({ shift: shift(10), items: [{ ...row, certificateId: 'c', certificateAmount: 100 }, second] });
+        const pending = session.certificate(row, '7KQM2X9DVT4B');
+        await new Promise((next) => setTimeout(next, 0));
+        session.setItems((items) => [...items.map((item) => item.id === second.id ? { ...item, serviceAmount: 800, tipAmount: 50 } : item), { clientId: 'new', clientName: 'Third', serviceName: 'S', serviceAmount: 300, consumablesAmount: 0 }]);
+        way.resolve(answer);
+        await pending;
+        expect(session.getSnapshot()).toMatchObject({ shift: { ledger_revision: 10 }, items: [{ id: row.id, certificateId: 'c', certificateAmount: 100 }, { id: second.id, serviceAmount: 800, tipAmount: 50 }, { clientName: 'Third' }] });
+        expect(session.dirty).toBe(true);
+    });
+    test('a refusal of the certificate leaves the draft usable', async () => {
+        const { session, transport } = setup();
+        transport.certificate.mockRejectedValue(new CertificateRefusal('Срок закончился'));
+        await expect(session.certificate(row, '7KQM2X9DVT4B')).rejects.toThrow('Срок закончился');
+        expect(session.getSnapshot()).toMatchObject({ blocked: null, error: null, operation: null });
+        session.setItems([{ ...row, serviceAmount: 300 }]);
+        await session.save();
+        expect(transport.save).toHaveBeenCalledTimes(1);
+    });
+    test('a shift changed elsewhere blocks the draft as any other write', async () => {
+        const { session, transport } = setup();
+        transport.certificate.mockRejectedValue(new FinanceWriteError('Смена изменилась', 409));
+        await expect(session.certificate(row, null)).rejects.toThrow('Смена изменилась');
+        expect(session.getSnapshot()).toMatchObject({ blocked: 'conflict', operation: null });
+    });
 });

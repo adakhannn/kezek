@@ -15,7 +15,7 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { randomUUID } = require('node:crypto');
 const { POSTGRES_IMAGE } = require('./lib/isolated-postgres.cjs');
-const { applyMigrationFunctionsWhereExist, assertLiveFunctions, liveFunctionSql } = require('./lib/live-schema.cjs');
+const { applyGiftCertificateFunctions, applyMigrationFunctionsWhereExist, assertLiveFunctions, liveFunctionSql } = require('./lib/live-schema.cjs');
 
 const migration = ['20261231180000_business_sections.sql', '20261231210000_sections_packages_promotions.sql', '20261231250000_sections_finance.sql']
     .map((name) => fs.readFileSync(path.join(__dirname, '..', 'supabase', 'migrations', name), 'utf8').replace(/\r/g, '')).join('\n');
@@ -80,6 +80,9 @@ let created = false;
             -- What 20261231250000 hangs its triggers on; its rules are in test-sections-finance-db.mjs.
             create table public.staff_shifts(id uuid primary key, biz_id uuid, status text, hours_worked numeric, total_amount numeric, master_share numeric, salon_share numeric,
                 consumables_amount numeric, tips_amount numeric, guaranteed_amount numeric, topup_amount numeric);
+            -- What 20261231930000 counts before a section goes off; its rules are in test-gift-certificates-db.mjs.
+            create table public.gift_certificates(id uuid primary key, biz_id uuid references public.businesses on delete cascade, amount numeric,
+                refund_amount numeric, valid_until date, cancelled_at timestamptz);
             create table public.staff_payouts(id uuid primary key, biz_id uuid);
             set check_function_bodies = off;`);
         // The live ones first, so the migration's create or replace keeps the live grants.
@@ -90,6 +93,9 @@ let created = false;
         await applyMigrationFunctionsWhereExist(sql, '20261231330000_retire_manager_role_rights.sql');
         // 20261231520000 (audit A11 step 2): the functions without the retired keys admin and manager.
         await applyMigrationFunctionsWhereExist(sql, '20261231520000_retire_admin_manager_functions.sql');
+        // 20261231930000: «Подарочные сертификаты» is a section.
+        await sql(`alter table public.business_sections drop constraint if exists business_sections_section_check;`);
+        await applyGiftCertificateFunctions(sql);
         // 20261231300000 lets an administrator mark a visit; that rule is in scripts/sql/probe-administrators.sql.
         // 20261231740000: whom the live queue takes today; scripts/test-queue-and-slots-db.mjs covers it on the full chain.
         await sql(`set check_function_bodies = off;\n${['public.mark_booking_attendance_command(uuid,uuid,uuid,boolean)',

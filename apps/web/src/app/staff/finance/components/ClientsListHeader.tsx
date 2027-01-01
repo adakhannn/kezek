@@ -2,9 +2,10 @@
 
 
 import type { ShiftItem, Shift } from '../types';
-import { financeDateLabel } from '../utils/calendar';
 import { exportClientsToCSV } from '../utils/export';
 import { checkPermissions, getPermissionMessage, type PermissionContext } from '../utils/permissions';
+
+import { ShiftDay } from './ShiftDay';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { useBusinessTimeZone } from '@/components/BusinessTimeZoneContext';
@@ -33,6 +34,7 @@ interface ClientsListHeaderProps {
 export function ClientsListHeader({
     shiftDate,
     timezone: _timezone,
+    onShiftDateChange,
     isOpen,
     isClosed,
     isReadOnly = false,
@@ -79,7 +81,7 @@ export function ClientsListHeader({
                     </div>
                     <div className="text-sm sm:text-base text-[var(--text-secondary)]">
                         {/* The business time zone decides the day; its raw IANA name is not shown. */}
-                        {financeDateLabel(shiftDate)?.split('-').reverse().join('.')}
+                        <ShiftDay date={shiftDate} timezone={tz} choose={!!staffId} onChange={onShiftDateChange} />
                     </div>
                 </div>
             </div>

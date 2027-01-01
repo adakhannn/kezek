@@ -91,6 +91,8 @@ export interface ShiftDataServiceResult {
             benefit_name_ky?: string | null;
             benefit_name_en?: string | null;
             package_amount?: number;
+            certificate_id?: string | null;
+            certificate_amount?: number | null;
         }>;
     };
     bookings: Array<{
@@ -381,6 +383,8 @@ export async function getShiftData({
         benefit_name_ky?: string | null;
         benefit_name_en?: string | null;
         package_amount?: number;
+        certificate_id?: string | null;
+        certificate_amount?: number | null;
     }> = [];
     
     if (itemsFromJoin && Array.isArray(itemsFromJoin)) {
@@ -614,6 +618,9 @@ export type FinanceResponsePayloadItem = {
     benefitNameEn?: string | null;
     /** The prepaid part of serviceAmount (paid from a package); 0 otherwise. Only serviceAmount - packageAmount is money. */
     packageAmount: number;
+    /** The gift certificate on this line and the part it pays; the guest pays the rest (docs/GIFT_CERTIFICATES.md). */
+    certificateId: string | null;
+    certificateAmount: number;
     /** Tip: 100% to the master, outside the turnover. */
     tipAmount: number;
     paymentMethod: ShiftPaymentMethod;
@@ -659,6 +666,8 @@ export function buildFinanceResponsePayload(result: ShiftDataServiceResult): Fin
             ? { benefitKind: item.benefit_kind, benefitName: item.benefit_name ?? null, benefitNameKy: item.benefit_name_ky ?? null, benefitNameEn: item.benefit_name_en ?? null }
             : {}),
         packageAmount: Number(item.package_amount ?? 0),
+        certificateId: item.certificate_id ?? null,
+        certificateAmount: Number(item.certificate_amount ?? 0),
         tipAmount: Number(item.tip_amount ?? 0),
         paymentMethod: isShiftPaymentMethod(item.payment_method) ? item.payment_method : 'cash',
         bookingId: item.booking_id || null,

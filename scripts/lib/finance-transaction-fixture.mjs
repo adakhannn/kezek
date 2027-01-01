@@ -182,6 +182,10 @@ export async function setupFinanceFixture(sql) {
  // 20261231660000: the owner corrects the status of a finished visit; the package lookup and the guard of a shift's lines know it.
  await applyStatusCorrection(sql);
  await installPackageSale(sql);
+ // 20261231930000: gift certificates, whole. Of the tariffs and of what it changes outside the money the fixture has only the table of plans.
+ await sql('create table public.billing_plans(features text[]); alter table public.billing_plans add constraint billing_plans_features_check check(true);');
+ await sql(`set check_function_bodies=off;\n${await migration('20261231930000_gift_certificates.sql')}
+  revoke all on function public.correct_booking_status_command(uuid,uuid,uuid,boolean,text,boolean,numeric,text,bigint), public.forget_old_journals(integer,integer) from public, anon, authenticated;`);
  await sql(`grant usage on schema public,auth to anon,authenticated,service_role;
  grant execute on function auth.uid(),auth.role() to anon,authenticated,service_role;
  grant all on all tables in schema public,auth to service_role;

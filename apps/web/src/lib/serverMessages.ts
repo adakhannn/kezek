@@ -34,6 +34,9 @@ import { serverBookingRu } from '@/app/_components/i18n/dictionaries/serverBooki
 import { serverBusinessEn } from '@/app/_components/i18n/dictionaries/serverBusiness.en';
 import { serverBusinessKy } from '@/app/_components/i18n/dictionaries/serverBusiness.ky';
 import { serverBusinessRu } from '@/app/_components/i18n/dictionaries/serverBusiness.ru';
+import { serverCertificatesEn } from '@/app/_components/i18n/dictionaries/serverCertificates.en';
+import { serverCertificatesKy } from '@/app/_components/i18n/dictionaries/serverCertificates.ky';
+import { serverCertificatesRu } from '@/app/_components/i18n/dictionaries/serverCertificates.ru';
 import { serverClientAssistantEn } from '@/app/_components/i18n/dictionaries/serverClientAssistant.en';
 import { serverClientAssistantKy } from '@/app/_components/i18n/dictionaries/serverClientAssistant.ky';
 import { serverClientAssistantRu } from '@/app/_components/i18n/dictionaries/serverClientAssistant.ru';
@@ -76,10 +79,10 @@ export type ServerLocale = 'ru' | 'ky' | 'en';
 
 type Dictionary = Readonly<Record<string, string>>;
 
-const RU: Dictionary = { ...serverCommonRu, ...serverAuthRu, ...serverBookingRu, ...serverStaffRu, ...serverBusinessRu, ...serverAdminRu, ...serverBillingRu, ...serverQueueRu, ...serverDayOffRu, ...serverSuppliesRu, ...serverFavoritesRu, ...serverReturnRemindersRu, ...serverClientsRu, ...serverReportsRu, ...serverAssistantRu, ...serverClientAssistantRu, ...serverSectionsRu, ...serverAdministratorsRu, ...serverReceptionRu };
+const RU: Dictionary = { ...serverCommonRu, ...serverAuthRu, ...serverBookingRu, ...serverStaffRu, ...serverBusinessRu, ...serverAdminRu, ...serverBillingRu, ...serverQueueRu, ...serverDayOffRu, ...serverSuppliesRu, ...serverFavoritesRu, ...serverReturnRemindersRu, ...serverClientsRu, ...serverReportsRu, ...serverAssistantRu, ...serverClientAssistantRu, ...serverSectionsRu, ...serverAdministratorsRu, ...serverReceptionRu, ...serverCertificatesRu };
 const TRANSLATIONS: Record<'ky' | 'en', Dictionary> = {
-    ky: { ...serverCommonKy, ...serverAuthKy, ...serverBookingKy, ...serverStaffKy, ...serverBusinessKy, ...serverAdminKy, ...serverBillingKy, ...serverQueueKy, ...serverDayOffKy, ...serverSuppliesKy, ...serverFavoritesKy, ...serverReturnRemindersKy, ...serverClientsKy, ...serverReportsKy, ...serverAssistantKy, ...serverClientAssistantKy, ...serverSectionsKy, ...serverAdministratorsKy, ...serverReceptionKy },
-    en: { ...serverCommonEn, ...serverAuthEn, ...serverBookingEn, ...serverStaffEn, ...serverBusinessEn, ...serverAdminEn, ...serverBillingEn, ...serverQueueEn, ...serverDayOffEn, ...serverSuppliesEn, ...serverFavoritesEn, ...serverReturnRemindersEn, ...serverClientsEn, ...serverReportsEn, ...serverAssistantEn, ...serverClientAssistantEn, ...serverSectionsEn, ...serverAdministratorsEn, ...serverReceptionEn },
+    ky: { ...serverCommonKy, ...serverAuthKy, ...serverBookingKy, ...serverStaffKy, ...serverBusinessKy, ...serverAdminKy, ...serverBillingKy, ...serverQueueKy, ...serverDayOffKy, ...serverSuppliesKy, ...serverFavoritesKy, ...serverReturnRemindersKy, ...serverClientsKy, ...serverReportsKy, ...serverAssistantKy, ...serverClientAssistantKy, ...serverSectionsKy, ...serverAdministratorsKy, ...serverReceptionKy, ...serverCertificatesKy },
+    en: { ...serverCommonEn, ...serverAuthEn, ...serverBookingEn, ...serverStaffEn, ...serverBusinessEn, ...serverAdminEn, ...serverBillingEn, ...serverQueueEn, ...serverDayOffEn, ...serverSuppliesEn, ...serverFavoritesEn, ...serverReturnRemindersEn, ...serverClientsEn, ...serverReportsEn, ...serverAssistantEn, ...serverClientAssistantEn, ...serverSectionsEn, ...serverAdministratorsEn, ...serverReceptionEn, ...serverCertificatesEn },
 };
 
 /** All server messages by locale, for the dictionary test. */

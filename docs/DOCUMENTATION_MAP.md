@@ -8,7 +8,7 @@
 
 ## Руководства и справочники
 
-Документов: 143.
+Документов: 144.
 
 | Документ | Путь |
 | --- | --- |
@@ -78,6 +78,7 @@
 | [Избранное](FAVORITES.md) | `docs/FAVORITES.md` |
 | [Финансовый API: навигация по исходникам](FINANCE_API.md) | `docs/FINANCE_API.md` |
 | [Правила финансов Kelchi](FINANCE_RULES.md) | `docs/FINANCE_RULES.md` |
+| [Подарочные сертификаты на сумму](GIFT_CERTIFICATES.md) | `docs/GIFT_CERTIFICATES.md` |
 | [Глоссарий Kelchi](GLOSSARY.md) | `docs/GLOSSARY.md` |
 | [Помощь: инструкции для всех ролей](HELP.md) | `docs/HELP.md` |
 | [Локальная проверка Telegram](LOCAL_TELEGRAM_TESTING.md) | `docs/LOCAL_TELEGRAM_TESTING.md` |

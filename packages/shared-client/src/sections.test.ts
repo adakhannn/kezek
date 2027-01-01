@@ -45,7 +45,7 @@ describe('parseSectionStates', () => {
 });
 
 describe('finance switched off', () => {
-    const nothing = { open_shifts: [], debts: [], prepaid_packages: 0, prepaid_clients: 0, prepaid_visits: 0, advances: [], unfinished_visits: 0 };
+    const nothing = { open_shifts: [], debts: [], prepaid_packages: 0, prepaid_clients: 0, prepaid_visits: 0, certificates: 0, certificates_left: 0, advances: [], unfinished_visits: 0 };
     const t = (key: string) => ({
         'sections.financeOff.period': 'С {from} по {to} выключен.', 'sections.financeOff.day': '{from} выключен.', 'sections.financeOff.open': 'С {from} выключен.',
         'sections.financeOff.visits': 'Без сумм: {visits}.', 'sections.financeOff.package': 'По пакетам: {count} на {amount}.', 'sections.financeOff.whole': 'Сумм нет.',
@@ -59,6 +59,7 @@ describe('finance switched off', () => {
         expect(financeOffBlocked({ ...nothing, open_shifts: [{ staff_id: 's', name: 'А', date: '2026-12-16' }] })).toBe(true);
         expect(financeOffBlocked({ ...nothing, debts: [{ staff_id: 's', name: 'А', is_active: false, amount: 1 }] })).toBe(true);
         expect(financeOffBlocked({ ...nothing, prepaid_packages: 1 })).toBe(true);
+        expect(financeOffBlocked({ ...nothing, certificates: 1, certificates_left: 500 })).toBe(true);
     });
 
     it('an unreadable answer is null, not «nothing is owed» or «finance was on»', () => {
@@ -111,7 +112,7 @@ describe('parseSectionsSettings', () => {
             sections: [{ key: 'supplies', state: 'off' }],
             features: [{ key: 'rankings', on: true }], supplies_pending: null, obligations: null, finance: null,
         });
-        const held = { packages: 4, package_clients: 3, package_visits: 11, promotions: 2, promotion_bookings: 5 };
+        const held = { packages: 4, package_clients: 3, package_visits: 11, promotions: 2, promotion_bookings: 5, certificates: 2, certificates_left: 3200 };
         expect(parseSectionsSettings({ sections: [], features: [], obligations: held })?.obligations).toEqual(held);
         expect(parseSectionsSettings({ sections: [], features: [], obligations: { packages: 'many' } })?.obligations).toBeNull();
         expect(parseSectionsSettings({ ok: true })).toBeNull();

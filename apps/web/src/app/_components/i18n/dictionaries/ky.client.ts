@@ -19,6 +19,7 @@ import { commonKy } from './common.ky';
 import { datePickerKy } from './datePicker.ky';
 import { favoritesKy } from './favorites.ky';
 import { footerKy } from './footer.ky';
+import { giftCertificatesKy } from './giftCertificates.ky';
 import { headerKy } from './header.ky';
 import { homeKy } from './home.ky';
 import { manageSuppliesKy } from './manageSupplies.ky';
@@ -49,6 +50,7 @@ export const clientKy: Translations = Object.assign(
     clientAssistantKy,
     branchClosuresKy,
     visitPackagesKy,
+    giftCertificatesKy,
     packageSaleKy,
     applicationHistoryKy,
     commonKy,

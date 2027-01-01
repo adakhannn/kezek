@@ -1,9 +1,11 @@
-﻿import { Suspense } from 'react';
+﻿import { formatInTimeZone } from 'date-fns-tz';
+import { Suspense } from 'react';
 import type { ReactNode } from 'react';
 
 import type { FinanceData } from '../hooks/useFinanceData';
 import type { ShiftCalculations } from '../hooks/useShiftCalculations';
 import type { Shift, ShiftItem, TabKey } from '../types';
+import { financeDateLabel } from '../utils/calendar';
 
 
 import { ClientsList } from './ClientsList';
@@ -140,6 +142,7 @@ export function FinanceShiftTabSection({
     t,
 }: FinanceShiftTabSectionProps) {
     const { locale } = useLanguage();
+    const today = formatInTimeZone(new Date(), financeData.data?.calendar?.timezone ?? 'Asia/Bishkek', 'yyyy-MM-dd');
     const money = (value: number) => formatMoney(value, locale, t as (key: string, fallback: string) => string);
     // A missing percent is not shown as a silent 60/40 (the SQL fallback the totals still use).
     const percentConfigured = financeData.data?.percentConfigured ?? true;
@@ -161,6 +164,7 @@ export function FinanceShiftTabSection({
                 />
                 <ShiftControls
                     hasShift={!!shift}
+                    pastDay={(financeDateLabel(shiftDate) ?? today) < today}
                     isOpen={isOpen}
                     isClosed={isClosed}
                     isDayOff={financeData.data?.isDayOff ?? false}

@@ -116,6 +116,8 @@ async function seedBusiness() {
                 branch_id uuid constraint client_visit_packages_branch_id_fkey references public.branches(id) on delete set null);
             create table public.staff_payouts(id uuid primary key default gen_random_uuid(), biz_id uuid not null references public.businesses(id),
                 staff_id uuid not null references public.staff(id), branch_id uuid references public.branches(id));
+            create table public.gift_certificates(id uuid primary key default gen_random_uuid(), biz_id uuid not null references public.businesses(id) on delete restrict,
+                branch_id uuid references public.branches(id) on delete set null);
             grant all on all tables in schema public to anon, authenticated, service_role;`);
         await sql(liveFunctionSql('public.delete_staff_without_history(uuid,uuid)'));
 
@@ -194,6 +196,14 @@ async function seedBusiness() {
             delete from public.bookings where biz_id = '${shop.biz}';
             insert into public.client_visit_packages(plan_id, branch_id) values ('${shop.plan}', '${shop.empty}');`);
         await assert.rejects(sql(`set role service_role; select public.delete_branch_without_history('${shop.biz}', '${shop.empty}')`), /BRANCH_HAS_HISTORY/, 'a package sold there');
+        // 20261231930000: a gift certificate is money taken, for the branch and for the business.
+        const gift = await seedBusiness();
+        await sql(`update public.staff set is_active = false where biz_id = '${gift.biz}'; update public.services set active = false where biz_id = '${gift.biz}';
+            delete from public.client_promotion_usage where biz_id = '${gift.biz}'; delete from public.staff_shifts where biz_id = '${gift.biz}';
+            delete from public.bookings where biz_id = '${gift.biz}';
+            insert into public.gift_certificates(biz_id, branch_id) values ('${gift.biz}', '${gift.empty}');`);
+        await assert.rejects(sql(`set role service_role; select public.delete_branch_without_history('${gift.biz}', '${gift.empty}')`), /BRANCH_HAS_HISTORY/, 'a certificate sold there');
+        await assert.rejects(sql(`set role service_role; select public.delete_business_without_history('${gift.biz}')`), /BUSINESS_HAS_HISTORY/, 'a certificate');
 
         // Access: the commands are service-only; client roles cannot delete branches or packages.
         for (const role of ['authenticated', 'anon']) {

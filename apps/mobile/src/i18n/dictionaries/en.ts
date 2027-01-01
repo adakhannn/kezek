@@ -25,6 +25,7 @@ import { favoritesEn } from './favorites.en';
 import { promotionEn } from './promotion.en';
 import { returnRemindersEn } from './returnReminders.en';
 import { visitPackagesEn } from './visitPackages.en';
+import { giftCertificatesEn } from './giftCertificates.en';
 import { clientCardEn } from './clientCard.en';
 import { reportsEn } from './reports.en';
 import { assistantEn } from './assistant.en';
@@ -69,6 +70,7 @@ export const en: Dictionary = {
     ...promotionEn,
     ...returnRemindersEn,
     ...visitPackagesEn,
+    ...giftCertificatesEn,
     ...clientCardEn,
     ...reportsEn,
     ...assistantEn,

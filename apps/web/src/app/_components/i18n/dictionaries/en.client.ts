@@ -19,6 +19,7 @@ import { commonEn } from './common.en';
 import { datePickerEn } from './datePicker.en';
 import { favoritesEn } from './favorites.en';
 import { footerEn } from './footer.en';
+import { giftCertificatesEn } from './giftCertificates.en';
 import { headerEn } from './header.en';
 import { homeEn } from './home.en';
 import { manageSuppliesEn } from './manageSupplies.en';
@@ -49,6 +50,7 @@ export const clientEn: Translations = Object.assign(
     clientAssistantEn,
     branchClosuresEn,
     visitPackagesEn,
+    giftCertificatesEn,
     packageSaleEn,
     applicationHistoryEn,
     commonEn,

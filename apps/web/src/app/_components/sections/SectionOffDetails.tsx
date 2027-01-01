@@ -28,11 +28,21 @@ export function SectionOffDetails({ section, obligations, suppliesPending = null
                     ) : null}
                 </>
             ) : null}
+            {section === 'gift_certificates' ? (
+                <>
+                    <p>{t('sections.off.certificatesKept')}</p>
+                    {obligations?.certificates ? (
+                        <p data-testid="sections-certificates-left">{t('sections.off.certificatesLeft').replace('{count}', String(obligations.certificates))
+                            .replace('{amount}', () => formatMoney(obligations.certificates_left, locale, (key, fallback) => t(key, fallback)))}</p>
+                    ) : null}
+                </>
+            ) : null}
             {section === 'finance' ? (
                 <>
                     <p data-testid="sections-finance-lost">{t('sections.off.financeLost')}</p>
                     <p>{t('sections.off.financeMasters')}</p>
                     <p>{t('sections.off.financePackages')}</p>
+                    <p>{t('sections.off.financeCertificates')}</p>
                     {finance?.unfinished_visits ? (
                         <p data-testid="sections-finance-unfinished">{t('sections.off.financeUnfinished').replace('{count}', String(finance.unfinished_visits))}</p>
                     ) : null}

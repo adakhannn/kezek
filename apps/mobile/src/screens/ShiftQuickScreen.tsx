@@ -19,6 +19,7 @@ import { formatPrice } from '../utils/format';
 import type { RootStackParamList } from '../navigation/types';
 import { fetchBookingClient, openClientCardOf } from './manage/clients/bookingClient';
 import { usePinnedNotes } from './manage/clients/clientNotes';
+import { useBusinessSections } from './manage/sections/useBusinessSections';
 import { readStaffDayAhead } from './queue/queueApi';
 import { shiftCloseNotes } from './queue/shiftCloseNotes';
 import { useStaffServices } from './staff/useStaffServices';
@@ -69,7 +70,7 @@ export default function ShiftQuickScreen() {
         refreshing,
         isProcessingQueue,
         pendingQueueCount,
-        reviewOperation, reviewItems, queueError, canRestoreDraft, reloadForReview, discardReviewedQueue, ownSaves,
+        reviewOperation, reviewItems, queueError, canRestoreDraft, reloadForReview, discardReviewedQueue, ownSaves, setCertificate,
         metrics,
         openShiftMutation,
         closeShiftMutation,
@@ -79,6 +80,8 @@ export default function ShiftQuickScreen() {
         onRefresh,
     } = useShiftQuickScreenData();
 
+    // The business switched the certificates off and none is left to pay with.
+    const certificatesOff = useBusinessSections(staffInfo?.id ? { staffId: staffInfo.id } : null).isOff('gift_certificates');
     // «Важно» on the shift lines with a booking: one pinned-notes call for the lines shown (client card step 2).
     const pinned = usePinnedNotes(staffInfo?.biz_id, (financeData?.today.items ?? []).map(item => item.bookingId));
     const [openingCardFor, setOpeningCardFor] = useState<string | null>(null);
@@ -526,6 +529,7 @@ export default function ShiftQuickScreen() {
             onOpenClientCard={(bookingId) => void openClientCard(bookingId)}
             openingClientCardFor={openingCardFor}
             onEditClient={startEditClient}
+            onSetCertificate={certificatesOff ? undefined : setCertificate}
             onDeleteClient={(item) => void handleDeleteClient(item)}
             onRefresh={onRefresh}
             onOpenShift={handleOpenShift}

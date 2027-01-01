@@ -92,6 +92,7 @@ function ClientItemComponent({ item, idx: _idx, isOpen, isClosed, isReadOnly, st
                             ? <span className="text-[var(--text-muted)]">—</span>
                             : `${formatMoneyAmount(item.serviceAmount, locale)} ${currency}`}
                     </div>
+                    {(item.certificateAmount ?? 0) > 0 ? <div className="text-xs text-[var(--text-secondary)]">{t('certificates.line.paid').replace('{amount}', () => `${formatMoneyAmount(item.certificateAmount, locale)} ${currency}`)}</div> : null}
                 </div>
                 <div className="text-right">
                     <div className={`text-sm font-semibold ${(item.consumablesAmount ?? 0) > 0 ? 'text-[var(--status-warning-text)]' : 'text-[var(--text-muted)]'}`}>
@@ -145,6 +146,7 @@ function ClientItemComponent({ item, idx: _idx, isOpen, isClosed, isReadOnly, st
                                 ? <span className="text-[var(--text-muted)]">—</span>
                                 : `${formatMoneyAmount(item.serviceAmount, locale)} ${currency}`}
                         </div>
+                    {(item.certificateAmount ?? 0) > 0 ? <div className="text-xs text-[var(--text-secondary)]">{t('certificates.line.paid').replace('{amount}', () => `${formatMoneyAmount(item.certificateAmount, locale)} ${currency}`)}</div> : null}
                     </div>
                     <div>
                         <div className="text-xs text-[var(--text-muted)] mb-0.5">{t('staff.finance.clients.consumables', 'Расходники')}</div>
@@ -243,6 +245,7 @@ export const ClientItem = memo(ClientItemComponent, (prevProps, nextProps) => {
         prevProps.item.serviceAmount === nextProps.item.serviceAmount &&
         prevProps.item.consumablesAmount === nextProps.item.consumablesAmount &&
         prevProps.item.bookingId === nextProps.item.bookingId &&
+        prevProps.item.certificateAmount === nextProps.item.certificateAmount &&
         prevProps.item.createdAt === nextProps.item.createdAt &&
         prevProps.isOpen === nextProps.isOpen &&
         prevProps.isClosed === nextProps.isClosed &&

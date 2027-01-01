@@ -1,8 +1,9 @@
+import type { LineCertificate } from '@shared-client/giftCertificates';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef } from 'react';
 
 import { useSelectedStaffId } from '../../staffSelectionContext';
-import { FinanceWriteError, type FinanceTransport, type FinanceSaveReceipt } from '../services/financeDraftSession';
+import { CertificateRefusal, FinanceWriteError, type FinanceTransport, type FinanceSaveReceipt } from '../services/financeDraftSession';
 import type { Shift, ShiftItem } from '../types';
 import { deduplicateServiceNameString } from '../utils';
 import { financeDateLabel } from '../utils/calendar';
@@ -14,6 +15,8 @@ import { staffSelectionHeaders } from '@/lib/staffSelection';
 
 type Translate = (key: string, fallback: string) => string;
 
+const CERTIFICATE_URL = '/api/staff/shift/certificate';
+
 async function command<T>(t: Translate, url: string, body?: unknown, headers: Record<string, string> = {}): Promise<T> {
     const response = await fetch(url, {
         method: 'POST', headers: { 'Content-Type': 'application/json', ...headers },
@@ -22,6 +25,7 @@ async function command<T>(t: Translate, url: string, body?: unknown, headers: Re
     let json;
     try { json = await response.json(); }
     catch { throw new FinanceWriteError(t('staff.finance.write.noResponse', 'Ответ сервера не получен. Проверьте смену перед следующей записью.'), response.ok ? 0 : response.status); }
+    if (String(json.details?.code ?? '').startsWith('CERTIFICATE_') || (url === CERTIFICATE_URL && [400, 404].includes(response.status))) throw new CertificateRefusal(json.message);
     if (!response.ok || !json.ok) throw new FinanceWriteError(json.message || t('staff.finance.write.unconfirmed', 'Не удалось подтвердить финансовую операцию.'), response.status, json.error);
     return json.data as T;
 }
@@ -43,6 +47,9 @@ function wireItems(items: ShiftItem[]) {
         id: item.id, clientId: item.clientId, clientName: item.clientName,
         serviceName: deduplicateServiceNameString(item.serviceName) || item.serviceName || '',
         serviceAmount: item.serviceAmount, consumablesAmount: item.consumablesAmount, bookingId: item.bookingId,
+        tipAmount: item.tipAmount ?? 0,
+        // «Пакет» is the server's own mark: it is never chosen here.
+        ...(item.paymentMethod && item.paymentMethod !== 'package' ? { paymentMethod: item.paymentMethod } : {}),
     }));
 }
 
@@ -100,6 +107,13 @@ export function useFinanceMutations({ staffId, date }: { staffId?: string; date:
                 }, headers);
                 refresh();
                 return result?.shift;
+            },
+            certificate: async (itemId, code, version) => {
+                const result = await command<LineCertificate>(tRef.current, CERTIFICATE_URL, {
+                    itemId, code, expectedRevision: version.expectedRevision ?? 0, ...(staffId ? { staffId } : {}),
+                }, headers);
+                refresh();
+                return result;
             },
         };
     }, [dateStr, staffId, selfStaffId, queryClient]);

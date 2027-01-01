@@ -715,11 +715,11 @@ try {
         await delay(800);
         await Promise.all([switching, assert.rejects(sell(late, p, next()), off409)]);
 
-        // A new business starts without supplies and packages; what is set already is kept; existing businesses are not touched.
+        // A new business starts without supplies, packages and gift certificates; what is set already is kept; existing businesses are not touched.
         const fresh = next();
         await sql(`insert into businesses(id,owner_id,name) values('${fresh}','${ids.owner}','Fresh');
             set role service_role; select init_business_sections('${fresh}'); select init_business_sections('${fresh}');`);
-        assert.equal(await sql(`select string_agg(section||':'||is_on, ',' order by section) from business_sections where biz_id='${fresh}'`), 'supplies:false,visit_packages:false');
+        assert.equal(await sql(`select string_agg(section||':'||is_on, ',' order by section) from business_sections where biz_id='${fresh}'`), 'gift_certificates:false,supplies:false,visit_packages:false');
         await sql(`set role service_role; select set_business_section('${fresh}','supplies',true,'${ids.owner}'); select init_business_sections('${fresh}');`);
         assert.equal(await sql(`select is_on from business_sections where biz_id='${fresh}' and section='supplies'`), 't');
         assert.equal(await sql(`select count(*) from business_sections where biz_id='${ids.otherBiz}'`), '0');

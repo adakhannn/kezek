@@ -63,7 +63,9 @@ describe('«Помощь»', () => {
         render(<HelpScreen />);
         const guide = helpGuide('master', 'ru', 'app', (key) => createTranslate('ru')(key as MobileI18nKey));
         expect(mockSetOptions).toHaveBeenCalledWith(expect.objectContaining({ title: guide.title }));
-        const [first, second] = guide.topics;
+        const [first, second] = guide.chapters[0].topics;
+        for (const { title } of guide.chapters) expect(screen.getByRole('header', { name: title })).toBeTruthy();
+        expect(screen.getByText(guide.plan!.items[0][1])).toBeTruthy();
         const stepOf = (topic: typeof first, index: number) => `${index + 1}. ${topic.steps[index].map(({ text }) => text).join('')}`;
         expect(screen.queryByLabelText(stepOf(first, 0))).toBeNull();
 
@@ -91,7 +93,7 @@ describe('«Помощь»', () => {
     test.each(LOCALES)('every button named in the guides of the app has its words (%s)', (locale) => {
         const t = createTranslate(locale);
         for (const role of HELP_APP_ROLES) {
-            for (const { id, steps, note } of helpGuide(role, locale, 'app', (key) => t(key as MobileI18nKey)).topics) {
+            for (const { id, steps, note } of helpGuide(role, locale, 'app', (key) => t(key as MobileI18nKey)).chapters.flatMap(({ topics }) => topics)) {
                 for (const { text, label } of [...steps.flat(), ...(note ?? [])]) {
                     expect(`${role}/${id}: ${text}`).not.toMatch(/[{}]/);
                     if (label) expect(text).not.toMatch(/^[a-z][\w.]*\.\w+$/i);

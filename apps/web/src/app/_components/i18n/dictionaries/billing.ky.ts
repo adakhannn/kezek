@@ -295,6 +295,7 @@ export const billingKy = {
     'billing.feature.promotions': 'Акциялар',
     'billing.feature.analyticsFull': 'Толук аналитика',
     'billing.feature.visitPackages': 'Визит пакеттери (кардарларга сатуу)',
+    'billing.feature.giftCertificates': 'Белек сертификаттары',
     'billing.feature.branchAnalytics': 'Филиалдар жана чеберлер боюнча аналитика',
     'billing.feature.prioritySupport': 'Артыкчылыктуу колдоо, жөндөөгө жардам',
     'billing.upgrade.staffLimit': '«{plan}» тарифинде {limit} активдүү чеберге чейин болот.',

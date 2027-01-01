@@ -6,6 +6,7 @@ export const serverBillingEn = {
     'server.billing.staffLimitOther': 'The plan limit of active masters is reached: {limit}. Change the plan or deactivate a master.',
     'server.billing.featurePromotions': 'Creating promotions is available on the Studio plan and higher.',
     'server.billing.featureVisitPackages': 'Visit packages are available on the Team plan and higher.',
+    'server.billing.featureGiftCertificates': 'Gift certificates are available on the “Team” plan and above.',
     'server.billing.featureFinance': 'Editing finances and payroll is available on the Studio plan and higher.',
 
     'server.billing.onlyOwner': 'Only the business owner manages the plan and payments.',

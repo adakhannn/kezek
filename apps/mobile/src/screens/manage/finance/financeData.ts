@@ -147,6 +147,11 @@ export type CashReportBranch = {
      */
     packageRefunds: number;
     packageRefundsCash: number;
+    /** The part of the day's lines gift certificates paid: in none of the methods above (0 from an older server). */
+    certificateAmount: number;
+    /** Certificates sold and refunded that day by this branch; their cash is already counted in expectedCash. */
+    certificateSales: number;
+    certificateRefunds: number;
     expectedCash: number;
     linesCount: number;
     shiftsCount: number;
@@ -185,6 +190,9 @@ export async function fetchCashReport(date: string | null): Promise<CashReport> 
             packageSalesCash: num(branch.packageSalesCash),
             packageRefunds: num(branch.packageRefunds),
             packageRefundsCash: num(branch.packageRefundsCash),
+            certificateAmount: num(branch.certificateAmount),
+            certificateSales: num(branch.certificateSales),
+            certificateRefunds: num(branch.certificateRefunds),
             expectedCash: num(branch.expectedCash),
             linesCount: num(branch.linesCount),
             shiftsCount: num(branch.shiftsCount),

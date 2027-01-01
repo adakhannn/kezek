@@ -20,6 +20,7 @@ import { commonRu } from './common.ru';
 import { datePickerRu } from './datePicker.ru';
 import { favoritesRu } from './favorites.ru';
 import { footerRu } from './footer.ru';
+import { giftCertificatesRu } from './giftCertificates.ru';
 import { headerRu } from './header.ru';
 import { homeRu } from './home.ru';
 import { manageSuppliesRu } from './manageSupplies.ru';
@@ -50,6 +51,7 @@ export const clientRu: Translations = Object.assign(
     clientAssistantRu,
     branchClosuresRu,
     visitPackagesRu,
+    giftCertificatesRu,
     packageSaleRu,
     applicationHistoryRu,
     commonRu,

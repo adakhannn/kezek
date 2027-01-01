@@ -8,6 +8,7 @@
 import { DEFAULT_PERCENT_MASTER, DEFAULT_PERCENT_SALON } from '@core-domain/finance/defaults';
 import { useState, useCallback, memo, useRef, lazy } from 'react';
 
+import { useCertificateTools } from '../hooks/useCertificateTools';
 import { useDayAhead } from '../hooks/useDayAhead';
 import { useFinanceClientAutosave } from '../hooks/useFinanceClientAutosave';
 import { useFinanceData } from '../hooks/useFinanceData';
@@ -30,6 +31,7 @@ import {
     FinanceStatsTabSection,
     FinanceTabsSection,
 } from './FinancePageSections';
+import { LineCertificateContext, OpenedCertificateBanner, type OpenedCertificate } from './LineCertificate';
 
 // Ленивая загрузка компонента статистики - загружается только при переключении на вкладку "Статистика"
 const StatsView = lazy(() => import('./StatsView').then((module) => ({ default: module.StatsView })));
@@ -43,14 +45,13 @@ interface FinancePageProps {
     staffId?: string;
     viewScope?: string;
     showHeader?: boolean;
+    /** The master came from the QR of a gift certificate. */
+    certificate?: OpenedCertificate | null;
     /** Данные смены с сервера (SSR prefetch) — сразу отображаются без загрузки */
     initialData?: import('@/app/staff/finance/services/shiftDataService').FinanceResponsePayload;
 }
 
-/**
- * Оптимизированный компонент страницы финансов
- */
-export const FinancePage = memo(function FinancePage({ staffId, viewScope, showHeader = true, initialData }: FinancePageProps) {
+export const FinancePage = memo(function FinancePage({ staffId, viewScope, showHeader = true, certificate = null, initialData }: FinancePageProps) {
     const { t } = useLanguage();
     const toast = useToast();
 
@@ -99,7 +100,6 @@ export const FinancePage = memo(function FinancePage({ staffId, viewScope, showH
         initialData,
     });
 
-    // Мутации
     const transport = useFinanceMutations({ staffId, date: requestedShiftDate });
     const { session, state: draft } = useFinanceDraft(transport, financeData.data, prepareItemsForSave);
     const calendarDate = draft.calendarDate ?? financeData.data?.calendar?.date;
@@ -114,13 +114,10 @@ export const FinancePage = memo(function FinancePage({ staffId, viewScope, showH
         ...financeData.data, shift: draft.shift, items: draft.items,
         todayStatus: draft.shift?.status ?? 'none' as const, todayExists: !!draft.shift,
     } : financeData.data;
-    const changeShiftDate = (next: Date) => {
-        if (session.dirty || draft.blocked || draft.operation) {
-            toast.showError(t('staff.finance.draft.saveOrDiscardFirst', 'Сначала сохраните черновик или явно загрузите актуальную смену, отказавшись от черновика.'));
-            return;
-        }
-        setShiftDate(next);
-    };
+    // Another day would drop what is not saved yet.
+    const changeShiftDate = (next: Date) => session.dirty || draft.blocked || draft.operation
+        ? toast.showError(t('staff.finance.draft.saveOrDiscardFirst'))
+        : setShiftDate(next);
 
     const currentTodayStatus = viewData?.todayStatus ?? 'none';
     const currentIsOpen = currentTodayStatus === 'open';
@@ -169,6 +166,8 @@ export const FinancePage = memo(function FinancePage({ staffId, viewScope, showH
         addClientUnlockTimerRef,
     });
 
+    const certificateTools = useCertificateTools({ opened: certificate, session, clearPendingSave, t });
+
     const {
         allClosedShiftsCount,
         handleCollapseItem,
@@ -210,7 +209,7 @@ export const FinancePage = memo(function FinancePage({ staffId, viewScope, showH
     const { handleOpenShift, handleCloseShift, loadingMessage, shouldShowLoading } = shiftActions;
 
     return (
-        <>
+        <LineCertificateContext.Provider value={certificateTools}>
             {shouldShowLoading && (
                 <LoadingOverlay message={loadingMessage} />
             )}
@@ -236,6 +235,8 @@ export const FinancePage = memo(function FinancePage({ staffId, viewScope, showH
                 itemsCount={localItems.length}
                 showStats={!staffId}
             />
+
+            {certificate ? <div className="px-4 pt-4 sm:px-6"><OpenedCertificateBanner onClients={activeTab === 'clients' ? null : () => handleTabChange('clients')} /></div> : null}
 
             {draft.error && (
                 <FinanceDraftErrorSection error={draft.error} blocked={!!draft.blocked} disabled={!!draft.operation}
@@ -313,6 +314,6 @@ export const FinancePage = memo(function FinancePage({ staffId, viewScope, showH
                     }
                 />
             )}
-        </>
+        </LineCertificateContext.Provider>
     );
 });

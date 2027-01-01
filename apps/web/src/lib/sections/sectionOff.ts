@@ -10,6 +10,7 @@ import { serverSectionsRu as M } from '@/app/_components/i18n/dictionaries/serve
 export const SECTION_OFF_MESSAGES: Record<SwitchableSection, string> = {
     supplies: M['server.sections.offSupplies'],
     visit_packages: M['server.sections.offVisitPackages'],
+    gift_certificates: M['server.sections.offGiftCertificates'],
     promotions: M['server.sections.offPromotions'],
     assistant: M['server.sections.offAssistant'],
     reports: M['server.sections.offReports'],
@@ -22,6 +23,12 @@ export type SectionOffFailure = { ok: false; error: 'section_off'; status: 409; 
 export function sectionOffFailure(error: { message?: string } | null | undefined, section: SwitchableSection): SectionOffFailure | null {
     if (!error?.message?.includes('SECTION_OFF')) return null;
     return { ok: false, error: 'section_off', status: 409, message: SECTION_OFF_MESSAGES[section], details: { section } };
+}
+
+/** The same for a sale of a gift certificate: refused by «Подарочные сертификаты» or by «Финансы». */
+export function certificateSaleOffFailure(error: { message?: string; details?: string | null } | null | undefined): SectionOffFailure | null {
+    const failure = sectionOffFailure(error, error?.details === 'finance' ? 'finance' : 'gift_certificates');
+    return failure?.details.section === 'finance' ? { ...failure, message: M['server.sections.offFinanceCertificate'] } : failure;
 }
 
 /** The trigger names the section itself: a sale of a prepaid package is refused by «Пакеты визитов» or by «Финансы». */

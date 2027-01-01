@@ -236,6 +236,10 @@ export type ManagedShiftItem = {
     paymentMethod?: ShiftPaymentMethod;
     tipAmount?: number;
     discountAmount?: number;
+    /** Read-only: the prepaid part, and the gift certificate with the part it pays. */
+    packageAmount?: number;
+    certificateId?: string | null;
+    certificateAmount?: number;
 };
 
 export type FinanceServiceName = { name_ru: string; name_ky?: string | null; name_en?: string | null };

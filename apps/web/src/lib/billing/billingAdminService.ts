@@ -307,7 +307,7 @@ export async function listBillingPlans(admin: Admin): Promise<Result<unknown>> {
     return { ok: true, data: { plans: data ?? [] } };
 }
 
-const FEATURES = ['finance', 'promotions', 'analytics_full', 'visit_packages', 'branch_analytics', 'priority_support'] as const;
+const FEATURES = ['finance', 'promotions', 'analytics_full', 'visit_packages', 'gift_certificates', 'branch_analytics', 'priority_support'] as const;
 
 export const planPatchSchema = z.object({
     code: z.string().regex(/^[a-z][a-z0-9_]{1,30}$/),

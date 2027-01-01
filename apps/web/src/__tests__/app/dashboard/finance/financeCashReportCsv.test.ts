@@ -18,12 +18,12 @@ test('shift line rows: one row per line, plain money, localized method and statu
     const line: ShiftLineExportRow = {
         shiftDate: '2026-12-05', branchName: 'Центр', staffName: 'Айгуль', shiftStatus: 'open', autoClosed: false,
         clientName: '=HYPERLINK("x")', serviceName: 'Стрижка', serviceAmount: 500, discountAmount: 100,
-        consumablesAmount: 49.5, tipAmount: 0, paymentMethod: 'package', percentMaster: 60, bookingId: null, createdAt: '2026-12-05T06:00:00Z',
+        consumablesAmount: 49.5, tipAmount: 0, paymentMethod: 'package', percentMaster: 60, bookingId: null, certificateAmount: 300, createdAt: '2026-12-05T06:00:00Z',
     };
     const [header, row] = shiftLinesCsvRows([line, { ...line, shiftStatus: 'closed', autoClosed: true, paymentMethod: 'card' }], russian);
-    expect(header).toHaveLength(13);
+    expect(header).toHaveLength(14);
     expect(row).toEqual(['2026-12-05', 'Центр', 'Айгуль', 'Открыта (предварительно)', '=HYPERLINK("x")', 'Стрижка',
-        '500', '100', '49.50', '0', 'Пакет', '60', 'нет']);
+        '500', '100', '49.50', '0', 'Пакет', '60', 'нет', '300']);
     const second = shiftLinesCsvRows([{ ...line, shiftStatus: 'closed', autoClosed: true, paymentMethod: 'card' }], russian)[1];
     expect(second[3]).toBe('Закрыта');
     expect(second[10]).toBe('Карта');

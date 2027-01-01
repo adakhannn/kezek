@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import {
     RefreshControl,
     ScrollView,
@@ -8,6 +8,7 @@ import {
     View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import type { LineCertificate } from '@shared-client/giftCertificates';
 
 import KeyboardArea from '../../components/ui/KeyboardArea';
 import Badge, { StatusPill } from '../../components/ui/Badge';
@@ -23,6 +24,7 @@ import OfflineBanner from '../../components/ui/OfflineBanner';
 import ScreenIntro from '../../components/ui/ScreenIntro';
 import Section from '../../components/ui/Section';
 import StatTile, { StatGrid } from '../../components/ui/StatTile';
+import LineCertificateSheet, { certificateLine } from '../../components/LineCertificateSheet';
 import { PaymentMethodField, TipField } from '../../components/ShiftLineFields';
 import { colors } from '../../constants/colors';
 import { layout, radii, space, typeScale } from '../../constants/theme';
@@ -96,6 +98,8 @@ type ShiftQuickSectionsProps = {
     onOpenShift: () => void;
     onCloseShift: () => void;
     onEditClient: (item: ShiftItem, itemIndex: number) => void;
+    /** «Сертификат» of a saved line; absent when the business has no certificates. */
+    onSetCertificate?: (itemId: string, code: string | null) => Promise<LineCertificate>;
     /** S4: remove a manually added client (with confirmation in the screen). */
     onDeleteClient?: (item: ShiftItem) => void;
     deletingClient?: boolean;
@@ -133,6 +137,7 @@ export function ShiftQuickSections({
     onOpenShift,
     onCloseShift,
     onEditClient,
+    onSetCertificate,
     onDeleteClient,
     deletingClient,
     pinned,
@@ -141,6 +146,7 @@ export function ShiftQuickSections({
 }: ShiftQuickSectionsProps) {
     const { t, locale } = useLanguage();
     const money = (amount: number) => formatPrice(amount, locale);
+    const [certificateFor, setCertificateFor] = useState<string | null>(null);
     const shift = financeData.today.shift;
     const items = financeData.today.items || [];
     const isOpen = shift?.status === 'open';
@@ -512,6 +518,7 @@ export function ShiftQuickSections({
                                 itemIndex={index}
                                 canEdit={isOpen && !commandsBlocked && !deletingClient}
                                 onEditClient={onEditClient}
+                                onCertificate={onSetCertificate ? setCertificateFor : undefined}
                                 onDeleteClient={onDeleteClient}
                                 important={pinned ? pinnedText(pinned, item.bookingId) : null}
                                 onOpenClientCard={onOpenClientCard}
@@ -589,6 +596,7 @@ export function ShiftQuickSections({
                 </View>
             ) : null}
         </ScrollView>
+        {onSetCertificate ? <LineCertificateSheet line={certificateLine(items, certificateFor)} onClose={() => setCertificateFor(null)} onSet={onSetCertificate} /> : null}
         </KeyboardArea>
     );
 }
@@ -599,6 +607,7 @@ function ClientRow({
     itemIndex,
     canEdit,
     onEditClient,
+    onCertificate,
     onDeleteClient,
     timeZone,
     important,
@@ -613,6 +622,7 @@ function ClientRow({
     canEdit: boolean;
     timeZone?: string | null;
     onEditClient: (item: ShiftItem, itemIndex: number) => void;
+    onCertificate?: (itemId: string) => void;
     onDeleteClient?: (item: ShiftItem) => void;
 }) {
     const { t, locale } = useLanguage();
@@ -683,6 +693,17 @@ function ClientRow({
                             size="sm"
                             leadingIcon={<Ionicons name="create-outline" size={16} color={colors.tone.accent.fg} />}
                             accessibilityLabel={t('staff.shiftQuick.edit')}
+                        />
+                    ) : null}
+                    {canEditItem && item.id && onCertificate ? (
+                        <Button
+                            title={t('certificates.line.button')}
+                            onPress={() => onCertificate(item.id as string)}
+                            variant="ghost"
+                            size="sm"
+                            leadingIcon={<Ionicons name="gift-outline" size={16} color={colors.tone.accent.fg} />}
+                            accessibilityLabel={`${t('certificates.line.open')}: ${item.clientName || t('staff.client')}`}
+                            testID={`shift-line-certificate-${item.id}`}
                         />
                     ) : null}
                     {canEditItem && item.id && onDeleteClient && !fromBooking ? (

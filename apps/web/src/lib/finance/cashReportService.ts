@@ -33,7 +33,12 @@ export type CashReportBranch = {
     /** Refunds of package sales cancelled that day (D2, 20261227090100), all methods and the cash part. */
     packageRefunds?: number;
     packageRefundsCash?: number;
-    /** cash + packageSalesCash - packageRefundsCash - cashPayouts: what should be in the register at the end of the day. */
+    /** The part of the day's lines paid with gift certificates: in none of the methods above (20261231930000). */
+    certificateAmount?: number;
+    /** Gift certificates sold that day whose money this branch took, and refunds of them: all methods and the cash part. */
+    certificateSales?: number; certificateSalesCash?: number;
+    certificateRefunds?: number; certificateRefundsCash?: number;
+    /** cash + packageSalesCash + certificateSalesCash - both refunds in cash - cashPayouts: what should be in the register at the end of the day. */
     expectedCash: number;
     linesCount: number; shiftsCount: number; openShifts: number;
 };
@@ -49,6 +54,8 @@ export type ShiftLineExportRow = {
     shiftDate: string; branchName: string; staffName: string; shiftStatus: 'open' | 'closed'; autoClosed: boolean;
     clientName: string | null; serviceName: string | null;
     serviceAmount: number; discountAmount: number; consumablesAmount: number; tipAmount: number;
+    /** The part of the line a gift certificate paid. */
+    certificateAmount?: number;
     paymentMethod: 'cash' | 'card' | 'transfer' | 'package'; percentMaster: number | null;
     bookingId: string | null; createdAt: string;
 };

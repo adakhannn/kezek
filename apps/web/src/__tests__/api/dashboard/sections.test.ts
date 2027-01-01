@@ -41,10 +41,10 @@ const { logWarn } = jest.requireMock('@/lib/log');
 const BIZ = '11111111-1111-4111-8111-111111111111';
 const STAFF = '22222222-2222-4222-8222-222222222222';
 const USER = '33333333-3333-4333-8333-333333333333';
-const HELD = { packages: 4, package_clients: 3, package_visits: 11, promotions: 2, promotion_bookings: 5 };
+const HELD = { packages: 4, package_clients: 3, package_visits: 11, promotions: 2, promotion_bookings: 5, certificates: 2, certificates_left: 3200 };
 const OWED = {
     open_shifts: [{ staff_id: STAFF, name: 'Азамат', date: '2026-12-16' }], debts: [{ staff_id: STAFF, name: 'Азамат', is_active: false, amount: 1500 }],
-    prepaid_packages: 1, prepaid_clients: 1, prepaid_visits: 4, advances: [], unfinished_visits: 2,
+    prepaid_packages: 1, prepaid_clients: 1, prepaid_visits: 4, certificates: 1, certificates_left: 700, advances: [], unfinished_visits: 2,
 };
 const ENV = { ...process.env };
 
@@ -99,7 +99,7 @@ describe('GET /api/dashboard/sections', () => {
         expect(response.status).toBe(200);
         const json = await response.json();
         expect(json.sections).toEqual([
-            { key: 'supplies', state: 'on' }, { key: 'visit_packages', state: 'on' }, { key: 'promotions', state: 'on' },
+            { key: 'supplies', state: 'on' }, { key: 'visit_packages', state: 'on' }, { key: 'gift_certificates', state: 'on' }, { key: 'promotions', state: 'on' },
             { key: 'assistant', state: 'on' }, { key: 'reports', state: 'off' }, { key: 'finance', state: 'on' },
         ]);
         expect(json.obligations).toEqual(HELD);
@@ -129,7 +129,7 @@ describe('GET /api/dashboard/sections', () => {
     test('a section this deployment does not have is not offered', async () => {
         delete process.env.SUPPLIES_ENABLED;
         const json = await (await read()).json();
-        expect(json.sections.map((row: { key: string }) => row.key)).toEqual(['visit_packages', 'promotions', 'assistant', 'reports', 'finance']);
+        expect(json.sections.map((row: { key: string }) => row.key)).toEqual(['visit_packages', 'gift_certificates', 'promotions', 'assistant', 'reports', 'finance']);
         expect(json.supplies_pending).toBeNull();
     });
 
@@ -143,6 +143,15 @@ describe('GET /api/dashboard/sections', () => {
         const json = await (await read()).json();
         expect(json.sections).toContainEqual({ key: 'visit_packages', state });
         expect((await loadSectionStates(BIZ)).visit_packages).toBe(state);
+    });
+
+    test.each([
+        ['guests still have money on certificates', { data: HELD, error: null }, 'closing'],
+        ['every certificate is used', { data: { ...HELD, certificates: 0, certificates_left: 0 }, error: null }, 'off'],
+    ])('certificates switched off, %s', async (_name, held, state) => {
+        tables.business_sections = off('gift_certificates');
+        rpc.mockResolvedValue(held);
+        expect((await (await read()).json()).sections).toContainEqual({ key: 'gift_certificates', state });
     });
 
     test('switches that could not be read are 503, not «on»', async () => {
@@ -179,7 +188,7 @@ describe('PUT /api/dashboard/sections', () => {
         expect(response.status).toBe(409);
         expect(await response.json()).toEqual({
             ok: false, error: 'section_finance_open', details: { section: 'finance', finance: OWED },
-            message: 'Раздел «Финансы» пока нельзя выключить: есть открытая смена, невыплаченные мастеру деньги или предоплаченный пакет с неиспользованными визитами.',
+            message: 'Раздел «Финансы» пока нельзя выключить: есть открытая смена, невыплаченные мастеру деньги, предоплаченный пакет с неиспользованными визитами или подарочный сертификат с остатком.',
         });
     });
 
@@ -294,6 +303,7 @@ describe('POST /admin/api/businesses/[id]/sections', () => {
         expect(await readSectionsForAdmin(admin as never, BIZ)).toEqual([
             { section: 'supplies', isOn: true, changed: null },
             { section: 'visit_packages', isOn: false, changed: { by: null, at: '2026-12-16T09:00:01Z', atCreation: true } },
+            { section: 'gift_certificates', isOn: true, changed: null },
             { section: 'promotions', isOn: true, changed: null },
             { section: 'assistant', isOn: true, changed: null },
             { section: 'reports', isOn: false, changed: { by: 'Айгуль', at: '2026-12-16T10:00:00Z', atCreation: false } },

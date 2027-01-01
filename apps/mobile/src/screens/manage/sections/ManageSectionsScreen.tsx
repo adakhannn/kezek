@@ -36,12 +36,16 @@ function offLines(section: SwitchableSection, { supplies_pending: pending, oblig
         lines.push(t('sections.off.packagesKept'));
         if (obligations?.packages) lines.push(t('sections.off.packagesLeft', { clients: obligations.package_clients, visits: obligations.package_visits }));
     }
+    if (section === 'gift_certificates') {
+        lines.push(t('sections.off.certificatesKept'));
+        if (obligations?.certificates) lines.push(t('sections.off.certificatesLeft', { count: obligations.certificates, amount: formatMoney(obligations.certificates_left, t) }));
+    }
     if (section === 'promotions' && obligations?.promotions) {
         const bookings = obligations.promotion_bookings ? ` ${t('sections.off.promotionBookings', { count: obligations.promotion_bookings })}` : '';
         lines.push(t('sections.off.promotionsActive', { promotions: obligations.promotions }) + bookings);
     }
     if (section === 'finance') {
-        lines.push(t('sections.off.financeLost'), t('sections.off.financeMasters'), t('sections.off.financePackages'));
+        lines.push(t('sections.off.financeLost'), t('sections.off.financeMasters'), t('sections.off.financePackages'), t('sections.off.financeCertificates'));
         if (finance?.unfinished_visits) lines.push(t('sections.off.financeUnfinished', { count: finance.unfinished_visits }));
         if (finance?.advances.length) lines.push(t('sections.off.financeAdvances', { list: finance.advances.map((row) => `${row.name}: ${formatMoney(row.amount, t)}`).join(', ') }));
         lines.push(t('sections.off.financeOffline'));
@@ -145,6 +149,10 @@ export default function ManageSectionsScreen({ navigation, route }: Props) {
                 onPackages={() => {
                     setBlocked(false);
                     navigation.navigate('ManageVisitPackages', { bizId, bizName, tz: tz ?? null, tab: 'sold' });
+                }}
+                onCertificates={() => {
+                    setBlocked(false);
+                    navigation.navigate('ManageGiftCertificates', { bizId, bizName, tz: tz ?? null });
                 }}
             />
             <Text style={styles.text}>{t('sections.description')}</Text>

@@ -5113,6 +5113,180 @@ export type Database = {
                     }
                 ];
             };
+            "gift_certificate_events": {
+                Row: {
+                    "actor_id": string | null;
+                    "amount": number | null;
+                    "at": string;
+                    "certificate_id": string;
+                    "id": number;
+                    "kind": string;
+                    "staff_id": string | null;
+                    "valid_until": string | null;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "actor_id"?: string | null;
+                    "amount"?: number | null;
+                    "at"?: string;
+                    "certificate_id": string;
+                    "id"?: never;
+                    "kind": string;
+                    "staff_id"?: string | null;
+                    "valid_until"?: string | null;
+                };
+                Update: {
+                    "actor_id"?: string | null;
+                    "amount"?: number | null;
+                    "at"?: string;
+                    "certificate_id"?: string;
+                    "id"?: never;
+                    "kind"?: string;
+                    "staff_id"?: string | null;
+                    "valid_until"?: string | null;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "gift_certificate_events_actor_id_fkey";
+                        columns: [
+                            "actor_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "auth_users_view";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "gift_certificate_events_certificate_id_fkey";
+                        columns: [
+                            "certificate_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "gift_certificates";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "gift_certificate_events_staff_id_fkey";
+                        columns: [
+                            "staff_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "staff";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    }
+                ];
+            };
+            "gift_certificates": {
+                Row: {
+                    "amount": number;
+                    "biz_id": string;
+                    "branch_id": string | null;
+                    "cancel_reason": string | null;
+                    "cancelled_at": string | null;
+                    "cancelled_by": string | null;
+                    "code": string;
+                    "giver_name": string | null;
+                    "id": string;
+                    "payment_method": string;
+                    "recipient_name": string | null;
+                    "refund_amount": number | null;
+                    "request_id": string;
+                    "sold_at": string;
+                    "sold_by": string | null;
+                    "valid_until": string;
+                    "version": number;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "amount": number;
+                    "biz_id": string;
+                    "branch_id"?: string | null;
+                    "cancel_reason"?: string | null;
+                    "cancelled_at"?: string | null;
+                    "cancelled_by"?: string | null;
+                    "code": string;
+                    "giver_name"?: string | null;
+                    "id"?: string;
+                    "payment_method": string;
+                    "recipient_name"?: string | null;
+                    "refund_amount"?: number | null;
+                    "request_id": string;
+                    "sold_at"?: string;
+                    "sold_by"?: string | null;
+                    "valid_until": string;
+                    "version"?: number;
+                };
+                Update: {
+                    "amount"?: number;
+                    "biz_id"?: string;
+                    "branch_id"?: string | null;
+                    "cancel_reason"?: string | null;
+                    "cancelled_at"?: string | null;
+                    "cancelled_by"?: string | null;
+                    "code"?: string;
+                    "giver_name"?: string | null;
+                    "id"?: string;
+                    "payment_method"?: string;
+                    "recipient_name"?: string | null;
+                    "refund_amount"?: number | null;
+                    "request_id"?: string;
+                    "sold_at"?: string;
+                    "sold_by"?: string | null;
+                    "valid_until"?: string;
+                    "version"?: number;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "gift_certificates_biz_id_fkey";
+                        columns: [
+                            "biz_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "businesses";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "gift_certificates_branch_id_fkey";
+                        columns: [
+                            "branch_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "branches";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "gift_certificates_cancelled_by_fkey";
+                        columns: [
+                            "cancelled_by"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "auth_users_view";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "gift_certificates_sold_by_fkey";
+                        columns: [
+                            "sold_by"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "auth_users_view";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    }
+                ];
+            };
             "home_assistant_usage": {
                 Row: {
                     "cost_micro_usd": number;
@@ -7424,6 +7598,8 @@ export type Database = {
                     "benefit_base": number | null;
                     "benefit_price": number | null;
                     "booking_id": string | null;
+                    "certificate_amount": number;
+                    "certificate_id": string | null;
                     "client_name": string | null;
                     "consumables_amount": number;
                     "created_at": string;
@@ -7443,6 +7619,8 @@ export type Database = {
                     "benefit_base"?: number | null;
                     "benefit_price"?: number | null;
                     "booking_id"?: string | null;
+                    "certificate_amount"?: number;
+                    "certificate_id"?: string | null;
                     "client_name"?: string | null;
                     "consumables_amount"?: number;
                     "created_at"?: string;
@@ -7461,6 +7639,8 @@ export type Database = {
                     "benefit_base"?: number | null;
                     "benefit_price"?: number | null;
                     "booking_id"?: string | null;
+                    "certificate_amount"?: number;
+                    "certificate_id"?: string | null;
                     "client_name"?: string | null;
                     "consumables_amount"?: number;
                     "created_at"?: string;
@@ -7483,6 +7663,17 @@ export type Database = {
                         ];
                         isOneToOne: false;
                         referencedRelation: "bookings";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "staff_shift_items_certificate_id_fkey";
+                        columns: [
+                            "certificate_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "gift_certificates";
                         referencedColumns: [
                             "id"
                         ];
@@ -10934,6 +11125,17 @@ export type Database = {
                 };
                 Returns: Json;
             };
+            "cancel_gift_certificate": {
+                Args: {
+                    "p_actor_id": string;
+                    "p_biz_id": string;
+                    "p_certificate_id": string;
+                    "p_expected_refund": number;
+                    "p_reason": string;
+                    "p_version": number;
+                };
+                Returns: Json;
+            };
             "cancel_staff_invitation_link": {
                 Args: {
                     "p_actor": string;
@@ -12074,6 +12276,16 @@ export type Database = {
                 };
                 Returns: Json;
             };
+            "extend_gift_certificate": {
+                Args: {
+                    "p_actor_id": string;
+                    "p_biz_id": string;
+                    "p_certificate_id": string;
+                    "p_valid_until": string;
+                    "p_version": number;
+                };
+                Returns: Json;
+            };
             "fail_booking_notification_delivery": {
                 Args: {
                     "p_delivery_key": string;
@@ -12711,6 +12923,18 @@ export type Database = {
                 };
                 Returns: Json;
             };
+            "list_gift_certificates": {
+                Args: {
+                    "p_actor_id": string;
+                    "p_before"?: string;
+                    "p_before_id"?: string;
+                    "p_biz_id": string;
+                    "p_finished"?: boolean;
+                    "p_limit"?: number;
+                    "p_search"?: string;
+                };
+                Returns: Json;
+            };
             "log_api_metric": {
                 Args: {
                     "p_biz_id"?: string;
@@ -13174,6 +13398,31 @@ export type Database = {
                 };
                 Returns: Json;
             };
+            "read_gift_certificate": {
+                Args: {
+                    "p_actor_id": string;
+                    "p_biz_id": string;
+                    "p_certificate_id": string;
+                };
+                Returns: Json;
+            };
+            "read_gift_certificate_finance": {
+                Args: {
+                    "p_actor_id": string;
+                    "p_biz_id": string;
+                    "p_branch_id"?: string;
+                    "p_date_from": string;
+                    "p_date_to": string;
+                };
+                Returns: Json;
+            };
+            "read_gift_certificate_page": {
+                Args: {
+                    "p_actor_id"?: string;
+                    "p_code": string;
+                };
+                Returns: Json;
+            };
             "read_platform_admin_states": {
                 Args: {
                     "p_actor_id": string;
@@ -13397,6 +13646,15 @@ export type Database = {
                     "p_attempt_id": string;
                 };
                 Returns: number;
+            };
+            "reissue_gift_certificate": {
+                Args: {
+                    "p_actor_id": string;
+                    "p_biz_id": string;
+                    "p_certificate_id": string;
+                    "p_version": number;
+                };
+                Returns: Json;
             };
             "reject_application_with_policy": {
                 Args: {
@@ -13722,6 +13980,19 @@ export type Database = {
                 };
                 Returns: undefined;
             };
+            "sell_gift_certificate": {
+                Args: {
+                    "p_actor_id": string;
+                    "p_amount": number;
+                    "p_biz_id": string;
+                    "p_branch_id": string;
+                    "p_giver_name": string;
+                    "p_payment_method": string;
+                    "p_recipient_name": string;
+                    "p_request_id": string;
+                };
+                Returns: Json;
+            };
             "sell_visit_package": {
                 Args: {
                     "p_actor_id": string;
@@ -13882,6 +14153,17 @@ export type Database = {
                     "p_days": number;
                     "p_mode": string;
                     "p_service": string;
+                };
+                Returns: Json;
+            };
+            "set_shift_line_certificate": {
+                Args: {
+                    "p_actor_id": string;
+                    "p_biz_id": string;
+                    "p_code": string;
+                    "p_expected_revision": number;
+                    "p_item_id": string;
+                    "p_staff_id": string;
                 };
                 Returns: Json;
             };

@@ -1,3 +1,5 @@
+import type { LineCertificate } from '@shared-client/giftCertificates';
+
 import type { Shift, ShiftItem } from '../types';
 import { serializeShiftItems } from '../utils/itemLogic';
 
@@ -9,7 +11,11 @@ export type FinanceTransport = {
     open: (date?: string) => Promise<unknown>;
     save: (items: ShiftItem[], version: FinanceVersion) => Promise<FinanceSaveReceipt>;
     close: (items: ShiftItem[], version: FinanceVersion) => Promise<Shift>;
+    /** Pays a saved line with a gift certificate; null takes it off. */
+    certificate: (itemId: string, code: string | null, version: FinanceVersion) => Promise<LineCertificate>;
 };
+/** A certificate that cannot pay (wrong code, expired, nothing left): an ordinary answer, the draft is as good as before. */
+export class CertificateRefusal extends Error {}
 export class FinanceWriteError extends Error {
     constructor(message: string, public readonly status = 0, public readonly code?: string) { super(message); }
 }
@@ -21,7 +27,7 @@ type DraftState = FinanceLedgerSnapshot & {
     error: string | null;
 };
 const identity = (item: ShiftItem) => item.id ?? item.clientId;
-const fields = ['clientName', 'serviceName', 'serviceAmount', 'consumablesAmount', 'tipAmount', 'paymentMethod', 'discountAmount', 'bookingId'] as const;
+const fields = ['clientName', 'serviceName', 'serviceAmount', 'consumablesAmount', 'tipAmount', 'paymentMethod', 'discountAmount', 'bookingId', 'certificateId', 'certificateAmount'] as const;
 
 /** Apply acknowledged IDs/discounts only to fields the user has not edited since submission. */
 export function acknowledgeFinanceItems(current: ShiftItem[], submitted: ShiftItem[], persisted: ShiftItem[]): ShiftItem[] {
@@ -142,6 +148,37 @@ export class FinanceDraftSession {
         } catch (error) { this.fail(error); throw error; }
         finally { this.update({ operation: null }); }
     });
+    /** The draft is saved first: a certificate is put only on a line the server already has. */
+    certificate = async (line: ShiftItem, code: string | null): Promise<LineCertificate> => {
+        const wanted = identity(line);
+        const answer = await this.enqueue(async () => {
+            await this.saveCurrent();
+            this.assertWritable();
+            if (this.dirty) throw new FinanceWriteError(this.t('staff.finance.draft.draftChangedDuringSave', 'Черновик изменён во время сохранения. Проверьте новые правки перед закрытием смены.'), 400);
+            const saved = this.state.items.find(item => item.id && identity(item) === wanted);
+            if (!saved?.id) return new CertificateRefusal();
+            this.update({ operation: 'save', error: null });
+            try {
+                const before = this.state.items;
+                const result = await this.transport.certificate(saved.id, code, this.version());
+                const loaded = await this.transport.load(this.state.calendarDate);
+                // The forms on screen are open by their place in the list: it stays as it was.
+                const typed = this.state.items;
+                const place = new Map(typed.map((item, index) => [identity(item), index]));
+                const at = (item: ShiftItem) => place.get(identity(item)) ?? -1;
+                const fresh = [...loaded.items].sort((a, b) => at(a) - at(b));
+                this.accept({ ...loaded, items: fresh });
+                // What was typed into another line, or a client added, while the certificate was on its way stays in the draft.
+                if (serializeShiftItems(typed) !== serializeShiftItems(before)) this.update({ items: acknowledgeFinanceItems(typed, before, fresh) });
+                return result;
+            } catch (error) {
+                if (error instanceof CertificateRefusal) return error;
+                throw error;
+            } finally { this.update({ operation: null }); }
+        });
+        if (answer instanceof CertificateRefusal) throw answer;
+        return answer;
+    };
     open = () => this.enqueue(async () => {
         if (!this.state.initialized || !this.state.calendarDate || this.state.blocked || this.dirty) throw new FinanceWriteError(this.t('staff.finance.draft.saveDraftFirst', 'Сначала сохраните или сверьте черновик.'), 409);
         this.update({ operation: 'open', error: null });

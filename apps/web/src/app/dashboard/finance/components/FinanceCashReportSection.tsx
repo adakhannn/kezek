@@ -33,7 +33,7 @@ export function shiftLinesCsvRows(lines: ShiftLineExportRow[], t: Translate): st
         tr('finance.export.col.turnover', 'Выручка'), tr('finance.export.col.discount', 'Скидка'),
         tr('finance.export.col.consumables', 'Расходники'), tr('finance.export.col.tip', 'Чаевые'),
         tr('finance.export.col.payment', 'Способ оплаты'), tr('finance.export.col.percent', '% мастера'),
-        tr('finance.export.col.autoClosed', 'Закрыта автоматически'),
+        tr('finance.export.col.autoClosed', 'Закрыта автоматически'), t('certificates.report.csv'),
     ];
     const rows = lines.map((line) => [
         line.shiftDate, line.branchName, line.staffName,
@@ -43,7 +43,7 @@ export function shiftLinesCsvRows(lines: ShiftLineExportRow[], t: Translate): st
         formatMoneyPlain(line.consumablesAmount), formatMoneyPlain(line.tipAmount),
         payment[line.paymentMethod] ?? line.paymentMethod,
         line.percentMaster == null ? '' : String(line.percentMaster),
-        line.autoClosed ? yes : no,
+        line.autoClosed ? yes : no, formatMoneyPlain(line.certificateAmount ?? 0),
     ]);
     return [header, ...rows];
 }
@@ -52,7 +52,7 @@ export function shiftLinesCsvRows(lines: ShiftLineExportRow[], t: Translate): st
 function branchHasMoney(branch: CashReport['branches'][number]): boolean {
     return branch.linesCount > 0 || branch.cashPayouts !== 0 || (branch.cashCorrections ?? 0) !== 0 || (branch.packageSales ?? 0) > 0
         // A branch whose only movement of the day is a package refund is still shown (as in the app).
-        || (branch.packageRefunds ?? 0) > 0;
+        || (branch.packageRefunds ?? 0) > 0 || (branch.certificateSales ?? 0) > 0 || (branch.certificateRefunds ?? 0) > 0;
 }
 
 export function FinanceCashReportSection({
@@ -170,6 +170,9 @@ export function FinanceCashReportSection({
                                     {(branch.packageRefunds ?? 0) !== 0 && (
                                         <div data-testid="cash-package-refunds"><dt className="text-xs text-[var(--text-muted)]">{t('finance.cash.packageRefunds', 'Возвраты за пакеты')}</dt><dd className="font-semibold">{money(branch.packageRefunds ?? 0)}</dd><dd className="text-xs text-[var(--text-muted)]">{t('finance.cash.packageRefundsHint', 'Наличными: {cash} — вычтено из ожидаемой суммы в кассе').replace('{cash}', money(branch.packageRefundsCash ?? 0))}</dd></div>
                                     )}
+                                    {([['line', branch.certificateAmount], ['sales', branch.certificateSales], ['refunds', branch.certificateRefunds]] as const).map(([name, amount]) => (amount ?? 0) !== 0 ? (
+                                        <div key={name} data-testid={`cash-certificate-${name}`}><dt className="text-xs text-[var(--text-muted)]">{t(`certificates.report.cash.${name}`)}</dt><dd className="font-semibold">{money(amount ?? 0)}</dd></div>
+                                    ) : null)}
                                     {branch.cashPayouts !== 0 && (
                                         <div><dt className="text-xs text-[var(--text-muted)]">{t('finance.cash.payouts', 'Выплачено мастерам наличными')}</dt><dd className="font-semibold">{money(branch.cashPayouts)}</dd></div>
                                     )}

@@ -220,7 +220,7 @@ Limiter normal/critical означает вызванный preset; read и publ
 | Поле | Значение |
 | --- | --- |
 | Доступ | `getBizContextForManagers`, затем только владелец или платформенный админ (остальным 403 `forbidden`). Заголовок `X-Kezek-Biz-Id` другого бизнеса → 409 `business_mismatch`. Limiter `normal` |
-| Успех | 200 `{ ok: true, sections, features, supplies_pending, obligations, finance }`. `sections` — `[{ key: supplies \| visit_packages \| promotions \| assistant \| reports \| finance, state: on \| closing \| off }]`; `closing` бывает у `visit_packages`: выключен, но у клиентов есть неиспользованные визиты; раздела, которого нет в развёртывании, в списке нет. `features` — `[{ key, on, block? }]`, у `walk_in_queue` вместо `on` — `mode: off \| staff \| clients`; `block` — `not_connected` или `not_in_plan` (включить нельзя). Недоступная или непрочитанная функция не приходит (очередь после сбоя чтения — не «выключена», строки просто нет). `supplies_pending` — сколько пунктов ждёт в списках закупок, `null` — не прочитано. `obligations` — `{ packages, package_clients, package_visits, promotions, promotion_bookings }` (пакеты с визитами, их клиенты и визиты; действующие акции и будущие записи в их филиалах), `null` — не прочитано. `finance` — что мешает выключить «Финансы» и о чём предупредить: `{ open_shifts: [{ staff_id, name, date }], debts: [{ staff_id, name, is_active, amount }], prepaid_packages, prepaid_clients, prepaid_visits, advances: [{ staff_id, name, amount }], unfinished_visits }`; первые три причины — отказ, `advances` (мастер получил больше, чем заработал) и `unfinished_visits` (прошедшие «Подтверждено» за 30 дней) — нет; `null` — не прочитано |
+| Успех | 200 `{ ok: true, sections, features, supplies_pending, obligations, finance }`. `sections` — `[{ key: supplies \| visit_packages \| gift_certificates \| promotions \| assistant \| reports \| finance, state: on \| closing \| off }]`; `closing` бывает у `visit_packages` и `gift_certificates`: выключен, но у клиентов есть неиспользованные визиты или деньги на сертификатах (`obligations.certificates`, `certificates_left`); раздела, которого нет в развёртывании, в списке нет. `features` — `[{ key, on, block? }]`, у `walk_in_queue` вместо `on` — `mode: off \| staff \| clients`; `block` — `not_connected` или `not_in_plan` (включить нельзя). Недоступная или непрочитанная функция не приходит (очередь после сбоя чтения — не «выключена», строки просто нет). `supplies_pending` — сколько пунктов ждёт в списках закупок, `null` — не прочитано. `obligations` — `{ packages, package_clients, package_visits, promotions, promotion_bookings }` (пакеты с визитами, их клиенты и визиты; действующие акции и будущие записи в их филиалах), `null` — не прочитано. `finance` — что мешает выключить «Финансы» и о чём предупредить: `{ open_shifts: [{ staff_id, name, date }], debts: [{ staff_id, name, is_active, amount }], prepaid_packages, prepaid_clients, prepaid_visits, advances: [{ staff_id, name, amount }], unfinished_visits }`; первые три причины — отказ, `advances` (мастер получил больше, чем заработал) и `unfinished_visits` (прошедшие «Подтверждено» за 30 дней) — нет; `null` — не прочитано |
 | Ошибки | 401; 403; 409 `business_mismatch`; 429; 503 `service_unavailable` (в том числе миграция не применена) |
 
 ### PUT `/api/dashboard/sections`
@@ -230,9 +230,9 @@ Limiter normal/critical означает вызванный preset; read и publ
 | Поле | Значение |
 | --- | --- |
 | Доступ | Как у GET; SQL `set_business_section` проверяет право ещё раз. Limiter `normal` |
-| Тело | `{ section: "supplies" \| "visit_packages" \| "promotions" \| "assistant" \| "reports" \| "finance", on: boolean }` (strict), иначе 400 `validation` |
+| Тело | `{ section: "supplies" \| "visit_packages" \| "gift_certificates" \| "promotions" \| "assistant" \| "reports" \| "finance", on: boolean }` (strict), иначе 400 `validation` |
 | Успех | 200 — то же тело, что у GET, после изменения. Повтор безопасен. Выключение `promotions` останавливает действующие акции; включение их не запускает |
-| Ошибки | 400; 401; 403; 409 `business_mismatch` (ничего не меняется); 409 `section_finance_open` — «Финансы» нельзя выключить: открытая смена, долг мастеру или предоплаченный пакет с визитами, `details: { section: "finance", finance }` в форме поля `finance` выше, ничего не меняется; 429; 503 |
+| Ошибки | 400; 401; 403; 409 `business_mismatch` (ничего не меняется); 409 `section_finance_open` — «Финансы» нельзя выключить: открытая смена, долг мастеру, предоплаченный пакет с визитами или сертификат с остатком, `details: { section: "finance", finance }` в форме поля `finance` выше, ничего не меняется; 429; 503 |
 
 Функции из `features` меняются своими маршрутами (`contact-settings`, `client-assistant`, `weekly-digest` и другими), не этим; экран называет им бизнес тем же заголовком `X-Kezek-Biz-Id`, и каждый отвечает 409 `business_mismatch`, если текущим стал другой.
 
@@ -1847,6 +1847,81 @@ biz_id не в формате UUID отклоняется 400 invalid_input до
 | Успех | `data: { day, today, time_zone, at, shifts, queue, staff[], claims[] }`; `staff[]`: `{ id, name, shift, shift_opened_at, shift_closed_at, work[], visits[]{start_at,end_at,queue}, gaps[], work_min, free_min, now, counts }`; `now.state`: `queue, called, booking, over, off, before, break, free` (только сегодня); `counts`: `served, unmarked, ahead, waiting, no_show, left, removed, expired, ways{online,phone,tablet,master,team}`; `claims[]` — «Я у мастера» против «не подошёл». Денег нет |
 | Ошибки | 400 — такого дня нет; 401/403; 404 — чужой филиал; 429 — счёт в памяти сервера, без общего лимитера: страница спрашивает раз в 30 секунд; 500 |
 
+
+## Подарочные сертификаты
+
+Правила — [GIFT_CERTIFICATES](../GIFT_CERTIFICATES.md). Типы ответов — [`giftCertificates.ts`](../../packages/shared-client/src/giftCertificates.ts), коды отказов — [`giftCertificates.ts` сервера](../../apps/web/src/lib/giftCertificates.ts). Сертификат в ответах: `{ id, code, version, amount, left, used, paymentMethod, recipientName, giverName, validUntil, soldAt, branchId, cancelledAt, refundAmount, cancelReason, state }`.
+
+### GET `/api/dashboard/gift-certificates`
+
+<!-- api-contract: GET /api/dashboard/gift-certificates -->
+
+Список и сколько заведение должно гостям.
+
+| Поле | Значение |
+| --- | --- |
+| Доступ | Manager wrapper, SQL проверяет ещё раз: владелец бизнеса или платформенный админ; администратору 403 `forbidden` |
+| Query | `finished` 0/1, `search` (код или имя, до 100), `before` + `beforeId` (следующая страница), `limit` 1–100 |
+| Успех | `data`: `{ items, hasMore, owed, active, finished }` |
+| Ошибки | 400; 401; 403; 503 |
+
+### POST `/api/dashboard/gift-certificates`
+
+<!-- api-contract: POST /api/dashboard/gift-certificates -->
+
+Записывает продажу; деньги заведение уже приняло.
+
+| Поле | Значение |
+| --- | --- |
+| Доступ | Manager wrapper, SQL проверяет ещё раз: владелец бизнеса или платформенный админ; администратору 403 `forbidden`. Limiter `normal` |
+| Заголовок | `Idempotency-Key: <uuid>` обязателен: повтор с тем же ключом отвечает той же продажей |
+| Тело | strict `{ amount: целое 1–1000000, paymentMethod: cash \| card \| transfer, branchId?, recipientName?, giverName? }` |
+| Успех | `data`: `{ certificate, replayed }` |
+| Ошибки | 400 (в том числе не выбран филиал); 403 `plan_feature_required`; 409 `section_off`; 409 `CERTIFICATE_REQUEST_REUSED` |
+
+### GET `/api/dashboard/gift-certificates/[id]`
+
+<!-- api-contract: GET /api/dashboard/gift-certificates/[id] -->
+
+Карточка: сертификат, `soldByName`, `inOpenShift`, `uses` (визиты) и `events` (журнал).
+
+| Поле | Значение |
+| --- | --- |
+| Доступ | Manager wrapper, SQL проверяет ещё раз: владелец бизнеса или платформенный админ; администратору 403 `forbidden` |
+| Ошибки | 401; 403; 404 |
+
+### POST `/api/dashboard/gift-certificates/[id]/extend`
+
+<!-- api-contract: POST /api/dashboard/gift-certificates/[id]/extend -->
+
+Продлевает срок; истёкший тоже.
+
+| Поле | Значение |
+| --- | --- |
+| Тело | strict `{ version, validUntil: YYYY-MM-DD }` |
+| Ошибки | 400 `validation` (дата не позже прежней или дальше 1830 дней); 404; 409 `CERTIFICATE_STALE`, `CERTIFICATE_CANCELLED` |
+
+### POST `/api/dashboard/gift-certificates/[id]/reissue`
+
+<!-- api-contract: POST /api/dashboard/gift-certificates/[id]/reissue -->
+
+Новый код вместо потерянного; старый не действует сразу.
+
+| Поле | Значение |
+| --- | --- |
+| Тело | strict `{ version }` |
+| Ошибки | 404; 409 `CERTIFICATE_STALE`, `CERTIFICATE_CANCELLED` |
+
+### POST `/api/dashboard/gift-certificates/[id]/cancel`
+
+<!-- api-contract: POST /api/dashboard/gift-certificates/[id]/cancel -->
+
+Записывает возврат остатка.
+
+| Поле | Значение |
+| --- | --- |
+| Тело | strict `{ version, reason: 3–500, expectedRefund }` — сумма, которую человек видел на экране |
+| Ошибки | 400; 404; 409 `CERTIFICATE_STALE` (в том числе остаток изменился), `CERTIFICATE_IN_OPEN_SHIFT`, `CERTIFICATE_CANCELLED` |
 
 ## Выходные мастеров
 

@@ -43,6 +43,7 @@ const FAILURES: Readonly<Record<string, BookingCorrectionFailure>> = {
     CORRECTION_AMOUNT_INVALID: AMOUNT_INVALID,
     SHIFT_STALE: fail(409, 'shift_changed', M['server.booking.correctionShiftChanged']),
     PACKAGE_CANCELLED: fail(409, 'package_cancelled', M['server.booking.correctionPackageCancelled']),
+    CERTIFICATE_CANCELLED: fail(409, 'certificate_cancelled', M['server.booking.correctionCertificateCancelled']),
 };
 
 function failureFor(error: { message: string; code?: string }): BookingCorrectionFailure | null {
@@ -74,6 +75,7 @@ function readResult(bookingId: string, data: unknown): BookingCorrectionResultDt
         line: line && {
             amount: Number(line.amount), discount: Number(line.discount), tips: Number(line.tips), consumables: Number(line.consumables),
             payment_method: text(line.payment_method) ?? 'cash', restored: line.restored === true,
+            certificate: Number(line.certificate ?? 0), certificate_short: Number(line.certificate_short ?? 0),
         },
         sum: sum && { base: Number(sum.base) },
         shift: shift && {

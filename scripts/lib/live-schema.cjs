@@ -382,6 +382,18 @@ function applyMigrationFunctionsWhereExist(query, file) {
 }
 
 /**
+ * The functions 20261231930000 (gift certificates) redefines, each only where the suite has it. The file also makes tables, a trigger and
+ * grants: scripts/test-gift-certificates-db.mjs applies it whole; here the rest is left out on purpose.
+ */
+function applyGiftCertificateFunctions(query) {
+    const file = '20261231930000_gift_certificates.sql';
+    const text = fs.readFileSync(path.join(ROOT, 'supabase', 'migrations', file), 'utf8').replace(/\r/g, '');
+    const blocks = functionBlocks(text);
+    if (!blocks.length) throw new Error(`${file}: no functions found`);
+    return query(`set check_function_bodies = off;\n${blocks.map(([definition, schema, name]) => whereFunctionExists(file, schema, name, [definition])).join('\n')}`);
+}
+
+/**
  * SQL of the redefinitions of 20261231620000 (the old schedule model goes away), each only where the suite has the function. The file
  * replaces private.schedule_planned_days(…, boolean) by one without the last argument, so that one is dropped first and the new one gets
  * the file's own revoke. What the file drops (two tables, two functions, a guard, a type) no suite builds.
@@ -456,6 +468,7 @@ module.exports = {
     DEFINITIONS_SQL,
     SUPABASE_DEFAULT_PRIVILEGES,
     STUB_SKIPPABLE,
+    applyGiftCertificateFunctions,
     applyMigrationFunctionsWhereExist,
     applyMigrationWhereObjectsExist,
     applyOldScheduleRemoval,

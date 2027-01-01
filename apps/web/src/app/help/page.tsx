@@ -1,6 +1,7 @@
 import { HELP_ROLES } from '@shared-client/help';
 import type { Metadata } from 'next';
 
+import { HelpFront } from './HelpFront';
 import { HelpAsk, HelpLinks } from './HelpLinks';
 
 import { getHelp } from '@/app/_components/i18n/help';
@@ -15,13 +16,12 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function HelpPage() {
     const help = await getHelp();
     return (
-        <div className="mx-auto max-w-[48rem] space-y-8 px-4 py-6 sm:px-6 sm:py-10" data-testid="help-page">
-            <header>
-                <h1 className="text-[28px] font-semibold leading-tight tracking-[-0.01em] text-[var(--text-primary)] sm:text-4xl">{help.t('help.title')}</h1>
-                <p className="mt-2 text-[17px] text-[var(--text-secondary)]">{help.t('help.lead')}</p>
-            </header>
-            <HelpLinks help={help} roles={HELP_ROLES} />
-            <HelpAsk help={help} />
+        <div data-testid="help-page">
+            <HelpFront title={help.t('help.title')} lead={help.t('help.lead')} />
+            <div className="mx-auto max-w-[60rem] space-y-8 px-4 py-8 sm:px-6 sm:py-12">
+                <HelpLinks help={help} roles={HELP_ROLES} />
+                <HelpAsk help={help} />
+            </div>
         </div>
     );
 }

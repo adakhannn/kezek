@@ -5,7 +5,7 @@ import type { BookingCorrectionResultDto } from './types';
  * site and in the app; each side has the words in its own dictionaries.
  */
 export type CorrectionNote =
-    | { kind: 'money_out' | 'money_in' | 'money_back' | 'tips_out' | 'tips_back'; amount: number }
+    | { kind: 'money_out' | 'money_in' | 'money_back' | 'tips_out' | 'tips_back' | 'certificate_back' | 'certificate_used' | 'certificate_short'; amount: number }
     | { kind: 'entered' | 'to_enter' | 'status_only' }
     | { kind: 'package_back' | 'package_used' | 'promotion_undone' | 'promotion_used'; name: string };
 
@@ -16,6 +16,8 @@ export function correctionNotes(result: BookingCorrectionResultDto, locale: stri
     if (result.money === 'moved') {
         if (line) notes.push({ kind: back ? 'money_out' : line.restored ? 'money_back' : 'money_in', amount: line.amount });
         if (line && line.tips > 0) notes.push({ kind: back ? 'tips_out' : 'tips_back', amount: line.tips });
+        if (line?.certificate) notes.push({ kind: back ? 'certificate_back' : 'certificate_used', amount: line.certificate });
+        if (!back && line?.certificate_short) notes.push({ kind: 'certificate_short', amount: line.certificate_short });
     } else {
         notes.push({ kind: result.money === 'none' ? 'status_only' : result.money });
     }

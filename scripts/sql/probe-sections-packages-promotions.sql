@@ -16,7 +16,7 @@ declare
     v_promo uuid := gen_random_uuid();
     v_real bigint; v_active bigint; v_stops bigint; v_json jsonb; v_refused integer := 0; v_case text;
 begin
-    -- Shape: RLS on, clients reach nothing, three triggers.
+    -- Shape: RLS on, clients reach nothing, four triggers (the fourth is of 20261231930000_gift_certificates).
     if not (select c.relrowsecurity from pg_class c where c.oid = 'public.promotion_section_stops'::regclass) then
         raise exception 'PROBE: RLS is off';
     end if;
@@ -30,7 +30,7 @@ begin
        or not has_function_privilege('service_role', 'public.init_business_sections(uuid)', 'execute') then
         raise exception 'PROBE: grants differ';
     end if;
-    if (select count(*) from pg_trigger t where t.tgname like 'enforce_section_on_%' and not t.tgisinternal and t.tgenabled = 'O') <> 3 then
+    if (select count(*) from pg_trigger t where t.tgname like 'enforce_section_on_%' and not t.tgisinternal and t.tgenabled = 'O') <> 4 then
         raise exception 'PROBE: triggers differ';
     end if;
     select count(*) into v_real from public.business_sections;
@@ -89,7 +89,7 @@ begin
 
     delete from public.business_sections where biz_id = v_biz;
     perform public.init_business_sections(v_biz);
-    if (select string_agg(section, ',' order by section) from public.business_sections where biz_id = v_biz and not is_on) is distinct from 'supplies,visit_packages' then
+    if (select string_agg(section, ',' order by section) from public.business_sections where biz_id = v_biz and not is_on) is distinct from 'gift_certificates,supplies,visit_packages' then
         raise exception 'PROBE: defaults of a new business differ';
     end if;
     if (select count(*) from public.business_sections where biz_id <> v_biz) <> v_real

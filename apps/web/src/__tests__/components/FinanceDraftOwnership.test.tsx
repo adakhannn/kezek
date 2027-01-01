@@ -4,7 +4,7 @@ import { useFinanceDraft } from '@/app/staff/finance/hooks/useFinanceDraft';
 import { useFinanceMutations } from '@/app/staff/finance/hooks/useFinanceMutations';
 import { StaffSelectionProvider } from '@/app/staff/staffSelectionContext';
 import type { FinanceData } from '@/app/staff/finance/hooks/useFinanceData';
-import type { FinanceTransport } from '@/app/staff/finance/services/financeDraftSession';
+import { CertificateRefusal, type FinanceTransport } from '@/app/staff/finance/services/financeDraftSession';
 import type { Shift, ShiftItem } from '@/app/staff/finance/types';
 
 const mockQueryClient = { invalidateQueries: jest.fn().mockResolvedValue(undefined), setQueryData: jest.fn() };
@@ -15,7 +15,7 @@ const shift = { id: '11111111-1111-4111-8111-111111111111', ledger_revision: 7, 
 const data = { shift, items: [item] } as FinanceData;
 const prepare = (items: ShiftItem[]) => items;
 function transport(): jest.Mocked<FinanceTransport> {
-    return { load: jest.fn(), save: jest.fn(), close: jest.fn(), open: jest.fn() };
+    return { load: jest.fn(), save: jest.fn(), close: jest.fn(), open: jest.fn(), certificate: jest.fn() };
 }
 afterEach(() => jest.restoreAllMocks());
 
@@ -57,6 +57,34 @@ test('HTTP transport sends the captured snapshot unchanged and keeps its origina
     expect(receipt.revision).toBe(8);
     expect(JSON.parse(mockFetch.mock.calls[0][1].body)).toMatchObject({ staffId: 'staff-a', shiftDate: '2026-11-10', expectedShiftId: shift.id, expectedRevision: 7 });
     expect(mockFetch).toHaveBeenCalledTimes(1);
+});
+
+test('B-139: the payment method and the tip chosen in the form reach the save and the close', async () => {
+    const mockFetch = jest.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ ok: true, data: { shiftId: shift.id, revision: 8, items: [item], shift } }) });
+    global.fetch = mockFetch;
+    const { result } = renderHook(() => useFinanceMutations({ date: null }));
+    const lines: ShiftItem[] = [{ ...item, paymentMethod: 'card', tipAmount: 50 }, { ...item, id: undefined, paymentMethod: 'package' }];
+    const version = { expectedShiftId: shift.id, expectedRevision: 7 };
+    await result.current.save(lines, version);
+    await result.current.close(lines, version);
+    for (const [, request] of mockFetch.mock.calls) {
+        const { items } = JSON.parse(request.body);
+        expect(items[0]).toMatchObject({ paymentMethod: 'card', tipAmount: 50 });
+        // The server's own mark of a package visit is not a choice of the form.
+        expect(items[1]).not.toHaveProperty('paymentMethod');
+        expect(items[1]).toMatchObject({ tipAmount: 0 });
+    }
+});
+
+test('a refused certificate is told from a conflict of the shift', async () => {
+    const answer = (status: number, details?: unknown) => ({ ok: false, status, json: async () => ({ ok: false, error: 'conflict', message: 'Слова сервера', details }) });
+    global.fetch = jest.fn().mockResolvedValueOnce(answer(409, { code: 'CERTIFICATE_EXPIRED' })).mockResolvedValueOnce(answer(404)).mockResolvedValueOnce(answer(409, { code: 'SHIFT_STALE' }));
+    const { result } = renderHook(() => useFinanceMutations({ staffId: 'staff-a', date: null }));
+    const version = { expectedShiftId: shift.id, expectedRevision: 7 };
+    await expect(result.current.certificate(item.id!, '7KQM2X9DVT4B', version)).rejects.toBeInstanceOf(CertificateRefusal);
+    await expect(result.current.certificate(item.id!, '7KQM2X9DVT4B', version)).rejects.toBeInstanceOf(CertificateRefusal);
+    await expect(result.current.certificate(item.id!, '7KQM2X9DVT4B', version)).rejects.toMatchObject({ status: 409 });
+    expect(JSON.parse((global.fetch as jest.Mock).mock.calls[0][1].body)).toEqual({ itemId: item.id, code: '7KQM2X9DVT4B', expectedRevision: 7, staffId: 'staff-a' });
 });
 
 test('HTTP 409 is surfaced with its status and never retried or rebased by the transport', async () => {

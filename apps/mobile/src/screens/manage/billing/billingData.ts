@@ -20,7 +20,7 @@ import { ensureCurrentBusiness } from '../currentBusiness';
 
 export type BillingStatus = 'trialing' | 'active' | 'past_due' | 'free';
 export type BillingCycle = 'month' | 'year';
-export type PlanFeature = 'finance' | 'promotions' | 'analytics_full' | 'visit_packages' | 'branch_analytics' | 'priority_support';
+export type PlanFeature = 'finance' | 'promotions' | 'analytics_full' | 'visit_packages' | 'gift_certificates' | 'branch_analytics' | 'priority_support';
 
 export type PlanNames = { code: string; name_ru: string; name_ky: string | null; name_en: string | null };
 
@@ -327,6 +327,7 @@ const FEATURE_KEYS: Record<string, MobileI18nKey> = {
     promotions: 'billing.feature.promotions',
     analytics_full: 'billing.feature.analytics_full',
     visit_packages: 'billing.feature.visit_packages',
+    gift_certificates: 'billing.feature.gift_certificates',
     branch_analytics: 'billing.feature.branch_analytics',
     priority_support: 'billing.feature.priority_support',
 };
@@ -345,7 +346,7 @@ export function featureLabel(feature: string | null, t: Translate): string {
 }
 
 /** The paid features in catalog order. */
-export const PLAN_FEATURES: PlanFeature[] = ['finance', 'promotions', 'analytics_full', 'visit_packages', 'branch_analytics', 'priority_support'];
+export const PLAN_FEATURES: PlanFeature[] = ['finance', 'promotions', 'analytics_full', 'visit_packages', 'gift_certificates', 'branch_analytics', 'priority_support'];
 
 const BILLING_ERROR_KEYS: Record<string, MobileI18nKey> = {
     billing_not_launched: 'billing.error.notLaunched',

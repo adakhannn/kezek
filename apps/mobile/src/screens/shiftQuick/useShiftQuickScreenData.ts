@@ -16,6 +16,7 @@ import { useScreenFocused } from '../../hooks/useScreenFocused';
 import { useCurrentStaff } from '../../hooks/useCurrentStaff';
 import { useLanguage } from '../../i18n';
 import { apiRequest } from '../../lib/api';
+import { setLineCertificate } from '../../lib/lineCertificate';
 import { getApiErrorCode, getErrorMessage } from '../../lib/errors';
 import { readShiftPosition, shiftLocationMessage } from '../../lib/shiftPosition';
 import type { ShiftPosition } from '../../lib/shiftPosition';
@@ -23,7 +24,7 @@ import { isBookingRowLockedError } from '../../lib/shiftLine';
 import { STAFF_ID_HEADER } from '../../lib/staffSelectionStorage';
 import { getOfflineQueue, getShiftCache, ownsOperation, saveOfflineQueue, saveShiftCache } from './offlineStorage';
 import type { ShiftOfflineOperation, ShiftOwner } from './offlineStorage';
-import { applySavedLedger, closeShiftLedger, editShiftLedger, errorStatus, isShiftLedgerSnapshot, readSavedLedger, removeShiftItem, serializeShiftItems, ShiftCommandInReviewError, UnconfirmedShiftCommandError } from './commandProtocol';
+import { applySavedLedger, captureShiftLedger, closeShiftLedger, editShiftLedger, errorStatus, isShiftLedgerSnapshot, readSavedLedger, removeShiftItem, serializeShiftItems, ShiftCommandInReviewError, UnconfirmedShiftCommandError } from './commandProtocol';
 import type { FinanceData, ShiftItemEdit, ShiftLedgerSnapshot, ShiftQuickMetrics } from './types';
 
 /** Commands replayed from the queue: all save the ledger with its revision, or close it. */
@@ -284,6 +285,25 @@ export function useShiftQuickScreenData() {
     const deleteClientMutation = useMutation({ mutationFn: ({ base, itemId }: { base: ShiftLedgerSnapshot; itemId: string }) =>
         executeCommand('deleteItem', removeShiftItem(base, itemId, t)) });
 
+    /**
+     * A gift certificate on a saved line, or off it (docs/GIFT_CERTIFICATES.md). Only with a connection: the database takes the sum at once,
+     * and a sum taken later from a queue could already be spent elsewhere. The rows and sums then come back from the server.
+     */
+    const setCertificate = (itemId: string, code: string | null) => runLocked(async () => {
+        const currentOwner = assertOwner();
+        if ((await readQueue(currentOwner)).length) throw new Error(t('staff.shiftQuick.checkQueueFirst'));
+        const base = captureShiftLedger(queryClient.getQueryData<FinanceData>(queryKey), t);
+        await queryClient.cancelQueries({ queryKey });
+        try {
+            const saved = await setLineCertificate({ itemId, code, expectedRevision: base.expectedRevision },
+                (path, init) => apiRequest(path, { ...init, headers: { ...init.headers, [STAFF_ID_HEADER]: currentOwner.staffId } }));
+            // A client typed meanwhile is saved on the new revision, as after this phone's own saves.
+            ownSaves.current.set(base.expectedRevision, { ...base, expectedRevision: saved.revision });
+            return saved;
+        } finally {
+            await loadFinance(false).then((fresh) => queryClient.setQueryData(queryKey, fresh), () => queryClient.invalidateQueries({ queryKey }));
+        }
+    });
     // Explicit review bypasses the offline cache. Refresh alone never rebases a draft.
     const reloadForReview = () => runLocked(async () => {
         await queryClient.cancelQueries({ queryKey });
@@ -316,7 +336,7 @@ export function useShiftQuickScreenData() {
         refreshing, isProcessingQueue: busy, pendingQueueCount: queue.length, reviewOperation, reviewItems,
         queueError, canRestoreDraft: queue.length === 1 && !!owner && !!reviewOperation?.edit
             && ownsOperation(reviewOperation, owner) && isShiftLedgerSnapshot(reviewOperation.data),
-        reloadForReview, discardReviewedQueue, ownSaves, metrics, openShiftMutation, closeShiftMutation,
+        reloadForReview, discardReviewedQueue, ownSaves, setCertificate, metrics, openShiftMutation, closeShiftMutation,
         addClientMutation, updateClientMutation, deleteClientMutation, onRefresh };
 }
 

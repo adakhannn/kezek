@@ -25,6 +25,7 @@ import { favoritesKy } from './favorites.ky';
 import { promotionKy } from './promotion.ky';
 import { returnRemindersKy } from './returnReminders.ky';
 import { visitPackagesKy } from './visitPackages.ky';
+import { giftCertificatesKy } from './giftCertificates.ky';
 import { clientCardKy } from './clientCard.ky';
 import { reportsKy } from './reports.ky';
 import { assistantKy } from './assistant.ky';
@@ -69,6 +70,7 @@ export const ky: Dictionary = {
     ...promotionKy,
     ...returnRemindersKy,
     ...visitPackagesKy,
+    ...giftCertificatesKy,
     ...clientCardKy,
     ...reportsKy,
     ...assistantKy,

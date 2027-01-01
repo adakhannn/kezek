@@ -55,6 +55,7 @@ const FEATURE_KEYS: Record<string, string> = {
     promotions: 'billing.feature.promotions',
     analytics_full: 'billing.feature.analyticsFull',
     visit_packages: 'billing.feature.visitPackages',
+    gift_certificates: 'billing.feature.giftCertificates',
     branch_analytics: 'billing.feature.branchAnalytics',
     priority_support: 'billing.feature.prioritySupport',
 };

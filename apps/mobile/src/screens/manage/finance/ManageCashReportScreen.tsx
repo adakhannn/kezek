@@ -26,7 +26,8 @@ import { fetchCashReport, type CashReportBranch } from './financeData';
 
 /** A branch has a day to show: shift lines, package sales or refunds, cash payouts or payout corrections. */
 const hasDay = (branch: CashReportBranch) =>
-    branch.linesCount > 0 || branch.packageSales > 0 || branch.packageRefunds !== 0 || branch.cashPayouts !== 0 || branch.cashCorrections !== 0;
+    branch.linesCount > 0 || branch.packageSales > 0 || branch.packageRefunds !== 0 || branch.cashPayouts !== 0 || branch.cashCorrections !== 0
+    || branch.certificateSales > 0 || branch.certificateRefunds !== 0;
 
 /**
  * «Касса за день» (the website's daily cash on /dashboard/finance): per branch, how clients paid a
@@ -162,6 +163,10 @@ function BranchCash({ branch }: { branch: CashReportBranch }) {
                         testID={`cash-package-refunds-${branch.branchId ?? 'none'}`}
                     />
                 ) : null}
+                {/* Gift certificates: what they paid is in no method above; a sale and a refund are in «Ожидается в кассе» when in cash. */}
+                {([['line', branch.certificateAmount], ['sales', branch.certificateSales], ['refunds', branch.certificateRefunds]] as const).map(([name, amount]) => (amount !== 0 ? (
+                    <KeyValueRow key={name} label={t(`certificates.report.cash.${name}`)} value={money(amount)} testID={`cash-certificate-${name}-${branch.branchId ?? 'none'}`} />
+                ) : null))}
                 {branch.cashPayouts !== 0 ? (
                     <KeyValueRow label={t('finance.cash.payouts')} value={money(branch.cashPayouts)} />
                 ) : null}

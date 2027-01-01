@@ -295,6 +295,7 @@ export const billingRu = {
     'billing.feature.promotions': 'Акции',
     'billing.feature.analyticsFull': 'Полная аналитика',
     'billing.feature.visitPackages': 'Пакеты визитов (продажа клиентам)',
+    'billing.feature.giftCertificates': 'Подарочные сертификаты',
     'billing.feature.branchAnalytics': 'Аналитика по филиалам и мастерам',
     'billing.feature.prioritySupport': 'Приоритетная поддержка, помощь с настройкой',
     'billing.upgrade.staffLimit': 'На тарифе «{plan}» можно до {limit} активных мастеров.',

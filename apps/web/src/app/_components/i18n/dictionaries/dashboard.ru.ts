@@ -35,6 +35,7 @@ export const dashboardRu = {
     'dashboard.nav.staff': 'Сотрудники',
     'dashboard.nav.staffShort': 'Команда',
     'dashboard.nav.visitPackages': 'Пакеты визитов',
+    'dashboard.nav.giftCertificates': 'Сертификаты',
     'dashboard.quickActions.addService': 'Добавить услугу',
     'dashboard.quickActions.addServiceHint': 'указать цену и длительность',
     'dashboard.quickActions.addStaff': 'Добавить сотрудника',

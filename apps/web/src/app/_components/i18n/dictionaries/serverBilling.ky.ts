@@ -6,6 +6,7 @@ export const serverBillingKy = {
     'server.billing.staffLimitOther': 'Тарифтин активдүү чеберлер чеги толду: {limit}. Тарифти алмаштырыңыз же чеберди өчүрүңүз.',
     'server.billing.featurePromotions': 'Акция түзүү «Студия» жана андан жогорку тарифтерде жеткиликтүү.',
     'server.billing.featureVisitPackages': 'Визит пакеттери «Команда» жана андан жогорку тарифтерде жеткиликтүү.',
+    'server.billing.featureGiftCertificates': 'Белек сертификаттары «Команда» тарифинде жана андан жогору жеткиликтүү.',
     'server.billing.featureFinance': 'Каржыны өзгөртүү жана айлык эсептөө «Студия» жана андан жогорку тарифтерде жеткиликтүү.',
 
     'server.billing.onlyOwner': 'Тарифти жана төлөмдү бизнестин ээси гана башкарат.',
