@@ -1567,6 +1567,8 @@ export type Database = {
                     "id": string;
                     "notification_revision": number;
                     "off_calendar": boolean;
+                    "price_from": number | null;
+                    "price_to": number | null;
                     "promotion_applied": Json | null;
                     "service_id": string;
                     "source": string | null;
@@ -1594,6 +1596,8 @@ export type Database = {
                     "id"?: string;
                     "notification_revision"?: number;
                     "off_calendar"?: boolean;
+                    "price_from"?: number | null;
+                    "price_to"?: number | null;
                     "promotion_applied"?: Json | null;
                     "service_id": string;
                     "source"?: string | null;
@@ -1620,6 +1624,8 @@ export type Database = {
                     "id"?: string;
                     "notification_revision"?: number;
                     "off_calendar"?: boolean;
+                    "price_from"?: number | null;
+                    "price_to"?: number | null;
                     "promotion_applied"?: Json | null;
                     "service_id"?: string;
                     "source"?: string | null;
@@ -10055,6 +10061,8 @@ export type Database = {
                     "id": string;
                     "notification_revision": number;
                     "off_calendar": boolean;
+                    "price_from": number | null;
+                    "price_to": number | null;
                     "promotion_applied": Json | null;
                     "service_id": string;
                     "source": string | null;
@@ -11106,6 +11114,13 @@ export type Database = {
                 Args: {
                     "p_actor_id": string;
                     "p_booking_id": string;
+                };
+                Returns: Json;
+            };
+            "cancel_booking_by_guest": {
+                Args: {
+                    "p_booking_id": string;
+                    "p_phone_end": string;
                 };
                 Returns: Json;
             };

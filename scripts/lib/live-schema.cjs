@@ -381,6 +381,17 @@ function applyMigrationFunctionsWhereExist(query, file) {
     return query(migrationFunctionsWhereExistSql(file));
 }
 
+// What reads the price of a booking (20270102100000): the price of its day, and of the price list where the booking has none.
+const READS_BOOKING_PRICE = ['private.booking_catalog_amount(uuid)', 'private.visit_package_quote(uuid,uuid,numeric)'];
+
+/** The columns of 20270102100000 and the live definition of each function of the suite that reads them; scripts/booking-events-checks.sql checks the rest. */
+function applyBookingPrices(query) {
+    return query([...['bookings', 'booking_services'].map((table) => `alter table if exists public.${table} add column if not exists price_from numeric, add column if not exists price_to numeric;`),
+        ...READS_BOOKING_PRICE.map((signature) => `do $has$ begin
+    if to_regprocedure('${signature}') is not null then execute $live$${liveFunctionSql(signature)}$live$; end if;
+end $has$;`)].join('\n'));
+}
+
 /**
  * The functions 20261231930000 (gift certificates) redefines, each only where the suite has it. The file also makes tables, a trigger and
  * grants: scripts/test-gift-certificates-db.mjs applies it whole; here the rest is left out on purpose.
@@ -468,6 +479,7 @@ module.exports = {
     DEFINITIONS_SQL,
     SUPABASE_DEFAULT_PRIVILEGES,
     STUB_SKIPPABLE,
+    applyBookingPrices,
     applyGiftCertificateFunctions,
     applyMigrationFunctionsWhereExist,
     applyMigrationWhereObjectsExist,

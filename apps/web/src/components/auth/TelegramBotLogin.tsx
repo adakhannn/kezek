@@ -114,12 +114,17 @@ export function TelegramBotLogin({ redirectTo = '/' }: { redirectTo?: string }) 
         timer = setTimeout(poll, 1500);
         return () => { controller.abort(); clearTimeout(timer); };
     }, [open, attempt, state.status, t]);
-    async function finish() {
+    async function finish(createAccount = false) {
         if (busyRef.current || !attempt || !state.account) return;
         busyRef.current = true; setBusy(true); setError('');
         try {
             // The server knows whose cabinet to open; the page the person came from goes with the question.
-            const { redirect } = await requestLogin({ action: 'finish', token: attempt.token, telegramId: state.account.id, redirect: redirectTo }, t);
+            const { status, redirect } = await requestLogin({ action: 'finish', token: attempt.token, telegramId: state.account.id, redirect: redirectTo, ...(createAccount ? { createAccount } : {}) }, t);
+            if (status === 'new_account') {
+                busyRef.current = false;
+                if (alive.current) { setBusy(false); setState({ status: 'new_account', account: state.account }); }
+                return;
+            }
             saveAttempt(null);
             // The button stays busy until the next page opens: the attempt has been used, and a second press would be told that it is closed.
             if (alive.current) window.location.assign(safeTelegramLoginRedirect(redirect || redirectTo, window.location.origin));
@@ -149,10 +154,16 @@ export function TelegramBotLogin({ redirectTo = '/' }: { redirectTo?: string }) 
                     {state.status === 'approved' && state.account && <>
                         <p>{t('auth.botLogin.account')}</p>
                         <p className="break-words font-semibold">{state.account.name || 'Telegram'} <span className="text-sm">(ID: {state.account.id})</span></p>
-                        <button type="button" className={buttonClass} disabled={busy} onClick={finish}>{t('auth.botLogin.finish')}</button>
+                        <button type="button" className={buttonClass} disabled={busy} onClick={() => void finish()}>{t('auth.botLogin.finish')}</button>
                     </>}
+                    {state.status === 'new_account' && <div className="space-y-3" data-testid="telegram-first-time">
+                        <h3 className="font-semibold">{t('auth.botLogin.first.title')}</h3>
+                        <p className="text-sm text-[var(--text-secondary)]">{t('auth.botLogin.first.text')}</p>
+                        <button type="button" className={buttonClass} disabled={busy} onClick={() => void finish(true)}>{t('auth.botLogin.first.create')}</button>
+                        <button type="button" className={buttonStyles({ variant: 'outline', size: 'lg', fullWidth: true })} disabled={busy} onClick={close}>{t('auth.botLogin.first.have')}</button>
+                    </div>}
                     {['expired', 'cancelled', 'consumed'].includes(state.status) && <p role="status">{t('auth.botLogin.closed')}</p>}
-                    {!busy && <button type="button" className="min-h-11 w-full rounded-[var(--radius-control)] text-sm font-medium text-[var(--accent-text)] underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]" onClick={start}>{t('auth.botLogin.new')}</button>}
+                    {!busy && state.status !== 'new_account' && <button type="button" className="min-h-11 w-full rounded-[var(--radius-control)] text-sm font-medium text-[var(--accent-text)] underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]" onClick={start}>{t('auth.botLogin.new')}</button>}
                 </div>
             </Dialog>
         </div>, document.body)}

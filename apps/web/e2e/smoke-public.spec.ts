@@ -28,9 +28,10 @@ test.describe('Public smoke pages', () => {
 
         await expect(page).toHaveURL(/\/auth\/sign-in$/);
         await expect(page.locator('h1').first()).toBeVisible();
-        // Sign-in is social-only (Google, Yandex, WhatsApp, Telegram); there is no email form.
+        // Sign-in is social-only (Google, Yandex, Telegram); there is no email form.
         await expect(page.getByRole('button', { name: /google/i })).toBeVisible();
-        await expect(page.locator('a[href^="/auth/whatsapp"]').first()).toBeVisible();
+        // WhatsApp stays hidden until its codes are delivered (NEXT_PUBLIC_WHATSAPP_SIGN_IN).
+        await expect(page.locator('a[href^="/auth/whatsapp"]')).toHaveCount(0);
     });
 
     test('terms page renders core legal content', async ({ page }) => {

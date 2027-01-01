@@ -32,7 +32,8 @@ describe('useWhatsAppSignInFlow', () => {
     test('returns feature flag and navigates to WhatsApp screen', () => {
         render(<HookHost />);
 
-        expect(screen.getByTestId('wa-enabled').props.children).toBe('true');
+        // Off until Meta delivers the codes.
+        expect(screen.getByTestId('wa-enabled').props.children).toBe('false');
         fireEvent.press(screen.getByTestId('wa-open'));
         expect(mockNavigate).toHaveBeenCalledWith('WhatsApp');
     });

@@ -18,6 +18,7 @@
 | `POST /api/bookings/[id]/cancel` | Владелец брони или управление её бизнесом | Нет wrapper |
 | `POST /api/bookings/[id]/review-link` | Мастер этой записи или управление её бизнесом (cookie или Bearer) | `normal` |
 | `POST /api/bookings/[id]/telegram-reminders` | Гость с квитанцией: id брони — её ключ | `normal` |
+| `POST /api/bookings/[id]/guest-cancel` | Гость с квитанцией и последними 4 цифрами телефона | `normal`; 10 попыток в час на запись |
 | `GET /api/bookings/[id]/calendar` | Без входа: id брони — её ключ, как у квитанции | `publicRead` |
 | `GET /api/bookings/[id]/history` | Управление бизнесом брони, администратор её филиала или её мастер | Нет wrapper |
 | `GET` и `POST /api/bookings/[id]/move` | Управление бизнесом брони, администратор её филиала | `normal`; чтение — `read`, 90/мин |
@@ -303,6 +304,19 @@ Browser сохраняет только request ID под хешем actor/actio
 Тело не нужно. Успех: `{"ok":true,"data":{"url":"https://t.me/…","linked":false}}`; `linked` — чат уже подключён. Каждый вызов выдаёт новую ссылку на сутки, прежняя перестаёт работать; после подключения токен заменяется, так что скопированная ссылка не перенесёт напоминания в чужой чат. В базе хранится только SHA-256 токена.
 
 Ошибки: невалидный UUID — `400 / validation`; брони нет — `404 / not_found` («Запись не найдена»); бронь клиента со входом, отменённая или прошедшая — `409 / conflict` («Напоминания в Telegram для этой записи недоступны»).
+
+<!-- api-contract: POST /api/bookings/[id]/guest-cancel -->
+### POST `/api/bookings/[id]/guest-cancel`
+
+Источники: [route](../../apps/web/src/app/api/bookings/[id]/guest-cancel/route.ts) → [HTTP](../../apps/web/src/lib/guestCancelHttpService.ts) → `cancel_booking_by_guest` (только service role, [20270102100000](../../supabase/migrations/20270102100000_booking_price_and_guest_cancel.sql)). Кнопка — [GuestCancel](../../apps/web/src/app/booking/[id]/GuestCancel.tsx) на `/booking/[id]` (W-024).
+
+Доступ: без входа. Ссылки мало, её могли переслать: нужны последние 4 цифры телефона, с которым записались. Только запись без аккаунта (`client_id is null`), до начала визита. Правила отмены те же, что у `cancel_booking`; в истории — клиент, заведению уходит обычное сообщение об отмене.
+
+Тело: `{"phone_end":"0111"}`. Успех: `{"ok":true}`; повтор с теми же цифрами — тоже успех.
+
+Лимиты: `normal` на адрес и 10 попыток в час на одну запись со всех адресов, чтобы цифры нельзя было подобрать.
+
+Ошибки: невалидный UUID или не 4 цифры — `400 / validation`; записи нет или она сделана из аккаунта — `404 / not_found`; цифры не совпали — `409 / phone_mismatch`; визит начался — `409 / booking_already_started`; остальные — как у `POST /api/bookings/[id]/cancel`; попытки кончились — `429 / rate_limit`.
 
 <!-- api-contract: GET /api/bookings/[id]/calendar -->
 ### GET `/api/bookings/[id]/calendar`

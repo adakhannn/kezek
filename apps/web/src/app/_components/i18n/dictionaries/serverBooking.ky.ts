@@ -13,6 +13,7 @@ export const serverBookingKy = {
     'server.booking.cancelAlreadyStarted': 'Жазылуу башталып калды. Эми аны уюм гана жокко чыгара алат.',
     'server.booking.cancelReasonRequired': 'Жокко чыгаруунун себебин көрсөтүңүз: аны кардар көрөт. Себептердин тизмеси көрүнбөсө, баракты жаңыртыңыз.',
     'server.booking.cancelReasonInvalid': 'Жокко чыгаруунун себебин тандаңыз. «Башка» себеби үчүн 5тен 200гө чейин белги жазыңыз.',
+    'server.booking.phoneMismatch': 'Цифралар дал келген жок. Жазылууда көрсөтүлгөн телефондун акыркы 4 цифрасын жазыңыз.',
     'server.booking.cancelRequestNotPossible': 'Визит башталып калган же жазылуу жабылган. Ээсине же администраторго кайрылыңыз.',
     'server.booking.cancelRequestLimit': 'Бул жазылуу боюнча үч жолу жооп берилген. Ээсине же администраторго кайрылыңыз.',
     'server.booking.cancelRequestClosed': 'Бул жазылуу боюнча чечим кабыл алынган же жазылуу өзгөргөн. Баракты жаңыртыңыз.',

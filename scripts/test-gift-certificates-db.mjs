@@ -17,7 +17,7 @@ import { randomUUID } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { setupFinanceFixture, ids, asActor } from './lib/finance-transaction-fixture.mjs';
 import { POSTGRES_IMAGE } from './lib/isolated-postgres.cjs';
-import { assertLiveFunctions } from './lib/live-schema.cjs';
+import { applyBookingPrices, assertLiveFunctions } from './lib/live-schema.cjs';
 
 const container = `kezek-gift-certificates-test-${randomUUID()}`;
 function docker(args, input = '', { both = false } = {}) {
@@ -259,6 +259,7 @@ try {
     assert.equal((await page(packed.code, ids.owner)).manager, true);
     assert.equal(await page(''), null);
 
+    await applyBookingPrices(sql);
     await assertLiveFunctions(sql, { suite: 'test-gift-certificates-db.mjs' });
     console.log('PASS the page, live function parity');
 } finally {

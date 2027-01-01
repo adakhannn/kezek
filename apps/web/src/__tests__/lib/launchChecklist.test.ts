@@ -26,7 +26,7 @@ function complete(overrides: Partial<Input> = {}): Input {
 const stepOf = (checklist: LaunchChecklist, key: string) => checklist.steps.find((s) => s.key === key)!;
 
 describe('buildLaunchChecklist', () => {
-    test('all seven steps in order, 1–5 required, 6–7 recommended; everything done is ready', () => {
+    test('all seven steps in order, 1–6 required, 7 recommended; everything done is ready', () => {
         const checklist = buildLaunchChecklist(complete());
         expect(checklist.steps.map((s) => [s.key, s.required, s.done])).toEqual([
             ['branch', true, true],
@@ -34,7 +34,7 @@ describe('buildLaunchChecklist', () => {
             ['staff', true, true],
             ['serviceStaff', true, true],
             ['staffSchedule', true, true],
-            ['contacts', false, true],
+            ['contacts', true, true],
             ['notifications', false, true],
         ]);
         expect(checklist.ready).toBe(true);
@@ -117,13 +117,14 @@ describe('buildLaunchChecklist', () => {
         expect(checklist.ready).toBe(false);
     });
 
-    test('«Готово» needs only steps 1–5: contacts and notifications do not block', () => {
-        const checklist = buildLaunchChecklist(complete({ businessPhone: null, ownerReachable: false }));
+    test('«Готово» needs a phone clients can call (W-024); notifications do not block', () => {
+        const silent = buildLaunchChecklist(complete({ businessPhone: null, ownerReachable: false }));
+        expect(silent).toMatchObject({ ready: false, next: 'contacts' });
+        const checklist = buildLaunchChecklist(complete({ ownerReachable: false }));
         expect(checklist.ready).toBe(true);
-        expect(stepOf(checklist, 'contacts').done).toBe(false);
         expect(stepOf(checklist, 'notifications').done).toBe(false);
         // The next step is then a recommended one.
-        expect(checklist.next).toBe('contacts');
+        expect(checklist.next).toBe('notifications');
     });
 
     test('6: a branch phone counts as a public phone too', () => {

@@ -84,10 +84,21 @@ describe('browser-bound Telegram login API', () => {
         (transitionWebLogin as jest.Mock).mockResolvedValueOnce({ error: 'not_linked' }).mockResolvedValueOnce({ user_id: 'user1', status: 'consumed' });
         (readWebLogin as jest.Mock).mockResolvedValue({ status: 'approved', account: { id: 123, name: 'Aibek' } });
         (createAccountForNewTelegram as jest.Mock).mockResolvedValue(true);
-        const res = await runTelegramWebLoginHttp(request('finish', true, undefined, { telegramId: 123 }));
+        const res = await runTelegramWebLoginHttp(request('finish', true, undefined, { telegramId: 123, createAccount: true }));
         expect(res.status).toBe(200);
         expect(createAccountForNewTelegram).toHaveBeenCalledWith(expect.anything(), 123, 'Aibek');
         expect(transitionWebLogin).toHaveBeenCalledTimes(2);
+    });
+    test('asks before it makes an account: the person may have one under another way to sign in (W-026)', async () => {
+        (transitionWebLogin as jest.Mock).mockResolvedValue({ error: 'not_linked' });
+        (readWebLogin as jest.Mock).mockResolvedValue({ status: 'approved', account: { id: 123, name: 'Aibek' } });
+        for (const extra of [{}, { createAccount: 'true' }]) {
+            const res = await runTelegramWebLoginHttp(request('finish', true, undefined, { telegramId: 123, ...extra }));
+            expect(res.status).toBe(200);
+            expect(await res.json()).toMatchObject({ ok: true, data: { status: 'new_account' } });
+        }
+        expect(createAccountForNewTelegram).not.toHaveBeenCalled();
+        expect(signInBrowser).not.toHaveBeenCalled();
     });
     test('creates no account for another Telegram, an unapproved attempt or a taken id', async () => {
         const cases: [object | null, boolean][] = [
@@ -99,7 +110,7 @@ describe('browser-bound Telegram login API', () => {
             (transitionWebLogin as jest.Mock).mockResolvedValue({ error: 'not_linked' });
             (readWebLogin as jest.Mock).mockResolvedValue(attempt);
             (createAccountForNewTelegram as jest.Mock).mockResolvedValue(created);
-            expect((await runTelegramWebLoginHttp(request('finish', true, undefined, { telegramId: 123 }))).status).toBe(409);
+            expect((await runTelegramWebLoginHttp(request('finish', true, undefined, { telegramId: 123, createAccount: true }))).status).toBe(409);
         }
         expect(createAccountForNewTelegram).toHaveBeenCalledTimes(1);
         expect(signInBrowser).not.toHaveBeenCalled();

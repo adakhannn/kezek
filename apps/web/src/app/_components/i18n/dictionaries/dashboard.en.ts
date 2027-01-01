@@ -189,7 +189,7 @@ export const dashboardEn = {
     'dashboard.launch.progress': '{done} of {total} done',
     'dashboard.launch.intro': 'Do these steps, and clients can book online.',
     'dashboard.launch.guide': 'Step-by-step guide',
-    'dashboard.launch.introBookable': 'Clients can already book, but not everything is open to them.',
+    'dashboard.launch.introBookable': 'Clients can already book. Finish the setup.',
     'dashboard.launch.fix.title': 'Finish the setup',
     'dashboard.launch.advice.title': 'We recommend',
     'dashboard.launch.stepDone': 'Done',

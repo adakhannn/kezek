@@ -18,7 +18,7 @@ import { randomUUID } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { setupFinanceFixture, ids, day, asActor } from './lib/finance-transaction-fixture.mjs';
 import { POSTGRES_IMAGE } from './lib/isolated-postgres.cjs';
-import { assertLiveFunctions } from './lib/live-schema.cjs';
+import { applyBookingPrices, assertLiveFunctions } from './lib/live-schema.cjs';
 
 const container = `kezek-promotions-test-${randomUUID()}`;
 function docker(args, input = '', { both = false } = {}) {
@@ -544,6 +544,7 @@ try {
     }
     console.log('PASS R6 public read: supported types, active, valid on the local date, bookable business only');
 
+    await applyBookingPrices(sql);
     await assertLiveFunctions(sql, { suite: 'test-promotions-db.mjs' });
     console.log('PASS live function parity');
 } finally {

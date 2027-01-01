@@ -119,8 +119,8 @@ begin
     v_result := public.dashboard_bookings_page(v_biz, 'any', p_limit => 100);
     perform set_config('role', 'postgres', true);
     select count(*) into v_count from jsonb_array_elements(v_result -> 'rows') r
-     where (r ->> 'id' = v_mine::text and r ->> 'client_note' = 'Второе' and r ->> 'price_from' = '150' and r ->> 'price_to' = '180')
-        or (r ->> 'id' = v_none::text and r ->> 'client_note' is null and r ->> 'price_from' = '100' and r ->> 'price_to' = '100');
+     where (r ->> 'id' = v_mine::text and r ->> 'client_note' = 'Второе' and (r ->> 'price_from')::numeric = 150 and (r ->> 'price_to')::numeric = 180)
+        or (r ->> 'id' = v_none::text and r ->> 'client_note' is null and (r ->> 'price_from')::numeric = 100 and (r ->> 'price_to')::numeric = 100);
     if v_count <> 2 then raise exception 'PROBE: the list of the owner is %', v_result; end if;
     update public.bookings set service_id = v_free where id = v_none;
     if not public.dashboard_bookings_page(v_biz, 'any', p_search => left(v_none::text, 8)) -> 'rows' -> 0 @> '{"price_from": null, "price_to": null}' then

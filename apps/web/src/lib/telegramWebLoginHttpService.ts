@@ -58,8 +58,10 @@ export const runTelegramWebLoginHttp = withLocalizedMessages(async function runT
                 // A Telegram new to Kelchi gets an account, as with the legacy widget. Only for the account the bot
                 // approved in this browser; the attempt is still open, the second transition consumes it.
                 const attempt = await readWebLogin(body.token, browser!);
-                if (attempt?.status === 'approved' && Number(attempt.account?.id) === body.telegramId
-                    && await createAccountForNewTelegram(getServiceClient(), body.telegramId, attempt.account?.name ?? null)) {
+                const approved = attempt?.status === 'approved' && Number(attempt.account?.id) === body.telegramId;
+                // Somebody who signed in another way before would get a second, empty account and think their salon is gone (W-026): asked first.
+                if (approved && body.createAccount !== true) return reply({ ok: true, data: { status: 'new_account' } });
+                if (approved && await createAccountForNewTelegram(getServiceClient(), body.telegramId, attempt?.account?.name ?? null)) {
                     result = await transitionWebLogin(body.token, body.action, browser, body.telegramId);
                 }
             }

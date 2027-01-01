@@ -13,6 +13,7 @@ export const serverBookingRu = {
     'server.booking.cancelAlreadyStarted': 'Запись уже началась. Отменить её теперь может только организация.',
     'server.booking.cancelReasonRequired': 'Укажите причину отмены: её увидит клиент. Обновите страницу, если не видите список причин.',
     'server.booking.cancelReasonInvalid': 'Выберите причину отмены. Для причины «Другое» напишите от 5 до 200 символов.',
+    'server.booking.phoneMismatch': 'Цифры не совпали. Введите последние 4 цифры телефона, который указали при записи.',
     'server.booking.cancelRequestNotPossible': 'Визит уже начался, или запись закрыта. Свяжитесь с владельцем или администратором.',
     'server.booking.cancelRequestLimit': 'По этой записи уже было три ответа. Свяжитесь с владельцем или администратором.',
     'server.booking.cancelRequestClosed': 'По этой записи уже решили, или она изменилась. Обновите страницу.',

@@ -41,7 +41,7 @@ export type DashboardHomeData = {
     bookingLink: string | null;
     /** false: the place opens only by its link (docs/EXAMPLE_PLACE.md), the card with the link says so. */
     inCatalog: boolean;
-    /** Not launchChecklist.ready: steps 1–5 are unfinished, the home shows «Завершить настройку». */
+    /** Not launchChecklist.ready: a required step is unfinished, the home shows «Завершить настройку». */
     needOnboarding: boolean;
     /**
      * Somebody has booked here or stood in the live queue, ever; true when it could not be read. Before the first client the home has no
@@ -167,7 +167,7 @@ export async function loadDashboardHomeData(
         launchChecklist,
         bookingLink: biz?.slug ? publicBookingUrl(biz.slug) : null,
         inCatalog: biz?.in_catalog !== false,
-        // Setup is missing data, not a quiet day: once a client can really book (steps 1–5) and there
+        // Setup is missing data, not a quiet day: once a client can really book (all but the phone and the notifications) and there
         // are no bookings today, the home shows the "growth" focus instead of «Завершить настройку».
         needOnboarding: !launchChecklist.ready,
         hadClients,

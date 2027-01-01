@@ -26,7 +26,7 @@ describe('authFeatureFlags', () => {
         const mod = loadFlags();
         expect(mod.MOBILE_GOOGLE_NATIVE_AUTH_ENABLED).toBe(true);
         expect(mod.TELEGRAM_DEEPLINK_AUTH_ENABLED).toBe(true);
-        expect(mod.WHATSAPP_MOBILE_AUTH_ENABLED).toBe(true);
+        expect(mod.WHATSAPP_MOBILE_AUTH_ENABLED).toBe(false);
     });
 
     test('parses explicit false values', () => {

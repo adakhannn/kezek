@@ -100,16 +100,16 @@ describe('DashboardHomeClient', () => {
     describe('before the first client', () => {
         const fresh = { ...emptyProps, hadClients: false };
 
-        test('a new business sees its three steps and nothing else: one is open, the others wait in a line', () => {
+        test('a new business sees its four steps and nothing else: one is open, the others wait in a line', () => {
             render(<DashboardHomeClient {...fresh} bizName={null} bookingLink="https://kelchi.kg/b/salon" canAddSelfAsStaff />);
 
             expect(screen.getByRole('heading', { level: 1, name: 'Ваш бизнес в Kelchi' })).toBeTruthy();
             const checklist = screen.getByTestId('launch-checklist');
             expect(checklist.getAttribute('data-stage')).toBe('setup');
-            expect(within(checklist).getByText('Сделано 0 из 3')).toBeTruthy();
+            expect(within(checklist).getByText('Сделано 0 из 4')).toBeTruthy();
             const hrefs = within(checklist).getAllByRole('link').map((link) => link.getAttribute('href'));
             // The guide to these very steps, then the steps.
-            expect(hrefs).toEqual(['/help/owner#launch', '/dashboard/branches/new', '/dashboard/services/new', '/dashboard/staff/new']);
+            expect(hrefs).toEqual(['/help/owner#launch', '/dashboard/branches/new', '/dashboard/services/new', '/dashboard/staff/new', '/dashboard/settings#contacts']);
             expect(within(screen.getByTestId('launch-step-branch')).getByRole('link', { name: 'Добавить филиал' })).toBeTruthy();
             // The hint and the button belong to the step that can be done now.
             expect(within(checklist).queryByText('Добавьте хотя бы одну услугу с ценой и длительностью.')).toBeNull();
@@ -126,7 +126,7 @@ describe('DashboardHomeClient', () => {
 
         test('the step about the masters offers the owner to add themself', () => {
             const { rerender } = render(<DashboardHomeClient {...fresh} launchChecklist={launchChecklist('noStaff')} canAddSelfAsStaff />);
-            expect(screen.getByText('Сделано 2 из 3')).toBeTruthy();
+            expect(screen.getByText('Сделано 2 из 4')).toBeTruthy();
             const step = screen.getByTestId('launch-step-staff');
             expect(within(step).getByRole('button', { name: 'Я тоже работаю мастером' })).toBeTruthy();
             expect(within(step).getByRole('link', { name: 'Добавить мастера' }).getAttribute('href')).toBe('/dashboard/staff/new');
@@ -144,7 +144,7 @@ describe('DashboardHomeClient', () => {
             const checklist = screen.getByTestId('launch-checklist');
             expect(checklist.getAttribute('data-stage')).toBe('advice');
             expect(within(checklist).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
-                '/dashboard/settings#contacts', '/cabinet/profile#telegram-connection',
+                '/cabinet/profile#telegram-connection',
             ]);
             expect(card.compareDocumentPosition(checklist) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
             // The owner may write down the first client themself.
@@ -174,19 +174,19 @@ describe('DashboardHomeClient', () => {
         expect(screen.getByRole('link', { name: 'Новая запись' }).getAttribute('href')).toBe('/dashboard/bookings?new=1');
         const checklist = screen.getByTestId('launch-checklist');
         expect(checklist.getAttribute('data-stage')).toBe('fix');
-        expect(within(checklist).getByText('Клиенты уже могут записаться, но доступно не всё.')).toBeTruthy();
+        expect(within(checklist).getByText('Клиенты уже могут записаться. Осталось закончить настройку.')).toBeTruthy();
         expect(within(checklist).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['/dashboard/staff/st2/schedule']);
         expect(within(checklist).getByText('Мастеров без графика: 1. Без графика к мастеру нельзя записаться.')).toBeTruthy();
         expect(screen.getByText('Быстрые действия')).toBeTruthy();
     });
 
-    test('once steps 1–5 are done only the recommended ones are left', () => {
+    test('once the required steps are done only the recommended ones are left', () => {
         render(<DashboardHomeClient {...emptyProps} branchesCount={1} staffActive={1} servicesActive={1}
             needOnboarding={false} launchChecklist={launchChecklist('ready')} />);
 
         const checklist = screen.getByTestId('launch-checklist');
         expect(within(checklist).getByText('Рекомендуем сделать')).toBeTruthy();
-        expect(screen.getByTestId('launch-step-contacts').getAttribute('data-done')).toBe('false');
+        expect(screen.getByTestId('launch-step-notifications').getAttribute('data-done')).toBe('false');
         expect(screen.queryByTestId('launch-step-branch')).toBeNull();
     });
 });

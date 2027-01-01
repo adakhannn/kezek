@@ -160,6 +160,49 @@ begin
     perform pg_temp.same('started, move', pg_temp.as_user(null, format(m, gen_random_uuid(), b, v_start, h)), 'BOOKING_ALREADY_STARTED');
 end $$;
 
+-- A guest cancels from the page of the booking: the link and the end of the phone (20270102100000, W-024).
+do $$
+declare b uuid; own uuid; c text := 'select public.cancel_booking_by_guest(%L, %L)';
+begin
+    b := pg_temp.book(); own := pg_temp.book(null, pg_temp.i('client'));
+    perform pg_temp.same('guest: another phone', pg_temp.as_user(null, format(c, b, '0112')), 'BOOKING_PHONE_MISMATCH');
+    perform pg_temp.same('guest: three digits', pg_temp.as_user(null, format(c, b, '111')), 'BOOKING_PHONE_MISMATCH');
+    perform pg_temp.same('guest: no digits', pg_temp.as_user(null, format(c, b, null)), 'BOOKING_PHONE_MISMATCH');
+    perform pg_temp.same('guest: a pattern is not digits', pg_temp.as_user(null, format(c, b, '....')), 'BOOKING_PHONE_MISMATCH');
+    perform pg_temp.same('guest: a booking of an account', pg_temp.as_user(null, format(c, own, '0111')), 'BOOKING_NOT_FOUND');
+    perform pg_temp.same('guest: no such booking', pg_temp.as_user(null, format(c, gen_random_uuid(), '0111')), 'BOOKING_NOT_FOUND');
+    perform pg_temp.same('guest: a browser cannot', (pg_temp.as_user(pg_temp.i('client'), format(c, b, '0111')) like 'permission denied%')::text, 'true');
+    perform pg_temp.same('guest: nothing has changed', (select status::text from public.bookings where id = b), 'confirmed');
+    perform pg_temp.same('guest: cancelled', pg_temp.as_user(null, format(c, b, '0111')), '');
+    perform pg_temp.same('guest: the event', pg_temp.ev(b), 'cancelled/client/client/-/-');
+    perform pg_temp.same('guest: a repeat', public.cancel_booking_by_guest(b, '0111') ->> 'already_cancelled', 'true');
+    perform pg_temp.same('guest: started', pg_temp.as_user(null, format(c, pg_temp.book(-30), '0111')), 'BOOKING_ALREADY_STARTED');
+end $$;
+
+-- A booking keeps the price it was made at (20270102100000, W-025); an older one without a price follows the price list.
+do $$
+declare b uuid; two uuid; old uuid; extra uuid := gen_random_uuid(); s uuid := pg_temp.i('service');
+begin
+    insert into public.services (id, biz_id, branch_id, name_ru, duration_min, active, price_from, price_to)
+    values (extra, pg_temp.i('biz'), pg_temp.i('branch'), 'Вторая', 15, true, 200, 400);
+    b := pg_temp.book(); two := pg_temp.book(); old := pg_temp.book();
+    insert into public.booking_services (booking_id, service_id, order_index, duration_min) values (two, s, 0, 15), (two, extra, 1, 15);
+    update public.bookings set price_from = null, price_to = null where id = old;
+    update public.services set price_from = 9000, price_to = 9000 where id in (s, extra);
+
+    perform pg_temp.same('price: one service', private.booking_catalog_amount(b)::text, '500.00');
+    perform pg_temp.same('price: two services', private.booking_catalog_amount(two)::text, '800.00');
+    perform pg_temp.same('price: an older booking', private.booking_catalog_amount(old)::text, '9000.00');
+    perform pg_temp.same('price: the page of an older booking', ((select services::text from public.booking_receipt_public(old)) ~ '"price_(from|to)" ?: ?9000')::text, 'true');
+    perform pg_temp.same('price: the page of a guest', ((select services::text from public.booking_receipt_public(b)) ~ '"price_(from|to)" ?: ?9000')::text, 'false');
+    perform pg_temp.same('price: the page of a guest, two services', ((select services::text from public.booking_receipt_public(two)) ~ '"price_(from|to)" ?: ?9000')::text, 'false');
+    update public.bookings set service_id = s where id = b;
+    perform pg_temp.same('price: the same service keeps it', private.booking_catalog_amount(b)::text, '500.00');
+    b := pg_temp.book();
+    perform pg_temp.same('price: a booking made after the change', private.booking_catalog_amount(b)::text, '9000.00');
+    update public.services set price_from = 500, price_to = 500 where id = s;
+end $$;
+
 -- B-005: the answers to WhatsApp commands come in the language of the guest's latest booking, or of the account.
 do $$
 declare inbox uuid; v_text text; v_case record; v_profile uuid := pg_temp.i('client');

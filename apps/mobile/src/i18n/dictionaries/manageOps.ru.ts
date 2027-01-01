@@ -334,7 +334,7 @@ export const manageOpsRu = {
     'ops.home.launch.all': 'Все шаги',
     'ops.home.launch.progress': 'Сделано {done} из {total}',
     'ops.home.launch.intro': 'Сделайте эти шаги, и клиенты смогут записаться онлайн.',
-    'ops.home.launch.introBookable': 'Клиенты уже могут записаться, но доступно не всё.',
+    'ops.home.launch.introBookable': 'Клиенты уже могут записаться. Осталось закончить настройку.',
     'ops.home.launch.fix.title': 'Закончите настройку',
     'ops.home.launch.advice.title': 'Рекомендуем сделать',
     'ops.home.launch.stepDone': 'Сделано',

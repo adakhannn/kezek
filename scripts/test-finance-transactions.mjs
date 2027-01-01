@@ -5,7 +5,7 @@ import { spawn } from 'node:child_process';
 import { setupFinanceFixture, ids, day, asActor, migration, installPackageSale } from './lib/finance-transaction-fixture.mjs';
 import { race as raceSessions } from './lib/finance-race.mjs';
 import { POSTGRES_IMAGE } from './lib/isolated-postgres.cjs';
-import { applyGiftCertificateFunctions, applyMigrationFunctionsWhereExist, applyOldScheduleRemoval, applyStatusCorrection, assertLiveFunctions, installLiveFunction } from './lib/live-schema.cjs';
+import { applyBookingPrices, applyGiftCertificateFunctions, applyMigrationFunctionsWhereExist, applyOldScheduleRemoval, applyStatusCorrection, assertLiveFunctions, installLiveFunction } from './lib/live-schema.cjs';
 const container=`kezek-finance-test-${randomUUID()}`;
 function docker(args,input='') {
  return new Promise((resolve,reject)=>{
@@ -535,6 +535,7 @@ ${await migration('20261227090200_visit_package_review_fixes.sql')}`);
  await sql(`alter table staff_shift_items disable trigger user; insert into staff_shift_items(shift_id,client_name,service_amount) values('${eShift}','Line 5001',10); alter table staff_shift_items enable trigger user;`);
  await assert.rejects(sql(`${asActor()} select export_shift_lines('${ids.biz}','${ids.owner}','${eDay}','${eDay}','${ids.branch}');`),/REPORT_TOO_LARGE/);
  console.log('PASS package advance as of the period end, the no-branch cash entry and the 5 000-line export');
+ await applyBookingPrices(sql);
  await assertLiveFunctions(sql, { suite: 'test-finance-transactions.mjs' });
  console.log('PASS all isolated finance transaction regressions');
 } finally { if(created) await docker(['rm','--force',container]); }

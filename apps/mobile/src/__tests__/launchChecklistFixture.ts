@@ -18,13 +18,15 @@ export function launchChecklistFixture(done: LaunchStepKey[] = [], missing: Part
     const steps: LaunchStep[] = ORDER.map((key, index) => ({
         key,
         done: done.includes(key),
-        required: index < 5,
+        required: index < 6,
         missing: missing[key] ?? 0,
         href: '/dashboard',
         target: TARGETS[key],
     }));
     const ready = steps.filter((s) => s.required).every((s) => s.done);
-    return { steps, ready, bookable: bookable ?? ready };
+    // Without the phone of the business clients can book already, as the server says.
+    const open = steps.filter((s) => s.required && s.key !== 'contacts').every((s) => s.done);
+    return { steps, ready, bookable: bookable ?? open };
 }
 
 export const ALL_LAUNCH_STEPS = ORDER;

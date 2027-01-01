@@ -17,7 +17,7 @@ import { randomUUID } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { setupFinanceFixture, ids, asActor } from './lib/finance-transaction-fixture.mjs';
 import { POSTGRES_IMAGE } from './lib/isolated-postgres.cjs';
-import { assertLiveFunctions } from './lib/live-schema.cjs';
+import { applyBookingPrices, assertLiveFunctions } from './lib/live-schema.cjs';
 
 const container = `kezek-sections-finance-test-${randomUUID()}`;
 function docker(args, input = '', { both = false } = {}) {
@@ -278,6 +278,7 @@ try {
     await Promise.all([switching, assert.rejects(sql(`${asActor()} ${openShift(racer)}`), OFF), assert.rejects(sql(`${asActor()} ${payout(racer, 5)}`), OFF)]);
     console.log('PASS races: the switch and a shift, a sale, a payout wait for each other');
 
+    await applyBookingPrices(sql);
     await assertLiveFunctions(sql, { suite: 'test-sections-finance-db.mjs' });
     console.log('PASS live function parity');
 } finally {

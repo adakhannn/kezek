@@ -5,7 +5,7 @@ import { spawn } from 'node:child_process';
 import { setupFinanceFixture, ids, day, asActor, migration, migrationPart, dropRetiredFunctions, installPackageSale } from './lib/finance-transaction-fixture.mjs';
 import { race as raceSessions } from './lib/finance-race.mjs';
 import { POSTGRES_IMAGE } from './lib/isolated-postgres.cjs';
-import { applyGiftCertificateFunctions, applyMigrationFunctionsWhereExist, applyStatusCorrection, applyTeamDeliveryRecipients, assertLiveFunctions, installCancelBooking, installLiveFunction } from './lib/live-schema.cjs';
+import { applyBookingPrices, applyGiftCertificateFunctions, applyMigrationFunctionsWhereExist, applyStatusCorrection, applyTeamDeliveryRecipients, assertLiveFunctions, installCancelBooking, installLiveFunction } from './lib/live-schema.cjs';
 const container=`kezek-booking-finance-${randomUUID()}`;
 function docker(args,input='') { return new Promise((resolve,reject)=>{
  const p=spawn('docker',args,{windowsHide:true});let out='',err='';
@@ -84,6 +84,7 @@ try {
  await installLiveFunction(sql, 'public.adjust_closed_shift_hours_command(uuid,uuid,uuid,bigint,numeric,jsonb)');
  // 20261231930000: the older migrations above put the earlier save and reports back.
  await applyGiftCertificateFunctions(sql);
+ await applyBookingPrices(sql);
  await assertLiveFunctions(sql, { suite: 'test-booking-finance-boundary-isolated.mjs' });
  console.log('PASS actual cancellation vs Save/Close: real concurrent row-lock waits; cancel-first save rollback; save/close-first cancellation conflict; ledger/package/status/outbox invariants preserved on the live finance chain. Synthetic records only.');
 } finally {

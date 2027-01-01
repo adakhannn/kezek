@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { POSTGRES_IMAGE } from './lib/isolated-postgres.cjs';
-import { assertLiveFunctions, SUPABASE_DEFAULT_PRIVILEGES } from './lib/live-schema.cjs';
+import { assertLiveFunctions, liveFunctionSql, SUPABASE_DEFAULT_PRIVILEGES } from './lib/live-schema.cjs';
 
 const baseline = readFileSync(new URL('../supabase/migrations/20261009110000_prod_baseline.sql', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 // The statement of the prod baseline that starts with `start`, up to `end`.
@@ -148,6 +148,15 @@ insert into public.branches values ('${branch}', 'Centre', '1 Main st', 40.5, 72
         assert.equal(await sql(`select has_function_privilege('${role}', 'public.booking_receipt_public(uuid)', 'execute')`), 't', role);
     }
     assert.equal(await sql("select bool_or(a.grantee = 0) from pg_proc p, aclexplode(p.proacl) a where p.oid = 'public.booking_receipt_public(uuid)'::regprocedure"), 'f');
+
+    // 20270102100000 (W-025): the price of the day of the booking; a booking from before the columns follows the price list.
+    await sql(`alter table public.bookings add column price_from numeric, add column price_to numeric;
+        ${liveFunctionSql('public.booking_receipt_public(uuid)')}
+        update public.services set price_from = 9000, price_to = 9000;
+        update public.booking_services set price_from = 500, price_to = 700 where booking_id = '${id(4)}' and service_id = '${id(1)}';
+        update public.bookings set price_from = 450, price_to = 450 where id = '${id(5)}';`);
+    assert.deepEqual((await receipt(id(4))).services.map((s) => [s.price_from, s.price_to]), [[500, 700], [9000, 9000]]);
+    assert.deepEqual((await receipt(id(5))).services.map((s) => [s.price_from, s.price_to]), [[450, 450]]);
 
     await assertLiveFunctions(sql, { suite: 'test-public-booking-receipt.mjs' });
     console.log('PASS: anon exact UUID receipt returns ordered localized composition/durations/prices, single-service fallback and the salon with its contacts; no private fields, unknown booking disclosure or direct booking read');

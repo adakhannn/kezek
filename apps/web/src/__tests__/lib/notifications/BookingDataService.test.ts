@@ -69,7 +69,8 @@ describe('BookingDataService', () => {
 
             const result = await service.getBookingById('booking-123');
 
-            expect(result).toEqual(mockBooking);
+            // The price list, for a booking without a price of its own.
+            expect(result).toEqual({ ...mockBooking, services: mockBooking.services[0] });
             expect(mockAdmin.from).toHaveBeenCalledWith('bookings');
         });
 

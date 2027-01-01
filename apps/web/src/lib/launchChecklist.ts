@@ -20,9 +20,12 @@ export type LaunchStepKey =
     | 'contacts'
     | 'notifications';
 
-/** Steps 1–5: without them a client cannot book. Steps 6–7 are recommended. */
-export const REQUIRED_LAUNCH_STEPS: readonly LaunchStepKey[] = ['branch', 'services', 'staff', 'serviceStaff', 'staffSchedule'];
-export const LAUNCH_STEP_ORDER: readonly LaunchStepKey[] = [...REQUIRED_LAUNCH_STEPS, 'contacts', 'notifications'];
+/**
+ * Steps 1–5: without them a client cannot book. Step 6: without a phone a client who is late or wants another time cannot reach the place
+ * (W-024). Step 7 is recommended.
+ */
+export const REQUIRED_LAUNCH_STEPS: readonly LaunchStepKey[] = ['branch', 'services', 'staff', 'serviceStaff', 'staffSchedule', 'contacts'];
+export const LAUNCH_STEP_ORDER: readonly LaunchStepKey[] = [...REQUIRED_LAUNCH_STEPS, 'notifications'];
 
 /** The screen that fixes a step: the website opens `href`, the app opens its own screen by `screen`. */
 export type LaunchStepTarget =
@@ -47,7 +50,7 @@ export type LaunchStep = {
 
 export type LaunchChecklist = {
     steps: LaunchStep[];
-    /** Steps 1–5 are done: a client can really book. */
+    /** Steps 1–6 are done: a client can really book and call. */
     ready: boolean;
     /**
      * Somebody can be booked already: a branch has hours and a master with a schedule does a service. Stays true when a working business

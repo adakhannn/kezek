@@ -7,6 +7,7 @@ test.each([
     ['BOOKING_STATUS_NOT_CANCELLABLE', 409, 'not_cancellable'],
     ['BOOKING_CHANGED', 409, 'booking_changed'],
     ['BOOKING_ALREADY_STARTED', 409, 'booking_already_started'],
+    ['BOOKING_PHONE_MISMATCH', 409, 'phone_mismatch'],
 ])('maps stable cancellation error %s without discarding its meaning', (message, status, error) => {
     expect(bookingCancellationError({ message })).toMatchObject({ ok: false, status, error });
 });

@@ -8,6 +8,7 @@ import { getT } from '@/app/_components/i18n/server';
 import { LoadFailedNotice } from '@/components/LoadFailedNotice';
 import { holdsBookingBranch } from '@/lib/administrator/branchHeld';
 import { publicCancellation, publicMove, readBookingCancellation, readBookingHistory, readBookingMove } from '@/lib/bookingHistoryService';
+import { agreedPrice } from '@/lib/bookingPrice';
 import { receiptSalon } from '@/lib/bookingReceipt';
 import { visitContacts, type BranchContactFields, type PublicContactFields } from '@/lib/businessContacts';
 import { getUserAndReadAhead } from '@/lib/callerAhead';
@@ -36,6 +37,8 @@ type BookingServiceRow = {
     service_id?: string | null;
     order_index?: number | null;
     duration_min: number | null;
+    price_from?: number | null;
+    price_to?: number | null;
     service?: ServiceRow | ServiceRow[] | null;
 };
 
@@ -72,7 +75,7 @@ async function readBooking(supabase: Awaited<ReturnType<typeof createSupabaseSer
     return supabase
         .from('bookings')
         .select(`
-      id,status,source,start_at,end_at,promotion_applied,subscription_applied,client_id,client_name,for_other,client_phone,client_note,biz_id,branch_id,staff_id,service_id,
+      id,status,source,start_at,end_at,promotion_applied,subscription_applied,client_id,client_name,for_other,client_phone,client_note,biz_id,branch_id,staff_id,service_id,price_from,price_to,
       services:services!bookings_service_id_fkey(id, name_ru, name_ky, name_en, duration_min, price_from, price_to),
       staff:staff!bookings_staff_id_fkey(full_name, avatar_url),
       biz:businesses!bookings_biz_id_fkey(tz, name, slug, phones, contact_phone, contact_whatsapp),
@@ -81,6 +84,8 @@ async function readBooking(supabase: Awaited<ReturnType<typeof createSupabaseSer
         service_id,
         order_index,
         duration_min,
+        price_from,
+        price_to,
         service:services (id, name_ru, name_ky, name_en, duration_min, price_from, price_to)
       ),
       reviews:reviews(id, rating, comment)
@@ -136,8 +141,7 @@ export default async function BookingPage({
                       name_ky: service?.name_ky ?? null,
                       name_en: service?.name_en ?? null,
                       duration_min: typeof bs.duration_min === 'number' ? bs.duration_min : service?.duration_min ?? null,
-                      price_from: service?.price_from ?? null,
-                      price_to: service?.price_to ?? null,
+                      ...agreedPrice(bs, service),
                   };
               })
             : primaryService
@@ -148,8 +152,7 @@ export default async function BookingPage({
                       name_ky: primaryService.name_ky ?? null,
                       name_en: primaryService.name_en ?? null,
                       duration_min: primaryService.duration_min ?? null,
-                      price_from: primaryService.price_from ?? null,
-                      price_to: primaryService.price_to ?? null,
+                      ...agreedPrice(data, primaryService),
                   },
               ]
             : null;
@@ -216,6 +219,13 @@ export default async function BookingPage({
     );
 }
 
+/** Made without an account and with a phone: cancel_booking_by_guest will take the end of the phone. Only yes or no leaves the server. */
+async function madeByGuest(id: string): Promise<boolean> {
+    const { data, error } = await getServiceClient().from('bookings').select('client_id, client_phone').eq('id', id).maybeSingle();
+    if (error) throw error;
+    return Boolean(data && !data.client_id && data.client_phone);
+}
+
 /** The receipt for whoever has the link and may not read the booking itself. */
 async function FallbackBooking({ id, created }: { id: string; created: boolean }) {
     const { data, error } = await createSupabaseAnonClient().rpc('booking_receipt_public', { p_id: id });
@@ -232,7 +242,7 @@ async function FallbackBooking({ id, created }: { id: string; created: boolean }
     }
 
     const row = data[0];
-    const [cancelled, move, dayClosed] = await Promise.all([
+    const [cancelled, move, dayClosed, guestMayCancel] = await Promise.all([
         row.status === 'cancelled'
             ? optional('Failed to load the cancellation', id, () => readBookingCancellation(getServiceClient(), id))
             : null,
@@ -242,6 +252,7 @@ async function FallbackBooking({ id, created }: { id: string; created: boolean }
         canWaitForDecision(row.status, row.start_at)
             ? optional('Failed to check the closed day', id, () => readBookingDayClosed(getServiceClient(), id))
             : null,
+        row.status === 'hold' || row.status === 'confirmed' ? optional('Failed to check who booked', id, () => madeByGuest(id)) : null,
     ]);
     // A guest has only this page: it names the salon, the address and the phone, as the salon's own page does.
     const salon = receiptSalon(row);
@@ -259,6 +270,7 @@ async function FallbackBooking({ id, created }: { id: string; created: boolean }
                 branch={branch ? { name: branch.name ?? null, address: branch.address ?? null, lat: finiteOrNull(branch.lat), lon: finiteOrNull(branch.lon) } : null}
                 timeZone={row.tz ?? null}
                 viewer="guest"
+                guestMayCancel={guestMayCancel === true}
                 created={created}
                 cancellation={publicCancellation(cancelled)}
                 salonName={salon?.name ?? null}

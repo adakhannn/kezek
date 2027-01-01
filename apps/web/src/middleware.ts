@@ -4,8 +4,10 @@ import type { NextRequest } from 'next/server';
 import { opensAnew, recallViewer } from '@/lib/heldSession';
 import { cookiesOfThePersonTaken, mendedCookies } from '@/lib/keptCookies';
 import { applyLocaleToRequest, localeFromQuery, rememberLocale } from '@/lib/localeQueryParam';
+import { logError } from '@/lib/log';
 import { RENEWAL_LEFT_HEADER, isRenewalDue, renewSession, type CookieChange } from '@/lib/sessionRenewal';
 import { isSupabaseAuthCookie } from '@/lib/supabaseAuthRecovery';
+import { databaseAnswers } from '@/lib/uptimeDatabase';
 import { SIGN_OUT_PAGE, VIEWER_COOKIE } from '@/lib/viewerMemory';
 
 function isAndroidUserAgent(userAgent: string | null) {
@@ -80,6 +82,11 @@ function cookiesBeforePage(req: NextRequest): CookieChange[] {
 }
 
 export async function middleware(req: NextRequest) {
+    // Only Sentry Uptime comes here with this address (config.matcher): 503 when the database does not answer, else the page /uptime.
+    if (req.nextUrl.pathname === '/api/health' && !(await databaseAnswers())) {
+        logError('Uptime', 'the database does not answer', null);
+        return NextResponse.json({ ok: false, error: 'database' }, { status: 503, headers: { 'Cache-Control': 'no-store' } });
+    }
     // ?lang=ky (the mobile app's map) renders this page in that language and keeps it for the next.
     const queryLocale = localeFromQuery(req);
     if (queryLocale) applyLocaleToRequest(req, queryLocale);
@@ -158,7 +165,7 @@ export const config = {
          * - robots.txt, sitemap.xml, manifest.webmanifest and static files
          */
         '/((?!_next/static|_next/image|api/|admin/api/analytics/track$|sb/|favicon.ico|robots.txt|sitemap.xml|manifest.webmanifest|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|woff2?|txt|xml|js|mjs|css|map|pdf)$).*)',
-        // Sentry Uptime (app/uptime/page.tsx) passes through here too, only so that this function stays started:
+        // Sentry Uptime (app/uptime/page.tsx) passes through here too: it is asked whether the database answers, and this function stays started:
         // its start added about a second to the first page after a pause. handleRequest returns early for /api.
         { source: '/api/health', has: [{ type: 'header', key: 'user-agent', value: 'SentryUptimeBot/.*' }] },
     ],

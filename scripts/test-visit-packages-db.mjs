@@ -26,7 +26,7 @@ import { randomUUID } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { setupFinanceFixture, ids, asActor, migrationPart } from './lib/finance-transaction-fixture.mjs';
 import { POSTGRES_IMAGE } from './lib/isolated-postgres.cjs';
-import { assertLiveFunctions, installLiveFunction } from './lib/live-schema.cjs';
+import { applyBookingPrices, assertLiveFunctions, installLiveFunction } from './lib/live-schema.cjs';
 
 const container = `kezek-visit-packages-test-${randomUUID()}`;
 function docker(args, input = '', { both = false } = {}) {
@@ -730,6 +730,7 @@ try {
     }
     console.log('PASS sections: packages off refuses sales and new types, sold ones are used and refunded, races, new businesses');
 
+    await applyBookingPrices(sql);
     await assertLiveFunctions(sql, { suite: 'test-visit-packages-db.mjs' });
     console.log('PASS live function parity');
 } finally {

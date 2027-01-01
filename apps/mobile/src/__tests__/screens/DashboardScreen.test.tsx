@@ -151,7 +151,7 @@ describe('DashboardScreen (O1)', () => {
 
         expect(await screen.findByTestId('dashboard-setup')).toBeTruthy();
         expect(screen.queryByTestId('dashboard-new-booking')).toBeNull();
-        expect(screen.getByText('Запуск онлайн-записи · Сделано 0 из 3')).toBeTruthy();
+        expect(screen.getByText('Запуск онлайн-записи · Сделано 0 из 4')).toBeTruthy();
         expect(screen.getByText('Филиал и часы работы')).toBeTruthy();
         fireEvent.press(screen.getByTestId('dashboard-setup-next'));
         await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('ManageBranchEdit', { bizId: 'biz-1', bizName: 'Low Fade', tz: 'Asia/Bishkek' }));
@@ -193,7 +193,7 @@ describe('DashboardScreen (O1)', () => {
         expect(screen.queryByTestId('overview-booking-link')).toBeNull();
         expect(isLaunching('biz-1')).toBe(true);
 
-        state = overview(ALL_LAUNCH_STEPS.slice(0, 5), false);
+        state = overview(ALL_LAUNCH_STEPS.slice(0, 6), false);
         act(() => mockFocus.effect?.());
         expect((await screen.findByTestId('overview-booking-link-url')).props.children).toBe(link);
         expect(screen.getByText('Готово! Клиенты могут записаться')).toBeTruthy();
@@ -203,7 +203,7 @@ describe('DashboardScreen (O1)', () => {
         expect(isLaunching('biz-1')).toBe(false);
 
         // The first booking is for tomorrow, today stays empty: coming back shows the usual day.
-        state = overview(ALL_LAUNCH_STEPS.slice(0, 5), true);
+        state = overview(ALL_LAUNCH_STEPS.slice(0, 6), true);
         act(() => mockFocus.effect?.());
         await waitFor(() => expect(screen.queryByTestId('overview-booking-link')).toBeNull());
         expect(screen.getByTestId('dashboard-new-booking')).toBeTruthy();

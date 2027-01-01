@@ -1,6 +1,6 @@
 /**
  * Which launch steps an owner sees, the same on the site and in the app. The server gives all seven (lib/launchChecklist.ts): shown
- * together they look like seven tasks, while a new salon has three. Who does what and the schedules are filled in together with the
+ * together they look like seven tasks, while a new salon has four. Who does what and the schedules are filled in together with the
  * masters, so those two rows appear only when something is left there; what is only recommended waits until clients can book.
  */
 export type LaunchStepKey = 'branch' | 'services' | 'staff' | 'serviceStaff' | 'staffSchedule' | 'contacts' | 'notifications';
@@ -20,7 +20,12 @@ export type LaunchPlan<Step> = {
     done: number;
 };
 
-const ALWAYS_SHOWN: readonly LaunchStepKey[] = ['branch', 'services', 'staff'];
+/** Every service and every master can be booked: what may still be left is the phone of the business, which hides nobody from clients. */
+export function allOpenToClients(checklist: { steps: LaunchStepState[]; ready: boolean }): boolean {
+    return checklist.ready || (checklist.steps.length > 0 && checklist.steps.every((step) => step.done || !step.required || step.key === 'contacts'));
+}
+
+const ALWAYS_SHOWN: readonly LaunchStepKey[] = ['branch', 'services', 'staff', 'contacts'];
 
 export function launchPlan<Step extends LaunchStepState>(checklist: { steps: Step[]; ready: boolean; bookable: boolean }): LaunchPlan<Step> {
     const isDone = (key: LaunchStepKey) => checklist.steps.some((step) => step.key === key && step.done);

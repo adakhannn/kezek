@@ -84,9 +84,10 @@ describe('GET /api/dashboard/overview (the /dashboard numbers for the mobile app
         expect(body.ok).toBe(true);
         expect(body.data).toMatchObject({
             staffApplications: { pending: 2 }, bizName: 'Low Fade', timezone: 'Asia/Bishkek', bookingsToday: 0, staffActive: 2,
-            servicesActive: 1, branchesCount: 1, needOnboarding: false, ratingScore: 61.5, ratingConfigScope: 'global',
+            servicesActive: 1, branchesCount: 1, needOnboarding: true, ratingScore: 61.5, ratingConfigScope: 'global',
             ratingWeights: { reviews: 40, productivity: 30, loyalty: 20, discipline: 10, windowDays: 30 },
-            launchChecklist: { ready: true, bookable: true, next: 'contacts' },
+            // Clients can book; the phone of the business is left.
+            launchChecklist: { ready: false, bookable: true, next: 'contacts' },
             // The owner has no card of their own: «Я тоже работаю мастером» is offered.
             canAddSelfAsStaff: true,
         });
@@ -174,7 +175,7 @@ describe('GET /api/dashboard/overview (the /dashboard numbers for the mobile app
             ? query({ data: { staff_reviews_weight: 25, staff_productivity_weight: 25, staff_loyalty_weight: 25, staff_discipline_weight: 25, window_days: 14 } })
             : query(table === 'rating_global_config' ? { data: null } : { count: 1 }));
         const data = await loadDashboardHomeData({ supabase: supabase as never, bizId: 'biz-1', userId: 'u-1', business: { tz: null } as never }, adminWith() as never);
-        expect(data).toMatchObject({ ratingConfigScope: 'biz', needOnboarding: false, ratingWeights: { windowDays: 14 }, timezone: 'Asia/Bishkek', workIndexOpen: false });
+        expect(data).toMatchObject({ ratingConfigScope: 'biz', needOnboarding: true, ratingWeights: { windowDays: 14 }, timezone: 'Asia/Bishkek', workIndexOpen: false });
     });
 
     test('audit P2: workIndexOpen follows the business branches in an open ranking city', async () => {

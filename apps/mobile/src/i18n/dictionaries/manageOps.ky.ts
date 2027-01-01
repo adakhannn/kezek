@@ -332,7 +332,7 @@ export const manageOpsKy: Record<keyof typeof manageOpsRu, string> = {
     'ops.home.launch.all': 'Бардык кадамдар',
     'ops.home.launch.progress': '{total} кадамдан {done} аткарылды',
     'ops.home.launch.intro': 'Ушул кадамдарды аткарсаңыз, кардарлар онлайн жазыла алышат.',
-    'ops.home.launch.introBookable': 'Кардарлар азыртадан жазыла алышат, бирок баары эле жеткиликтүү эмес.',
+    'ops.home.launch.introBookable': 'Кардарлар азыртадан жазыла алышат. Жөндөөнү бүтүрүү калды.',
     'ops.home.launch.fix.title': 'Жөндөөнү бүтүрүңүз',
     'ops.home.launch.advice.title': 'Муну да аткарууну сунуштайбыз',
     'ops.home.launch.stepDone': 'Аткарылды',

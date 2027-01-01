@@ -4,6 +4,7 @@ import { type SupabaseClient } from '@supabase/supabase-js';
 
 import type { BookingRow } from './types';
 
+import { agreedPrice } from '@/lib/bookingPrice';
 import { logDebug, logError } from '@/lib/log';
 
 /**
@@ -25,7 +26,7 @@ export class BookingDataService {
         const { data: booking, error: bookingError } = await this.admin
             .from('bookings')
             .select(`
-                id, notification_revision, status, start_at, end_at, created_at, client_id, client_phone, client_name, client_email, client_note, for_other, source,
+                id, notification_revision, status, start_at, end_at, created_at, client_id, client_phone, client_name, client_email, client_note, for_other, source, price_from, price_to,
                 services:services!bookings_service_id_fkey ( name_ru, name_ky, name_en, duration_min, price_from, price_to ),
                 staff:staff!bookings_staff_id_fkey ( full_name, email, phone, user_id ),
                 biz:businesses!bookings_biz_id_fkey ( id, name, tz, email_notify_to, slug, address, phones, contact_phone, owner_id ),
@@ -52,7 +53,9 @@ export class BookingDataService {
             status: booking.status,
         });
 
-        return booking;
+        // The letters name the price the booking was made at, whatever the price list says now.
+        const service = Array.isArray(booking.services) ? booking.services[0] : booking.services;
+        return service ? { ...booking, services: { ...service, ...agreedPrice(booking, service) } } : booking;
     }
 
     /**

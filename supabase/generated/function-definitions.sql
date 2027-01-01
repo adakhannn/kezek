@@ -677,12 +677,12 @@ CREATE OR REPLACE FUNCTION private.booking_catalog_amount(p_booking_id uuid)
  SET search_path TO 'pg_catalog', 'public'
 AS $function$
     with lines as (
-        select s.price_from, s.price_to
+        select coalesce(bs.price_from, s.price_from) as price_from, coalesce(bs.price_to, s.price_to) as price_to
         from public.booking_services bs
         left join public.services s on s.id = bs.service_id
         where bs.booking_id = p_booking_id
         union all
-        select s.price_from, s.price_to
+        select coalesce(b.price_from, s.price_from) as price_from, coalesce(b.price_to, s.price_to) as price_to
         from public.bookings b
         left join public.services s on s.id = b.service_id
         where b.id = p_booking_id
@@ -902,7 +902,7 @@ begin
         v_via := 'whatsapp';
         v_actor := new.client_id;
         v_role := 'client';
-    elsif v_stack ~ '\m(reschedule_booking_request|(cancel|move)_booking_by_chat_guest)\(' then
+    elsif v_stack ~ '\m(reschedule_booking_request|(cancel|move)_booking_by_chat_guest|cancel_booking_by_guest)\(' then
         v_via := 'client';
         v_actor := new.client_id;
         v_role := 'client';
@@ -1102,6 +1102,21 @@ CREATE OR REPLACE FUNCTION private.booking_own_master(p_actor uuid, p_biz uuid, 
 AS $function$
     select p_actor is not null and exists (select 1 from public.staff s
         where s.id = p_staff and s.biz_id = p_biz and s.user_id = p_actor and s.is_active);
+$function$
+;
+
+-- signature: private.booking_price_taken()
+CREATE OR REPLACE FUNCTION private.booking_price_taken()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+begin
+    if tg_op = 'UPDATE' and new.service_id is not distinct from old.service_id then return new; end if;
+    select s.price_from, s.price_to into new.price_from, new.price_to from public.services s where s.id = new.service_id;
+    return new;
+end;
 $function$
 ;
 
@@ -5884,11 +5899,11 @@ begin
       from public.client_visit_packages cvp where cvp.id = p_package_id;
     if not found then return null; end if;
     with lines as (
-        select bs.service_id, s.price_from, s.price_to
+        select bs.service_id, coalesce(bs.price_from, s.price_from) as price_from, coalesce(bs.price_to, s.price_to) as price_to
           from public.booking_services bs left join public.services s on s.id = bs.service_id
          where bs.booking_id = p_booking_id
         union all
-        select b.service_id, s.price_from, s.price_to
+        select b.service_id, coalesce(b.price_from, s.price_from) as price_from, coalesce(b.price_to, s.price_to) as price_to
           from public.bookings b left join public.services s on s.id = b.service_id
          where b.id = p_booking_id
            and not exists (select 1 from public.booking_services bs where bs.booking_id = p_booking_id)
@@ -9853,13 +9868,13 @@ AS $function$
     case when exists(select 1 from public.booking_services bs where bs.booking_id=b.id)
       then (select jsonb_agg(jsonb_build_object(
         'name_ru',s.name_ru,'name_ky',s.name_ky,'name_en',s.name_en,
-        'duration_min',bs.duration_min,'price_from',s.price_from,'price_to',s.price_to) order by bs.order_index,bs.service_id)
+        'duration_min',bs.duration_min,'price_from',coalesce(bs.price_from,s.price_from),'price_to',coalesce(bs.price_to,s.price_to)) order by bs.order_index,bs.service_id)
         from public.booking_services bs join public.services s on s.id=bs.service_id
         where bs.booking_id=b.id)
       else jsonb_build_array(jsonb_build_object(
         'name_ru',primary_service.name_ru,'name_ky',primary_service.name_ky,
         'name_en',primary_service.name_en,'duration_min',primary_service.duration_min,
-        'price_from',primary_service.price_from,'price_to',primary_service.price_to))
+        'price_from',coalesce(b.price_from,primary_service.price_from),'price_to',coalesce(b.price_to,primary_service.price_to)))
     end,
     coalesce(nullif(btrim(biz.tz),''),'Asia/Bishkek'),
     jsonb_build_object(
@@ -12688,6 +12703,42 @@ begin
     perform set_config('kezek.booking_actor', p_actor_id::text, true);
     perform public.cancel_booking(p_booking_id);
     perform set_config('kezek.booking_actor', '', true);
+    return jsonb_build_object('ok', true, 'already_cancelled', false);
+end;
+$function$
+;
+
+-- signature: public.cancel_booking_by_guest(uuid,text)
+CREATE OR REPLACE FUNCTION public.cancel_booking_by_guest(p_booking_id uuid, p_phone_end text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+ SET lock_timeout TO '5s'
+AS $function$
+declare
+    v_booking public.bookings;
+begin
+    if coalesce(nullif(current_setting('role', true), 'none'), session_user) not in ('service_role', 'postgres', 'supabase_admin') then
+        raise exception using errcode = '42501', message = 'BOOKING_FORBIDDEN';
+    end if;
+    -- A booking of an account is cancelled by its owner after signing in.
+    if not exists (select 1 from public.bookings b where b.id = p_booking_id and b.client_id is null) then
+        raise exception using errcode = 'P0002', message = 'BOOKING_NOT_FOUND';
+    end if;
+    -- Locks staff, then the booking: the repeat and the start are read under them.
+    v_booking := public._assert_booking_transition_access(p_booking_id);
+    if v_booking.client_id is not null then raise exception using errcode = 'P0002', message = 'BOOKING_NOT_FOUND'; end if;
+    -- The link may have been sent to somebody else: the phone tells the person who booked.
+    if p_phone_end is null or p_phone_end !~ '^[0-9]{4}$'
+        or right(regexp_replace(coalesce(v_booking.client_phone, ''), '[^0-9]', '', 'g'), 4) <> p_phone_end then
+        raise exception using errcode = 'P0001', message = 'BOOKING_PHONE_MISMATCH';
+    end if;
+    if v_booking.status = 'cancelled' then return jsonb_build_object('ok', true, 'already_cancelled', true); end if;
+    if v_booking.start_at <= now() then
+        raise exception using errcode = 'P0001', message = 'BOOKING_ALREADY_STARTED';
+    end if;
+    perform public.cancel_booking(p_booking_id);
     return jsonb_build_object('ok', true, 'already_cancelled', false);
 end;
 $function$
@@ -16419,7 +16470,7 @@ begin
                        'correctable_until', private.booking_correctable_until(b),
                        -- 20261231690000: a visit of the live queue; its time moves with the queue.
                        'walk_in', b.source is not distinct from 'walk_in',
-                       -- 20261231760000: the client's wish, and what the visit costs by the price list as it is now: the sum over its
+                       -- 20261231760000: the client's wish, and what the visit costs at the price of the day it was booked (20270102100000): the sum over its
                        -- services, null without a price. What was really paid is in the shift.
                        'client_note', b.client_note,
                        'price_from', nullif(price.low, 0),
@@ -16444,11 +16495,11 @@ begin
               left join public.profiles pr on pr.id = b.client_id and nullif(btrim(b.client_name), '') is null
               left join lateral (
                   select sum(l.price_from) as low, sum(l.price_to) as high
-                    from (select s3.price_from, s3.price_to
+                    from (select coalesce(bs3.price_from, s3.price_from) as price_from, coalesce(bs3.price_to, s3.price_to) as price_to
                             from public.booking_services bs3 join public.services s3 on s3.id = bs3.service_id
                            where bs3.booking_id = b.id
                           union all
-                          select sv.price_from, sv.price_to
+                          select coalesce(b.price_from, sv.price_from), coalesce(b.price_to, sv.price_to)
                            where not exists (select 1 from public.booking_services bs4 where bs4.booking_id = b.id)) l
               ) price on true
         ), '[]'::jsonb))

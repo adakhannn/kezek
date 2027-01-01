@@ -14,7 +14,7 @@ export function launchChecklist(state: 'empty' | 'noStaff' | 'ready' | 'newMaste
         staff: state === 'noStaff' ? [] : [{ id: 'st1', name: 'Айгуль' }, ...(state === 'newMaster' ? [{ id: 'st2', name: 'Бекзат' }] : [])],
         serviceStaff: state === 'noStaff' ? new Map() : new Map([['s1', new Set(['st1'])]]),
         scheduledStaff: new Set(state === 'noStaff' ? [] : ['st1']),
-        businessPhone: state === 'complete' ? '+996555123456' : null,
+        businessPhone: state === 'noStaff' ? null : '+996555123456',
         ownerReachable: state === 'complete',
     });
 }

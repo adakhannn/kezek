@@ -13,13 +13,11 @@ import {useLanguage} from '@/app/_components/i18n/LanguageProvider';
 import { getAuthReturnPath } from '@/lib/authReturnUrl';
 import { getOAuthErrorMessage } from '@/lib/oauthErrorMessage';
 
-function isWhatsAppWebSignInEnabled(): boolean {
-    const raw = process.env.NEXT_PUBLIC_MOBILE_WHATSAPP_AUTH;
-    if (!raw) return true;
-    const normalized = raw.trim().toLowerCase();
-    if (['0', 'false', 'no', 'off', 'disabled'].includes(normalized)) return false;
-    return true;
-}
+/**
+ * Off until Meta delivers (W-027): the business account there has no card, every message since 20 December 2026 was refused, and a person waited for a
+ * code that does not come. A variable of its own: the older NEXT_PUBLIC_MOBILE_WHATSAPP_AUTH is «true» in production and belongs to the app too.
+ */
+const isWhatsAppWebSignInEnabled = (): boolean => process.env.NEXT_PUBLIC_WHATSAPP_SIGN_IN === 'true';
 
 export default function SignInPage({ insideApp }: { insideApp: string | null }) {
     const sp = useSearchParams();

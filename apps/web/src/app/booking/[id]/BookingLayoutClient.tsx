@@ -12,6 +12,7 @@ import { BookingClientCardBlock, type BookingClientCardInfo } from './BookingCli
 import { BookingHistoryBlock } from './BookingHistoryBlock';
 import { BookingSuccess } from './BookingSuccess';
 import { BookingTeamActions } from './BookingTeamActions';
+import { GuestCancel } from './GuestCancel';
 import { GuestKeepBooking } from './GuestKeepBooking';
 import { bookingCalendarPath, UpcomingIcon } from './bookingCalendarLink';
 
@@ -40,7 +41,7 @@ import { bookingAheadUntil, forgetVisitAhead, rememberVisitAhead } from '@/lib/v
  * Who opened the page:
  * - `client`: the signed-in client of the booking (manages it here);
  * - `staff`: a master, manager or admin who reads it through RLS (no client actions);
- * - `guest`: anyone with the link, through the public receipt (nothing about the client, no actions).
+ * - `guest`: anyone with the link, through the public receipt (nothing about the client; cancels with the end of the phone).
  */
 export type BookingViewer = 'client' | 'staff' | 'guest';
 
@@ -72,6 +73,8 @@ type BookingLayoutProps = {
     /** businesses.tz of the booking; NULL or unknown means Asia/Bishkek (ARCH-11). */
     timeZone?: string | null;
     viewer?: BookingViewer;
+    /** The booking was made without an account: whoever knows the end of its phone may cancel it on this page (W-024). */
+    guestMayCancel?: boolean;
     /** The signed-in client of the booking: their browser remembers that the home page has a visit to show (lib/viewerMemory). */
     clientId?: string | null;
     /**
@@ -154,6 +157,7 @@ export default function BookingLayoutClient({
     subscriptionApplied,
     timeZone,
     viewer = 'guest',
+    guestMayCancel = false,
     clientId = null,
     walkIn = false,
     created = false,
@@ -216,6 +220,7 @@ export default function BookingLayoutClient({
     const live = status === 'hold' || status === 'confirmed';
     const inQueue = isClient && walkIn && live;
     const canCancel = isClient && !inQueue && canCancelStatus(status as BookingStatus) && actions.canCancel;
+    const guestCancels = viewer === 'guest' && guestMayCancel && canCancelStatus(status as BookingStatus) && actions.canCancel;
     const canReschedule = isClient && !walkIn && actions.canReschedule && !!(ids?.bizId && ids.branchId && ids.staffId);
     const completed = status === 'paid';
     const canReview = isClient && completed;
@@ -244,8 +249,8 @@ export default function BookingLayoutClient({
     const repeatHref = isClient && (status === 'cancelled' || status === 'no_show') && salonSlug
         ? salonPageHref({ slug: salonSlug, branchId: ids?.branchId ?? null, serviceIds, staffId: null })
         : null;
-    // A guest whose booking the salon cancelled: the salon page, the only preset a receipt may carry.
-    const guestAgainHref = viewer === 'guest' && status === 'cancelled' && cancellation?.by === 'business' && salonSlug ? `/b/${salonSlug}` : null;
+    // A guest whose booking is cancelled, by the salon or by themselves: the salon page, the only preset a receipt may carry.
+    const guestAgainHref = viewer === 'guest' && status === 'cancelled' && salonSlug ? `/b/${salonSlug}` : null;
     const rescheduleBooking = useMemo(
         () => (ids?.bizId && ids.branchId && ids.staffId
             ? {
@@ -273,8 +278,7 @@ export default function BookingLayoutClient({
     } else if (isClient && !walkIn && actions.rescheduleNeedsBusiness) {
         notice = t('booking.details.benefitRescheduleNotice');
     } else if (viewer === 'guest' && actions.canCancel) {
-        // A guest has no cabinet to manage the booking in: the salon changes it.
-        notice = t('booking.contactHint');
+        notice = t(guestMayCancel ? 'booking.contactHint' : 'booking.contactHintAccount');
     }
 
     const promotionTitle = promotionApplied && typeof promotionApplied === 'object'
@@ -433,7 +437,7 @@ export default function BookingLayoutClient({
                             </p>
                         ) : null}
                         <p className="text-sm text-[var(--text-secondary)]">
-                            {viewer === 'guest' ? t('booking.moved.guestHint', 'Не подходит? Позвоните или напишите салону: он отменит запись или подберёт другое время.')
+                            {viewer === 'guest' ? t(guestMayCancel ? 'booking.moved.guestHint' : 'booking.contactHintAccount')
                                 : move.reason_code === 'client_asked' ? t('booking.moved.askedHint', 'Если вы не просили, напишите салону или отмените запись.')
                                     : t('booking.moved.hint', 'Если всё подходит, ничего делать не нужно.')}
                         </p>
@@ -611,6 +615,8 @@ export default function BookingLayoutClient({
                         ) : null}
                     </div>
                 ) : null}
+
+                {guestCancels ? <div data-testid="booking-guest-manage"><GuestCancel bookingId={bookingId} /></div> : null}
 
                 {canReschedule || canCancel || (isClient && !inQueue && ahead) ? (
                     <div className="flex flex-col gap-2" data-testid="booking-manage">

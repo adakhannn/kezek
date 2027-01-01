@@ -15,6 +15,7 @@ import type {
 
 import { reportDatabaseError } from '@/lib/apiErrorHandler';
 import { bookingCancellationError } from '@/lib/bookingCancellationError';
+import { agreedPrice } from '@/lib/bookingPrice';
 import { visitContacts, type BranchContactFields, type PublicContactFields } from '@/lib/businessContacts';
 import type { RebookPreset, RebookVisit } from '@/lib/rebookPreset';
 import { canWaitForDecision } from '@/lib/scheduling/bookingDayClosed';
@@ -54,6 +55,8 @@ type BookingServiceLine = {
     service_id?: string | null;
     order_index?: number | null;
     duration_min?: number | null;
+    price_from?: number | null;
+    price_to?: number | null;
     service: BookingLineService | BookingLineService[] | null;
 };
 
@@ -123,6 +126,8 @@ type BookingDetailsRow = {
     client_name?: string | null;
     client_note?: string | null;
     for_other?: boolean | null;
+    price_from?: number | null;
+    price_to?: number | null;
     promotion_applied?: unknown;
     subscription_applied?: unknown;
     start_at: string;
@@ -142,7 +147,7 @@ type MobileBookingsClient = DbQueryClient;
 type ServiceFailure = {
     ok: false;
     error: 'internal' | 'not_found' | 'forbidden' | 'financial_reversal_required' | 'not_cancellable' | 'booking_already_started' | 'booking_changed'
-        | 'cancel_reason_invalid' | 'cancel_request_not_possible';
+        | 'cancel_reason_invalid' | 'cancel_request_not_possible' | 'phone_mismatch';
     message: string;
     details?: unknown;
     status: 400 | 403 | 404 | 409 | 500;
@@ -255,7 +260,7 @@ export function mapBookingServices(lines: BookingServiceLine[] | null | undefine
                 name_ky: service?.name_ky ?? null,
                 name_en: service?.name_en ?? null,
                 duration_min: line.duration_min ?? service?.duration_min ?? null,
-                ...(service?.price_from !== undefined ? { price_from: service.price_from, price_to: service.price_to ?? null } : {}),
+                ...(service?.price_from !== undefined ? agreedPrice(line, service) : {}),
             };
         })
         .filter((line) => line.name_ru !== '' || !!line.name_ky || !!line.name_en);
@@ -539,6 +544,8 @@ export async function getMobileBookingDetails({
                         branch_id,
                         staff_id,
                         service_id,
+                        price_from,
+                        price_to,
                         client_id,
                         client_name,
                         client_note,
@@ -546,7 +553,7 @@ export async function getMobileBookingDetails({
                         promotion_applied,
                         subscription_applied,
                         service:services(name_ru, name_ky, name_en, duration_min, price_from, price_to),
-                        booking_services(service_id, order_index, duration_min, service:services(name_ru, name_ky, name_en, duration_min, price_from, price_to)),
+                        booking_services(service_id, order_index, duration_min, price_from, price_to, service:services(name_ru, name_ky, name_en, duration_min, price_from, price_to)),
                         staff:staff(full_name, user_id, is_active),
                         branch:branches(name, address, lat, lon, contact_phone, contact_whatsapp, inherit_business_contacts),
                         business:businesses(name, slug, phones, contact_phone, contact_whatsapp, tz),
@@ -629,14 +636,7 @@ export async function getMobileBookingDetails({
                       name_ky: service.name_ky ?? null,
                       name_en: service.name_en ?? null,
                       duration_min: service.duration_min ?? 0,
-                      price_from:
-                          typeof service.price_from === 'number'
-                              ? service.price_from
-                              : service.price_from ?? null,
-                      price_to:
-                          typeof service.price_to === 'number'
-                              ? service.price_to
-                              : service.price_to ?? null,
+                      ...agreedPrice(row, service),
                   }
                 : null,
             ...(services.length > 0 ? { services } : {}),

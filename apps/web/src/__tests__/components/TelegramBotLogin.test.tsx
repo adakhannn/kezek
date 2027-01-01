@@ -81,6 +81,30 @@ describe('Telegram bot browser login', () => {
             Object.defineProperty(window, 'location', location);
         }
     });
+    describe('a Telegram nobody has signed in with yet (W-026)', () => {
+        const bodies = () => (fetch as jest.Mock).mock.calls.map(([, o]) => JSON.parse(o.body));
+        beforeEach(async () => {
+            const usual = (global.fetch as jest.Mock).getMockImplementation()!;
+            (global.fetch as jest.Mock).mockImplementation(async (address, options) => (JSON.parse(options.body).action === 'finish'
+                ? { ok: true, json: async () => ({ ok: true, data: { status: 'new_account' } }) }
+                : usual(address, options)));
+            render(<TelegramBotLogin />);
+            await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'auth.signIn.telegram' })); });
+            await act(async () => { jest.advanceTimersByTime(1600); });
+            await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'auth.botLogin.finish' })); });
+        });
+        test('the person is asked, and only their yes makes an account', async () => {
+            expect(screen.getByTestId('telegram-first-time')).toBeTruthy();
+            expect(screen.queryByRole('button', { name: 'auth.botLogin.new' })).toBeNull();
+            await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'auth.botLogin.first.create' })); });
+            expect(bodies().filter(({ action }) => action === 'finish').map(({ createAccount }) => createAccount)).toEqual([undefined, true]);
+        });
+        test('«У меня уже есть аккаунт» closes the attempt and goes back to the other ways', async () => {
+            await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'auth.botLogin.first.have' })); });
+            expect(screen.queryByRole('dialog')).toBeNull();
+            expect(bodies().filter(({ action }) => action === 'finish')).toHaveLength(1);
+        });
+    });
     test('a refused sign-in can be tried again', async () => {
         const answer = global.fetch as jest.Mock;
         const usual = answer.getMockImplementation()!;

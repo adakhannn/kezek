@@ -6,7 +6,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useQueryClient } from '@tanstack/react-query';
 import { formatInTimeZone } from 'date-fns-tz';
 import { enUS, ru } from 'date-fns/locale';
-import { launchPlan } from '@shared-client/launchSteps';
+import { allOpenToClients, launchPlan } from '@shared-client/launchSteps';
 
 import { refreshBookingsToDecide } from '../../../components/bookingsToDecide';
 import BookingsToDecideSection from '../../../components/BookingsToDecideSection';
@@ -163,7 +163,7 @@ export default function ManageOverviewScreen() {
     ) : null;
     const bookingLink = (first: boolean) => (data.bookingLink ? (
         <BookingLinkSection
-            url={data.bookingLink} bizName={data.bizName} ready={data.launchChecklist.ready} bookable={data.launchChecklist.bookable}
+            url={data.bookingLink} bizName={data.bizName} ready={allOpenToClients(data.launchChecklist)} bookable={data.launchChecklist.bookable}
             first={first} inCatalog={data.inCatalog !== false}
         />
     ) : null);

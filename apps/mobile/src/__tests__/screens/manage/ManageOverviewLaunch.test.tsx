@@ -55,8 +55,8 @@ const renderScreen = () => render(
 jest.setTimeout(20000);
 const route = { bizId: 'biz-1', bizName: 'Low Fade', tz: 'Asia/Bishkek' };
 const LINK = 'https://kelchi.kg/b/low-fade';
-/** Clients can book. */
-const REQUIRED = ALL_LAUNCH_STEPS.slice(0, 5);
+/** Clients can book and call. */
+const REQUIRED = ALL_LAUNCH_STEPS.slice(0, 6);
 
 beforeEach(() => {
     jest.clearAllMocks();
@@ -69,15 +69,17 @@ describe('owner home: the launch steps (launchPlan, the same rows as the website
         renderScreen();
 
         expect(await screen.findByTestId('overview-first-steps', {}, { timeout: 5000 })).toBeTruthy();
-        expect(screen.getByText('Сделайте эти шаги, и клиенты смогут записаться онлайн. Сделано 0 из 3')).toBeTruthy();
+        expect(screen.getByText('Сделайте эти шаги, и клиенты смогут записаться онлайн. Сделано 0 из 4')).toBeTruthy();
         expect(within(screen.getByTestId('overview-launch-branch')).getByText('Добавьте филиал и укажите часы работы.')).toBeTruthy();
         // Who does what and the schedules appear when there is somebody; the recommended steps wait until clients can book.
-        for (const key of ['serviceStaff', 'staffSchedule', 'contacts', 'notifications']) expect(screen.queryByTestId(`overview-launch-${key}`)).toBeNull();
+        for (const key of ['serviceStaff', 'staffSchedule', 'notifications']) expect(screen.queryByTestId(`overview-launch-${key}`)).toBeNull();
 
         fireEvent.press(screen.getByTestId('overview-launch-next'));
         expect(mockNavigate).toHaveBeenLastCalledWith('ManageBranchEdit', route);
         fireEvent.press(screen.getByTestId('overview-launch-services'));
         expect(mockNavigate).toHaveBeenLastCalledWith('ManageServiceEdit', route);
+        fireEvent.press(screen.getByTestId('overview-launch-contacts'));
+        expect(mockNavigate).toHaveBeenLastCalledWith('ManageSettings', route);
 
         // No zeros, no link that does not work yet, no shortcuts to the same screens.
         for (const id of ['overview-metric-bookingsToday', 'overview-booking-link', 'overview-quick-addStaff', 'overview-new-booking', 'overview-focus-cta']) {
@@ -92,8 +94,7 @@ describe('owner home: the launch steps (launchPlan, the same rows as the website
         expect(await screen.findByText('Готово! Клиенты могут записаться', {}, { timeout: 5000 })).toBeTruthy();
         expect(screen.getByTestId('overview-booking-link-open')).toBeTruthy();
         expect(screen.getByText('Рекомендуем сделать')).toBeTruthy();
-        fireEvent.press(screen.getByTestId('overview-launch-contacts'));
-        expect(mockNavigate).toHaveBeenLastCalledWith('ManageSettings', route);
+        expect(screen.queryByTestId('overview-launch-contacts')).toBeNull();
         fireEvent.press(screen.getByTestId('overview-launch-notifications'));
         expect(mockNavigate).toHaveBeenLastCalledWith('Main', { screen: 'Cabinet', params: { screen: 'Profile' } });
         fireEvent.press(screen.getByTestId('overview-new-booking'));
@@ -115,7 +116,7 @@ describe('owner home: the launch steps (launchPlan, the same rows as the website
         renderScreen();
         expect(await screen.findByText('Закончите настройку', {}, { timeout: 5000 })).toBeTruthy();
         // Clients can book already: the steps do not promise that they will.
-        expect(screen.getByText('Клиенты уже могут записаться, но доступно не всё.')).toBeTruthy();
+        expect(screen.getByText('Клиенты уже могут записаться. Осталось закончить настройку.')).toBeTruthy();
         expect(screen.queryByTestId('overview-launch-branch')).toBeNull();
         fireEvent.press(screen.getByTestId('overview-launch-staffSchedule'));
         expect(mockNavigate).toHaveBeenLastCalledWith('ManageStaffSchedule', { ...route, staffId: 'st1', staffName: 'Айгуль' });
@@ -155,12 +156,12 @@ describe('owner home: the launch steps (launchPlan, the same rows as the website
         const reads = () => api.mock.calls.filter(([endpoint]) => endpoint === '/api/dashboard/overview').length;
         serve(overview());
         renderScreen();
-        expect(await screen.findByText('Сделано 0 из 3', { exact: false }, { timeout: 5000 })).toBeTruthy();
+        expect(await screen.findByText('Сделано 0 из 4', { exact: false }, { timeout: 5000 })).toBeTruthy();
         expect(reads()).toBe(1);
 
         serve(overview({ branchesCount: 1, launchChecklist: launchChecklistFixture(['branch']) }));
         act(() => mockFocus.effect?.());
-        expect(await screen.findByText('Сделано 1 из 3', { exact: false }, { timeout: 5000 })).toBeTruthy();
+        expect(await screen.findByText('Сделано 1 из 4', { exact: false }, { timeout: 5000 })).toBeTruthy();
 
         serve(overview({ branchesCount: 1, needOnboarding: false, launchChecklist: launchChecklistFixture(ALL_LAUNCH_STEPS) }));
         act(() => mockFocus.effect?.());

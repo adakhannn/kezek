@@ -332,7 +332,7 @@ export const manageOpsEn: Record<keyof typeof manageOpsRu, string> = {
     'ops.home.launch.all': 'All steps',
     'ops.home.launch.progress': '{done} of {total} done',
     'ops.home.launch.intro': 'Do these steps, and clients can book online.',
-    'ops.home.launch.introBookable': 'Clients can already book, but not everything is open to them.',
+    'ops.home.launch.introBookable': 'Clients can already book. Finish the setup.',
     'ops.home.launch.fix.title': 'Finish the setup',
     'ops.home.launch.advice.title': 'We recommend',
     'ops.home.launch.stepDone': 'Done',

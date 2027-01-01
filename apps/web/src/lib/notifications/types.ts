@@ -123,6 +123,9 @@ export interface BookingRow {
     client_email: string | null;
     /** What the client asks for with this visit: messages to the team name it, the client's own do not. */
     client_note?: string | null;
+    /** The price the booking was made at (20270102100000); null for older ones. */
+    price_from?: number | null;
+    price_to?: number | null;
     /** Booked for someone else: client_name is the visitor, client_id the person who booked. */
     for_other?: boolean | null;
     /** How the booking was made: 'guest' = the public guest form (20261201090000); default 'web'. */

@@ -7,7 +7,7 @@ import { serverBookingRu } from '@/app/_components/i18n/dictionaries/serverBooki
 export function bookingCancellationError(error: unknown): {
     ok: false;
     error: 'not_found' | 'forbidden' | 'financial_reversal_required' | 'not_cancellable' | 'booking_already_started' | 'booking_changed'
-        | 'cancel_reason_invalid' | 'cancel_request_not_possible';
+        | 'cancel_reason_invalid' | 'cancel_request_not_possible' | 'phone_mismatch';
     message: string;
     status: 400 | 403 | 404 | 409;
 } | null {
@@ -34,6 +34,9 @@ export function bookingCancellationError(error: unknown): {
             return { ok: false, error: 'cancel_reason_invalid', status: 400, message: serverBookingRu['server.booking.cancelReasonInvalid'] };
         case 'CANCEL_REQUEST_NOT_POSSIBLE':
             return { ok: false, error: 'cancel_request_not_possible', status: 409, message: serverBookingRu['server.booking.cancelRequestNotPossible'] };
+        // A guest on the page of the booking: the last four digits of the phone (cancel_booking_by_guest).
+        case 'BOOKING_PHONE_MISMATCH':
+            return { ok: false, error: 'phone_mismatch', status: 409, message: serverBookingRu['server.booking.phoneMismatch'] };
         default:
             return null;
     }

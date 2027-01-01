@@ -24,8 +24,9 @@ export const TELEGRAM_DEEPLINK_AUTH_ENABLED = parseBooleanFlag(
     true,
 );
 
+/** Off until Meta delivers the codes (W-027), as on the site: EXPO_PUBLIC_MOBILE_WHATSAPP_AUTH=true turns it on. */
 export const WHATSAPP_MOBILE_AUTH_ENABLED = parseBooleanFlag(
     process.env.EXPO_PUBLIC_MOBILE_WHATSAPP_AUTH,
-    true,
+    false,
 );
 

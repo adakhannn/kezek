@@ -189,7 +189,7 @@ export const dashboardRu = {
     'dashboard.launch.progress': 'Сделано {done} из {total}',
     'dashboard.launch.intro': 'Сделайте эти шаги, и клиенты смогут записаться онлайн.',
     'dashboard.launch.guide': 'Инструкция по шагам',
-    'dashboard.launch.introBookable': 'Клиенты уже могут записаться, но доступно не всё.',
+    'dashboard.launch.introBookable': 'Клиенты уже могут записаться. Осталось закончить настройку.',
     'dashboard.launch.fix.title': 'Закончите настройку',
     'dashboard.launch.advice.title': 'Рекомендуем сделать',
     'dashboard.launch.stepDone': 'Сделано',

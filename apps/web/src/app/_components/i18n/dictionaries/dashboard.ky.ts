@@ -189,7 +189,7 @@ export const dashboardKy = {
     'dashboard.launch.progress': '{total} кадамдан {done} аткарылды',
     'dashboard.launch.intro': 'Ушул кадамдарды аткарсаңыз, кардарлар онлайн жазыла алышат.',
     'dashboard.launch.guide': 'Кадам-кадам нускама',
-    'dashboard.launch.introBookable': 'Кардарлар азыртадан жазыла алышат, бирок баары эле жеткиликтүү эмес.',
+    'dashboard.launch.introBookable': 'Кардарлар азыртадан жазыла алышат. Жөндөөнү бүтүрүү калды.',
     'dashboard.launch.fix.title': 'Жөндөөнү бүтүрүңүз',
     'dashboard.launch.advice.title': 'Муну да аткарууну сунуштайбыз',
     'dashboard.launch.stepDone': 'Аткарылды',

@@ -13,6 +13,7 @@ export const serverBookingEn = {
     'server.booking.cancelAlreadyStarted': 'The booking has already started. Only the business can cancel it now.',
     'server.booking.cancelReasonRequired': 'Give the reason for the cancellation: the client will see it. Refresh the page if you do not see the list of reasons.',
     'server.booking.cancelReasonInvalid': 'Choose the reason for the cancellation. For “Other”, write 5 to 200 characters.',
+    'server.booking.phoneMismatch': 'The digits do not match. Enter the last 4 digits of the phone number you booked with.',
     'server.booking.cancelRequestNotPossible': 'The visit has already started or the booking is closed. Contact the owner or an administrator.',
     'server.booking.cancelRequestLimit': 'This booking has already had three answers. Contact the owner or an administrator.',
     'server.booking.cancelRequestClosed': 'This booking has already been decided or has changed. Refresh the page.',

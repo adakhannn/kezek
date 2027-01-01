@@ -8,6 +8,7 @@ import { isShiftPaymentMethod, type ShiftPaymentMethod } from '@core-domain/fina
 import { fromMoneyCents, sumMoney, toMoneyCents } from '@core-domain/finance/money';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
+import { agreedPrice } from '@/lib/bookingPrice';
 import { readFinanceCalendar, type FinanceCalendar } from '@/lib/finance/calendar';
 import { readDiscountSources, withDiscountSource, type BenefitKind, type DiscountSource } from '@/lib/finance/discountSource';
 import { openShiftHourlyRate } from '@/lib/finance/openShiftPreview';
@@ -210,8 +211,12 @@ export async function getShiftData({
                 client_name,
                 client_phone,
                 start_at,
+                price_from,
+                price_to,
                 services:services!bookings_service_id_fkey (id, name_ru, name_ky, name_en, price_from, price_to),
                 booking_services (
+                    price_from,
+                    price_to,
                     service:services (id, name_ru, name_ky, name_en, price_from, price_to)
                 )
             `,
@@ -253,7 +258,9 @@ export async function getShiftData({
             client_phone: string | null;
             start_at: string;
             services: BookingServiceRow | BookingServiceRow[] | null;
-            booking_services?: { service?: BookingServiceRow | null }[] | null;
+            price_from?: number | null;
+            price_to?: number | null;
+            booking_services?: { price_from?: number | null; price_to?: number | null; service?: BookingServiceRow | null }[] | null;
         }> | null;
         error: unknown;
     };
@@ -425,17 +432,17 @@ export async function getShiftData({
             client_phone: string | null;
             start_at: string;
             services: BookingServiceRow | BookingServiceRow[] | null;
-            booking_services?: { service?: BookingServiceRow | null }[] | null;
+            price_from?: number | null;
+            price_to?: number | null;
+            booking_services?: { price_from?: number | null; price_to?: number | null; service?: BookingServiceRow | null }[] | null;
         }) => {
-            const baseServices = Array.isArray(booking.services)
-                ? booking.services
-                : booking.services
-                ? [booking.services]
-                : [];
+            // Every price is the one the booking was made at (lib/bookingPrice).
+            const baseServices = (Array.isArray(booking.services) ? booking.services : booking.services ? [booking.services] : [])
+                .map((service) => ({ ...service, ...agreedPrice(booking, service) }));
             const extraServices =
                 booking.booking_services && Array.isArray(booking.booking_services)
                     ? booking.booking_services
-                          .map((bs) => bs.service)
+                          .map((bs): BookingServiceRow | null => bs.service ? { ...bs.service, ...agreedPrice(bs, bs.service) } : null)
                           .filter(
                               (s): s is BookingServiceRow =>
                                   !!s && typeof s === 'object' && typeof s.name_ru === 'string',

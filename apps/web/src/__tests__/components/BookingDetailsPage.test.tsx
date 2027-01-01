@@ -203,8 +203,8 @@ describe('a booking the business moved (docs/BOOKING_CANCELLATION.md)', () => {
         expect(screen.getByTestId('booking-moved').textContent).toContain('Запись изменена по вашей просьбе');
         expect(screen.getByTestId('booking-moved').textContent).not.toContain('Причина');
         asked.unmount();
-        const guest = renderDetails({ move, viewer: 'guest' });
-        expect(screen.getByTestId('booking-moved').textContent).toContain('Позвоните или напишите салону');
+        const guest = renderDetails({ move, viewer: 'guest', guestMayCancel: true });
+        expect(screen.getByTestId('booking-moved').textContent).toContain('Отмените запись и выберите другое время');
         expect(screen.queryByTestId('booking-moved-refuse')).toBeNull();
         guest.unmount();
         renderDetails({ move, viewer: 'staff' });
@@ -364,9 +364,21 @@ describe('booking details page (client design §4.5)', () => {
         expect(screen.queryByRole('link', { name: ru['booking.goHome'] })).toBeNull();
     });
 
-    test('a guest with an upcoming booking is told to contact the salon', () => {
-        renderDetails({ viewer: 'guest' });
+    test('a guest cancels an upcoming booking here, and moves it with the salon (W-024)', () => {
+        renderDetails({ viewer: 'guest', guestMayCancel: true });
+        expect(screen.getByTestId('booking-guest-cancel')).toBeTruthy();
         expect(screen.getByTestId('booking-details-hint').textContent).toBe(ru['booking.contactHint']);
+    });
+
+    test.each([['started', STARTED], ['cancelled', { status: 'cancelled' as const }], ['finished', { status: 'paid' as const }]])('a %s booking has no button for a guest', (_name, props) => {
+        renderDetails({ viewer: 'guest', guestMayCancel: true, ...props });
+        expect(screen.queryByTestId('booking-guest-cancel')).toBeNull();
+    });
+
+    test('a link to the booking of an account changes nothing: its owner signs in', () => {
+        renderDetails({ viewer: 'guest' });
+        expect(screen.queryByTestId('booking-guest-cancel')).toBeNull();
+        expect(screen.getByTestId('booking-details-hint').textContent).toBe(ru['booking.contactHintAccount']);
         expect(screen.queryByTestId('booking-manage')).toBeNull();
         expect(screen.queryByRole('link', { name: 'Мои записи' })).toBeNull();
     });
