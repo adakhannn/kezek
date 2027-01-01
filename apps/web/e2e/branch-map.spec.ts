@@ -82,9 +82,16 @@ test.describe('Админка: филиал с картой', () => {
         await test.step('Передвинуть метку нажатием на карту; адрес остаётся, как его написали', async () => {
             const canvas = page.locator('.maplibregl-canvas');
             const box = (await canvas.boundingBox())!;
+            // The map flies to the house: the mark stands in its middle only when it has come. A press on the way is a press on another part of the town.
+            const pin = page.getByRole('img', { name: 'Место филиала' });
+            await expect(async () => {
+                const at = (await pin.boundingBox())!;
+                expect(Math.abs(at.x + at.width / 2 - (box.x + box.width / 2))).toBeLessThan(2);
+                expect(Math.abs(at.y + at.height - (box.y + box.height / 2))).toBeLessThan(2);
+            }).toPass({ timeout: 20_000 });
             await canvas.click({ position: { x: box.width / 2 - 70, y: box.height / 2 + 60 } });
             await expect(page.getByText('Координаты: 40.540700, 72.802600')).toHaveCount(0);
-            await expect(page.getByText(/Координаты: 40\.5\d+, 72\.8\d+/)).toBeVisible();
+            await expect(page.getByText(/Координаты: 40\.540\d+, 72\.802\d+/)).toBeVisible();
             await expect(page.locator('input[name="branch_address"]')).toHaveValue('Масалиева, 30, вход со двора');
         });
 
