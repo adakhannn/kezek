@@ -1,3 +1,5 @@
+import { fillText } from '@shared-client/fillText';
+
 import { serverTelegramAssistantEn } from '@/app/_components/i18n/dictionaries/serverTelegramAssistant.en';
 import { serverTelegramAssistantKy } from '@/app/_components/i18n/dictionaries/serverTelegramAssistant.ky';
 import { serverTelegramAssistantRu } from '@/app/_components/i18n/dictionaries/serverTelegramAssistant.ru';
@@ -16,5 +18,5 @@ const DICTIONARIES: Record<ReportsLocale, Record<keyof typeof serverTelegramAssi
 export function telegramAssistantText(locale: ReportsLocale, key: TelegramTextKey, values: Record<string, string | number> = {}): string {
     const own = (DICTIONARIES[locale] as Record<string, string>)[`server.telegramAssistant.${key}`];
     if (own === undefined) return whatsAppAssistantText(locale, `server.whatsAppAssistant.${key as ChatTextKey}`, values);
-    return own.replace(/\{([a-zA-Z]+)\}/g, (match, name: string) => (name in values ? String(values[name]) : match));
+    return fillText(own, values);
 }

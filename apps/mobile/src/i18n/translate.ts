@@ -1,3 +1,5 @@
+import { fillText } from '@shared-client/fillText';
+
 import { en } from './dictionaries/en';
 import { ky } from './dictionaries/ky';
 import { ru, type Dictionary, type MobileI18nKey } from './dictionaries/ru';
@@ -42,9 +44,7 @@ export function translate(
     const dictionary = dictionaries[locale] ?? ru;
     const text: string = has(dictionary, key) ? dictionary[key] : has(ru, key) ? ru[key] : fallback ?? key;
     if (!params) return text;
-    // One pass over the text: an inserted value is never searched for placeholders again.
-    return text.replace(/\{(\w+)\}/g, (match, name: string) =>
-        Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : match);
+    return fillText(text, params);
 }
 
 /** t() in `locale`; the function also carries the language as `t.locale`. */

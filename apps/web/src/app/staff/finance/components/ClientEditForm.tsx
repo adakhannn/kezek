@@ -5,6 +5,7 @@ import { useState, useEffect, useMemo, useCallback, memo } from 'react';
 
 import type { ShiftItem, Booking, ServiceName } from '../types';
 import { deduplicateServiceNameString, getServiceName } from '../utils';
+import { bookingPrice, servicesPrice } from '../utils/catalogPrice';
 import { validateShiftItem } from '../utils/validation';
 
 import { LineCertificate } from './LineCertificate';
@@ -165,11 +166,9 @@ function ClientEditFormInner({
                 ? booking.client_name || booking.client_phone || item.clientName
                 : newClientName,
             serviceName: serviceLabel ?? item.serviceName,
+            // The price fills in, as in the app, and stays editable.
+            serviceAmount: (booking && bookingPrice(booking)) ?? item.serviceAmount,
         });
-    };
-
-    const handleServiceChange = (serviceName: string) => {
-        onUpdate(idx, { ...item, serviceName });
     };
 
     const handleServiceAmountChange = (serviceAmount: number) => {
@@ -192,7 +191,9 @@ function ClientEditFormInner({
         const nextNames = selectedServiceNames.includes(label)
             ? selectedServiceNames.filter((name) => name !== label)
             : [...selectedServiceNames, label];
-        handleServiceChange(nextNames.join(' + '));
+        // One service of each name: the same name in two categories is one chip.
+        const chosen = nextNames.flatMap((name) => serviceOptions.find((service) => getServiceName(service, locale) === name) ?? []);
+        onUpdate(idx, { ...item, serviceName: nextNames.join(' + '), serviceAmount: servicesPrice(chosen) ?? item.serviceAmount });
     };
 
     // Обработка горячих клавиш
@@ -527,8 +528,9 @@ function ClientEditFormInner({
             {/* Общее сообщение об ошибках валидации — показываем все текущие ошибки, чтобы пользователь видел, что исправить */}
             {hasErrors && (
                 <AlertBanner
-                    variant="danger"
-                    title={t('staff.finance.validation.errors', 'Обнаружены ошибки валидации')}
+                    // A line just added is not a mistake yet: the same list says what to fill in.
+                    variant={touchedFields.size > 0 ? 'danger' : 'info'}
+                    title={touchedFields.size > 0 ? t('staff.finance.validation.errors', 'Обнаружены ошибки валидации') : undefined}
                     message={errorMessagesForSummary.map((key) => t(key)).join(' • ')}
                     compact
                     className="mt-4"

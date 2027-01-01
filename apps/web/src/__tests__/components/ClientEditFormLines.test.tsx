@@ -22,6 +22,13 @@ test('a saved booking row keeps its booking: the select is locked and says why',
     expect(screen.getByText(financeRu['finance.bookingLocked'])).toBeTruthy();
 });
 
+test('an empty new line says what to fill in without calling it a mistake, until a field was left empty', () => {
+    renderForm({ bookingId: null, serviceName: '', serviceAmount: 0 });
+    expect(screen.queryByRole('alert')).toBeNull();
+    fireEvent.blur(screen.getAllByRole('spinbutton')[0]);
+    expect(screen.getByRole('alert')).toBeTruthy();
+});
+
 test('a new row may still pick or change its booking', () => {
     renderForm({ bookingId: 'booking-1' });
     expect((screen.getByDisplayValue(/Айгуль - Стрижка/) as HTMLSelectElement).disabled).toBe(false);
@@ -57,4 +64,26 @@ test('a promotion discount keeps its label, and only an unsaved booking line say
 test('a new booking line explains that a promotion or card discount is computed on save (R11)', () => {
     renderForm({ bookingId: 'booking-1' });
     expect(screen.getByTestId('shift-item-benefit-on-save').textContent).toBe(financeRu['finance.benefitOnSave']);
+});
+
+test('a booking picked from the list fills in its catalog price; a booking without one keeps the typed amount', () => {
+    const line = { clientName: '', serviceName: '', serviceAmount: 250, consumablesAmount: 0, bookingId: null };
+    const onUpdate = jest.fn();
+    render(<ClientEditForm item={line} idx={0} allItems={[line]} bookings={[{ ...booking, catalog_amount: 700 }, other]} serviceOptions={[]} isOpen isReadOnly={false} onUpdate={onUpdate} onCollapse={jest.fn()} />);
+    const picker = screen.getAllByRole('combobox')[0];
+    fireEvent.change(picker, { target: { value: 'booking-1' } });
+    expect(onUpdate).toHaveBeenLastCalledWith(0, expect.objectContaining({ bookingId: 'booking-1', serviceAmount: 700 }));
+    fireEvent.change(picker, { target: { value: 'booking-2' } });
+    expect(onUpdate).toHaveBeenLastCalledWith(0, expect.objectContaining({ bookingId: 'booking-2', serviceAmount: 250 }));
+});
+
+test('services ticked for a walk-in fill in the sum of their prices, the middle of a range', () => {
+    const line = { clientName: 'Клиент 1', serviceName: 'Стрижка', serviceAmount: 700, consumablesAmount: 0, bookingId: null };
+    const onUpdate = jest.fn();
+    const options = [{ name_ru: 'Стрижка', price_from: 700, price_to: null }, { name_ru: 'Борода', price_from: 300, price_to: 500 }, { name_ru: 'Осмотр' }];
+    render(<ClientEditForm item={line} idx={0} allItems={[line]} bookings={[]} serviceOptions={options} isOpen isReadOnly={false} onUpdate={onUpdate} onCollapse={jest.fn()} />);
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Борода' }));
+    expect(onUpdate).toHaveBeenLastCalledWith(0, expect.objectContaining({ serviceName: 'Стрижка + Борода', serviceAmount: 1100 }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Стрижка' }));
+    expect(onUpdate).toHaveBeenLastCalledWith(0, expect.objectContaining({ serviceName: '', serviceAmount: 700 }));
 });

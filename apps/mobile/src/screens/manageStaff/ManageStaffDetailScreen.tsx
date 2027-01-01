@@ -9,6 +9,7 @@ import { resolveBusinessTimeZone } from '@shared-client/timezone';
 import Avatar from '../../components/ui/Avatar';
 import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
+import { StaffQrRow } from '../../components/StaffQr';
 import Card from '../../components/ui/Card';
 import ErrorState from '../../components/ui/ErrorState';
 import FeedbackBanner from '../../components/ui/FeedbackBanner';
@@ -147,6 +148,7 @@ export default function ManageStaffDetailScreen() {
                         onPress={() => navigation.navigate('ManageStaffFinance', routeParams)}
                     />
                 )}
+                <StaffQrRow link={detail.data?.qr} />
                 {/* A link nobody can book by is of no use: first the schedule, as on the website. */}
                 {staff.is_active && hasSchedule !== false ? (
                     <ListRow

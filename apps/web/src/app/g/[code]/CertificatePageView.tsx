@@ -1,5 +1,6 @@
 'use client';
 
+import { fillText } from '@shared-client/fillText';
 import type { GiftCertificatePage } from '@shared-client/giftCertificates';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
@@ -48,7 +49,7 @@ export function CertificatePageView({ certificate }: { certificate: GiftCertific
                 ) : (
                     <AlertBanner
                         variant={state === 'used' ? 'info' : 'warning'}
-                        message={t(`certificates.page.${state}`).replace('{date}', () => day).replace('{name}', () => bizName)}
+                        message={fillText(t(`certificates.page.${state}`), { date: day, name: bizName })}
                     />
                 )}
                 {state === 'active' ? <p className="text-[var(--text-primary)]">{t('certificates.page.how')}</p> : null}

@@ -1,5 +1,6 @@
 'use client';
 
+import { fillText } from '@shared-client/fillText';
 import { certificateCode, spellCertificateCode, type GiftCertificatePage } from '@shared-client/giftCertificates';
 import { createContext, useContext, useId, useState } from 'react';
 
@@ -97,7 +98,7 @@ export function OpenedCertificateBanner({ onClients }: { /** Null on the list of
     const { t, locale } = useLanguage();
     const opened = useContext(LineCertificateContext)?.opened;
     if (!opened) return null;
-    if (!opened.here) return <AlertBanner variant="warning" message={t('certificates.gift.otherBiz').replace('{name}', () => opened.bizName)} />;
+    if (!opened.here) return <AlertBanner variant="warning" message={fillText(t('certificates.gift.otherBiz'), { name: opened.bizName })} />;
     const left = formatMoney(opened.left, locale, (key, fallback) => t(key, fallback));
     return (
         <AlertBanner

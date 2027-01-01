@@ -28,6 +28,8 @@ export type ServiceName = {
     name_ru: string;
     name_ky?: string | null;
     name_en?: string | null;
+    price_from?: number | null;
+    price_to?: number | null;
 };
 
 export type Booking = {
@@ -36,6 +38,8 @@ export type Booking = {
     client_phone: string | null;
     start_at: string;
     services: ServiceName | ServiceName[] | null;
+    /** The catalog price of all its services. */
+    catalog_amount?: number;
 };
 
 export type Shift = {

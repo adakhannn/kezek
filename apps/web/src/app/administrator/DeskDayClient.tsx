@@ -1,6 +1,7 @@
 'use client';
 
 import { type ClosedDay, closedDayText, closureSentences } from '@shared-client/branchClosures';
+import { fillText } from '@shared-client/fillText';
 import { formatInTimeZone } from 'date-fns-tz';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -134,7 +135,7 @@ function LeaveRole({ branch }: { branch: AdministratorBranch }) {
                 onClose={() => setAsking(false)}
                 onConfirm={() => void leave()}
                 title={t('administrator.leaveTitle')}
-                description={t('administrator.leaveText').replace('{business}', () => branch.bizName)}
+                description={fillText(t('administrator.leaveText'), { business: branch.bizName })}
                 confirmLabel={t('administrator.leaveConfirm')}
                 cancelLabel={t('administrator.cancel')}
                 confirmVariant="danger"

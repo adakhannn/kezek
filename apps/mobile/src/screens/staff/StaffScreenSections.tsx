@@ -6,6 +6,7 @@ import ClientContactActions from '../../components/ClientContactActions';
 import SegmentedTabs from '../../components/SegmentedTabs';
 import { HelpRow } from '../../components/HelpRow';
 import { SignOutRow } from '../../components/SignOutRow';
+import { StaffQrRow, type StaffQrLink } from '../../components/StaffQr';
 import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
 import EmptyState from '../../components/ui/EmptyState';
@@ -67,6 +68,8 @@ type Props = {
     onOpenSchedule: () => void;
     /** The master's own link for clients, the ready texts and the poster: a page of the website. */
     onOpenShare?: () => void;
+    /** «Показать QR»: the client points a camera at the master's phone. */
+    qr?: StaffQrLink | null;
     /** «Закупки» of the branch (supplies SPEC §7); absent while the server does not have the feature. */
     onOpenSupplies?: () => void;
     /** The entry's second line: the planned date and how many items are listed. */
@@ -95,6 +98,7 @@ export function StaffScreenSections({
     unsentShift = false,
     onOpenSchedule,
     onOpenShare,
+    qr,
     onOpenSupplies,
     suppliesSubtitle,
     onChangeBusiness,
@@ -142,6 +146,7 @@ export function StaffScreenSections({
                             testID="staff-supplies-entry"
                         />
                     ) : null}
+                    <StaffQrRow link={qr} own />
                     {onOpenShare ? (
                         <ListRow
                             icon="qr-code-outline"

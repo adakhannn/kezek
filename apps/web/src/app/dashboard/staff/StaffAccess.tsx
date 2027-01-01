@@ -1,5 +1,6 @@
 'use client';
 
+import { fillText } from '@shared-client/fillText';
 import { formatVisitDate } from '@shared-client/visitFormat';
 import { useState } from 'react';
 
@@ -125,7 +126,7 @@ export function StaffAccess({ staff, bizName, access = NOBODY, active = true }: 
         );
     }
     if (made) {
-        const message = t('staff.access.message').replace('{name}', () => staff.name).replace('{business}', () => bizName ?? 'Kelchi').replace('{link}', () => made.link);
+        const message = fillText(t('staff.access.message'), { name: staff.name, business: bizName ?? 'Kelchi', link: made.link });
         return (
             <div className="space-y-3" data-testid="staff-access">
                 <p role="status" className={TEXT}>{t('staff.access.ready')}</p>

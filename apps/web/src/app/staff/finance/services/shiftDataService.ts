@@ -111,7 +111,7 @@ export interface ShiftDataServiceResult {
             price_to: number | null;
         } | null;
     }>;
-    services: Array<{ name_ru: string; name_ky: string | null; name_en: string | null }>;
+    services: Array<{ name_ru: string; name_ky: string | null; name_en: string | null; price_from: number | null; price_to: number | null }>;
     staffPercentMaster: number;
     staffPercentSalon: number;
     /** False when the staff card has no percent: the page says so instead of a silent 60/40. */
@@ -227,7 +227,7 @@ export async function getShiftData({
         measurePart('services', () =>
             client
                 .from('service_staff')
-                .select('services:services!inner (name_ru, name_ky, name_en)')
+                .select('services:services!inner (name_ru, name_ky, name_en, price_from, price_to)')
                 .eq('staff_id', staffId)
                 .eq('is_active', true)
                 .eq('services.active', true),
@@ -486,11 +486,11 @@ export async function getShiftData({
     );
 
     const availableServices = (staffServices ?? [])
-        .map((ss: { services: { name_ru: string; name_ky?: string | null; name_en?: string | null } | { name_ru: string; name_ky?: string | null; name_en?: string | null }[] | null }) => {
+        .map((ss: { services: BookingServiceRow | BookingServiceRow[] | null }) => {
             const svc = Array.isArray(ss.services) ? ss.services[0] : ss.services;
-            return svc ? { name_ru: svc.name_ru, name_ky: svc.name_ky ?? null, name_en: svc.name_en ?? null } : null;
+            return svc ? { name_ru: svc.name_ru, name_ky: svc.name_ky ?? null, name_en: svc.name_en ?? null, price_from: svc.price_from ?? null, price_to: svc.price_to ?? null } : null;
         })
-        .filter((svc: { name_ru: string; name_ky: string | null; name_en: string | null } | null): svc is { name_ru: string; name_ky: string | null; name_en: string | null } => !!svc);
+        .filter((svc): svc is ShiftDataServiceResult['services'][number] => !!svc);
 
     // Расчет текущих часов работы и суммы за выход для открытой смены
     let currentHoursWorked: number | null = null;

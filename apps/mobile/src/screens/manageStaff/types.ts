@@ -3,6 +3,7 @@
  * Shapes follow apps/web/src/lib/dashboardStaffReadService.ts and the finance/schedule services.
  */
 
+import type { StaffQrLink } from '../../components/StaffQr';
 import type { PreliminaryFigures } from '../../components/PreliminaryStatsBlock';
 import type { ShiftPaymentMethod } from '../../lib/shiftLine';
 import type { PlanLimits } from '../manage/billing/billingData';
@@ -98,6 +99,8 @@ export type StaffDetailPayload = {
     access?: StaffAccessState;
     /** «Принимает живую очередь»; null or missing: the queue is off in the business, or the server is older. */
     walkIn?: { accepts: boolean } | null;
+    /** «Показать QR»; null or missing: nobody can book this master yet, or the server is older. */
+    qr?: StaffQrLink | null;
 };
 
 export type FoundUser = { id: string; email: string | null; phone: string | null; full_name: string };

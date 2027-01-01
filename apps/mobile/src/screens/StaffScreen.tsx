@@ -8,6 +8,7 @@ import ErrorState from '../components/ui/ErrorState';
 import Screen from '../components/ui/Screen';
 import { SkeletonBlock, SkeletonCard, SkeletonList } from '../components/ui/Skeleton';
 import { useOpenShare } from '../hooks/useOpenShare';
+import { useOwnQr } from '../hooks/useOwnQr';
 import { useLanguage } from '../i18n';
 import { getErrorMessage } from '../lib/errors';
 import { RootStackParamList } from '../navigation/types';
@@ -51,6 +52,7 @@ export default function StaffScreen() {
     const unsentShift = useUnsentShift(staffInfo?.id, financeOff);
     const ownVisit = useOwnVisit(staffInfo?.biz_id);
     const openShare = useOpenShare();
+    const qr = useOwnQr(staffInfo?.id);
     // «Важно» on the master's own bookings: one pinned-notes call for the bookings loaded.
     const pinned = usePinnedNotes(staffInfo?.biz_id, bookings.bookings.map((booking) => booking.id));
     const asked = new Set(useOpenCancelRequests(staffInfo?.biz_id).map((request) => request.booking_id));
@@ -153,6 +155,7 @@ export default function StaffScreen() {
             unsentShift={unsentShift}
             onOpenSchedule={() => navigation.navigate('StaffSchedule')}
             onOpenShare={() => void openShare.ofMaster()}
+            qr={qr}
             onOpenSupplies={supplies.visible && suppliesOn ? () => navigation.navigate('StaffSupplies', { staffId: staffInfo.id }) : undefined}
             suppliesSubtitle={supplies.data ? suppliesEntrySubtitle(supplies.data, t) : undefined}
             onCreateBooking={() => navigation.navigate('StaffCreateBooking')}

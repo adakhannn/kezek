@@ -1,6 +1,7 @@
 'use client';
 
 import { categoryName } from '@shared-client/categoryNames';
+import { fillText } from '@shared-client/fillText';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 
@@ -192,7 +193,7 @@ export function BusinessApplicationFlow({
                 <ApplicationHeading
                     headingRef={heading}
                     title={t('business.apply.status.approved.title')}
-                    text={t('business.apply.status.approved.description').replace('{business}', () => application.business_name)}
+                    text={fillText(t('business.apply.status.approved.description'), { business: application.business_name })}
                 />
                 <Link href="/dashboard" className={buttonStyles({ size: 'lg', fullWidth: true })}>
                     {t('business.apply.status.approved.open')}

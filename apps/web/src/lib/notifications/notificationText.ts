@@ -7,6 +7,7 @@
  * profile (guests, the business notification addresses) get Russian. Times stay in the business
  * timezone; only their format follows the language.
  */
+import { fillText } from '@shared-client/fillText';
 import { formatInTimeZone } from 'date-fns-tz';
 
 import type { BookingMessageType } from './types';
@@ -29,8 +30,6 @@ const DICTIONARIES: Record<NotificationLocale, Readonly<Record<NotificationTextK
     en: serverNotificationsEn,
 };
 
-const PLACEHOLDER = /\{([a-zA-Z][a-zA-Z0-9_]*)\}/g;
-
 /** The notification language for a stored preference: Russian unless it is ky or en. */
 export function notificationLocale(value: unknown): NotificationLocale {
     return value === 'ky' || value === 'en' ? value : 'ru';
@@ -44,8 +43,7 @@ export function notificationText(
 ): string {
     const template = DICTIONARIES[locale]?.[key] ?? serverNotificationsRu[key];
     if (!values) return template;
-    return template.replace(PLACEHOLDER, (whole, name: string) =>
-        Object.prototype.hasOwnProperty.call(values, name) ? String(values[name]) : whole);
+    return fillText(template, values);
 }
 
 const TITLE_KEYS: Record<BookingMessageType, NotificationTextKey> = {

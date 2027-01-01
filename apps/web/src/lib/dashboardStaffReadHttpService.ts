@@ -8,6 +8,7 @@ import {
     loadDashboardStaffList,
     loadDashboardStaffScheduleContext,
 } from '@/lib/dashboardStaffReadService';
+import { masterQrForApp } from '@/lib/masterQr';
 import { getRouteParamUuid } from '@/lib/routeParams';
 import { requestLocale } from '@/lib/serverMessages';
 import { loadStaffApplicationSummary } from '@/lib/staffApplicationSummary';
@@ -39,13 +40,17 @@ export async function runDashboardStaffListHttp(): Promise<NextResponse> {
 export async function runDashboardStaffDetailHttp(context: unknown): Promise<NextResponse> {
     const staffId = await getRouteParamUuid(context, 'id');
     const { supabase, bizId, userId, business } = await getBizContextForManagers();
-    const result = await loadDashboardStaffDetail({ supabase, bizId, userId, tz: business?.tz, locale: await requestLocale() }, staffId);
+    // Used only when the card below is of this business: the link of somebody else's master is never in an answer.
+    const [result, qr] = await Promise.all([
+        loadDashboardStaffDetail({ supabase, bizId, userId, tz: business?.tz, locale: await requestLocale() }, staffId),
+        masterQrForApp(bizId, staffId),
+    ]);
     if (!result.ok) {
         return result.reason === 'not_found'
             ? createErrorResponse('not_found', NOT_FOUND, undefined, 404)
             : createErrorResponse('internal', LOAD_FAILED, undefined, 500);
     }
-    return createSuccessResponse(result.data);
+    return createSuccessResponse({ ...result.data, qr });
 }
 
 /** GET /api/dashboard/staff/[id]/schedule-context: the server reads of /dashboard/staff/[id]/schedule. */

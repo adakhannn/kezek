@@ -2,11 +2,11 @@
 
 Статус: автоматически построенная карта исходников. Генератор читает TypeScript AST и локальные re-export; приложение и handlers не выполняются.
 
-В текущем дереве: **418 route-файлов, 503 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
+В текущем дереве: **419 route-файлов, 504 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
 
 Для каждой пары есть один api-contract marker в тематическом справочнике. Это контроль полноты навигации; факты контракта сверены чтением исходников, runtime NOT_RUN.
 
-Контрольная сумма 1051 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `41fd87f8326a026c34392275eaa1fc5adc4d21dd231ac5976b88a75db4a80bd9`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
+Контрольная сумма 1053 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `84888335ed9283bb576b1c7a7ccb04860a3096f72e8489b0ce2817b68adb8f09`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
 
 [Руководство API](../../API_DOCUMENTATION.md) объясняет границы контрактов. Колонка «Делегирование» содержит вызванные из route функции с префиксом run и re-export; это указатель чтения, не полный граф вызовов или доказательство авторизации.
 
@@ -410,6 +410,7 @@
 | `/api/staff/me/time-off-requests` | GET, POST | [route](../../apps/web/src/app/api/staff/me/time-off-requests/route.ts) | Внутри route; читать исходник | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/staff/me/time-off` | GET | [route](../../apps/web/src/app/api/staff/me/time-off/route.ts) | Внутри route; читать исходник | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/staff/payouts` | GET | [route](../../apps/web/src/app/api/staff/payouts/route.ts) | [runMyPayoutsHttp](../../apps/web/src/lib/finance/payoutsService.ts) | [справочник](STAFF_AND_FINANCE.md) |
+| `/api/staff/qr` | GET | [route](../../apps/web/src/app/api/staff/qr/route.ts) | Внутри route; читать исходник | [справочник](STAFF_AND_FINANCE.md) |
 | `/api/staff/queue/[id]/call` | POST | [route](../../apps/web/src/app/api/staff/queue/[id]/call/route.ts) | [runStaffQueueActionHttp](../../apps/web/src/lib/walkInQueue/walkInQueueHttp.ts) | [справочник](STAFF_AND_FINANCE.md) |
 | `/api/staff/queue/[id]/done` | POST | [route](../../apps/web/src/app/api/staff/queue/[id]/done/route.ts) | [runStaffQueueActionHttp](../../apps/web/src/lib/walkInQueue/walkInQueueHttp.ts) | [справочник](STAFF_AND_FINANCE.md) |
 | `/api/staff/queue/[id]/return` | POST | [route](../../apps/web/src/app/api/staff/queue/[id]/return/route.ts) | [runStaffQueueActionHttp](../../apps/web/src/lib/walkInQueue/walkInQueueHttp.ts) | [справочник](STAFF_AND_FINANCE.md) |

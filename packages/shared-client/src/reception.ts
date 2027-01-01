@@ -1,3 +1,4 @@
+import { fillText as fill } from './fillText';
 import { formatStaffName } from './i18n';
 import { formatVisitRange, formatVisitTime, type VisitLocale } from './visitFormat';
 
@@ -6,7 +7,6 @@ import { formatVisitRange, formatVisitTime, type VisitLocale } from './visitForm
  * Shapes and rules; each side has the words in its own dictionaries under the same keys.
  */
 type Translate = (key: string, fallback?: string) => string;
-const fill = (text: string, values: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (slot, key: string) => (key in values ? String(values[key]) : slot));
 
 // ---------------------------------------------------------------- the phone behind the QR
 

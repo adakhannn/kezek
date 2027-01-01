@@ -151,7 +151,7 @@ test('joined service shapes are normalized without mutating or recreating bookin
         ['booking-unit', { ...service, ...noPrice }], ['extra-only', { name_ru: 'B', name_ky: null, name_en: null, ...noPrice }],
         ['object', { name_ru: 'C', name_ky: null, name_en: null, ...noPrice }], ['missing', null],
     ]);
-    expect(result.services).toEqual([service, { name_ru: 'B', name_ky: null, name_en: null }]);
+    expect(result.services).toEqual([{ ...service, price_from: null, price_to: null }, { name_ru: 'B', name_ky: null, name_en: null, price_from: null, price_to: null }]);
     expect(reads.find(read => read.table === 'bookings')?.methods).toEqual(expect.arrayContaining([
         ['eq', 'staff_id', 'staff-unit'], ['neq', 'status', 'cancelled'],
     ]));

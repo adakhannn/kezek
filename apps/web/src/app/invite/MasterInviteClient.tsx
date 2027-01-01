@@ -1,5 +1,7 @@
 'use client';
 
+import { fillText } from '@shared-client/fillText';
+
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { SignedInAs } from '@/components/SignedInAs';
 import { AlertBanner } from '@/components/ui/AlertBanner';
@@ -22,7 +24,7 @@ export function MasterInviteClient({ signedIn, account }: { signedIn: boolean; a
         if (done !== null) {
             return (
                 <>
-                    <p role="status" className={text}>{t('cabinet.staffLink.done').replace('{business}', () => done)}</p>
+                    <p role="status" className={text}>{fillText(t('cabinet.staffLink.done'), { business: done })}</p>
                     <Link className={buttonStyles({ size: 'lg', fullWidth: true })} href="/staff">{t('cabinet.staffLink.open')}</Link>
                 </>
             );
@@ -40,7 +42,7 @@ export function MasterInviteClient({ signedIn, account }: { signedIn: boolean; a
         if (!offer) return error ? who : <p role="status" className={text}>{t('cabinet.staffLink.loading')}</p>;
         return (
             <>
-                <p className={text}>{t('cabinet.staffLink.offer').replace('{business}', () => offer.business_name)}</p>
+                <p className={text}>{fillText(t('cabinet.staffLink.offer'), { business: offer.business_name })}</p>
                 <div className="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] px-4 py-3">
                     <p className="text-sm text-[var(--text-secondary)]">{t('cabinet.staffLink.card')}</p>
                     <p className="mt-0.5 break-words font-medium text-[var(--text-primary)]">{[offer.staff_name, offer.branch_name].filter(Boolean).join(' · ')}</p>

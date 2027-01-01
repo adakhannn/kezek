@@ -1,5 +1,7 @@
 'use client';
 
+import { fillText } from '@shared-client/fillText';
+
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { SignedInAs } from '@/components/SignedInAs';
 import { AlertBanner } from '@/components/ui/AlertBanner';
@@ -24,7 +26,7 @@ export function InviteClient({ signedIn, account }: { signedIn: boolean; account
         if (done !== null) {
             return (
                 <>
-                    <p role="status" className={text}>{t('administrator.invite.done').replace('{business}', () => done)}</p>
+                    <p role="status" className={text}>{fillText(t('administrator.invite.done'), { business: done })}</p>
                     <Link className={buttonStyles({ size: 'lg', fullWidth: true })} href="/administrator">{t('administrator.invite.open')}</Link>
                 </>
             );
@@ -42,7 +44,7 @@ export function InviteClient({ signedIn, account }: { signedIn: boolean; account
         if (!offer || offer.accepted) return error ? who : <p role="status" className={text}>{t('administrator.invite.loading')}</p>;
         return (
             <>
-                <p className={text}>{t('administrator.invite.offer').replace('{business}', () => offer.business_name)}</p>
+                <p className={text}>{fillText(t('administrator.invite.offer'), { business: offer.business_name })}</p>
                 <p className={text}>{offer.all_branches ? t('administrator.invite.whereAll') : t('administrator.invite.where').replace('{branches}', () => offer.branches.join(', '))}</p>
                 <p className={note}>{t('administrator.invite.can')}</p>
                 <p className={note}>{t('administrator.closed')}</p>

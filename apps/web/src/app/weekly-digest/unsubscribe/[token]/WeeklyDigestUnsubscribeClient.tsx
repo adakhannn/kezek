@@ -1,5 +1,6 @@
 'use client';
 
+import { fillText } from '@shared-client/fillText';
 import { useState } from 'react';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
@@ -13,7 +14,7 @@ export function WeeklyDigestUnsubscribeClient({ token, view }: { token: string; 
     const [done, setDone] = useState(false);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState(false);
-    const fill = (text: string, business: string) => text.split('{business}').join(business);
+    const fill = (text: string, business: string) => fillText(text, { business });
 
     async function unsubscribe() {
         setBusy(true);
