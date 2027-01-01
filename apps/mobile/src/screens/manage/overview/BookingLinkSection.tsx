@@ -4,7 +4,7 @@ import { Linking, Share, StyleSheet, Text, View } from 'react-native';
 import Button from '../../../components/ui/Button';
 import ButtonRow from '../../../components/ui/ButtonRow';
 import Card from '../../../components/ui/Card';
-import QrCode from '../../../components/ui/QrCode';
+import QrFrame from '../../../components/ui/QrFrame';
 import Section from '../../../components/ui/Section';
 import { colors } from '../../../constants/colors';
 import { radii, space, typeScale } from '../../../constants/theme';
@@ -92,7 +92,7 @@ export function BookingLinkSection({ url, bizName, ready, bookable, first = fals
                 </ButtonRow>
                 {qrOpen ? (
                     <View style={styles.qr}>
-                        <QrCode value={url} size={220} label={t('ops.home.bookingLink.qrAlt')} testID="overview-booking-link-qr" />
+                        <QrFrame value={url} size={220} label={t('ops.home.bookingLink.qrAlt')} name={bizName} testID="overview-booking-link-qr" />
                         <Text style={styles.hint}>{t('ops.home.bookingLink.qrSaveHint')}</Text>
                     </View>
                 ) : null}

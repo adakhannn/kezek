@@ -1,5 +1,5 @@
 /** @jest-environment node */
-import { drawPoster, fitText, type PosterKind, type PosterWords, type TextBox } from '@/components/share/posterDrawing';
+import { drawPicture, drawPoster, fitText, type PosterKind, type PosterWords, type TextBox } from '@/components/share/posterDrawing';
 
 /** Every letter is half as wide as it is high. */
 const widthOf = (text: string) => [...text].length / 2;
@@ -42,7 +42,7 @@ describe('drawPoster', () => {
     type Written = { text: string; font: string; x: number; y: number };
 
     /** Remembers the words and where they stand; the rest of the pen only answers. */
-    function draw(kind: PosterKind, words: PosterWords) {
+    function draw(kind: PosterKind | 'picture', words: PosterWords) {
         const written: Written[] = [];
         const codes: { x: number; y: number; dot: number }[] = [];
         let at = { x: 0, y: 0, scale: 1 };
@@ -62,7 +62,9 @@ describe('drawPoster', () => {
             set: (target, key: string, value) => { target[key] = value; return true; },
             has: () => false,
         });
-        drawPoster(pen as unknown as CanvasRenderingContext2D, 'Geist', kind, words, { dots: 29, path: 'dots' });
+        const code = { dots: 29, path: 'dots' };
+        if (kind === 'picture') drawPicture(pen as unknown as CanvasRenderingContext2D, 'Geist', words, code);
+        else drawPoster(pen as unknown as CanvasRenderingContext2D, 'Geist', kind, words, code);
         return { written, codes };
     }
 
@@ -92,6 +94,14 @@ describe('drawPoster', () => {
             // A millimetre is 10 pixels: a phone reads dots from about half a millimetre.
             expect(dot).toBeGreaterThanOrEqual(kind === 'large' ? 25 : 12);
         }
+    });
+
+    it('the picture to download is one of those cards', () => {
+        const [card, sheet] = [draw('picture', words), draw('small', words)];
+        expect(card.codes).toEqual([sheet.codes[0]]);
+        expect(card.written.map(({ text }) => text)).toEqual(expect.arrayContaining([words.name, words.place]));
+        // It is sent to people who are not here.
+        expect(card.written.map(({ text }) => text).join(' ')).not.toContain('Пока вы здесь');
     });
 
     it('puts the same card four times on the sheet to cut', () => {

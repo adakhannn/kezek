@@ -1,13 +1,11 @@
 import { transliterate } from '@shared-client/i18n';
 
+import { drawPicture, PICTURE, posterFont, readCode, type PosterWords } from './posterDrawing';
+
 import type { ShareTarget } from '@/lib/shareTargets';
 
-const PICTURE_SIZE = 1024;
-
-/** The QR code as a PNG file (an SVG one if the browser cannot draw it on a canvas). */
-export async function downloadQr(svg: SVGSVGElement, fileName: string) {
-    const markup = new XMLSerializer().serializeToString(svg);
-    const svgUrl = URL.createObjectURL(new Blob([markup], { type: 'image/svg+xml;charset=utf-8' }));
+/** The code on the sign of Kelchi as a PNG file; the bare code as an SVG one if the browser cannot draw it. */
+export async function downloadQr(svg: SVGSVGElement, fileName: string, words: PosterWords) {
     const save = (href: string, name: string) => {
         const link = document.createElement('a');
         link.href = href;
@@ -17,24 +15,21 @@ export async function downloadQr(svg: SVGSVGElement, fileName: string) {
         link.remove();
     };
     try {
-        const image = new Image();
-        await new Promise<void>((resolve, reject) => {
-            image.onload = () => resolve();
-            image.onerror = () => reject(new Error('QR image failed to load'));
-            image.src = svgUrl;
-        });
+        const family = await posterFont();
         const canvas = document.createElement('canvas');
-        canvas.width = PICTURE_SIZE;
-        canvas.height = PICTURE_SIZE;
+        canvas.width = PICTURE.width;
+        canvas.height = PICTURE.height;
         const context = canvas.getContext('2d');
         if (!context) throw new Error('Canvas is unavailable');
-        context.fillStyle = '#ffffff';
-        context.fillRect(0, 0, PICTURE_SIZE, PICTURE_SIZE);
-        context.drawImage(image, 0, 0, PICTURE_SIZE, PICTURE_SIZE);
+        drawPicture(context, family, words, readCode(svg));
         save(canvas.toDataURL('image/png'), `${fileName}.png`);
     } catch {
+        const bare = svg.cloneNode(true) as SVGSVGElement;
+        const { dots } = readCode(svg);
+        // Four empty dots around it: on the page they are the white square under the code.
+        bare.setAttribute('viewBox', `-4 -4 ${dots + 8} ${dots + 8}`);
+        const svgUrl = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(bare)], { type: 'image/svg+xml;charset=utf-8' }));
         save(svgUrl, `${fileName}.svg`);
-    } finally {
         setTimeout(() => URL.revokeObjectURL(svgUrl), 1000);
     }
 }

@@ -13,7 +13,9 @@ import type { Share, ShareTarget } from '@/lib/shareTargets';
 jest.mock('@/app/_components/i18n/LanguageProvider', () => ({ useLanguage: jest.fn() }));
 jest.mock('@/lib/log', () => ({ logError: jest.fn() }));
 // What is drawn and how the file is built have their own tests.
-jest.mock('@/components/share/posterDrawing', () => ({ SHEET: { width: 2100, height: 2970 }, drawPoster: jest.fn() }));
+jest.mock('@/components/share/posterDrawing', () => ({
+    ...jest.requireActual('@/components/share/posterDrawing'), drawPoster: jest.fn(),
+}));
 jest.mock('@/components/share/posterPdf', () => ({ sheetPdf: () => new Uint8Array([1]) }));
 
 const dictionaries = { ru, ky, en };

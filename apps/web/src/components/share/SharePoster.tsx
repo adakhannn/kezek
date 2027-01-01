@@ -3,7 +3,7 @@
 import { QRCodeSVG } from 'qrcode.react';
 import { useEffect, useRef, useState } from 'react';
 
-import { drawPoster, SHEET, type PosterKind, type PosterWords } from './posterDrawing';
+import { drawPoster, posterFont, readCode, SHEET, type PosterKind, type PosterWords } from './posterDrawing';
 import { sheetPdf } from './posterPdf';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
@@ -18,17 +18,13 @@ import type { ShareTarget } from '@/lib/shareTargets';
 
 /** The sheet as a picture, and the same picture as a file to print: what the owner looks at is what they print. */
 async function makePoster(kind: PosterKind, words: PosterWords, code: SVGSVGElement): Promise<{ picture: Blob; pdf: Blob }> {
-    const family = getComputedStyle(document.body).fontFamily;
-    await Promise.all([500, 600, 700].map((weight) => document.fonts.load(`${weight} 40px ${family}`)));
+    const family = await posterFont();
     const canvas = document.createElement('canvas');
     canvas.width = SHEET.width;
     canvas.height = SHEET.height;
     const context = canvas.getContext('2d');
     if (!context) throw new Error('Canvas is unavailable');
-    drawPoster(context, family, kind, words, {
-        dots: Number(code.getAttribute('viewBox')?.split(' ')[2]),
-        path: code.lastElementChild?.getAttribute('d') ?? '',
-    });
+    drawPoster(context, family, kind, words, readCode(code));
     const picture = await new Promise<Blob>((resolve, reject) => {
         canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('The poster is empty'))), 'image/jpeg', 0.92);
     });

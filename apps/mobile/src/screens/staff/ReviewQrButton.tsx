@@ -1,8 +1,8 @@
 import { useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 
 import Button from '../../components/ui/Button';
-import QrCode from '../../components/ui/QrCode';
+import QrFrame from '../../components/ui/QrFrame';
 import Sheet from '../../components/ui/Sheet';
 import { SkeletonBlock } from '../../components/ui/Skeleton';
 import { colors } from '../../constants/colors';
@@ -72,9 +72,7 @@ export function ReviewQrButton({ bookingId }: { bookingId: string }) {
                 ) : null}
                 {state.kind === 'ready' ? (
                     <>
-                        <View style={styles.code}>
-                            <QrCode value={state.url} size={QR_SIZE} label={t('staff.reviewQr.title')} testID="review-qr-code" />
-                        </View>
+                        <QrFrame value={state.url} size={QR_SIZE} label={t('staff.reviewQr.title')} testID="review-qr-code" />
                         <Text style={styles.hint}>{t('staff.reviewQr.hint')}</Text>
                         <Text style={styles.link} selectable>{state.url}</Text>
                     </>
@@ -86,7 +84,6 @@ export function ReviewQrButton({ bookingId }: { bookingId: string }) {
 
 const styles = StyleSheet.create({
     content: { alignItems: 'center', gap: space.md, paddingBottom: space.lg },
-    code: { borderRadius: radii.card, overflow: 'hidden' },
     hint: { ...typeScale.body, color: colors.text.primary, textAlign: 'center' },
     link: { ...typeScale.caption, color: colors.text.tertiary, textAlign: 'center' },
     error: { ...typeScale.body, color: colors.tone.danger.fg, textAlign: 'center' },

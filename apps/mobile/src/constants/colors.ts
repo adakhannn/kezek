@@ -6,6 +6,8 @@ export const colors = {
         whatsapp: '#25D366',
         /** The brand violet on graphite. ONLY the booking progress line and the success ring. */
         violet: '#a888f2',
+        /** The sign of Kelchi itself: its ground, the plate and the letters on it. ONLY the frame of a QR code. */
+        sign: { ground: '#6d35d0', plate: '#ffb547', letters: '#3f1a8f' },
     },
     /** Messenger brand colours: Telegram (the Profile «Подключить Telegram» button, sign-in icon) and the WhatsApp icon. */
     auth: {

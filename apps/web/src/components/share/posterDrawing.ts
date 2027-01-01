@@ -23,7 +23,7 @@ export type PosterWords = {
 };
 
 /** The code as qrcode.react draws it: how many dots are in a row, and the dots as an SVG path in units of one dot. */
-type PosterCode = { dots: number; path: string };
+export type PosterCode = { dots: number; path: string };
 
 const VIOLET = '#6d35d0';
 const AMBER = '#ffb547';
@@ -218,11 +218,11 @@ function drawLarge(pen: Pen, words: PosterWords, code: PosterCode) {
 
 const CARD = { width: SHEET.width / 2, height: SHEET.height / 2 } as const;
 
-function drawCard(pen: Pen, words: PosterWords, code: PosterCode) {
+function drawCard(pen: Pen, words: PosterWords, code: PosterCode, lines: { ru: string; ky: string } = POSTER_LINES.small) {
     const { context } = pen;
     const middle = CARD.width / 2;
     plate(context, 90, 90, 870, 1090, 90, AMBER);
-    write(pen, POSTER_LINES.small.ru, middle, 200, { width: 740, height: 150, lines: 2, largest: 64, smallest: 40 }, { weight: 700, colour: DEEP });
+    write(pen, lines.ru, middle, 200, { width: 740, height: 150, lines: 2, largest: 64, smallest: 40 }, { weight: 700, colour: DEEP });
     drawCode(context, code, 235, 306, 580, 44);
     if (words.place) {
         write(pen, words.name, middle, 992, { width: 760, height: 130, lines: 2, largest: 74, smallest: 44 }, { weight: 700, colour: DEEP });
@@ -230,8 +230,18 @@ function drawCard(pen: Pen, words: PosterWords, code: PosterCode) {
     } else {
         write(pen, words.name, middle, 1033, { width: 760, height: 190, lines: 2, largest: 82, smallest: 44 }, { weight: 700, colour: DEEP });
     }
-    write(pen, POSTER_LINES.small.ky, middle, 1252, line(900, 44, 34), { weight: 500, colour: WHITE });
+    write(pen, lines.ky, middle, 1252, line(900, 44, 34), { weight: 500, colour: WHITE });
     drawLogo(context, middle, 1368, 260);
+}
+
+/** One small card as a picture: to send in a messenger or to put on a business card. */
+export const PICTURE = CARD;
+
+export function drawPicture(context: CanvasRenderingContext2D, family: string, words: PosterWords, code: PosterCode) {
+    context.fillStyle = VIOLET;
+    context.fillRect(0, 0, CARD.width, CARD.height);
+    // Whoever looks at it may be anywhere, so not «Пока вы здесь».
+    drawCard({ context, family }, words, code, POSTER_LINES.large);
 }
 
 function drawSmall(pen: Pen, words: PosterWords, code: PosterCode) {
@@ -250,6 +260,19 @@ function drawSmall(pen: Pen, words: PosterWords, code: PosterCode) {
     context.moveTo(0, CARD.height);
     context.lineTo(SHEET.width, CARD.height);
     context.stroke();
+}
+
+/** Reads the code from the page (qrcode.react, without a margin). */
+export const readCode = (svg: SVGSVGElement): PosterCode => ({
+    dots: Number(svg.getAttribute('viewBox')?.split(' ')[2]),
+    path: svg.lastElementChild?.getAttribute('d') ?? '',
+});
+
+/** The font of the page, loaded in every weight the sheets use. */
+export async function posterFont(): Promise<string> {
+    const family = getComputedStyle(document.body).fontFamily;
+    await Promise.all([500, 600, 700].map((weight) => document.fonts.load(`${weight} 40px ${family}`)));
+    return family;
 }
 
 /** Draws the whole sheet. `family`: the font of the page, already loaded. */

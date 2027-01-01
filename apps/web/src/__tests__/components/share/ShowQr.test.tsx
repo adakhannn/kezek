@@ -38,6 +38,8 @@ describe('«Показать QR»', () => {
 
         expect(dialog().getByRole('heading', { name: dictionary['share.qr.own'] })).toBeTruthy();
         const code = dialog().getByRole('img', { name: dictionary['share.qr.alt'].replace('{name}', locale === 'en' ? 'Aygul Osmonova' : 'Айгуль Осмонова') });
+        // On the sign of Kelchi, with the name on it.
+        expect(dialog().getByTestId('qr-frame').textContent).toBe(locale === 'en' ? 'Aygul OsmonovaSalon Ak' : 'Айгуль ОсмоноваСалон Ак');
         expect(code.querySelectorAll('path').length).toBeGreaterThan(0);
         expect(dialog().getByText(dictionary['share.qr.hint.own'])).toBeTruthy();
         // The camera does not work: the address can be read out.
@@ -49,7 +51,7 @@ describe('«Показать QR»', () => {
         render(<ShowQr target={MASTER} />);
         await press(ru['share.qr.show']);
         await press(ru['share.qr.download']);
-        expect(downloadQr).toHaveBeenCalledWith(dialog().getByRole('img'), 'kelchi-salon-ak-aygul-osmonova-qr');
+        expect(downloadQr).toHaveBeenCalledWith(dialog().getByRole('img'), 'kelchi-salon-ak-aygul-osmonova-qr', MASTER.words);
         expect(qrFileName(BUSINESS)).toBe('kelchi-salon-ak-qr');
         expect(qrFileName(BRANCH)).toBe('kelchi-salon-ak-tsentr-qr');
         // Nothing of the name is left: the file still has one.

@@ -1,9 +1,9 @@
 'use client';
 
-import { QRCodeSVG } from 'qrcode.react';
 import { useRef, useState } from 'react';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
+import { QrFrame } from '@/components/share/QrFrame';
 import { downloadQr } from '@/components/share/downloadQr';
 import { Button } from '@/components/ui/Button';
 import Link from '@/components/ui/IntentLink';
@@ -25,8 +25,6 @@ type Props = {
 
 type Status = 'copied' | 'copyFailed' | null;
 
-const QR_SIZE = 192;
-
 /**
  * «Ваша ссылка для клиентов» on the owner home (package 3): the public booking link to share in
  * Instagram or WhatsApp, copy, share (Web Share API, copy when the browser has none), a QR code
@@ -37,7 +35,7 @@ export function BookingLinkCard({ url, bizName, ready, bookable, first = false, 
     const { t } = useLanguage();
     const [status, setStatus] = useState<Status>(null);
     const [qrOpen, setQrOpen] = useState(false);
-    const qrRef = useRef<HTMLDivElement>(null);
+    const qrRef = useRef<SVGSVGElement>(null);
     const fileName = `kelchi-${url.split('/b/')[1]?.split('/')[0] ?? 'booking'}`;
 
     const copy = async () => {
@@ -67,8 +65,8 @@ export function BookingLinkCard({ url, bizName, ready, bookable, first = false, 
     };
 
     const download = () => {
-        const svg = qrRef.current?.querySelector('svg');
-        if (svg) void downloadQr(svg, `${fileName}-qr`);
+        const address = url.replace(/^https?:\/\//, '');
+        if (qrRef.current) void downloadQr(qrRef.current, `${fileName}-qr`, { name: bizName ?? address, place: null, address });
     };
 
     return (
@@ -121,15 +119,8 @@ export function BookingLinkCard({ url, bizName, ready, bookable, first = false, 
 
             {qrOpen ? (
                 <div className="mt-2 flex flex-col items-start gap-3 sm:flex-row sm:items-end" data-testid="booking-link-qr">
-                    <div ref={qrRef} className="rounded-2xl bg-white p-3">
-                        <QRCodeSVG
-                            value={url}
-                            size={QR_SIZE}
-                            level="M"
-                            marginSize={1}
-                            role="img"
-                            aria-label={t('dashboard.bookingLink.qrAlt', 'QR-код ссылки для записи')}
-                        />
+                    <div className="w-full max-w-64">
+                        <QrFrame url={url} label={t('dashboard.bookingLink.qrAlt', 'QR-код ссылки для записи')} name={bizName} codeRef={qrRef} />
                     </div>
                     <Button type="button" size="sm" variant="outline" onClick={download}>
                         {t('dashboard.bookingLink.qrDownload', 'Скачать QR-код')}

@@ -1,9 +1,9 @@
 'use client';
 
-import { QRCodeSVG } from 'qrcode.react';
 import { useState } from 'react';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
+import { QrFrame } from '@/components/share/QrFrame';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 
@@ -39,9 +39,7 @@ export function ReviewQrButton({ bookingId }: { bookingId: string }) {
                 {state?.kind === 'failed' ? <p role="alert" className="type-body text-[var(--status-danger)]">{state.message}</p> : null}
                 {state?.kind === 'ready' ? (
                     <div className="flex flex-col items-center gap-3 text-center">
-                        <div className="rounded-[var(--radius-card)] bg-white p-3">
-                            <QRCodeSVG value={state.url} size={224} level="M" title={t('staff.reviewQr.title')} />
-                        </div>
+                        <QrFrame url={state.url} label={t('staff.reviewQr.title')} />
                         <p className="type-body text-[var(--text-primary)]">{t('staff.reviewQr.hint')}</p>
                         <p className="type-caption break-all text-[var(--text-muted)]">{state.url}</p>
                     </div>
