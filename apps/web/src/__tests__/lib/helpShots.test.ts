@@ -2,7 +2,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { HELP_ROLES, helpTexts } from '@shared-client/help';
+import { HELP_ROLES, HELP_SLIDES_ROLES, helpSlides, helpTexts } from '@shared-client/help';
 
 import { HELP_SHOT, HELP_SHOTS, helpShot } from '@/app/help/shots';
 
@@ -25,6 +25,16 @@ it.each(LOCALES)('the files in %s are the listed ones, each of the size the page
         // The extended header of WebP keeps the size less one, in three bytes each.
         expect(picture.toString('latin1', 8, 16)).toBe('WEBPVP8X');
         expect([picture.readUIntLE(24, 3) + 1, picture.readUIntLE(27, 3) + 1]).toEqual([HELP_SHOT.width, HELP_SHOT.height]);
+    }
+});
+
+it.each(['ru', 'ky'] as const)('the presentations in %s: a PDF per role, light enough for a phone, and no file left over', (locale) => {
+    const wanted = HELP_SLIDES_ROLES.map((role) => helpSlides(role, locale)!);
+    expect(readdirSync(join(PUBLIC, 'slides', locale)).map((name) => `/slides/${locale}/${name}`).sort()).toEqual([...wanted].sort());
+    for (const file of wanted) {
+        const slides = readFileSync(join(PUBLIC, file));
+        expect(slides.toString('latin1', 0, 5)).toBe('%PDF-');
+        expect(slides.length).toBeLessThan(3_000_000);
     }
 });
 

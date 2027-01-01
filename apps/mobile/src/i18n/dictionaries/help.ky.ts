@@ -8,4 +8,6 @@ export const helpKy = {
     'help.ask.title': 'Жооп тапкан жоксузбу?',
     'help.ask.text': 'Бизге WhatsApp аркылуу жазыңыз, адам жооп берет.',
     'help.openError': 'Барак ачылган жок. Ал сайтта бар: {address}',
+    'help.slides': 'Презентация',
+    'help.slidesHint': 'PDF: жүктөп алуу же жөнөтүү',
 } as const;

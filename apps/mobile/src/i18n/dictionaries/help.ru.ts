@@ -9,4 +9,6 @@ export const helpRu = {
     'help.ask.title': 'Не нашли ответ?',
     'help.ask.text': 'Напишите нам в WhatsApp, ответит человек.',
     'help.openError': 'Не удалось открыть страницу. Она есть на сайте: {address}',
+    'help.slides': 'Презентация',
+    'help.slidesHint': 'PDF: скачать или переслать',
 } as const;

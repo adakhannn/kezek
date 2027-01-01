@@ -41,6 +41,11 @@ export function webPageUrl(path: '/privacy' | '/terms' | '/data-deletion' | '/bu
     return `${getMobileApiUrl()}${path}?lang=${getRequestLocale()}`;
 }
 
+/** A file of the website, e.g. a presentation of the guides. */
+export function webFileUrl(path: `/slides/${string}`): string {
+    return `${getMobileApiUrl()}${path}`;
+}
+
 /** The visit as a calendar file, the website's «Добавить в календарь»: the phone offers to add it to its calendar. */
 export function bookingCalendarUrl(bookingId: string): string {
     return `${getMobileApiUrl()}/api/bookings/${encodeURIComponent(bookingId)}/calendar`;

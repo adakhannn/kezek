@@ -157,7 +157,7 @@ export const config = {
          * - admin/api/analytics/track (the visit beacon of every page: it needs no session refresh)
          * - robots.txt, sitemap.xml, manifest.webmanifest and static files
          */
-        '/((?!_next/static|_next/image|api/|admin/api/analytics/track$|sb/|favicon.ico|robots.txt|sitemap.xml|manifest.webmanifest|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|woff2?|txt|xml|js|mjs|css|map)$).*)',
+        '/((?!_next/static|_next/image|api/|admin/api/analytics/track$|sb/|favicon.ico|robots.txt|sitemap.xml|manifest.webmanifest|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|woff2?|txt|xml|js|mjs|css|map|pdf)$).*)',
         // Sentry Uptime (app/uptime/page.tsx) passes through here too, only so that this function stays started:
         // its start added about a second to the first page after a pause. handleRequest returns early for /api.
         { source: '/api/health', has: [{ type: 'header', key: 'user-agent', value: 'SentryUptimeBot/.*' }] },

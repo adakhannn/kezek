@@ -1,5 +1,5 @@
-import { HELP_ROLES, isHelpRole, type HelpRole, type HelpTopicView, type HelpView } from '@shared-client/help';
-import { ArrowLeft, ChevronDown, Lightbulb } from 'lucide-react';
+import { HELP_ROLES, helpSlides, isHelpRole, type HelpRole, type HelpTopicView, type HelpView } from '@shared-client/help';
+import { ArrowLeft, ChevronDown, Download, Lightbulb } from 'lucide-react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 
@@ -13,6 +13,7 @@ import { HELP_SHOT, helpShot } from '../shots';
 
 import { getHelp } from '@/app/_components/i18n/help';
 import Link from '@/components/ui/IntentLink';
+import { buttonStyles } from '@/components/ui/buttonStyles';
 import { getPublicSiteHost, getPublicSiteOrigin } from '@/lib/siteOrigin';
 
 type Props = { params: Promise<{ role: string }> };
@@ -121,6 +122,7 @@ export default async function HelpGuidePage({ params }: Props) {
     const help = await getHelp();
     const { locale, t } = help;
     const guide = help.guide(role);
+    const slides = helpSlides(role, locale);
     return (
         <div data-testid="help-guide">
             <p className="hidden text-sm print:block">{`Kelchi · ${getPublicSiteHost()}/help/${role}`}</p>
@@ -134,7 +136,15 @@ export default async function HelpGuidePage({ params }: Props) {
                     </Link>
                 )}
             >
-                <div data-facade className="mt-5 text-center print:hidden"><PrintButton label={t('help.print')} /></div>
+                <div data-facade className="mt-5 flex flex-wrap justify-center gap-3 print:hidden">
+                    {slides ? (
+                        <a href={slides} download={`Kelchi. ${guide.title}.pdf`} className={buttonStyles({ variant: 'outline', className: 'kz-on-facade' })}>
+                            <Download aria-hidden="true" className="h-5 w-5" strokeWidth={1.8} />
+                            {t('help.slides')}
+                        </a>
+                    ) : null}
+                    <PrintButton label={t('help.print')} />
+                </div>
             </HelpFront>
 
             <div className="mx-auto max-w-[72rem] px-4 py-8 sm:px-6 sm:py-12 print:max-w-none print:p-0">

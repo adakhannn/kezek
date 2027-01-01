@@ -77,6 +77,17 @@ describe('«Помощь»', () => {
         expect(screen.getByLabelText(stepOf(second, 0))).toBeTruthy();
     });
 
+    test('the presentation opens as a file of the site; the client has none', () => {
+        mockParams = { role: 'owner' };
+        const { unmount } = render(<HelpScreen />);
+        fireEvent.press(screen.getByTestId('help-slides'));
+        expect(openUrl).toHaveBeenCalledWith(expect.stringMatching(/\/slides\/ru\/kelchi-owner\.pdf$/));
+        unmount();
+        mockParams = { role: 'client' };
+        render(<HelpScreen />);
+        expect(screen.queryByTestId('help-slides')).toBeNull();
+    });
+
     test('a topic asked for by the link is unfolded at once', () => {
         mockParams = { role: 'owner', topic: 'launch' };
         render(<HelpScreen />);

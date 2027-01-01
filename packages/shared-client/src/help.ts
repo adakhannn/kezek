@@ -285,6 +285,14 @@ export type HelpView = {
     chapters: { id: string; title: string; topics: HelpTopicView[] }[];
 };
 
+/** Roles with a presentation, and the languages it exists in: a reader of English gets the Russian one and is told so. */
+export const HELP_SLIDES_ROLES = ['master', 'administrator', 'owner'] as const satisfies readonly HelpRole[];
+
+/** The presentation of a role on the site, apps/web/public/slides (docs/HELP.md), or null. */
+export function helpSlides(role: HelpRole, locale: HelpLocale): `/slides/${'ru' | 'ky'}/kelchi-${string}.pdf` | null {
+    return (HELP_SLIDES_ROLES as readonly string[]).includes(role) ? `/slides/${locale === 'ky' ? 'ky' : 'ru'}/kelchi-${role}.pdf` : null;
+}
+
 export function isHelpRole(value: string): value is HelpRole {
     return (HELP_ROLES as readonly string[]).includes(value);
 }

@@ -60,6 +60,23 @@ it('prints the guide', async () => {
     expect(print).toHaveBeenCalledTimes(1);
 });
 
+it.each([
+    ['owner', 'ru', 'Скачать презентацию', '/slides/ru/kelchi-owner.pdf'],
+    ['master', 'ky', 'Презентацияны жүктөп алуу', '/slides/ky/kelchi-master.pdf'],
+    ['administrator', 'en', 'Download the slides (in Russian)', '/slides/ru/kelchi-administrator.pdf'],
+] as const)('the guide of %s in %s gives its presentation', async (role, locale, name, file) => {
+    mockLocale = locale;
+    render(await guide(role));
+    const link = screen.getByRole('link', { name });
+    expect(link.getAttribute('href')).toBe(file);
+    expect(link.getAttribute('download')).toBe(`Kelchi. ${helpTexts(locale)[role].title}.pdf`);
+});
+
+it('a guide without a presentation offers none', async () => {
+    const { container } = render(await guide('client'));
+    expect(container.querySelector('a[download]')).toBeNull();
+});
+
 it('an unknown role is a page that does not exist', async () => {
     await expect(guide('manager')).rejects.toThrow('NOT_FOUND');
     expect(await guideMetadata({ params: Promise.resolve({ role: 'manager' }) })).toEqual({});

@@ -2,7 +2,7 @@ import { useLayoutEffect, useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { type RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { HELP_APP_ROLES, HELP_ROLES, helpGuide, type HelpAppRole, type HelpPart, type HelpRole, helpTexts, type HelpTopicView, type HelpView } from '@shared-client/help';
+import { HELP_APP_ROLES, HELP_ROLES, helpGuide, helpSlides, type HelpAppRole, type HelpPart, type HelpRole, helpTexts, type HelpTopicView, type HelpView } from '@shared-client/help';
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import Button from '../../components/ui/Button';
@@ -16,7 +16,7 @@ import { radii, space, typeScale } from '../../constants/theme';
 import { useToast } from '../../contexts/ToastContext';
 import { useLanguage, type MobileI18nKey } from '../../i18n';
 import { whatsAppUrl } from '../../lib/contactLinks';
-import { webPageUrl } from '../../lib/webLinks';
+import { webFileUrl, webPageUrl } from '../../lib/webLinks';
 import { createNavigationHeaderTitle } from '../../navigation/mainNavigatorConfig';
 import type { RootStackParamList } from '../../navigation/types';
 import { HelpChapter, HelpFront, HelpGives, HelpPlan } from './HelpParts';
@@ -90,6 +90,29 @@ function useOpenGuide() {
     };
 }
 
+/** The same guide as slides, to show to the team or to send on. */
+function Slides({ role }: { role: HelpAppRole }) {
+    const { t, locale } = useLanguage();
+    const { showToast } = useToast();
+    const file = helpSlides(role, locale);
+    if (!file) return null;
+    return (
+        <ListGroup inset>
+            <ListRow
+                icon="document-outline"
+                iconTone="neutral"
+                title={t('help.slides')}
+                subtitle={t('help.slidesHint')}
+                accessibilityHint={t('help.openSite')}
+                chevron={false}
+                trailing={<Ionicons name="open-outline" size={18} color={colors.text.tertiary} />}
+                onPress={() => { Linking.openURL(webFileUrl(file)).catch(() => showToast(t('help.openError', { address: `kelchi.kg${file}` }), 'error')); }}
+                testID="help-slides"
+            />
+        </ListGroup>
+    );
+}
+
 /** Whom to ask when the guide did not help. */
 function Ask() {
     const { t } = useLanguage();
@@ -135,6 +158,7 @@ function Guide({ role, topic }: { role: HelpAppRole; topic?: string }) {
                 </View>
             ))}
             {guide.plan ? <HelpPlan points={guide.plan} /> : null}
+            <Slides role={role} />
             <Ask />
             <Section title={t('help.others')}>
                 <GuideRows roles={HELP_ROLES.filter((other) => other !== role)} />

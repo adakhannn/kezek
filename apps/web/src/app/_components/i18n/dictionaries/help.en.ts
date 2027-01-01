@@ -6,6 +6,7 @@ export const helpEn = {
     'help.meta.guide': '{guide} — Kelchi help',
     'help.contents': 'On this page',
     'help.print': 'Print',
+    'help.slides': 'Download the slides (in Russian)',
     'help.others': 'Other guides',
     'help.shot': 'The screen for “{topic}”. The number stands where the step points.',
     'help.more': 'Read on: “{guide}”',

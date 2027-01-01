@@ -6,6 +6,7 @@ export const helpKy = {
     'help.meta.guide': '{guide} — Kelchi жардамы',
     'help.contents': 'Ушул баракта',
     'help.print': 'Басып чыгаруу',
+    'help.slides': 'Презентацияны жүктөп алуу',
     'help.others': 'Башка нускамалар',
     'help.shot': '«{topic}» темасынын экраны. Номер ошол кадамда айтылган жерде турат.',
     'help.more': 'Андан ары окуу: «{guide}»',

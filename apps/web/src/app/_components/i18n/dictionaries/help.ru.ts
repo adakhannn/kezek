@@ -7,6 +7,7 @@ export const helpRu = {
     'help.meta.guide': '{guide} — помощь Kelchi',
     'help.contents': 'На этой странице',
     'help.print': 'Распечатать',
+    'help.slides': 'Скачать презентацию',
     'help.others': 'Другие инструкции',
     'help.shot': 'Экран к теме «{topic}». Номер стоит там, о чём говорит шаг.',
     'help.more': 'Читать дальше: «{guide}»',
