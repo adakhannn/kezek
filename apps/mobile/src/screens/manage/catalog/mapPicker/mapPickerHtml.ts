@@ -1,191 +1,74 @@
 import { colors } from '../../../../constants/colors';
-import { buildYandexMapPage, markerSvgDataUrl } from '../../../../lib/yandexMaps/shared';
-import { MAP_PICKER_SOURCE, type MapPickerStart } from './mapPickerBridge';
+import type { Locale } from '../../../../i18n/locale';
+import { buildMapPage, type LatLon, type MapSources, type MapView } from '../../../../lib/maps/mapPage';
+import { MAP_PICKER_SOURCE } from './mapPickerBridge';
 
-export { scriptSafeJson } from '../../../../lib/yandexMaps/shared';
+/** The mark of the entrance: the client map's pin with the violet core. */
+const MARK =
+    '<svg xmlns="http://www.w3.org/2000/svg" width="44" height="56" viewBox="0 0 44 56" style="display:block">' +
+    `<path d="M22 54s18-17.4 18-31A18 18 0 0 0 4 23c0 13.6 18 31 18 31z" fill="${colors.accent.fill}" stroke="${colors.surface.canvas}" stroke-width="3"/>` +
+    `<circle cx="22" cy="23" r="9" fill="${colors.surface.canvas}"/><circle cx="22" cy="23" r="5.5" fill="${colors.availability.free}"/></svg>`;
 
-export type MapPickerPageConfig = {
-    apiKey: string;
-    lang: 'ru_RU' | 'en_US';
-    start: MapPickerStart;
-    /** Page background behind the tiles while they load (the app's page surface). */
-    background: string;
-    /** Marker fill (the app's accent). */
-    accent: string;
-    /** Darken the map tiles to match the app's dark theme. */
-    dark: boolean;
-    /** Milliseconds before a map that never became ready is reported as failed. */
-    timeoutMs?: number;
-};
+const PAGE_PART = `function (map, library, C, post) {
+    var mark = null, carried = false;
+    function tell(type, at) { post({ type: type, lat: at.lat, lon: at.lng }); }
 
-/* The page script. ES5 on purpose: it runs in whatever system WebView the phone has. */
-const PAGE_SCRIPT = `
-(function () {
-    var C = window.__KEZEK_MAP_PICKER_CONFIG__;
-    var failed = false;
-    var map = null;
-    var mark = null;
-    var seq = 0;
-
-    function post(message) {
-        message.source = C.tag;
-        if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(JSON.stringify(message));
-    }
-    function fail(reason) {
-        if (failed || map) return;
-        failed = true;
-        post({ type: 'error', reason: reason });
-    }
-    var timer = setTimeout(function () { fail('timeout'); }, C.timeoutMs);
-
-    function addressOf(obj) {
-        if (!obj) return null;
-        try {
-            var line = obj.getAddressLine && obj.getAddressLine();
-            if (line) return line;
-            var meta = obj.properties.get('metaDataProperty');
-            var text = meta && meta.GeocoderMetaData && meta.GeocoderMetaData.text;
-            return text || obj.properties.get('text') || obj.properties.get('name') || null;
-        } catch (e) {
-            return null;
-        }
-    }
-
-    function place(coords) {
+    function put(lat, lon) {
         if (!mark) {
-            mark = new ymaps.Placemark(coords, {}, {
-                draggable: true,
-                iconLayout: 'default#image',
-                iconImageHref: C.marker,
-                iconImageSize: [44, 56],
-                iconImageOffset: [-22, -54]
-            });
-            mark.events.add('dragend', function () { resolve(mark.geometry.getCoordinates(), 'drag'); });
-            map.geoObjects.add(mark);
+            var pin = document.createElement('div');
+            pin.innerHTML = C.markPicture;
+            pin.setAttribute('role', 'img');
+            pin.setAttribute('aria-label', C.markLabel);
+            mark = new library.Marker({ element: pin, anchor: 'bottom', draggable: true, offset: [0, 2] });
+            mark.setLngLat([lon, lat]).addTo(map);
+            mark.on('dragstart', function () { carried = true; });
+            mark.on('dragend', function () { carried = false; tell('pick', mark.getLngLat()); });
         } else {
-            mark.geometry.setCoordinates(coords);
+            mark.setLngLat([lon, lat]);
         }
     }
 
-    function emit(coords, address, geocodeFailed, from) {
-        post({ type: 'pick', lat: coords[0], lon: coords[1], address: address, geocodeFailed: geocodeFailed, from: from });
-    }
+    map.on('click', function (event) {
+        // A press on the mark itself is the beginning of a move that did not happen.
+        if (mark && mark.getElement().contains(event.originalEvent.target)) return;
+        put(event.lngLat.lat, event.lngLat.lng);
+        tell('pick', event.lngLat);
+    });
+    function look() { tell('look', map.getCenter()); }
+    map.on('moveend', look);
+    // The first search may begin before anybody has moved the map.
+    look();
+    if (C.mark) put(C.mark.lat, C.mark.lon);
 
-    // Reverse geocoding as on the website: the house first, then the nearest named object.
-    function resolve(coords, from) {
-        var id = ++seq;
-        post({ type: 'resolving', lat: coords[0], lon: coords[1], from: from });
-        function onFail() { if (id === seq) emit(coords, null, true, from); }
-        ymaps.geocode(coords, { kind: 'house', results: 1 }).then(function (res) {
-            if (id !== seq) return;
-            var address = addressOf(res.geoObjects.get(0));
-            if (address) return emit(coords, address, false, from);
-            ymaps.geocode(coords, { results: 1 }).then(function (any) {
-                if (id === seq) emit(coords, addressOf(any.geoObjects.get(0)), false, from);
-            }, onFail);
-        }, onFail);
-    }
-
-    function search(query) {
-        var options = { results: 8 };
-        try { options.boundedBy = map.getBounds(); } catch (e) {}
-        ymaps.geocode(query, options).then(function (res) {
-            var results = [];
-            res.geoObjects.each(function (obj) {
-                var c = obj.geometry.getCoordinates();
-                results.push({
-                    lat: c[0],
-                    lon: c[1],
-                    title: obj.properties.get('name') || addressOf(obj),
-                    subtitle: obj.properties.get('description') || null,
-                    address: addressOf(obj)
-                });
-            });
-            post({ type: 'searchResults', query: query, results: results });
-        }, function () {
-            post({ type: 'searchError', query: query });
-        });
-    }
-
-    window.__kezekMapPicker = {
-        run: function (json) {
-            if (!map) return;
-            var cmd;
-            try { cmd = JSON.parse(json); } catch (e) { return; }
-            if (cmd.type === 'setPoint') {
-                var coords = [cmd.lat, cmd.lon];
-                place(coords);
-                map.setCenter(coords, Math.max(map.getZoom(), 16), { duration: 300 });
-                if (cmd.address) { seq++; emit(coords, cmd.address, false, cmd.source); }
-                else resolve(coords, cmd.source);
-            } else if (cmd.type === 'search' && cmd.query) {
-                search(String(cmd.query));
-            }
-        }
+    return function (command) {
+        // A late answer does not take the mark out of the hand.
+        if (carried) return;
+        if (command.type === 'mark') put(command.lat, command.lon);
+        if (command.zoom) map.flyTo({ center: [command.lon, command.lat], zoom: command.zoom, duration: 700 });
     };
+}`;
 
-    function init() {
-        clearTimeout(timer);
-        if (failed) return;
-        try {
-            map = new ymaps.Map('map', {
-                center: [C.start.center.lat, C.start.center.lon],
-                zoom: C.start.zoom,
-                controls: []
-            }, {
-                yandexMapDisablePoiInteractivity: true
-            });
-            // The sheet under the map grows with a long address: without this the bottom edge of the map is cut off.
-            window.addEventListener('resize', function () { if (map) map.container.fitToViewport(); });
-            map.events.add('click', function (e) {
-                var coords = e.get('coords');
-                if (!coords || coords.length < 2) return;
-                place(coords);
-                resolve(coords, 'tap');
-            });
-            if (C.start.marker) place([C.start.center.lat, C.start.center.lon]);
-            if (!C.start.marker && C.start.city) {
-                ymaps.geocode(C.start.city, { results: 1 }).then(function (res) {
-                    var obj = res.geoObjects.get(0);
-                    if (obj && !mark) map.setCenter(obj.geometry.getCoordinates(), 12, { duration: 200 });
-                }, function () {});
-            }
-            post({ type: 'ready' });
-        } catch (e) {
-            map = null;
-            fail('init');
-        }
-    }
-
-    var script = document.createElement('script');
-    script.src = 'https://api-maps.yandex.ru/2.1/?apikey=' + encodeURIComponent(C.apiKey) + '&lang=' + C.lang;
-    script.async = true;
-    script.onerror = function () { clearTimeout(timer); fail('script'); };
-    script.onload = function () {
-        if (!window.ymaps) { clearTimeout(timer); return fail('script'); }
-        window.ymaps.ready(init, function () { clearTimeout(timer); fail('init'); });
-    };
-    document.head.appendChild(script);
-})();
-`;
-
-/**
- * The picker page: a full-bleed Yandex map (JS API 2.1, the website's version and key), the
- * app's own marker, darkened tiles. Search, address and buttons are native, above the WebView.
- */
-export function buildMapPickerHtml(config: MapPickerPageConfig): string {
-    return buildYandexMapPage({
-        configGlobal: '__KEZEK_MAP_PICKER_CONFIG__',
-        config: {
-            tag: MAP_PICKER_SOURCE,
-            apiKey: config.apiKey,
-            lang: config.lang,
-            start: config.start,
-            marker: markerSvgDataUrl(config.accent, colors.text.light),
-            timeoutMs: config.timeoutMs ?? 20000,
-        },
-        background: config.background,
-        dark: config.dark,
-        script: PAGE_SCRIPT,
+/** The page of the picker: the map and the mark of the entrance. The address, the search and the buttons are native, above it. */
+export function buildMapPickerHtml({ locale, title, markLabel, sources, baseUrl, start, mark, timeoutMs }: {
+    locale: Locale;
+    title: string;
+    markLabel: string;
+    sources: MapSources;
+    baseUrl: string | undefined;
+    start: MapView;
+    /** The entrance marked before. */
+    mark: LatLon | null;
+    timeoutMs?: number;
+}): string {
+    return buildMapPage({
+        tag: MAP_PICKER_SOURCE,
+        part: PAGE_PART,
+        config: { mark, markLabel, markPicture: MARK },
+        locale,
+        title,
+        sources,
+        baseUrl,
+        start,
+        timeoutMs,
     });
 }

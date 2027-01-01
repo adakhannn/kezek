@@ -63,7 +63,6 @@ export default async function BranchNewPage({ params }: { params: Promise<RouteP
                 <BranchForm
                     mode="create"
                     bizId={biz.id}
-                    yandexMapsApiKey={process.env.NEXT_PUBLIC_YANDEX_MAPS_API_KEY}
                 />
             </Card>
         </div>

@@ -4,7 +4,7 @@
 
 Миграция [20261231150000_telegram_assistant.sql](../../supabase/migrations/20261231150000_telegram_assistant.sql), код [telegramAssistant](../../apps/web/src/lib/telegramAssistant) поверх общего ядра [bookingChat](../../apps/web/src/lib/bookingChat), изолированный SQL-тест [test-telegram-assistant-isolated.cjs](../../scripts/test-telegram-assistant-isolated.cjs). Что делает владелец платформы — [OWNER_ACTIONS](../OWNER_SETUP.md#запись-через-telegram).
 
-**Состояние:** включено в проде с 20 декабря 2026 года для «Тестовый бизнес 2», запись проверена настоящим ботом. Приложение не меняли (список — в конце).
+**Состояние:** в проде с 20 декабря 2026 года, запись проверена настоящим ботом на пробном салоне. Салон удалён 1 января 2027, сейчас запись через бота не включена ни у кого. Приложение не меняли (список — в конце).
 
 ## Решения
 

@@ -418,7 +418,9 @@ Reviews are free text visible only to the business owner (`cabinet.review.commen
 
 General rules for all shots:
 
-- Data only from «Тестовый бизнес 1» / «Тестовый бизнес 2». Client and master names are made up
+- The test businesses named below were deleted from production on 1 January 2027. Shoot on a made-up
+  salon: the local copy filled by `apps/web/e2e/sampleSalon.ts`, or «Пример» ([rules](../EXAMPLE_PLACE.md)).
+  Never shoot a real place without its consent. Client and master names are made up
   (for example «Айгерим», «Бакыт», «Нурлан»), phone numbers in the form `+996 555 000 001`. No real
   people, photos or phone numbers. Master photos only if the person consented, otherwise the default
   avatar.
@@ -500,7 +502,7 @@ before publishing; the rest were confirmed in code and need only a look in the r
 | 24 | Visit packages: create and issue to clients | `src/screens/manage/visitPackages/*`, `SellPackageModal.tsx`, `ops.packages.*` | The UI says «Продать пакет»; the copy says «оформляйте» to avoid implying payment in the app |
 | 25 | Ratings of business, branches and staff; client reviews visible to the owner | `ops.home.rating.title`, `src/screens/manage/catalog/BranchRatingCard.tsx`, `manageStaff.staff.rating.title`, `manageStaff.staff.detail.sections.reviews.title`, `docs/RATINGS_HOW_IT_WORKS.md` | — |
 | 26 | Connect a business by application, linked to the account after review | `src/screens/apply/BusinessApplyScreen.tsx`, `parity.apply.page.*` | Review is done by Kelchi staff on the web |
-| 27 | **gate** «Каталог бизнесов Оша» | Prod is test-scale; test businesses are public (memory, launch blockers) | The listing describes the service; at launch the catalogue should contain real Osh businesses and hide «Тестовый бизнес» |
+| 27 | **gate** «Каталог бизнесов Оша» | The catalogue is empty since 1 January 2027, the first real places are on their way | The listing describes the service; at launch the catalogue should contain real Osh businesses |
 | 28 | Website kelchi.kg | `app.json` (intent filters), `docs/DOMAIN_LOSS_RUNBOOK.md` | The address of the service since 27.12.2026 |
 | 29 | No payment in the app | Owner decision in `.claude/skills/kezek-engineering/SKILL.md` | The copy never mentions payment. Note: the client booking details still show «Оплачено пакетом» (`cabinet.details.paidWithPackage`) — avoid that screen state in screenshots |
 | 30 | English screen names «Business dashboard», «Staff workspace», «My account» | `parity.en.ts` (`parity.workspaces.*`), `staff.en.ts`, `nav.en.ts` | The English tab labels in the app are «Business» and «Work», and the staff header `nav.staff` is «Workspace»; the copy follows the owner's terms |
@@ -514,8 +516,8 @@ before publishing; the rest were confirmed in code and need only a look in the r
   sign-in).
 - Support e-mail or phone and a support URL, privacy policy and terms URLs (both stores require them).
 - App icon and feature graphic (Google Play 1024×500) source files; any brand colours beyond the app's.
-- Real Osh businesses in the catalogue (and test businesses hidden) before screenshots and launch, or
-  explicit approval to shoot on «Тестовый бизнес» data.
+- Real Osh businesses in the catalogue before the launch. Screenshots do not wait for them: they show
+  a made-up salon.
 - A native Kyrgyz speaker to review the ky section.
 - Data safety (Play) and App Privacy (Apple) answers are a separate task: they must be drafted from
   what the code collects (phone, name, e-mail, location for nearby search, push token, crash reports

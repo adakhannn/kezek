@@ -16,7 +16,6 @@ import { SalonCover } from '@/components/ui/SalonCover';
 import { SalonThumb } from '@/components/ui/SalonThumb';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { buttonStyles } from '@/components/ui/buttonStyles';
-import { escapeHtml } from '@/lib/htmlEscape';
 import { shortAddress } from '@/lib/shortAddress';
 
 /** One branch of `GET /api/branches/map` (or `/nearby`, with `distanceKm`). */
@@ -277,21 +276,35 @@ export function MapBranchCard({ branch, availability, className, ref }: { branch
 }
 
 /**
- * The pin's markup for the Yandex layout (§5.8): an ink disc on a canvas ring, larger when chosen, a
- * violet core when the branch has a free start today (otherwise a small surface dot), and a label for
- * screen readers that names the salon and says «есть свободное время сегодня».
+ * The pin of a branch for the map (§5.8): an ink disc on a canvas ring, larger when chosen, a violet core when the
+ * branch has a free start today (otherwise a small surface dot). Its name, with «есть свободное время сегодня», is for
+ * screen readers and for a mouse that waits over it. A finger has more room than the disc.
  */
-export function branchPinHtml({ label, selected, free }: { label: string; selected: boolean; free: boolean }): string {
-    const size = selected ? 30 : 22;
+export function branchPin({ label, selected, free, onPress }: { label: string; selected: boolean; free: boolean; onPress: () => void }): HTMLElement {
+    const disc = selected ? 30 : 22;
     const core = free ? (selected ? 12 : 10) : 6;
-    const coreColor = free ? 'var(--free)' : 'var(--surface-card)';
-    const coreRing = free ? 'box-shadow:0 0 0 2px var(--surface-card);' : '';
-    return (
-        `<div role="img" aria-label="${escapeHtml(label)}" data-testid="map-pin" data-free="${free ? 'true' : 'false'}" ` +
-        `style="position:absolute;left:${-size / 2}px;top:${-size / 2}px;width:${size}px;height:${size}px;border-radius:50%;` +
-        `background:var(--ink-fill);box-shadow:0 0 0 2px var(--surface-canvas);display:flex;align-items:center;justify-content:center;cursor:pointer">` +
-        `<span style="width:${core}px;height:${core}px;border-radius:50%;background:${coreColor};${coreRing}"></span></div>`
-    );
+    const pin = document.createElement('div');
+    pin.setAttribute('role', 'img');
+    pin.setAttribute('aria-label', label);
+    pin.title = label;
+    pin.dataset.testid = 'map-pin';
+    pin.dataset.free = String(free);
+    pin.style.cssText = `width:${disc + 12}px;height:${disc + 12}px;padding:6px;box-sizing:border-box;cursor:pointer;z-index:${selected ? 3 : free ? 2 : 1}`;
+    pin.innerHTML =
+        '<span style="display:flex;width:100%;height:100%;align-items:center;justify-content:center;border-radius:50%;background:var(--ink-fill);box-shadow:0 0 0 2px var(--surface-canvas)">' +
+        `<span style="width:${core}px;height:${core}px;border-radius:50%;background:${free ? 'var(--free);box-shadow:0 0 0 2px var(--surface-card)' : 'var(--surface-card)'}"></span></span>`;
+    pin.addEventListener('click', onPress);
+    return pin;
+}
+
+/** «Вы здесь». */
+export function ownPlacePin(label: string): HTMLElement {
+    const pin = document.createElement('div');
+    pin.setAttribute('role', 'img');
+    pin.setAttribute('aria-label', label);
+    pin.title = label;
+    pin.style.cssText = 'width:18px;height:18px;border-radius:50%;background:var(--status-info);border:3px solid #fff;box-shadow:0 0 0 1px rgb(0 0 0 / 0.25);box-sizing:border-box';
+    return pin;
 }
 
 /** The pin's accessible name: «Салон, Филиал» + «, есть свободное время сегодня» when it has the dot. */

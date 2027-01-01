@@ -7,7 +7,7 @@ import { useState } from 'react';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { useDashboardBizId } from '@/app/dashboard/components/DashboardBizContext';
-import BranchMapPickerYandex from '@/components/admin/branches/BranchMapPickerYandex';
+import { BranchMapPicker } from '@/components/map/BranchMapPicker';
 import { SimpleHoursFields } from '@/components/scheduling/SimpleHoursFields';
 import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Button } from '@/components/ui/Button';
@@ -49,12 +49,10 @@ export default function BranchForm({
                                        initial,
                                        businessContacts = {},
                                        apiBase,
-                                       yandexMapsApiKey,
                                    }: {
     initial: Initial;
     businessContacts?: PublicContactFields;
     apiBase: string; // '/api/branches'
-    yandexMapsApiKey?: string;
 }) {
     const r = useRouter();
     const { t } = useLanguage();
@@ -68,6 +66,7 @@ export default function BranchForm({
     /** The new branch whose hours were not saved with it. */
     const [withoutHours, setWithoutHours] = useState<string | null>(null);
     const [saving, setSaving] = useState(false);
+    const [searching, setSearching] = useState(false);
     const [err, setErr] = useState<string | null>(null);
     const [lat, setLat] = useState<number | null>(initial.lat ?? null);
     const [lon, setLon] = useState<number | null>(initial.lon ?? null);
@@ -183,20 +182,20 @@ export default function BranchForm({
                         {t('branches.form.noAddress')}
                     </label>
                 ) : null}
-                <BranchMapPickerYandex
-                    yandexMapsApiKey={yandexMapsApiKey}
-                    lat={lat ?? undefined}
-                    lon={lon ?? undefined}
-                    onPick={(la, lo, addr) => {
-                        setLat(la);
-                        setLon(lo);
-                        if (addr) {
-                            setForm(f => ({ ...f, address: addr }));
-                            setProblems((p) => ({ ...p, address: undefined }));
-                        }
+                <BranchMapPicker
+                    lat={lat}
+                    lon={lon}
+                    address={form.address ?? ''}
+                    onSearching={setSearching}
+                    onPoint={(point) => {
+                        setLat(point.lat);
+                        setLon(point.lon);
+                    }}
+                    onAddress={noAddress ? undefined : (address) => {
+                        setForm((f) => ({ ...f, address }));
+                        setProblems((p) => ({ ...p, address: undefined }));
                     }}
                 />
-                {lat && lon ? <p className="type-caption text-[var(--text-secondary)]">{t('branches.form.mapMarked')}</p> : null}
             </div>
 
             {creating ? (
@@ -311,7 +310,7 @@ export default function BranchForm({
 
             {/* Next to the button: on a phone the top of the form is off the screen when it is pressed. */}
             {err ? <AlertBanner variant="danger" message={err} compact /> : null}
-            <Button type="submit" disabled={saving} isLoading={saving}>
+            <Button type="submit" disabled={saving || searching} isLoading={saving}>
                 {saving ? t('branches.form.saving', 'Сохраняем…') : t('branches.form.save', 'Сохранить')}
             </Button>
         </form>

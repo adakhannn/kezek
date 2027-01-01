@@ -7,6 +7,7 @@ export const helpEn = {
     'help.contents': 'On this page',
     'help.print': 'Print',
     'help.others': 'Other guides',
+    'help.shot': 'The screen for “{topic}”. The number stands where the step points.',
     'help.more': 'Read on: “{guide}”',
     'help.ask.title': 'Did not find the answer?',
     'help.ask.text': 'Write to us on WhatsApp, a person will answer.',

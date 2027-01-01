@@ -8,6 +8,7 @@ export const helpRu = {
     'help.contents': 'На этой странице',
     'help.print': 'Распечатать',
     'help.others': 'Другие инструкции',
+    'help.shot': 'Экран к теме «{topic}». Номер стоит там, о чём говорит шаг.',
     'help.more': 'Читать дальше: «{guide}»',
     'help.ask.title': 'Не нашли ответ?',
     'help.ask.text': 'Напишите нам в WhatsApp, ответит человек.',

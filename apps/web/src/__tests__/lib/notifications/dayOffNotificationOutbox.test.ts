@@ -175,7 +175,7 @@ describe('delivery', () => {
         const result = await deliverDayOffNotification(admin as never, row('assigned_by_manager', { day: '2026-12-17', staffId: MASTER }, ['u-master']));
         expect(result).toEqual({ outcome: 'sent', sentUserIds: ['u-master'] });
         expect(pushes()).toEqual([{
-            to: 'ExponentPushToken[master-aaaaaaaa]', title: 'Сизге дем алыш күн коюлду', body: 'Жетекчи сизге дем алыш күн койду: 17-декабрь, бейшемби.',
+            to: 'ExponentPushToken[master-aaaaaaaa]', title: 'Сизге дем алыш күн коюлду', body: 'Бизнестин ээси сизге дем алыш күн койду: 17-декабрь, бейшемби.',
             data: { type: 'day_off', event: 'assigned_by_manager', bizId: BIZ, staffId: MASTER, day: '2026-12-17' },
             sound: 'default', priority: 'high', channelId: 'default',
         }]);
@@ -257,7 +257,7 @@ describe('worker', () => {
         expect(admin.rpc).toHaveBeenCalledWith('finish_day_off_notification', {
             p_id: due.id, p_lease_token: 'lease-1', p_outcome: 'sent', p_error: null, p_sent_user_ids: ['u-master'],
         });
-        expect(pushes()[0].body).toBe('Жетекчи 18-декабрь, жума дем алыш күнүңүздү жокко чыгарды. Ал күнү графигиңиз боюнча иштейсиз.');
+        expect(pushes()[0].body).toBe('Бизнестин ээси 18-декабрь, жума дем алыш күнүңүздү жокко чыгарды. Ал күнү графигиңиз боюнча иштейсиз.');
     });
 
     test('a failed row is a Sentry issue', async () => {

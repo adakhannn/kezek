@@ -8,8 +8,9 @@ import {
     MapBranchCard,
     MapBranchRow,
     MapBranchRowSkeleton,
-    branchPinHtml,
+    branchPin,
     branchPinLabel,
+    ownPlacePin,
     type MapBranch,
 } from './MapBranchParts';
 import { useMapAvailability } from './mapAvailability';
@@ -17,49 +18,27 @@ import { useMapAvailability } from './mapAvailability';
 import { AudienceEmptyState, AudienceSwitch, useAudienceChoice } from '@/app/_components/AudienceControls';
 import { FavoritesRoot } from '@/app/_components/favorites/FavoritesRoot';
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
+import { MapZoom } from '@/components/map/MapZoom';
+import { useMapCanvas, useMedia } from '@/components/map/useMapCanvas';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { buttonStyles } from '@/components/ui/buttonStyles';
-import { escapeHtml } from '@/lib/htmlEscape';
 import { logError } from '@/lib/log';
-import { loadYandexMaps } from '@/lib/yamaps';
 
 type BranchItem = MapBranch;
 
-type YandexApi = {
-    Placemark: new (c: [number, number], p: object, o?: object) => unknown;
-    templateLayoutFactory?: { createClass: (template: string) => unknown };
-};
-
-type YMap = {
-    geoObjects: { add: (o: unknown) => void; removeAll: () => void };
-    setCenter: (coords: [number, number], zoom?: number, opts?: { duration?: number; useMapMargin?: boolean }) => void;
-    container?: { fitToViewport: () => void };
-    margin?: { setDefaultMargin: (margin: [number, number, number, number]) => void };
-    destroy: () => void;
-};
-
-const DEFAULT_CENTER: [number, number] = [40.5146, 72.803]; // Osh
-const DEFAULT_ZOOM = 12;
 const NEARBY_ZOOM = 14;
-/**
- * The strip along the bottom edge with «В Карты», «Условия» and the logo of Yandex, and the gap above it (`bottom-10`).
- * Their licence forbids covering it and lets them block the key (docs/OPERATIONS.md, «Нормы внешних сервисов»).
- */
-const YANDEX_MARKS_HEIGHT = 40;
+/** The line along the bottom edge that names who the map data is from, and the gap above it (`bottom-8`). Its licence asks to show it (docs/MAP.md). */
+const CREDITS_HEIGHT = 32;
 
 type Props = {
-    yandexMapsApiKey?: string | null;
     /** «Для кого» (docs/AUDIENCE_SPLIT.md): the side from the cookie or the profile; null = all. */
     initialAudience?: ClientAudience | null;
     signedIn?: boolean;
 };
 
-export default function MapPageClient({ yandexMapsApiKey, initialAudience = null, signedIn = false }: Props) {
+export default function MapPageClient({ initialAudience = null, signedIn = false }: Props) {
     const { t, locale } = useLanguage();
     const { audience, choose: chooseAudience, saving: audienceSaving } = useAudienceChoice({ initial: initialAudience, signedIn });
-    const mapRef = useRef<HTMLDivElement>(null);
-    const ymapsMapRef = useRef<YMap | null>(null);
-    const placemarksRef = useRef<unknown[]>([]);
     const listContainerRef = useRef<HTMLDivElement>(null);
     const cardRef = useRef<HTMLElement>(null);
     /** How near a press in the list wants the map; a press on a pin leaves it as it is. */
@@ -73,12 +52,16 @@ export default function MapPageClient({ yandexMapsApiKey, initialAudience = null
     const [selectedId, setSelectedId] = useState<string | null>(null);
     const [loading, setLoading] = useState(true);
     const [mapLoadFailed, setMapLoadFailed] = useState(false);
-    const [mapReady, setMapReady] = useState(false);
-    const [mapError, setMapError] = useState<string | null>(null);
     const [geoError, setGeoError] = useState<string | null>(null);
     const [geoErrorDenied, setGeoErrorDenied] = useState(false);
     const [geoLoading, setGeoLoading] = useState(false);
     const [mobileView, setMobileView] = useState<'list' | 'map'>('list');
+    // On a phone the list comes first: the map is loaded when the person looks at it.
+    const besideTheList = useMedia('(min-width: 1024px)');
+    const [mapOpened, setMapOpened] = useState(false);
+    /** Grows with every press in the list: the same place pressed again brings the map back to it. */
+    const [listPresses, setListPresses] = useState(0);
+    const { boxRef, shown, state: mapState, retry: retryMap } = useMapCanvas({ wanted: besideTheList || mapOpened });
 
     const displayList = nearbyList ?? branches;
     const hasDistance = nearbyList != null;
@@ -123,109 +106,55 @@ export default function MapPageClient({ yandexMapsApiKey, initialAudience = null
     }, [audience, categoryId, fetchMap]);
 
     useEffect(() => {
-        let destroyed = false;
-        (async () => {
-            if (!mapRef.current) return;
-            try {
-                const ymaps = (await loadYandexMaps(yandexMapsApiKey ?? undefined)) as {
-                    Map: new (el: HTMLElement, state: { center: [number, number]; zoom: number; controls: unknown[] }, options: object) => YMap;
-                    Placemark: new (coords: [number, number], props: object, opts?: object) => unknown;
-                    control: { ZoomControl: new (opts: object) => unknown; GeolocationControl?: new (opts: object) => unknown };
-                };
-                if (destroyed || !mapRef.current) return;
-                const map = new ymaps.Map(mapRef.current, {
-                    center: DEFAULT_CENTER,
-                    zoom: DEFAULT_ZOOM,
-                    controls: [],
-                }, { yandexMapDisablePoiInteractivity: true }); // The places of Yandex itself: not ours to show, and their server is not in our CSP.
-                const zoom = new (ymaps.control as { ZoomControl: new (o: object) => unknown }).ZoomControl({
-                    options: { size: 'small', position: { right: 10, top: 10 } },
-                });
-                (map as unknown as { controls: { add: (c: unknown) => void } }).controls.add(zoom);
-                ymapsMapRef.current = map as unknown as YMap;
-                setMapReady(true);
-            } catch (e) {
-                const msg = e instanceof Error ? e.message : String(e);
-                const detail = e instanceof Error ? e.stack ?? msg : msg;
-                logError('MapPage', 'Yandex Maps init failed', { message: msg, detail });
-                setMapError(msg);
-            }
-        })();
-        return () => {
-            destroyed = true;
-            placemarksRef.current = [];
-            if (ymapsMapRef.current) {
-                ymapsMapRef.current.destroy();
-                ymapsMapRef.current = null;
-            }
-            setMapReady(false);
-        };
-    }, [yandexMapsApiKey]);
-
-    useEffect(() => {
-        if (!mapReady || !ymapsMapRef.current) return;
-        const ym = (window as unknown as { ymaps?: YandexApi }).ymaps;
-        if (!ym) return;
-        const map = ymapsMapRef.current;
-        const list = displayList;
-        try {
-            map.geoObjects.removeAll();
-        } catch {}
-        placemarksRef.current = [];
-        list.forEach((b) => {
-            // Ink pins with a violet core when the branch has a free start today (§5.8). The card
-            // under the map replaces the Yandex balloon, so the pin only selects.
-            const selected = selectedId === b.id;
-            const free = Boolean(availability.get(b.id)?.freeToday);
-            const size = selected ? 30 : 22;
-            const options = ym.templateLayoutFactory
-                ? {
-                      iconLayout: ym.templateLayoutFactory.createClass(
-                          branchPinHtml({ label: branchPinLabel(b, free, t as (key: string, fallback?: string) => string), selected, free }),
-                      ),
-                      iconShape: { type: 'Circle', coordinates: [0, 0], radius: size / 2 + 4 },
-                      hasBalloon: false,
-                      zIndex: selected ? 700 : free ? 650 : 600,
-                  }
-                : { preset: 'islands#blackCircleDotIcon', hasBalloon: false };
-            const pm = new ym.Placemark([b.lat, b.lon], { hintContent: escapeHtml(branchPinLabel(b, free, t as (key: string, fallback?: string) => string)) }, options);
-            (pm as { events: { add: (type: string, fn: () => void) => void } }).events.add('click', () => setSelectedId(b.id));
-            map.geoObjects.add(pm);
-            placemarksRef.current.push(pm);
+        if (!shown) return;
+        const { map, library } = shown;
+        const label = (branch: BranchItem, free: boolean) => branchPinLabel(branch, free, t as (key: string, fallback?: string) => string);
+        // The card over the map tells about the branch, so a pin only chooses it.
+        const marks = displayList.map((branch) => {
+            const free = Boolean(availability.get(branch.id)?.freeToday);
+            const element = branchPin({ label: label(branch, free), selected: selectedId === branch.id, free, onPress: () => setSelectedId(branch.id) });
+            return new library.Marker({ element }).setLngLat([branch.lon, branch.lat]).addTo(map);
         });
-        // Метка «Вы здесь» — зелёный круг (preset + iconColor в options), филиалы — красные булавки
         if (userPosition) {
-            const userPm = new ym.Placemark(
-                [userPosition.lat, userPosition.lon],
-                { balloonContentBody: escapeHtml(t('common.map.youAreHere', 'Вы здесь')) },
-                { preset: 'islands#circleDotIcon', iconColor: '#22c55e' }
-            );
-            map.geoObjects.add(userPm);
-            placemarksRef.current.push(userPm);
+            const element = ownPlacePin(t('common.map.youAreHere', 'Вы здесь'));
+            marks.push(new library.Marker({ element }).setLngLat([userPosition.lon, userPosition.lat]).addTo(map));
         }
-    }, [mapReady, displayList, userPosition, selectedId, availability, t]);
+        return () => marks.forEach((mark) => mark.remove());
+    }, [shown, displayList, userPosition, selectedId, availability, t]);
+
+    const openMap = useCallback(() => {
+        setMapOpened(true);
+        setMobileView('map');
+    }, []);
 
     const handleBranchSelect = useCallback((branch: BranchItem) => {
         setSelectedId(branch.id);
         wantedZoomRef.current = NEARBY_ZOOM;
-        ymapsMapRef.current?.setCenter([branch.lat, branch.lon], NEARBY_ZOOM, { duration: 200 });
-    }, []);
+        setListPresses((number) => number + 1);
+        openMap();
+    }, [openMap]);
 
     useEffect(() => {
-        if (mobileView !== 'map' || !mapReady) return;
-        const timeoutId = window.setTimeout(() => {
-            const map = ymapsMapRef.current;
-            map?.container?.fitToViewport();
-            const zoom = wantedZoomRef.current;
+        if (!shown || !selectedBranch) return;
+        const { map } = shown;
+        // After the card and the map have taken their places on the page.
+        const frame = window.requestAnimationFrame(() => {
+            map.resize();
+            const wantedZoom = wantedZoomRef.current;
             wantedZoomRef.current = undefined;
-            // Where the card takes most of the map (a phone), the chosen salon is moved to the part above the card.
+            // Where the card takes most of the map (a phone), the chosen place is moved to the part above the card.
             const card = cardRef.current;
-            if (!map?.margin || !card || !selectedBranch || card.offsetWidth * 2 <= (mapRef.current?.offsetWidth ?? 0)) return;
-            map.margin.setDefaultMargin([0, 0, card.offsetHeight + YANDEX_MARKS_HEIGHT, 0]);
-            map.setCenter([selectedBranch.lat, selectedBranch.lon], zoom, { duration: 200, useMapMargin: true });
-        }, 0);
-        return () => window.clearTimeout(timeoutId);
-    }, [mapReady, mobileView, selectedBranch]);
+            const covered = Boolean(card && card.offsetWidth * 2 > (boxRef.current?.offsetWidth ?? 0));
+            if (wantedZoom === undefined && !covered) return;
+            map.easeTo({
+                center: [selectedBranch.lon, selectedBranch.lat],
+                ...(wantedZoom === undefined ? {} : { zoom: wantedZoom }),
+                offset: [0, covered && card ? -(card.offsetHeight + CREDITS_HEIGHT) / 2 : 0],
+                duration: 200,
+            });
+        });
+        return () => window.cancelAnimationFrame(frame);
+    }, [shown, mobileView, selectedBranch, listPresses, boxRef]);
 
     const handleFindNearest = useCallback(() => {
         setGeoError(null);
@@ -256,10 +185,7 @@ export default function MapPageClient({ yandexMapsApiKey, initialAudience = null
                         setGeoError(t('common.map.nearbyEmpty', 'В радиусе 20 км филиалов не найдено. Выберите филиал из списка слева.'));
                     } else {
                         setGeoError(null);
-                        if (data[0] && ymapsMapRef.current) {
-                            wantedZoomRef.current = NEARBY_ZOOM;
-                            ymapsMapRef.current.setCenter([data[0].lat, data[0].lon], NEARBY_ZOOM, { duration: 300 });
-                        }
+                        wantedZoomRef.current = NEARBY_ZOOM;
                         listContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
                     }
                 } catch (e) {
@@ -344,7 +270,7 @@ export default function MapPageClient({ yandexMapsApiKey, initialAudience = null
                 fullWidth
                 ariaLabel={t('common.map.viewMode', 'Режим просмотра')}
                 value={mobileView}
-                onChange={setMobileView}
+                onChange={(view) => (view === 'map' ? openMap() : setMobileView(view))}
                 options={[
                     { value: 'list', label: t('common.map.listView', 'Список') },
                     { value: 'map', label: t('common.map.mapView', 'Карта') },
@@ -400,12 +326,9 @@ export default function MapPageClient({ yandexMapsApiKey, initialAudience = null
                                         availability={availability.get(branch.id)}
                                         selected={selectedId === branch.id}
                                         eager={index < 2}
-                                        onSelect={() => {
-                                            // The row shows the branch on the map with its card (M6 #2); on
-                                            // phones that means switching to the map view.
-                                            handleBranchSelect(branch);
-                                            setMobileView('map');
-                                        }}
+                                        // The row shows the branch on the map with its card (M6 #2); on phones that
+                                        // means switching to the map view.
+                                        onSelect={() => handleBranchSelect(branch)}
                                     />
                                 </li>
                             ))}
@@ -413,13 +336,16 @@ export default function MapPageClient({ yandexMapsApiKey, initialAudience = null
                     )}
                 </div>
 
-                <div className={`${mobileView === 'list' ? 'hidden lg:block' : 'block'} relative h-[min(72vh,44rem)] min-h-[30rem] min-w-0 overflow-hidden rounded-[var(--radius-card)] bg-[var(--surface-raised)] lg:h-[680px]`}>
-                    {!mapReady ? (
+                <div className={`${mobileView === 'list' ? 'hidden lg:block' : 'block'} kz-map relative h-[min(72vh,44rem)] min-h-[30rem] min-w-0 overflow-hidden rounded-[var(--radius-card)] bg-[var(--surface-raised)] lg:h-[680px]`}>
+                    {mapState !== 'ready' ? (
                         <div className={`absolute inset-0 z-10 flex flex-col items-center gap-3 bg-[var(--surface-raised)] p-5 text-[var(--text-secondary)] ${selectedBranch ? 'justify-start pt-12' : 'justify-center'}`}>
-                            {mapError ? (
+                            {mapState === 'failed' ? (
                                 <div role="alert" data-testid="map-provider-unavailable" className="max-w-md text-center">
                                     <p className="kz-type-body-strong text-[var(--text-primary)]">{t('common.map.unavailableTitle', 'Карта временно недоступна')}</p>
                                     <p className="kz-type-caption mt-2">{t('common.map.unavailableHint', 'Выберите филиал из списка — запись продолжает работать.')}</p>
+                                    <button type="button" onClick={retryMap} className={buttonStyles({ variant: 'outline', className: 'mt-4' })}>
+                                        {t('common.map.retryBranches', 'Попробовать снова')}
+                                    </button>
                                 </div>
                             ) : (
                                 <>
@@ -429,7 +355,8 @@ export default function MapPageClient({ yandexMapsApiKey, initialAudience = null
                             )}
                         </div>
                     ) : null}
-                    <div ref={mapRef} className="h-full min-h-[30rem] w-full" />
+                    <div ref={boxRef} className="h-full min-h-[30rem] w-full" />
+                    {shown && mapState === 'ready' ? <MapZoom map={shown.map} /> : null}
 
                     {selectedBranch ? (
                         <MapBranchCard
@@ -438,7 +365,7 @@ export default function MapPageClient({ yandexMapsApiKey, initialAudience = null
                             branch={selectedBranch}
                             availability={availability.get(selectedBranch.id)}
                             // Above the «карта недоступна» veil too: «Записаться» must stay reachable without the map.
-                            className="kz-sheet-in absolute bottom-10 left-3 right-3 z-20 sm:left-4 sm:right-auto sm:w-[22rem]"
+                            className="kz-sheet-in absolute bottom-8 left-3 right-3 z-20 sm:left-4 sm:right-auto sm:w-[22rem]"
                         />
                     ) : null}
                 </div>

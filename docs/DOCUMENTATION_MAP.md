@@ -8,7 +8,7 @@
 
 ## Руководства и справочники
 
-Документов: 142.
+Документов: 143.
 
 | Документ | Путь |
 | --- | --- |
@@ -81,6 +81,7 @@
 | [Глоссарий Kelchi](GLOSSARY.md) | `docs/GLOSSARY.md` |
 | [Помощь: инструкции для всех ролей](HELP.md) | `docs/HELP.md` |
 | [Локальная проверка Telegram](LOCAL_TELEGRAM_TESTING.md) | `docs/LOCAL_TELEGRAM_TESTING.md` |
+| [Карта](MAP.md) | `docs/MAP.md` |
 | [Mobile Google Auth: конфигурация приложения и среды](MOBILE_GOOGLE_AUTH_EPIC2_CONFIG.md) | `docs/MOBILE_GOOGLE_AUTH_EPIC2_CONFIG.md` |
 | [Mobile Google Auth: rollout и разбор отказов](MOBILE_GOOGLE_AUTH_ROLLOUT_RUNBOOK.md) | `docs/MOBILE_GOOGLE_AUTH_ROLLOUT_RUNBOOK.md` |
 | [Mobile WhatsApp: подключение provider-конфигурации](MOBILE_WHATSAPP_PROVIDER_SETUP.md) | `docs/MOBILE_WHATSAPP_PROVIDER_SETUP.md` |

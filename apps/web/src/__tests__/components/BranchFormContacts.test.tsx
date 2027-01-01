@@ -12,9 +12,14 @@ jest.mock('next/navigation', () => ({
     useRouter: () => ({ push }),
 }));
 
-jest.mock('@/components/admin/branches/BranchMapPickerYandex', () => ({
-    __esModule: true,
-    default: () => <div data-testid="map-picker" />,
+jest.mock('@/components/map/BranchMapPicker', () => ({
+    BranchMapPicker: ({ onAddress, onSearching }: { onAddress?: (address: string) => void; onSearching?: (searching: boolean) => void }) => (
+        <>
+            <button type="button" onClick={() => onAddress?.('Ош, улица Навои, 5')}>Адрес с карты</button>
+            <button type="button" onClick={() => onSearching?.(true)}>Ищем</button>
+            <button type="button" onClick={() => onSearching?.(false)}>Нашли</button>
+        </>
+    ),
 }));
 
 const initial = {
@@ -128,10 +133,33 @@ describe('a new branch in one short form', () => {
         await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Название')));
         fireEvent.change(screen.getByLabelText('Название'), { target: { value: 'Центр' } });
         fireEvent.click(screen.getByLabelText('Адреса нет: работаем на выезде'));
+        // The map does not argue with that.
+        fireEvent.click(screen.getByRole('button', { name: 'Адрес с карты' }));
         save();
         await waitFor(() => expect(push).toHaveBeenCalledWith('/dashboard/branches'));
         expect(sent()).toMatchObject({ name: 'Центр', address: '', is_active: true });
         expect(sent().schedule).toHaveLength(7);
+    });
+
+    it('is not saved while its address is being looked for', () => {
+        form({ name: 'Центр', address: 'ул. Ленина, 1' });
+        const button = screen.getByRole<HTMLButtonElement>('button', { name: /Сохранить/ });
+        fireEvent.click(screen.getByRole('button', { name: 'Ищем' }));
+        expect(button.disabled).toBe(true);
+        fireEvent.click(screen.getByRole('button', { name: 'Нашли' }));
+        expect(button.disabled).toBe(false);
+    });
+
+    it('the address of the map answers the question about the address', async () => {
+        fetchMock.mockResolvedValue(saved({ id: 'b1', schedule_saved: true }));
+        form({ name: 'Центр' });
+        save();
+        expect(screen.getByText('Впишите адрес: клиенты увидят, куда прийти.')).toBeTruthy();
+        fireEvent.click(screen.getByRole('button', { name: 'Адрес с карты' }));
+        expect(screen.queryByText('Впишите адрес: клиенты увидят, куда прийти.')).toBeNull();
+        save();
+        await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+        expect(sent().address).toBe('Ош, улица Навои, 5');
     });
 
     it('sends the hours of the week with the branch and refuses wrong ones', async () => {

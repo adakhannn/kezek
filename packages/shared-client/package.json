@@ -19,6 +19,8 @@
     "./branchHours": "./src/branchHours.ts",
     "./reviewRating": "./src/reviewRating.ts",
     "./help": "./src/help.ts",
+    "./mapPlaces": "./src/mapPlaces.ts",
+    "./mapStyle": "./src/mapStyle.ts",
     "./rankings": "./src/rankings.ts",
     "./dayOff": "./src/dayOff.ts",
     "./supplies": "./src/supplies.ts",

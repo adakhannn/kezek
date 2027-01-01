@@ -2,7 +2,7 @@
 // «График» under «Нужно решить». Approved days become «Не работает».
 export const timeOffRequestsRu = {
     'timeOffRequests.ask': 'Попросить выходной',
-    'timeOffRequests.askHint': 'Руководитель согласует или откажет. Ответ придёт уведомлением.',
+    'timeOffRequests.askHint': 'Владелец согласует или откажет. Ответ придёт уведомлением.',
     'timeOffRequests.from': 'С',
     'timeOffRequests.to': 'По',
     'timeOffRequests.comment': 'Комментарий (необязательно)',
@@ -23,7 +23,7 @@ export const timeOffRequestsRu = {
     'timeOffRequests.status.declined': 'Не согласовано',
     'timeOffRequests.status.cancelled': 'Отозвана',
     'timeOffRequests.status.expired': 'Без ответа',
-    'timeOffRequests.ownerNote': 'Ответ руководителя: {note}',
+    'timeOffRequests.ownerNote': 'Ответ владельца: {note}',
     'timeOffRequests.loadError': 'Не удалось загрузить просьбы.',
     'timeOffRequests.retry': 'Повторить',
     'timeOffRequests.error': 'Не удалось сохранить. Попробуйте ещё раз.',
@@ -40,7 +40,7 @@ export const timeOffRequestsRu = {
 
 export const timeOffRequestsKy: Record<keyof typeof timeOffRequestsRu, string> = {
     'timeOffRequests.ask': 'Дем алыш суроо',
-    'timeOffRequests.askHint': 'Жетекчи макул болот же баш тартат. Жооп билдирүү менен келет.',
+    'timeOffRequests.askHint': 'Ээси макул болот же баш тартат. Жооп билдирүү менен келет.',
     'timeOffRequests.from': 'Башы',
     'timeOffRequests.to': 'Аягы',
     'timeOffRequests.comment': 'Комментарий (милдеттүү эмес)',
@@ -61,7 +61,7 @@ export const timeOffRequestsKy: Record<keyof typeof timeOffRequestsRu, string> =
     'timeOffRequests.status.declined': 'Макулдашылган жок',
     'timeOffRequests.status.cancelled': 'Кайтарылып алынды',
     'timeOffRequests.status.expired': 'Жоопсуз калды',
-    'timeOffRequests.ownerNote': 'Жетекчинин жообу: {note}',
+    'timeOffRequests.ownerNote': 'Ээсинин жообу: {note}',
     'timeOffRequests.loadError': 'Суроолор жүктөлгөн жок.',
     'timeOffRequests.retry': 'Кайталоо',
     'timeOffRequests.error': 'Сакталган жок. Кайра аракет кылыңыз.',

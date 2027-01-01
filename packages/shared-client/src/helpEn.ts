@@ -113,6 +113,19 @@ export const HELP_EN: HelpTexts = {
                 ],
             },
             {
+                id: 'packages',
+                title: 'Visit packages and discounts',
+                steps: [
+                    {
+                        site: 'Bought a visit package? {myBookings} shows how many visits are left, in the {myPackages} block.',
+                        app: 'Bought a visit package? The {cabinet} tab shows how many visits are left, in the {myPackages} block.',
+                    },
+                    'Book as usual: the visit is taken off by itself when you come.',
+                    'Promotions are shown on the page of the place. Book with your own account: the discount is counted by itself.',
+                ],
+                note: 'Packages are sold by the place itself. Kelchi takes no money.',
+            },
+            {
                 id: 'account',
                 title: 'Name, phone, deleting the account',
                 steps: [
@@ -193,6 +206,16 @@ export const HELP_EN: HelpTexts = {
                     site: 'Not every place uses shifts. If there is no {shift} section, open the booking after the visit and press {came}.',
                     app: 'Lost the connection? Carry on: clients are kept on the phone and sent later. If the place does not use shifts, press {came} in the booking after the visit.',
                 },
+            },
+            {
+                id: 'discounts',
+                title: 'A client with a package or a discount',
+                steps: [
+                    'Add the client to the shift as usual, from the bookings. You do not need to mark the package or the discount.',
+                    'Kelchi finds them when you save the line and recounts the amount.',
+                    'Asked to check the amount when you close the shift? The price has changed: look at it and close the shift again.',
+                ],
+                note: 'The place pays for the discount: your share is counted from the price before it.',
             },
             {
                 id: 'queue',
@@ -366,6 +389,7 @@ export const HELP_EN: HelpTexts = {
                 title: 'What an administrator does not see',
                 steps: [
                     'Money, reports, the list of clients, schedules and settings are open only to the owner.',
+                    'A client wants to buy a visit package? The owner sells it.',
                     'No longer work here? Press {leaveRole} at the bottom of the page.',
                 ],
             },
@@ -435,6 +459,20 @@ export const HELP_EN: HelpTexts = {
                 note: 'Free time is counted from the duration. Better to add five minutes than to keep the next client waiting.',
             },
             {
+                id: 'branches',
+                title: 'Branches',
+                steps: [
+                    'Open {branches} and press {addBranch}: enter the name and the address, mark the entrance on the map and choose the opening hours.',
+                    'Do you go to clients yourself? Tick {noAddress}.',
+                    {
+                        site: 'Breaks, different hours on different days and the branch’s own phone are set inside it: press {editBranch}.',
+                        app: 'Breaks, different hours on different days and the branch’s own phone are set inside it: press the branch in the list.',
+                    },
+                    'More than one branch? In each service tick where it is done. A client chooses the branch first, then the service.',
+                ],
+                note: 'At first you can open one branch. Need more? Write to us.',
+            },
+            {
                 id: 'team',
                 title: 'Masters',
                 steps: [
@@ -502,6 +540,31 @@ export const HELP_EN: HelpTexts = {
                 note: 'Do not write about a client’s health in the notes.',
             },
             {
+                id: 'packages',
+                title: 'Visit packages',
+                steps: [
+                    'Open {settings}, the {sections} block, and turn on {visitPackages}: the section appears in the menu.',
+                    'Open it and press {createPackage}: enter the name, the number of visits, how long it lasts and the price. Without a price it is a club card: a discount on every visit.',
+                    'A client is buying? Open their card in {clients} and press {sellPackage}. The client pays you directly, Kelchi only records it.',
+                    'After that visits are taken off by themselves: when you mark {attended} or the master closes the shift.',
+                ],
+                note: 'A package can be sold only to a client with a Kelchi account: they see how many visits are left.',
+            },
+            {
+                id: 'promotions',
+                title: 'Promotions',
+                steps: [
+                    {
+                        site: 'In {branches} press {editBranch} next to a branch, then {addPromotion} in the {branchPromotions} block.',
+                        app: 'Open {branches}, choose a branch, open {branchPromotions} and press {addPromotion}.',
+                    },
+                    'Choose {firstVisitDiscount} or {everyNth}, enter the percent or the number of visits and a name.',
+                    'Clients see the promotion on your page, and Kelchi counts the discount by itself.',
+                    'Is the promotion over? Press {stopPromotion} next to it.',
+                ],
+                note: 'Discounts work for clients with an account. You pay for them: the master’s share is counted from the price before the discount.',
+            },
+            {
                 id: 'money',
                 title: 'Shifts, cash and payouts',
                 steps: [
@@ -520,11 +583,33 @@ export const HELP_EN: HelpTexts = {
                 ],
             },
             {
+                id: 'reviews',
+                title: 'Reviews',
+                steps: [
+                    'Two hours after a visit Kelchi asks the client for a rating by itself. You do not have to do anything.',
+                    'Is the client still with you? The master can show them {reviewQr}: the button is at a finished visit in the master’s workspace.',
+                    'Read the reviews in the master’s card: {staff}, the master’s name, the {masterReviews} block.',
+                    'Do not want Kelchi to ask for ratings? Open {settings}, the {clientReviews} block, and turn it off.',
+                ],
+                note: 'Clients see the rating once there are three reviews.',
+            },
+            {
+                id: 'supplies',
+                title: 'Supplies',
+                steps: [
+                    'Open {settings}, the {sections} block, and turn on {manageSupplies}: the section appears in your menu and in the masters’.',
+                    'Masters write down what has run out or is about to. You get one list for the branch.',
+                    'Going shopping? Press {startShopping} and tick what you have bought.',
+                    'Done? Press {finishShopping}. What you did not find stays on the list for next time.',
+                ],
+                note: 'Set a date for the purchase, and a reminder comes to the masters and to you at 18:00 the day before.',
+            },
+            {
                 id: 'sections',
                 title: 'Hide what you do not need',
                 steps: [
                     'Open {settings}, the {sections} block.',
-                    'Press {turnOff} next to what you do not use. The section disappears from your menu and from the masters’.',
+                    'Switch off what you do not use and confirm with {turnOff}. The section disappears from your menu and from the masters’.',
                 ],
                 note: 'The data is kept, and the section can be turned on again.',
             },

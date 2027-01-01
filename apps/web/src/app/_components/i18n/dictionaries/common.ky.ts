@@ -14,6 +14,8 @@ export const commonKy = {
     'common.map.viewMode': 'Көрүү режими',
     'common.map.listView': 'Тизме',
     'common.map.mapView': 'Карта',
+    'common.map.zoomIn': 'Картаны жакындатуу',
+    'common.map.zoomOut': 'Картаны алыстатуу',
     'common.map.resultsTitle': 'Жеткиликтүү филиалдар',
     'common.map.nearbyTitle': 'Жакынкы филиалдар',
     'common.map.selectHint': 'Картадан көрсөтүү үчүн карточканы тандаңыз',

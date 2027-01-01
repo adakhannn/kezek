@@ -74,8 +74,6 @@ export const bookingRu = {
     'booking.signIn.cta': 'Войти и записаться',
 
     // MapScreen
-    'booking.map.unavailableTitle': 'Карта недоступна',
-    'booking.map.noKeyMessage': 'Карта пока не настроена. Каталог можно посмотреть списком.',
     'booking.map.loading': 'Загружаем карту…',
     'booking.map.loadError': 'Не удалось загрузить карту',
     'booking.map.listError': 'Не удалось загрузить каталог',
@@ -93,7 +91,6 @@ export const bookingRu = {
     'booking.map.book': 'Записаться',
     'booking.map.route': 'Маршрут',
     'booking.map.noBooking': 'Онлайн-запись здесь пока недоступна',
-    'booking.map.showList': 'Показать список',
     'booking.map.view.map': 'Карта',
     'booking.map.view.list': 'Список',
     'booking.map.nearby': 'Рядом со мной',

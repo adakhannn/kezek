@@ -7,7 +7,7 @@ import { useNetworkState } from 'expo-network';
 import { addCalendarDays, homeToday } from '@shared-client/homePlates';
 
 import { apiRequest } from '../../lib/api';
-import { YANDEX_MARKS_HEIGHT } from '../../lib/yandexMaps/shared';
+import { MAP_CREDITS_HEIGHT } from '../../lib/maps/mapPage';
 import { createTranslate } from '../../i18n';
 import MapScreen, { mapBranchA11yLabel } from '../../screens/MapScreen';
 import { branchAvailabilityMap, mapBusinessChunks } from '../../screens/map/mapAvailability';
@@ -100,13 +100,10 @@ async function readyMap() {
     return webView;
 }
 
-const ORIGINAL_KEY = process.env.EXPO_PUBLIC_YANDEX_MAPS_API_KEY;
-
 beforeEach(() => {
     jest.clearAllMocks();
     mockAudience = null;
     mockFocused = true;
-    process.env.EXPO_PUBLIC_YANDEX_MAPS_API_KEY = 'test-key';
     api.mockImplementation(async (endpoint: string) => (endpoint === '/branches/map' ? { ok: true, data: BRANCHES } : { ok: true }));
     jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined as never);
 });
@@ -116,16 +113,12 @@ afterEach(() => {
     jest.restoreAllMocks();
 });
 
-afterAll(() => {
-    process.env.EXPO_PUBLIC_YANDEX_MAPS_API_KEY = ORIGINAL_KEY;
-});
-
 describe('MapScreen', () => {
-    test('a local Yandex page, not the website: markers of branches with coordinates once it is ready', async () => {
+    test('a page of the app, not of the website: markers of branches with coordinates once it is ready', async () => {
         renderScreen();
         const webView = await screen.findByTestId('mobile-map-webview', {}, { timeout: 5000 });
-        expect(webView.props.source.html).toContain('"apiKey":"test-key"');
-        expect(webView.props.source.html).toContain('api-maps.yandex.ru/2.1');
+        expect(webView.props.source.html).toContain('"library":"https://kelchi.kg/vendor/maplibre-gl/');
+        expect(webView.props.source.html).toContain('https://tiles.openfreemap.org/planet');
         expect(webView.props.source.baseUrl).toBe('https://kelchi.kg/');
         expect(webView.props.source.uri).toBeUndefined();
         expect(screen.getByText('Загружаем карту…')).toBeTruthy();
@@ -149,17 +142,17 @@ describe('MapScreen', () => {
         await waitFor(() => expect(lastMarkers()).toEqual(['br-1', 'br-2', 'br-3']));
     });
 
-    test('the card and the locate button leave the marks of Yandex on the edge of the map in sight (B-087)', async () => {
+    test('the card and the locate button leave in sight the line that names who the map is from (B-087)', async () => {
         const webView = await readyMap();
         const map = () => StyleSheet.flatten(screen.getByTestId('mobile-map-webview').props.containerStyle);
         const locate = () => StyleSheet.flatten(screen.getByTestId('map-locate-place').props.style).bottom;
         expect(map()).toEqual({ marginBottom: 0 });
-        expect(locate()).toBeGreaterThanOrEqual(YANDEX_MARKS_HEIGHT);
+        expect(locate()).toBeGreaterThanOrEqual(MAP_CREDITS_HEIGHT);
 
         act(() => { webView.props.onMessage(post({ type: 'select', id: 'br-1' })); });
         fireEvent(screen.getByTestId('map-branch-card'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 360, height: 320 } } });
         expect(map()).toEqual({ marginBottom: 320 });
-        expect(locate()).toBeGreaterThanOrEqual(320 + YANDEX_MARKS_HEIGHT);
+        expect(locate()).toBeGreaterThanOrEqual(320 + MAP_CREDITS_HEIGHT);
 
         fireEvent.press(screen.getByTestId('map-card-close'));
         expect(map()).toEqual({ marginBottom: 0 });
@@ -297,7 +290,12 @@ describe('MapScreen', () => {
     });
 
     test('a failed list is an error with retry, never an empty map', async () => {
-        api.mockRejectedValueOnce(new Error('500'));
+        let broken = true;
+        api.mockImplementation(async (endpoint: string) => {
+            if (endpoint !== '/branches/map') return { ok: true };
+            if (broken) { broken = false; throw new Error('500'); }
+            return { ok: true, data: BRANCHES };
+        });
         renderScreen();
         expect(await screen.findByTestId('map-list-error-retry', {}, { timeout: 5000 })).toBeTruthy();
         expect(screen.getByText('Не удалось загрузить каталог')).toBeTruthy();
@@ -325,30 +323,28 @@ describe('MapScreen', () => {
         expect(screen.queryByTestId('mobile-map-webview')).toBeNull();
     });
 
-    test('without a map key anywhere the map says it is unavailable', async () => {
-        process.env.EXPO_PUBLIC_YANDEX_MAPS_API_KEY = '';
-        api.mockImplementation(async (endpoint: string) => (endpoint === '/public/maps-config'
-            ? { ok: true, data: { yandexMapsApiKey: null } }
-            : { ok: true, data: BRANCHES }));
+    test('on a phone that cannot draw the map the list still works', async () => {
         renderScreen();
-        expect(await screen.findByText('Карта недоступна', {}, { timeout: 5000 })).toBeTruthy();
+        const webView = await screen.findByTestId('mobile-map-webview', {}, { timeout: 5000 });
+        act(() => { webView.props.onMessage(post({ type: 'error', reason: 'init' })); });
         expect(screen.queryByTestId('mobile-map-webview')).toBeNull();
-        // The list still works without a map.
-        fireEvent.press(screen.getByTestId('map-show-list'));
+        fireEvent.press(screen.getByTestId('map-view-list'));
         expect(await screen.findByTestId('map-list-row-br-1', {}, { timeout: 5000 })).toBeTruthy();
         fireEvent.press(screen.getByTestId('map-list-row-br-1'));
         expect(screen.getByTestId('map-card-book')).toBeTruthy();
         expect(screen.queryByTestId('map-card-show-on-map')).toBeNull();
     });
 
-    test('the website key is used when the build has none', async () => {
-        process.env.EXPO_PUBLIC_YANDEX_MAPS_API_KEY = '';
-        api.mockImplementation(async (endpoint: string) => (endpoint === '/public/maps-config'
-            ? { ok: true, data: { yandexMapsApiKey: 'site-key' } }
-            : { ok: true, data: BRANCHES }));
-        renderScreen();
-        const webView = await screen.findByTestId('mobile-map-webview', {}, { timeout: 5000 });
-        expect(webView.props.source.html).toContain('"apiKey":"site-key"');
+    test('the website may send an installed app to other data of the town; one that does not answer changes nothing', async () => {
+        const answer = async (config: () => unknown) => {
+            api.mockImplementation(async (endpoint: string) => (endpoint === '/public/maps-config?library=6.23.1' ? config() : { ok: true, data: BRANCHES }));
+            const { unmount } = renderScreen();
+            const { html } = (await screen.findByTestId('mobile-map-webview', {}, { timeout: 5000 })).props.source;
+            unmount();
+            return html;
+        };
+        expect(await answer(() => ({ ok: true, data: { tilesUrl: 'https://map.example/planet' } }))).toContain('https://map.example/planet');
+        expect(await answer(() => { throw new Error('offline'); })).toContain('https://tiles.openfreemap.org/planet');
     });
 
     /* ===== the list and «Рядом со мной» ===== */

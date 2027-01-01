@@ -73,7 +73,7 @@ describe('the master', () => {
             request(), request({ id: 'r2', status: 'declined', note: 'Много записей' }),
         ] } }));
         renderWith(<StaffTimeOffRequestsSection staffId={STAFF} />);
-        expect(await screen.findByText('Ответ руководителя: Много записей', {}, { timeout: 5000 })).toBeTruthy();
+        expect(await screen.findByText('Ответ владельца: Много записей', {}, { timeout: 5000 })).toBeTruthy();
         expect(screen.getByText('Не согласовано')).toBeTruthy();
         expect(screen.queryByTestId('time-off-withdraw-r2')).toBeNull();
         fireEvent.press(screen.getByTestId(`time-off-withdraw-${REQ}`));

@@ -1,3 +1,5 @@
+import { getServiceName } from '@shared-client/i18n';
+
 type ReviewRelation = { id:string; rating:number; comment:string | null; created_at:string };
 type ServiceRelation = { name_ru:string; name_ky?:string | null; name_en?:string | null };
 
@@ -11,13 +13,12 @@ export type StaffReviewBooking = {
     reviews?:ReviewRelation | ReviewRelation[] | null;
 };
 
-/** Adapt PostgREST to-one/to-many joins without changing query authorization. */
-export function projectStaffDetailReviews(bookings: readonly StaffReviewBooking[]) {
+/** Adapt PostgREST to-one/to-many joins without changing query authorization. The service is named in the language of the reader. */
+export function projectStaffDetailReviews(bookings: readonly StaffReviewBooking[], locale: 'ru' | 'ky' | 'en') {
     return bookings.flatMap((booking) => {
         const reviews = Array.isArray(booking.reviews) ? booking.reviews : booking.reviews ? [booking.reviews] : [];
         const service = Array.isArray(booking.services) ? booking.services[0] : booking.services;
-        // Preserve the existing service-name preference; locale presentation is separate.
-        const serviceName = service ? service.name_ky || service.name_en || service.name_ru : null;
+        const serviceName = getServiceName(service, locale) || null;
         return reviews.map((review) => ({
             ...review,
             booking_id:booking.id,

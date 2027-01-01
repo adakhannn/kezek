@@ -98,7 +98,6 @@ export default async function EditBranchPage({
                 contact_email: business.contact_email,
                 website_url: business.website_url,
             }}
-            yandexMapsApiKey={process.env.NEXT_PUBLIC_YANDEX_MAPS_API_KEY}
             ratingScore={branch.rating_score}
             ratingWeights={workIndexOpen && ratingConfig ? {
                 reviews: ratingConfig.staff_reviews_weight,

@@ -1,12 +1,12 @@
 # Политика конфиденциальности Kelchi — черновик
 
-Статус: **черновик для практикующего юриста, 31 декабря 2026 года, не опубликован.** Живые страницы [/privacy](https://kelchi.kg/privacy) и [/data-deletion](https://kelchi.kg/data-deletion) этим файлом не меняются.
+Статус: **черновик для практикующего юриста, 1 января 2027 года, не опубликован.** Живые страницы [/privacy](https://kelchi.kg/privacy) и [/data-deletion](https://kelchi.kg/data-deletion) этим файлом не меняются.
 
-> Текст написан по Цифровому кодексу Кыргызской Республики и по тому, что код Kelchi делает на 31 декабря 2026 года. Это не юридическая консультация: до публикации его должен проверить практикующий юрист. Русский текст главный, кыргызский и английский его повторяют.
+> Текст написан по Цифровому кодексу Кыргызской Республики и по тому, что код Kelchi делает на 1 января 2027 года. Это не юридическая консультация: до публикации его должен проверить практикующий юрист. Русский текст главный, кыргызский и английский его повторяют.
 
 Парные документы: [условия использования](TERMS_DRAFT.md) и [тексты согласий](CONSENT_DRAFT.md).
 
-История: 28 ноября 2026 — первый черновик; 12–25 декабря — заметки бизнеса, история записи, пожелание клиента; 15 декабря — перечень сервисов (раздел 6) опубликован на живой странице; 29 декабря — весь текст переписан по Цифровому кодексу, а на живых страницах исправлены неточности; 30 декабря — у всех личных данных есть срок, и по его окончании они стираются сами; 31 декабря — новые cookies в разделе 4. До этого черновик опирался на закон 2008 года, который утратил силу 5 февраля 2026 года.
+История: 28 ноября 2026 — первый черновик; 12–25 декабря — заметки бизнеса, история записи, пожелание клиента; 15 декабря — перечень сервисов (раздел 6) опубликован на живой странице; 29 декабря — весь текст переписан по Цифровому кодексу, а на живых страницах исправлены неточности; 30 декабря — у всех личных данных есть срок, и по его окончании они стираются сами; 31 декабря — новые cookies в разделе 4; 1 января 2027 — карта OpenFreeMap вместо Яндекс Карт, поиск адреса OpenStreetMap (разделы 4, 6 и 7) и точка филиала, которую владелец отмечает там, где стоит (раздел 3). До 29 декабря черновик опирался на закон 2008 года, который утратил силу 5 февраля 2026 года.
 
 Заполнители:
 
@@ -103,7 +103,7 @@ Kelchi — сервис онлайн-записи. Через него запи�
 
 **Push-уведомления.** Если вы включите их в приложении, мы сохраним токен устройства и тип системы (iOS или Android). Не больше 10 устройств на аккаунт.
 
-**Местоположение.** Только если вы разрешите. Приложение и карта на сайте берут координаты устройства, чтобы показать ближайшие филиалы. Так же мы проверяем, что вы рядом с филиалом: клиент — когда встаёт в живую очередь, мастер — когда открывает смену, если бизнес это требует. Координаты уходят на наш сервер, нужны только для расчёта расстояния и не сохраняются. Владелец бизнеса может отметить точку филиала на карте — это адрес филиала, а не ваши данные.
+**Местоположение.** Только если вы разрешите. Приложение и карта на сайте берут координаты устройства, чтобы показать ближайшие филиалы. Так же мы проверяем, что вы рядом с филиалом: клиент — когда встаёт в живую очередь, мастер — когда открывает смену, если бизнес это требует. Координаты уходят на наш сервер, нужны только для расчёта расстояния и не сохраняются. Исключение одно: владелец бизнеса может отметить филиал там, где стоит сам. Тогда эта точка сохраняется как место филиала, и её видят клиенты.
 
 **Мастера и сотрудники.** Имя, телефон, e-mail, фото, расписание, смены, услуги, выручка и выплаты по сменам. Эти данные вносит бизнес или сам мастер. Владелец видит по каждому дню, сколько человек принял мастер и сколько времени смены прошло без клиентов, а также кто и когда открывал рабочий экран на планшете бизнеса. Фото и имя мастера видны всем на странице бизнеса. Когда сотрудник меняет смену или кассу, мы записываем IP-адрес и тип браузера или приложения — для защиты от ошибок и злоупотреблений.
 
@@ -138,7 +138,7 @@ Kelchi — сервис онлайн-записи. Через него запи�
 
 Сайт также хранит в браузере язык, шаги записи, выбранные до входа, случайный номер сеанса статистики и текст чата записи — до закрытия вкладки. Приложение хранит сессию, язык и черновики записей в защищённом хранилище телефона.
 
-На страницах с картой загружаются Яндекс Карты, на странице входа — кнопка Telegram, на последнем шаге записи без аккаунта — проверка Cloudflare. Эти сервисы получают ваш IP-адрес по своим правилам.
+На страницах с картой загружается карта OpenFreeMap, на странице входа — кнопка Telegram, на последнем шаге записи без аккаунта — проверка Cloudflare. Эти сервисы получают ваш IP-адрес по своим правилам.
 
 ### 5. Зачем нужны данные и на каком основании
 
@@ -202,7 +202,8 @@ Kelchi — сервис онлайн-записи. Через него запи�
 | Cloudflare | США | Проверка «я не робот» при записи без аккаунта на сайте | IP-адрес, технические сведения о браузере |
 | Sentry | США; данные хранятся в Европейском союзе | Отчёты об ошибках | См. раздел 3, без IP-адреса |
 | Upstash | США | Ограничение частоты запросов | IP-адрес или идентификатор аккаунта, на короткое время |
-| Яндекс Карты | Россия | Карта филиалов | IP-адрес, показанная область карты |
+| OpenFreeMap | Венгрия; серверы в Германии и Финляндии, карта приходит через сеть Cloudflare | Карта | IP-адрес, показанная область карты |
+| OpenStreetMap | Великобритания и Нидерланды | Поиск адреса, когда заведение отмечает филиал на карте | Адрес и примерный район, на который смотрит карта, или отмеченная точка, без сведений о том, кто ищет |
 | Google, Яндекс, Apple, Telegram, WhatsApp | США, Россия, страны Telegram | Вход в аккаунт | Данные, которые вы разрешили передать |
 
 **Что получает ИИ-модель Anthropic:**
@@ -230,7 +231,8 @@ Kelchi — сервис онлайн-записи. Через него запи�
 | Швеция | Supabase, Vercel | Всё, что описано в разделе 3 | Хранить записи и аккаунты, показывать сайт и приложение |
 | США | Supabase, Vercel, GitHub, Resend, Meta, Expo, Google, Apple, Anthropic, ElevenLabs, Cloudflare, Upstash | То, что указано для каждого в разделе 6 | Копия на случай сбоя, письма, сообщения, push, ИИ, распознавание речи, защита |
 | Европейский союз | Sentry | Отчёты об ошибках без IP-адреса и контактов | Находить и исправлять ошибки |
-| Россия | Яндекс | IP-адрес и область карты; при входе через Яндекс — данные входа | Карта и вход |
+| Венгрия, Германия, Финляндия | OpenFreeMap | IP-адрес и область карты, когда вы открываете карту | Карта |
+| Россия | Яндекс | Данные входа, если вы входите через Яндекс | Вход |
 | Британские Виргинские острова, ОАЭ | Telegram | Telegram ID, имя, сообщения боту | Вход, уведомления, запись в Telegram |
 
 **Ваше согласие.** До первого входа, первой записи или первого сообщения в чате мы показываем отдельную галочку о передаче данных за границу. Она не стоит заранее и не смешана с условиями [Д1]. Полный текст — в разделе «Согласия» [Д1].
@@ -438,7 +440,7 @@ Kelchi — онлайн жазылуу сервиси. Ал аркылуу су�
 
 **Push-билдирүүлөр.** Аларды тиркемеде күйгүзсөңүз, түзмөктүн токенин жана системанын түрүн (iOS же Android) сактайбыз. Бир аккаунтка 10 түзмөктөн ашпайт.
 
-**Жайгашкан жер.** Уруксат берсеңиз гана. Жакынкы филиалдарды көрсөтүү үчүн тиркеме жана сайттагы карта түзмөктүн координаттарын алат. Филиалдын жанында экениңизди да ушинтип текшеребиз: кардарды — тирүү кезекке турганда, чеберди — бизнес талап кылса, сменаны ачканда. Координаттар биздин серверге барат, аралыкты эсептөө үчүн гана керек жана сакталбайт. Бизнес ээси филиалдын чекитин картада белгилей алат — бул филиалдын дареги, сиздин маалымат эмес.
+**Жайгашкан жер.** Уруксат берсеңиз гана. Жакынкы филиалдарды көрсөтүү үчүн тиркеме жана сайттагы карта түзмөктүн координаттарын алат. Филиалдын жанында экениңизди да ушинтип текшеребиз: кардарды — тирүү кезекке турганда, чеберди — бизнес талап кылса, сменаны ачканда. Координаттар биздин серверге барат, аралыкты эсептөө үчүн гана керек жана сакталбайт. Бир гана учур башкача: бизнестин ээси филиалды өзү турган жерден белгилей алат. Анда бул чекит филиалдын жери катары сакталат, аны кардарлар көрөт.
 
 **Чеберлер жана кызматкерлер.** Аты, телефон, e-mail, сүрөт, иш графиги, сменалар, кызматтар, сменалар боюнча киреше жана төлөмдөр. Бул маалыматты бизнес же чебердин өзү киргизет. Ээси ар бир күн боюнча чебер канча адамды кабыл алганын жана сменанын канча убактысы кардарсыз өткөнүн, ошондой эле бизнестин планшетинде жумуш экранын ким жана качан ачканын көрөт. Чебердин сүрөтү жана аты бизнестин барагында баарына көрүнөт. Кызматкер сменаны же кассаны өзгөрткөндө IP-даректи жана браузердин же тиркеменин түрүн жазабыз — катадан жана кыянаттыктан коргоо үчүн.
 
@@ -473,7 +475,7 @@ Kelchi — онлайн жазылуу сервиси. Ал аркылуу су�
 
 Сайт браузерде тилди, кирүүдөн мурун тандалган жазылуу кадамдарын, статистика сеансынын кокус номерин жана жазылуу чатынын текстин да сактайт — текстти бет жабылганга чейин. Тиркеме сеансты, тилди жана жазылуу долбоорлорун телефондун корголгон сактагычында сактайт.
 
-Карта бар беттерде Яндекс Карталар, кирүү бетинде Telegram баскычы, аккаунтсуз жазылуунун акыркы кадамында Cloudflare текшерүүсү жүктөлөт. Бул кызматтар IP-дарегиңизди өз эрежелери боюнча алышат.
+Карта бар беттерде OpenFreeMap картасы, кирүү бетинде Telegram баскычы, аккаунтсуз жазылуунун акыркы кадамында Cloudflare текшерүүсү жүктөлөт. Бул кызматтар IP-дарегиңизди өз эрежелери боюнча алышат.
 
 ### 5. Маалымат эмне үчүн керек жана кандай негизде
 
@@ -537,7 +539,8 @@ Kelchi — онлайн жазылуу сервиси. Ал аркылуу су�
 | Cloudflare | АКШ | Сайтта аккаунтсуз жазылууда «мен робот эмесмин» текшерүүсү | IP-дарек, браузер жөнүндө техникалык маалымат |
 | Sentry | АКШ; маалымат Европа Биримдигинде сакталат | Ката отчёттору | 3-бөлүмдү караңыз, IP-дарек жок |
 | Upstash | АКШ | Суроолордун жыштыгын чектөө | IP-дарек же аккаунттун идентификатору, кыска убакытка |
-| Яндекс Карталар | Россия | Филиалдардын картасы | IP-дарек, картанын көрсөтүлгөн аймагы |
+| OpenFreeMap | Венгрия; серверлери Германияда жана Финляндияда, карта Cloudflare тармагы аркылуу келет | Карта | IP-дарек, картанын көрсөтүлгөн аймагы |
+| OpenStreetMap | Улуу Британия жана Нидерланд | Тейлөө жайы филиалын картага белгилегенде даректи издөө | Дарек жана карта көрсөтүп турган болжолдуу аймак же белгиленген чекит, ким издеп жатканы айтылбайт |
 | Google, Яндекс, Apple, Telegram, WhatsApp | АКШ, Россия, Telegram'дын өлкөлөрү | Аккаунтка кирүү | Берүүгө уруксат берген маалыматыңыз |
 
 **Anthropic ЖИ-модели эмне алат:**
@@ -565,7 +568,8 @@ Kelchi'нин маалымат базасы жана серверлери Шве
 | Швеция | Supabase, Vercel | 3-бөлүмдө жазылгандын баары | Жазылууларды жана аккаунттарды сактоо, сайтты жана тиркемени көрсөтүү |
 | АКШ | Supabase, Vercel, GitHub, Resend, Meta, Expo, Google, Apple, Anthropic, ElevenLabs, Cloudflare, Upstash | 6-бөлүмдө ар бири үчүн көрсөтүлгөнү | Бузулуу учуруна көчүрмө, каттар, билдирүүлөр, push, ЖИ, үндү таануу, коргоо |
 | Европа Биримдиги | Sentry | IP-дареги жана байланыш маалыматы жок ката отчёттору | Каталарды табуу жана оңдоо |
-| Россия | Яндекс | IP-дарек жана картанын аймагы; Яндекс аркылуу кирсеңиз — кирүү маалыматы | Карта жана кирүү |
+| Венгрия, Германия, Финляндия | OpenFreeMap | Картаны ачканыңызда IP-дарек жана картанын аймагы | Карта |
+| Россия | Яндекс | Яндекс аркылуу кирсеңиз — кирүү маалыматы | Кирүү |
 | Британдык Виргин аралдары, БАЭ | Telegram | Telegram ID, аты, ботко билдирүүлөр | Кирүү, билдирүүлөр, Telegram'да жазылуу |
 
 **Сиздин макулдугуңуз.** Биринчи кирүүгө, биринчи жазылууга же чаттагы биринчи билдирүүгө чейин маалыматты чет өлкөгө берүү жөнүндө өзүнчө белгиче көрсөтөбүз. Ал алдын ала коюлган эмес жана шарттар менен аралаштырылган эмес [Д1]. Толук тексти — «Макулдуктар» бөлүмүндө [Д1].
@@ -771,7 +775,7 @@ Not sure whom to ask? Write to us. If a business is responsible for the data, we
 
 **Push notifications.** If you turn them on in the app, we keep the device token and the system type (iOS or Android). Up to 10 devices per account.
 
-**Location.** Only if you allow it. The app and the map on the website read the device location to show nearby branches. In the same way we check that you are near the branch: a client when joining the live queue, a master when opening a shift, if the business requires it. The coordinates go to our server, are used only to work out the distance and are not stored. A business owner can mark a branch on the map; that is the branch address, not your data.
+**Location.** Only if you allow it. The app and the map on the website read the device location to show nearby branches. In the same way we check that you are near the branch: a client when joining the live queue, a master when opening a shift, if the business requires it. The coordinates go to our server, are used only to work out the distance and are not stored. There is one exception: a business owner can mark a branch at the place where they are standing. That point is then stored as the location of the branch, and clients see it.
 
 **Masters and staff.** Name, phone, e-mail, photo, schedule, shifts, services, shift revenue and pay. The business or the master enters this. For every day the owner sees how many people a master served and how much of the shift passed without clients, and who opened the work screen on the business's tablet and when. A master's photo and name are public on the business's page. When a member of staff changes a shift or cash record, we record the IP address and the browser or app type to protect against mistakes and abuse.
 
@@ -806,7 +810,7 @@ We use only necessary cookies. There are no analytics or advertising cookies. If
 
 The website also keeps in your browser your language, booking steps chosen before sign-in, a random statistics session number and the text of the booking chat, until you close the tab. The app keeps your session, language and booking drafts in the phone's secure storage.
 
-Pages with a map load Yandex Maps, the sign-in page loads the Telegram button, and the last step of a booking without an account loads the Cloudflare check. These services receive your IP address under their own rules.
+Pages with a map load the OpenFreeMap map, the sign-in page loads the Telegram button, and the last step of a booking without an account loads the Cloudflare check. These services receive your IP address under their own rules.
 
 ### 5. Why the data is needed and on what grounds
 
@@ -870,7 +874,8 @@ If you disagree with such a decision, write to us and a person will review it.
 | Cloudflare | USA | The “I am not a robot” check when you book without an account on the website | IP address, technical details of the browser |
 | Sentry | USA; data is stored in the European Union | Error reports | See section 3, without the IP address |
 | Upstash | USA | Limiting frequent requests | IP address or account ID, briefly |
-| Yandex Maps | Russia | Map of branches | IP address, the map area shown |
+| OpenFreeMap | Hungary; servers in Germany and Finland, the map is delivered through the Cloudflare network | The map | IP address, the map area shown |
+| OpenStreetMap | United Kingdom and the Netherlands | Address search when a business marks its branch on the map | The address and the approximate area the map shows, or the marked point, without saying who is looking |
 | Google, Yandex, Apple, Telegram, WhatsApp | USA, Russia, Telegram's countries | Account sign-in | The data you allowed them to share |
 
 **What the Anthropic AI model receives:**
@@ -898,7 +903,8 @@ Kelchi's database and servers are in Sweden, and the services in section 6 work 
 | Sweden | Supabase, Vercel | Everything described in section 3 | To keep bookings and accounts, to show the website and the app |
 | USA | Supabase, Vercel, GitHub, Resend, Meta, Expo, Google, Apple, Anthropic, ElevenLabs, Cloudflare, Upstash | What section 6 says for each | A copy in case of a failure, e-mails, messages, push, AI, speech recognition, protection |
 | European Union | Sentry | Error reports without IP address and contacts | To find and fix errors |
-| Russia | Yandex | IP address and map area; sign-in data if you sign in with Yandex | Map and sign-in |
+| Hungary, Germany, Finland | OpenFreeMap | IP address and map area when you open the map | The map |
+| Russia | Yandex | Sign-in data if you sign in with Yandex | Sign-in |
 | British Virgin Islands, UAE | Telegram | Telegram ID, name, messages to the bot | Sign-in, notifications, booking in Telegram |
 
 **Your consent.** Before your first sign-in, first booking or first message in the chat we show a separate tick box about the transfer of data abroad. It is not ticked in advance and is not mixed with the terms [Д1]. The full text is in the “Consents” section [Д1].

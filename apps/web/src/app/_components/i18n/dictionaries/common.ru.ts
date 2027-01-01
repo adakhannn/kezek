@@ -14,6 +14,8 @@ export const commonRu = {
     'common.map.viewMode': 'Режим просмотра',
     'common.map.listView': 'Список',
     'common.map.mapView': 'Карта',
+    'common.map.zoomIn': 'Приблизить карту',
+    'common.map.zoomOut': 'Отдалить карту',
     'common.map.resultsTitle': 'Доступные филиалы',
     'common.map.nearbyTitle': 'Ближайшие филиалы',
     'common.map.selectHint': 'Выберите карточку, чтобы показать её на карте',

@@ -86,7 +86,7 @@ describe('time off requests', () => {
             return json(200, { ok: true, data: request() });
         });
         render(<LanguageProvider><StaffTimeOffRequests /></LanguageProvider>);
-        expect(await screen.findByText('Ответ руководителя: Много записей')).not.toBeNull();
+        expect(await screen.findByText('Ответ владельца: Много записей')).not.toBeNull();
         fireEvent.click(screen.getByRole('button', { name: 'Попросить выходной' }));
         fireEvent.change(screen.getByLabelText('По'), { target: { value: '2099-01-09' } });
         fireEvent.click(screen.getByRole('button', { name: 'Отправить просьбу' }));

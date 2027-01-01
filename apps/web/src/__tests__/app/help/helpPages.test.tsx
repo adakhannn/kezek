@@ -64,3 +64,12 @@ it('an unknown role is a page that does not exist', async () => {
     await expect(guide('manager')).rejects.toThrow('NOT_FOUND');
     expect(await guideMetadata({ params: Promise.resolve({ role: 'manager' }) })).toEqual({});
 });
+
+it('a topic with a picture shows the screen in the language of the page, one without shows none', async () => {
+    mockLocale = 'ky';
+    const { container } = render(await guide('owner'));
+    const picture = container.querySelector<HTMLImageElement>('#link img')!;
+    expect([picture.getAttribute('src'), picture.getAttribute('loading'), picture.width, picture.height]).toEqual(['/help/ky/owner-link.webp', 'lazy', 780, 1120]);
+    expect(picture.alt).toContain(container.querySelector('#link h2')!.textContent);
+    expect(container.querySelector('#apply img')).toBeNull();
+});

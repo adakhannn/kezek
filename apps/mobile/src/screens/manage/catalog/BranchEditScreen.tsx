@@ -27,10 +27,11 @@ import { space } from '../../../constants/theme';
 import { useConfirm } from '../../../contexts/ConfirmContext';
 import { useToast } from '../../../contexts/ToastContext';
 import { translatePlural, useLanguage } from '../../../i18n';
-import { readPositionFix } from '../../../lib/positionFix';
+import { knowsTheEntrance, readPositionFix } from '../../../lib/positionFix';
 import type { RootStackParamList } from '../../../navigation/types';
 import {
     applyMapPick,
+    applyOwnPlace,
     branchFormFrom,
     buildBranchPayload,
     contactDisplayValue,
@@ -45,10 +46,11 @@ import {
 import { BranchRatingCard } from './BranchRatingCard';
 import { useLaunchGuide } from '../overview/launchNav';
 import { useBusinessSections } from '../sections/useBusinessSections';
-import { catalogApi, catalogKeys, type BranchForEdit, type ContactFields, type ServicesOverview } from './catalogApi';
+import { catalogApi, catalogKeys, type BranchForEdit, type ContactFields } from './catalogApi';
 import { catalogErrorText, hasBookingsMessage } from './catalogErrors';
 import { QueryState, ui } from './catalogUi';
-import BranchMapPicker, { type MapPick } from './mapPicker/BranchMapPicker';
+import BranchMapPicker from './mapPicker/BranchMapPicker';
+import type { MapPick } from './mapPicker/usePlacePicker';
 import { SimpleHoursFields } from './SimpleHoursFields';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ManageBranchEdit'>;
@@ -180,6 +182,14 @@ function BranchEditor({ bizId, detail, initial, businessContacts, onDone, onSetH
     const [locating, setLocating] = useState(false);
     const [deleting, setDeleting] = useState(false);
     const [mapOpen, setMapOpen] = useState(false);
+    /** The address that the map or the phone wrote last: only this one may be replaced without a word. */
+    const [suggested, setSuggested] = useState<string | null>(null);
+    /** Grows with every entrance put by hand: a phone that answers after it does not move it. */
+    const marks = useRef(0);
+    const byOwnHand = () => {
+        marks.current += 1;
+        setLocating(false);
+    };
     const branchId = detail?.branch.id;
     const creating = !branchId;
     const settled = (...fields: (keyof Problems)[]) => setProblems((current) => {
@@ -188,50 +198,54 @@ function BranchEditor({ bizId, detail, initial, businessContacts, onDone, onSetH
         return next;
     });
     const update = (patch: Partial<BranchFormState>) => {
+        const byHand = 'lat' in patch || 'lon' in patch;
+        if (byHand) byOwnHand();
         setForm((current) => ({ ...current, ...patch }));
         setFormError(null);
-        settled(...(Object.keys(patch) as (keyof Problems)[]), ...('lat' in patch || 'lon' in patch ? ['coords' as const] : []));
+        settled(...(Object.keys(patch) as (keyof Problems)[]), ...(byHand ? ['coords' as const] : []));
     };
 
-    // The business city (from the services list, when it was opened) centres a map without a point.
-    const businessCity = queryClient
-        .getQueriesData<ServicesOverview>({ queryKey: ['manage', bizId, 'services'] })
-        .map(([, data]) => data?.bizCity?.trim())
-        .find(Boolean) ?? null;
-
     const applyPick = (pick: MapPick) => {
-        setForm((current) => applyMapPick(current, pick));
+        setSuggested(pick.suggested);
+        // «Адреса нет»: what only the map calls the place is no address of the branch; what a person has typed there is one.
+        const typed = pick.address !== '' && pick.address !== pick.suggested;
+        if (noAddress && typed) setNoAddress(false);
+        setForm((current) => applyMapPick(current, noAddress && !typed ? { ...pick, address: '' } : pick));
+        setFormError(null);
         setLocationError(null);
-        settled('coords', ...(pick.address?.trim() ? ['address' as const] : []));
+        settled('coords', ...(pick.address ? ['address' as const] : []));
         setMapOpen(false);
     };
 
     const locate = async () => {
+        const before = marks.current;
         setLocating(true);
         setLocationError(null);
         try {
             const permission = await Location.requestForegroundPermissionsAsync();
+            if (before !== marks.current) return;
             if (permission.status !== 'granted') {
                 setLocationError(t('catalog.app.locationDenied'));
                 return;
             }
             const position = await readPositionFix(Location.Accuracy.High);
-            if (!position) {
-                setLocationError(t('catalog.app.locationFailed'));
+            if (before !== marks.current) return;
+            if (!position || !knowsTheEntrance(position)) {
+                setLocationError(t(position ? 'catalog.app.locationRough' : 'catalog.app.locationFailed'));
                 return;
             }
             const { latitude, longitude } = position;
-            const places = await Location.reverseGeocodeAsync({ latitude, longitude }).catch(() => []);
+            const places = noAddress ? [] : await Location.reverseGeocodeAsync({ latitude, longitude }).catch(() => []);
+            if (before !== marks.current) return;
             const address = formatGeocodedAddress(places[0]);
-            update({
-                lat: latitude.toFixed(6),
-                lon: longitude.toFixed(6),
-                ...(address ? { address } : {}),
-            });
+            if (address) setSuggested(address);
+            setForm((current) => applyOwnPlace(current, { lat: latitude, lon: longitude, address }, suggested));
+            setFormError(null);
+            settled('coords', ...(address ? ['address' as const] : []));
         } catch {
-            setLocationError(t('catalog.app.locationFailed'));
+            if (before === marks.current) setLocationError(t('catalog.app.locationFailed'));
         } finally {
-            setLocating(false);
+            if (before === marks.current) setLocating(false);
         }
     };
 
@@ -376,7 +390,7 @@ function BranchEditor({ bizId, detail, initial, businessContacts, onDone, onSetH
                 ) : null}
                 <Button
                     title={t('catalog.app.pickOnMap')}
-                    onPress={() => setMapOpen(true)}
+                    onPress={() => { byOwnHand(); setMapOpen(true); }}
                     variant="outline"
                     leadingIcon={<Ionicons name="map-outline" size={18} color={colors.text.primary} />}
                     fullWidth
@@ -433,9 +447,7 @@ function BranchEditor({ bizId, detail, initial, businessContacts, onDone, onSetH
                 ) : null}
                 <BranchMapPicker
                     visible={mapOpen}
-                    initialPoint={mapPickerPointFrom(form)}
-                    initialAddress={form.address}
-                    city={businessCity}
+                    opensWith={{ point: mapPickerPointFrom(form), address: form.address, suggested }}
                     onClose={() => setMapOpen(false)}
                     onConfirm={applyPick}
                 />

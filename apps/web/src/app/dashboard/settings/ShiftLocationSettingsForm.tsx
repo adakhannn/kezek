@@ -56,7 +56,7 @@ export function ShiftLocationSettingsForm({ bizId, initial }: { bizId: string; i
                 <div className="mb-5">
                     <h2 className="type-section-title text-[var(--text-primary)]">{t('business.shiftLocation.heading', 'Открытие смены рядом с филиалом')}</h2>
                     <p className="type-body mt-1 text-[var(--text-secondary)]">
-                        {t('business.shiftLocation.description', 'Мастер открывает смену в приложении или на сайте только рядом с филиалом, где работает сегодня: по геопозиции телефона. Руководитель может открыть смену за мастера из кабинета без проверки. Филиалы без точки на карте не проверяются.')}
+                        {t('business.shiftLocation.description', 'Мастер открывает смену в приложении или на сайте только рядом с филиалом, где работает сегодня: по геопозиции телефона. Владелец может открыть смену за мастера из кабинета без проверки. Филиалы без точки на карте не проверяются.')}
                     </p>
                 </div>
                 <Select

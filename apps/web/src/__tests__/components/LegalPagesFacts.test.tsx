@@ -48,17 +48,17 @@ describe('legal pages state the facts of the code', () => {
 
     // All three were brought in line with the code on 29 December 2026 (docs/BUGS.md B-107); how long data is kept: 30 December (DATA_RETENTION.md);
     // what the browser remembers of a signed-in person (docs/OPERATIONS.md, W-007), who is written to in WhatsApp and how many bookings one makes online: 31 December.
-    // The terms: a message about a booking comes once, 1 January 2027.
+    // The terms: a message about a booking comes once, 1 January 2027; the policy names the services of the new map since the same day (docs/MAP.md).
     const dates = {
-        privacy: ['31 декабря 2026', 'December 31, 2026', '2026-ж., 31-декабрь'],
+        privacy: ['1 января 2027', 'January 1, 2027', '2027-ж., 1-январь'],
         terms: ['1 января 2027', 'January 1, 2027', '2027-ж., 1-январь'],
         'data-deletion': ['30 декабря 2026', 'December 30, 2026', '2026-ж., 30-декабрь'],
     } as const;
 
     it('the privacy date is formatted in the owner style', () => {
-        expect(formatLegalUpdatedAt('ru', PRIVACY_UPDATED_AT)).toBe('31 декабря 2026');
-        expect(formatLegalUpdatedAt('ky', PRIVACY_UPDATED_AT)).toBe('2026-ж., 31-декабрь');
-        expect(formatLegalUpdatedAt('en', PRIVACY_UPDATED_AT)).toBe('December 31, 2026');
+        expect(formatLegalUpdatedAt('ru', PRIVACY_UPDATED_AT)).toBe('1 января 2027');
+        expect(formatLegalUpdatedAt('ky', PRIVACY_UPDATED_AT)).toBe('2027-ж., 1-январь');
+        expect(formatLegalUpdatedAt('en', PRIVACY_UPDATED_AT)).toBe('January 1, 2027');
     });
 
     it.each(locales)('%s: privacy names every cookie that a page keeps in the browser, and that each has a copy', async (locale) => {

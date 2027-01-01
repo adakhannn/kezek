@@ -91,7 +91,7 @@ test('remove shows «Отменить», which restores the item', async () => {
 test('read-only when the business turned adding off; «Идёт закупка» while shopping', async () => {
     fetcher.replies.push(okReply(supplyBoard({ canAdd: false, items: [own], round: { ...supplyBoard().board.round, status: 'shopping' } })));
     render(<StaffSuppliesClient />);
-    expect(await screen.findByText('Добавлять в список сейчас может только руководитель.')).toBeTruthy();
+    expect(await screen.findByText('Добавлять в список сейчас может только владелец.')).toBeTruthy();
     expect(screen.getByText('Идёт закупка')).toBeTruthy();
     expect(screen.queryByTestId('supplies-add')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Удалить' })).toBeNull();

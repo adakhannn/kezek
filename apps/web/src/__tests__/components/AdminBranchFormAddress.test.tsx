@@ -9,15 +9,11 @@ const refresh = jest.fn();
 const fetchMock = jest.fn();
 
 jest.mock('next/navigation', () => ({ useRouter: () => ({ push, refresh }) }));
-jest.mock('@/components/admin/branches/BranchMapPickerYandex', () => ({
-    __esModule: true,
-    default: ({ onPick }: { onPick: (lat: number, lon: number, address: string) => void }) => (
-        <div>
-            <p>Карта временно недоступна. Введите адрес филиала вручную.</p>
-            <button type="button" onClick={() => onPick(40.5, 72.8, 'Map selected address')}>
-                Unit map callback
-            </button>
-        </div>
+jest.mock('@/components/map/BranchMapPicker', () => ({
+    BranchMapPicker: ({ onPoint, onAddress }: { onPoint: (point: { lat: number; lon: number }) => void; onAddress: (address: string) => void }) => (
+        <button type="button" onClick={() => { onPoint({ lat: 40.5, lon: 72.8 }); onAddress('Map selected address'); }}>
+            Unit map callback
+        </button>
     ),
 }));
 

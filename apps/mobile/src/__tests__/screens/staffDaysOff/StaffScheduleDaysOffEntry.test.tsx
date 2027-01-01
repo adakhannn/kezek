@@ -65,10 +65,10 @@ test('the entry shows the quota and opens «Выходные» as this card', as
     expect(mockNavigate).toHaveBeenCalledWith('StaffDaysOff', { staffId: 'staff-1' });
 });
 
-test('a fixed-mode master sees «Выходные задаёт руководитель» on the entry', async () => {
+test('a fixed-mode master sees «Выходные задаёт владелец» on the entry', async () => {
     mockServer({ ok: true, data: masterBoard({ mode: 'fixed' }) });
     renderScreen();
-    expect(await screen.findByText('Выходные задаёт руководитель', {}, { timeout: 5000 })).toBeTruthy();
+    expect(await screen.findByText('Выходные задаёт владелец', {}, { timeout: 5000 })).toBeTruthy();
 });
 
 test.each([

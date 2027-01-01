@@ -30,7 +30,6 @@ export default function EditBranchPageClient({
     bizSlug,
     bizName,
     businessContacts,
-    yandexMapsApiKey,
     ratingScore,
     ratingWeights,
 }: { 
@@ -54,7 +53,6 @@ export default function EditBranchPageClient({
     bizSlug: string;
     bizName?: string | null;
     businessContacts?: PublicContactFields;
-    yandexMapsApiKey?: string;
     ratingScore?: number | null;
     ratingWeights?: BranchRatingWeights | null;
 }) {
@@ -93,7 +91,6 @@ export default function EditBranchPageClient({
                     }}
                     businessContacts={businessContacts}
                     apiBase="/api/branches"
-                    yandexMapsApiKey={yandexMapsApiKey}
                 />
             </div>
 

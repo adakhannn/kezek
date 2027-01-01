@@ -136,21 +136,18 @@ export function mapPickerPointFrom(form: Pick<BranchFormState, 'lat' | 'lon'>): 
     return coords?.lat != null && coords.lon != null ? { lat: coords.lat, lon: coords.lon } : null;
 }
 
+/** The form after «Выбрать это место» on the map: the address comes back as it was left above the map, an emptied one does not wipe the form's. */
+export function applyMapPick(form: BranchFormState, pick: { lat: number; lon: number; address: string }): BranchFormState {
+    return { ...form, lat: pick.lat.toFixed(6), lon: pick.lon.toFixed(6), address: pick.address || form.address };
+}
+
 /**
- * The form after "Выбрать это место" on the map (the website's BranchMapPickerYandex onPick):
- * coordinates with 6 decimals; the address only when the geocoder found one, else the typed one stays.
+ * The form after «Определить по геолокации»: the address that the phone knows goes into an empty field or over `suggested`, what the map or the phone has
+ * written there before. What a person has typed stays.
  */
-export function applyMapPick(
-    form: BranchFormState,
-    pick: { lat: number; lon: number; address: string | null },
-): BranchFormState {
-    const address = pick.address?.trim();
-    return {
-        ...form,
-        lat: pick.lat.toFixed(6),
-        lon: pick.lon.toFixed(6),
-        ...(address ? { address } : {}),
-    };
+export function applyOwnPlace(form: BranchFormState, place: { lat: number; lon: number; address: string }, suggested: string | null): BranchFormState {
+    const mayWrite = ['', suggested].includes(form.address.trim());
+    return { ...applyMapPick(form, place), ...(mayWrite ? {} : { address: form.address }) };
 }
 
 /** The page clients book a branch from: the same link as on the website's poster of the branch. */

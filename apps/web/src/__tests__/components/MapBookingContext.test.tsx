@@ -6,6 +6,8 @@ import MapPageClient from '@/app/map/MapPageClient';
 import { branchBookingHref } from '@/app/map/branchBookingHref';
 import { clearMapAvailabilityCache } from '@/app/map/mapAvailability';
 
+import { fakeMap } from '../helpers/fakeMap';
+
 const WORDS: Record<string, string> = {
     'home.row.today': 'сегодня',
     'common.map.freeToday': 'есть свободное время сегодня',
@@ -19,39 +21,18 @@ jest.mock('@/app/_components/i18n/LanguageProvider', () => ({
     useLanguage: () => ({ t: (key: string, fallback?: string) => WORDS[key] ?? fallback ?? key, locale: 'ru' }),
 }));
 
-const templates: string[] = [];
-const placemarks: Array<{ coords: [number, number]; props: Record<string, unknown>; options: Record<string, unknown> }> = [];
-const mapOptions: unknown[] = [];
-const setCenter = jest.fn();
-const setDefaultMargin = jest.fn();
-const ymapsMock = {
-    Map: class {
-        constructor(_element: HTMLElement, _state: object, options: object) { mapOptions.push(options); }
-        geoObjects = { add: jest.fn(), removeAll: jest.fn() };
-        controls = { add: jest.fn() };
-        container = { fitToViewport: jest.fn() };
-        margin = { setDefaultMargin };
-        setCenter = setCenter;
-        destroy = jest.fn();
-    },
-    control: { ZoomControl: class {} },
-    Placemark: class {
-        events = { add: jest.fn((_type: string, press: () => void) => { pins.set(this.coords.join(), press); }) };
-        constructor(private coords: [number, number], props: Record<string, unknown>, options: Record<string, unknown>) {
-            placemarks.push({ coords, props, options });
-        }
-    },
-    templateLayoutFactory: {
-        createClass: (template: string) => {
-            templates.push(template);
-            return template;
-        },
-    },
+const drawn = fakeMap();
+const mockLoadMapLibrary = jest.fn(async () => drawn.library as unknown);
+jest.mock('@/lib/mapLibrary', () => ({ loadMapLibrary: () => mockLoadMapLibrary() }));
+
+const map = () => drawn.maps.at(-1)!;
+const pin = (name: RegExp) => drawn.marks.find((mark) => name.test(mark.options.element.getAttribute('aria-label') ?? ''))!;
+/** On a phone the map is loaded when the person looks at it. */
+const lookAtMap = async () => {
+    fireEvent.click(screen.getByRole('radio', { name: 'Карта' }));
+    await waitFor(() => expect(drawn.marks).toHaveLength(2));
+    act(() => map().arrive());
 };
-/** The last pin drawn at a place, and what a press on it does. */
-const pins = new Map<string, () => void>();
-const mockLoadYandexMaps = jest.fn(async () => ymapsMock as unknown);
-jest.mock('@/lib/yamaps', () => ({ loadYandexMaps: () => mockLoadYandexMaps() }));
 
 const BIZ_A = 'aaaaaaaa-0000-4000-8000-000000000001';
 const BIZ_B = 'bbbbbbbb-0000-4000-8000-000000000002';
@@ -110,13 +91,10 @@ function mockFetch({ availability = 'ok' as 'ok' | 'fail' } = {}) {
 }
 
 beforeEach(() => {
-    templates.length = 0;
-    placemarks.length = 0;
-    pins.clear();
-    setCenter.mockClear();
-    setDefaultMargin.mockClear();
+    drawn.maps.length = 0;
+    drawn.marks.length = 0;
+    mockLoadMapLibrary.mockClear();
     clearMapAvailabilityCache();
-    (window as unknown as { ymaps?: unknown }).ymaps = ymapsMock;
 });
 
 it('a list row is one button with the composed label and opens the card with «Записаться» to the salon page', async () => {
@@ -157,20 +135,69 @@ it('shows the rating, the nearest time today and «Акция» from S3, asked w
     expect((call as unknown as [string, RequestInit])[1].credentials).toBe('omit');
 });
 
+it('a phone loads the map when the person looks at it, a wide page at once', async () => {
+    mockFetch();
+    const { unmount } = render(<MapPageClient />);
+    await screen.findByRole('button', { name: /^Other, Branch Two/ });
+    expect(mockLoadMapLibrary).not.toHaveBeenCalled();
+    await lookAtMap();
+    expect(mockLoadMapLibrary).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText('Загрузка карты...')).toBeNull();
+    unmount();
+    expect(map().removed).toBe(true);
+
+    Object.defineProperty(window, 'matchMedia', { configurable: true, value: (query: string) => ({ matches: query.includes('min-width'), addEventListener: jest.fn(), removeEventListener: jest.fn() }) });
+    try {
+        render(<MapPageClient />);
+        await waitFor(() => expect(drawn.marks).toHaveLength(2));
+    } finally {
+        delete (window as { matchMedia?: unknown }).matchMedia;
+    }
+});
+
+it('a map that comes back (a tablet turned over) says that it loads and opens where it was left', async () => {
+    mockFetch();
+    let wide = true;
+    const listeners = new Set<() => void>();
+    Object.defineProperty(window, 'matchMedia', { configurable: true, value: (query: string) => ({
+        matches: query.includes('min-width') && wide, addEventListener: (_: string, changed: () => void) => listeners.add(changed), removeEventListener: (_: string, changed: () => void) => listeners.delete(changed),
+    }) });
+    const turn = (to: boolean) => act(async () => { wide = to; [...listeners].forEach((changed) => changed()); });
+    try {
+        render(<MapPageClient />);
+        await waitFor(() => expect(drawn.marks).toHaveLength(2));
+        await act(async () => map().arrive());
+        expect(screen.queryByText('Загрузка карты...')).toBeNull();
+        expect(map().getCanvas().getAttribute('aria-label')).toBe('Карта');
+        map().view = { lat: 40.61, lon: 72.91, zoom: 15 };
+
+        await turn(false);
+        expect(map().removed).toBe(true);
+        await turn(true);
+        await waitFor(() => expect(drawn.maps).toHaveLength(2));
+        expect(screen.getByText('Загрузка карты...')).toBeTruthy();
+        expect(map().options).toMatchObject({ center: [72.91, 40.61], zoom: 15 });
+    } finally {
+        delete (window as { matchMedia?: unknown }).matchMedia;
+    }
+});
+
 it('draws ink pins with a violet core and a label for branches free today', async () => {
     mockFetch();
     render(<MapPageClient />);
     await screen.findByTestId('map-branch-nearest');
-    await waitFor(() => expect(templates.some((html) => html.includes('data-free="true"'))).toBe(true));
+    await lookAtMap();
 
-    const free = templates.filter((html) => html.includes('data-free="true"')).at(-1)!;
-    expect(free).toContain('aria-label="Business, Branch One, есть свободное время сегодня"');
-    expect(free).toContain('background:var(--free)');
-    const busy = templates.filter((html) => html.includes('aria-label="Other, Branch Two"')).at(-1)!;
-    expect(busy).toContain('data-free="false"');
-    expect(placemarks.at(-1)?.options.hasBalloon).toBe(false);
-    // The places of Yandex itself are off: their server is not in our CSP (B-081).
-    expect(mapOptions.at(-1)).toEqual({ yandexMapDisablePoiInteractivity: true });
+    const free = pin(/^Business/).options.element;
+    expect(free.getAttribute('aria-label')).toBe('Business, Branch One, есть свободное время сегодня');
+    expect(free.dataset.free).toBe('true');
+    expect(free.innerHTML).toContain('var(--free)');
+    expect(pin(/^Business/).place).toEqual({ lat: 40, lng: 72 });
+    const busy = pin(/^Other, Branch Two$/).options.element;
+    expect(busy.dataset.free).toBe('false');
+    expect(busy.innerHTML).not.toContain('var(--free)');
+    // One map for the whole visit: new times and a chosen pin only change the marks.
+    expect(drawn.maps).toHaveLength(1);
 });
 
 it('keeps rows, card and pins without times when S3 fails', async () => {
@@ -182,10 +209,11 @@ it('keeps rows, card and pins without times when S3 fails', async () => {
     expect(screen.queryByText('Нет мест на 2 недели')).toBeNull();
     fireEvent.click(row);
     expect(within(screen.getByTestId('map-branch-card')).getByRole('link', { name: 'Записаться' }).getAttribute('href')).toBe('/b/test-biz?branch=branch-1');
-    expect(templates.every((html) => html.includes('data-free="false"'))).toBe(true);
+    await waitFor(() => expect(drawn.marks).toHaveLength(2));
+    expect(drawn.marks.every((mark) => mark.options.element.dataset.free === 'false')).toBe(true);
 });
 
-describe('the card and the marks of Yandex (B-087)', () => {
+describe('the card and the line that names who the map is from (B-087)', () => {
     /** jsdom has no layout: the map is 351 or 900 wide, the card as on a phone or as on a desktop. */
     const layout = (mapWidth: number, cardWidth: number) => {
         const size = (name: 'offsetWidth' | 'offsetHeight', value: (element: HTMLElement) => number) =>
@@ -198,28 +226,32 @@ describe('the card and the marks of Yandex (B-087)', () => {
         mockFetch();
         render(<MapPageClient />);
         const row = await screen.findByRole('button', { name: /^Other, Branch Two/ });
-        await waitFor(() => expect(pins.size).toBe(2));
+        await lookAtMap();
         return row;
     };
 
     it('leaves the strip along the edge free, and on a phone the chosen salon is above the card', async () => {
         layout(351, 327);
         fireEvent.click(await openMap());
-        expect(screen.getByTestId('map-branch-card').className).toContain('bottom-10');
-        await waitFor(() => expect(setDefaultMargin).toHaveBeenLastCalledWith([0, 0, 353, 0]));
-        expect(setCenter).toHaveBeenLastCalledWith([40.1, 72.1], 14, { duration: 200, useMapMargin: true });
+        expect(screen.getByTestId('map-branch-card').className).toContain('bottom-8');
+        // The card and the line take 345 of the 480, so the middle of what is left lies so much higher.
+        const above = [0, -172.5];
+        await waitFor(() => expect(map().moves).toEqual([{ center: [72.1, 40.1], zoom: 14, offset: above, duration: 200 }]));
 
         // A press on a pin: the same, but the map stays as near as it was.
-        act(() => pins.get('40,72')!());
-        await waitFor(() => expect(setCenter).toHaveBeenLastCalledWith([40, 72], undefined, { duration: 200, useMapMargin: true }));
+        fireEvent.click(pin(/^Business/).options.element);
+        await waitFor(() => expect(map().moves.at(-1)).toEqual({ center: [72, 40], offset: above, duration: 200 }));
     });
 
     it('a wide map stays where it is: the card takes a corner', async () => {
         layout(900, 352);
         fireEvent.click(await openMap());
         await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
-        expect(setDefaultMargin).not.toHaveBeenCalled();
-        expect(setCenter.mock.calls).toEqual([[[40.1, 72.1], 14, { duration: 200 }]]);
+        expect(map().moves).toEqual([{ center: [72.1, 40.1], zoom: 14, offset: [0, 0], duration: 200 }]);
+
+        // The same row again brings the map back to the place.
+        fireEvent.click(screen.getByRole('button', { name: /^Other, Branch Two/ }));
+        await waitFor(() => expect(map().moves).toHaveLength(2));
     });
 });
 
@@ -235,13 +267,23 @@ it('shows the 2.4 : 1 salon cover on the card only when the salon has one', asyn
 
 it('keeps the card and «Записаться» above the veil when the map provider is unavailable', async () => {
     mockFetch();
-    mockLoadYandexMaps.mockRejectedValueOnce(new Error('no key'));
+    mockLoadMapLibrary.mockRejectedValueOnce(new Error('no network'));
     render(<MapPageClient />);
     fireEvent.click(await screen.findByRole('button', { name: /^Business, Branch One/ }));
     expect(await screen.findByTestId('map-provider-unavailable')).toBeTruthy();
     const card = screen.getByTestId('map-branch-card');
     expect(card.className).toContain('z-20');
     expect(within(card).getByRole('link', { name: 'Записаться' }).getAttribute('href')).toBe('/b/test-biz?branch=branch-1');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Попробовать снова' }));
+    await waitFor(() => expect(drawn.maps).toHaveLength(1));
+    // The map itself is here, but not one piece of the town has come.
+    act(() => map().fire('load'));
+    expect(screen.getByTestId('map-provider-unavailable')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Попробовать снова' }));
+    await waitFor(() => expect(drawn.maps).toHaveLength(2));
+    act(() => map().arrive());
+    expect(screen.queryByTestId('map-provider-unavailable')).toBeNull();
 });
 
 it('encodes a business path separately from branch query identity', () => {

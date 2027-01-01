@@ -9,6 +9,8 @@ export const serverStaffEn = {
     'server.staff.branchCreateForbidden': 'Only the business owner can create branches',
     'server.staff.branchHoursInvalid': 'Check the opening hours: choose at least one day, and the start must be before the end.',
     'server.staff.branchLimitReached': 'Branch limit reached: {count} of {limit}. To open more, write to the Kelchi team.',
+    'server.staff.mapWordsRequired': 'Type an address: at least three letters.',
+    'server.staff.mapSearchDown': 'The address search is not answering now. Mark the place on the map yourself.',
     'server.staff.branchNameRequired': 'Branch name is required',
     'server.staff.invalidCoordinates': 'Invalid coordinates',
     'server.staff.branchNotFound': 'Branch not found',

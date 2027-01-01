@@ -1,0 +1,23 @@
+/* The line that the licence of the map data asks for: always in sight, quiet, in the colours of the page (docs/MAP.md). */
+.kz-map .maplibregl-map {
+  font-family: inherit;
+}
+
+/* The marks keep to their own order and stay under the line of credits. */
+.kz-map .maplibregl-canvas-container {
+  isolation: isolate;
+}
+
+.kz-map .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib {
+  margin: 0;
+  padding: 0 6px;
+  border-top-left-radius: 6px;
+  background: color-mix(in srgb, var(--surface-card) 82%, transparent);
+  color: var(--text-secondary);
+  font-size: 10.5px;
+  line-height: 18px;
+}
+
+.kz-map .maplibregl-ctrl-attrib a {
+  color: inherit;
+}

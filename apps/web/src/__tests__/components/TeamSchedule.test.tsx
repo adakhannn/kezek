@@ -59,7 +59,8 @@ describe('«График» of the team', () => {
         expect(within(row).getByRole('link', { name: 'Обычный график и отпуска: Айгуль' }).getAttribute('href')).toBe(`/dashboard/staff/${A}/schedule`);
         // Monday 14 is past: read only.
         expect(within(row).getByRole('img', { name: /Айгуль, пн, 14 декабря: 10:00–19:00/ })).not.toBeNull();
-        expect(within(row).getByRole('button', { name: /Айгуль, ср, 16 декабря: 10:00–19:00/ })).not.toBeNull();
+        // B-135: on a phone a button of the cabinet is at least 44 px wide, wider than a column of the week.
+        expect(within(row).getByRole('button', { name: /Айгуль, ср, 16 декабря: 10:00–19:00/ }).className).toContain('min-w-0!');
         expect(within(row).getByRole('button', { name: /Айгуль, чт, 17 декабря: Не работает/ })).not.toBeNull();
         expect(within(row).getByRole('img', { name: /Айгуль, пт, 18 декабря: Филиал закрыт/ })).not.toBeNull();
         expect(within(row).getByRole('button', { name: /сб, 19 декабря: 10:00–19:00, изменено на этот день/ })).not.toBeNull();

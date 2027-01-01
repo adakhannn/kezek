@@ -3,7 +3,7 @@ import type { timeOffRequestsRu } from './timeOffRequests.ru';
 /** «Попросить выходной» (schedule step 9): the words of the site (timeOffRequests.ts there). */
 export const timeOffRequestsKy: Record<keyof typeof timeOffRequestsRu, string> = {
     'timeOffRequests.ask': 'Дем алыш суроо',
-    'timeOffRequests.askHint': 'Жетекчи макул болот же баш тартат. Жооп билдирүү менен келет.',
+    'timeOffRequests.askHint': 'Ээси макул болот же баш тартат. Жооп билдирүү менен келет.',
     'timeOffRequests.from': 'Башы',
     'timeOffRequests.to': 'Аягы',
     'timeOffRequests.comment': 'Комментарий (милдеттүү эмес)',
@@ -23,7 +23,7 @@ export const timeOffRequestsKy: Record<keyof typeof timeOffRequestsRu, string> =
     'timeOffRequests.status.declined': 'Макулдашылган жок',
     'timeOffRequests.status.cancelled': 'Кайтарылып алынды',
     'timeOffRequests.status.expired': 'Жоопсуз калды',
-    'timeOffRequests.ownerNote': 'Жетекчинин жообу: {note}',
+    'timeOffRequests.ownerNote': 'Ээсинин жообу: {note}',
     'timeOffRequests.loadError': 'Суроолор жүктөлгөн жок.',
     'timeOffRequests.retry': 'Кайталоо',
     'timeOffRequests.error': 'Сакталган жок. Кайра аракет кылыңыз.',

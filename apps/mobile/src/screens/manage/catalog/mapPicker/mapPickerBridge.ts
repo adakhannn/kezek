@@ -1,225 +1,49 @@
 /*
- * The message bridge of the branch map picker (BranchMapPicker.tsx): the page in the WebView
- * (mapPickerHtml.ts, Yandex Maps JS API 2.1 as on the website's BranchMapPickerYandex) posts
- * events, React Native sends commands. Pure functions only, so the contract is unit-tested.
+ * The message bridge of the branch map picker (BranchMapPicker.tsx): the page in the WebView (mapPickerHtml.ts) posts events, React Native sends commands.
+ * Pure functions only, so the contract is unit-tested.
  */
+import { TOWN_VIEW } from '@shared-client/mapStyle';
 
-import {
-    DEFAULT_MAP_CENTER,
-    isValidLatLon,
-    MAP_LOAD_ERROR_REASONS,
-    type LatLon,
-    type MapLoadErrorReason,
-} from '../../../../lib/yandexMaps/shared';
+import { isValidLatLon, readMapErrorReason, readPageMessage, type LatLon, type MapLoadErrorReason, type MapView } from '../../../../lib/maps/mapPage';
 
-// Shared with the client map of salons; re-exported for the picker's callers.
-export { DEFAULT_MAP_CENTER, isValidLatLon, resolveYandexMapsApiKey, yandexMapsLang } from '../../../../lib/yandexMaps/shared';
-export type { LatLon, MapLoadErrorReason } from '../../../../lib/yandexMaps/shared';
+export type { LatLon } from '../../../../lib/maps/mapPage';
 
 /** Every event the page posts carries this tag; other messages are ignored. */
 export const MAP_PICKER_SOURCE = 'kezek-map-picker';
 
-export type PickSource = 'initial' | 'tap' | 'drag' | 'search' | 'locate';
-
-export type SearchResult = LatLon & { title: string; subtitle: string | null; address: string | null };
-
 /** WebView -> React Native. */
 export type MapPickerEvent =
     | { type: 'ready' }
-    | { type: 'resolving'; lat: number; lon: number; source: PickSource }
-    | { type: 'pick'; lat: number; lon: number; address: string | null; geocodeFailed: boolean; source: PickSource }
-    | { type: 'searchResults'; query: string; results: SearchResult[] }
-    | { type: 'searchError'; query: string }
+    /** The entrance marked by hand: a press on the map or the mark carried to another place. */
+    | { type: 'pick'; lat: number; lon: number }
+    /** Where the map looks now: an address is searched for near it. */
+    | { type: 'look'; lat: number; lon: number }
     | { type: 'error'; reason: MapLoadErrorReason };
 
-/** React Native -> WebView. */
-export type MapPickerCommand =
-    | { type: 'setPoint'; lat: number; lon: number; address?: string | null; source: PickSource }
-    | { type: 'search'; query: string };
-
-const PICK_SOURCES: readonly PickSource[] = ['initial', 'tap', 'drag', 'search', 'locate'];
-const MAX_SEARCH_RESULTS = 8;
-
-function text(value: unknown): string | null {
-    if (typeof value !== 'string') return null;
-    const trimmed = value.trim();
-    return trimmed ? trimmed.slice(0, 500) : null;
-}
-
-function source(value: unknown): PickSource {
-    return PICK_SOURCES.includes(value as PickSource) ? (value as PickSource) : 'tap';
-}
-
-function searchResult(value: unknown): SearchResult | null {
-    if (!value || typeof value !== 'object') return null;
-    const item = value as Record<string, unknown>;
-    if (!isValidLatLon(item.lat, item.lon)) return null;
-    const address = text(item.address);
-    const title = text(item.title) ?? address;
-    if (!title) return null;
-    return { lat: item.lat as number, lon: item.lon as number, title, subtitle: text(item.subtitle), address };
-}
+/** React Native -> WebView: puts the mark (`mark`) or only brings the map there (`go`). */
+export type MapPickerCommand = { type: 'mark' | 'go'; lat: number; lon: number; zoom?: number };
 
 /** A posted message as a typed event; null for anything the picker page did not produce. */
 export function parseMapPickerMessage(data: string): MapPickerEvent | null {
-    let raw: unknown;
-    try {
-        raw = JSON.parse(data);
-    } catch {
-        return null;
-    }
-    if (!raw || typeof raw !== 'object') return null;
-    const message = raw as Record<string, unknown>;
-    if (message.source !== MAP_PICKER_SOURCE) return null;
-
+    const message = readPageMessage(data, MAP_PICKER_SOURCE);
+    if (!message) return null;
     switch (message.type) {
         case 'ready':
             return { type: 'ready' };
-        case 'resolving':
-            if (!isValidLatLon(message.lat, message.lon)) return null;
-            return { type: 'resolving', lat: message.lat as number, lon: message.lon as number, source: source(message.from) };
         case 'pick':
-            if (!isValidLatLon(message.lat, message.lon)) return null;
-            return {
-                type: 'pick',
-                lat: message.lat as number,
-                lon: message.lon as number,
-                address: text(message.address),
-                geocodeFailed: message.geocodeFailed === true,
-                source: source(message.from),
-            };
-        case 'searchResults': {
-            const results = Array.isArray(message.results)
-                ? message.results.map(searchResult).filter((item): item is SearchResult => item !== null).slice(0, MAX_SEARCH_RESULTS)
-                : [];
-            return { type: 'searchResults', query: text(message.query) ?? '', results };
-        }
-        case 'searchError':
-            return { type: 'searchError', query: text(message.query) ?? '' };
+        case 'look':
+            return isValidLatLon(message.lat, message.lon)
+                ? { type: message.type, lat: message.lat as number, lon: message.lon as number }
+                : null;
         case 'error':
-            return {
-                type: 'error',
-                reason: MAP_LOAD_ERROR_REASONS.includes(message.reason as MapLoadErrorReason) ? (message.reason as MapLoadErrorReason) : 'init',
-            };
+            return { type: 'error', reason: readMapErrorReason(message.reason) };
         default:
             return null;
     }
 }
 
-/**
- * The script for WebView.injectJavaScript: the command travels as a JSON string literal and the
- * page parses it, so no value is ever evaluated as code.
- */
-export function buildMapPickerCommand(command: MapPickerCommand): string {
-    const payload = JSON.stringify(JSON.stringify(command));
-    return `window.__kezekMapPicker && window.__kezekMapPicker.run(${payload}); true;`;
-}
-
-/* ===================== state of the picker screen ===================== */
-
-export type MapPickerState = {
-    status: 'loading' | 'ready' | 'error';
-    errorReason: MapLoadErrorReason | null;
-    point: LatLon | null;
-    address: string | null;
-    /** The reverse geocoder is looking up the address of `point`. */
-    resolving: boolean;
-    /** The geocoder failed for `point`: coordinates are kept, the address is typed in the form. */
-    geocodeFailed: boolean;
-    search: { status: 'idle' | 'searching' | 'done' | 'error'; query: string; results: SearchResult[] };
-};
-
-export function initialMapPickerState(start: { point: LatLon | null; address?: string | null }): MapPickerState {
-    return {
-        status: 'loading',
-        errorReason: null,
-        point: start.point,
-        address: start.point ? (start.address?.trim() || null) : null,
-        resolving: false,
-        geocodeFailed: false,
-        search: { status: 'idle', query: '', results: [] },
-    };
-}
-
-export type MapPickerAction =
-    | MapPickerEvent
-    | { type: 'reload' }
-    | { type: 'searchStart'; query: string }
-    | { type: 'searchClear' }
-    | { type: 'chooseResult'; result: SearchResult };
-
-export function mapPickerReducer(state: MapPickerState, action: MapPickerAction): MapPickerState {
-    switch (action.type) {
-        case 'ready':
-            return { ...state, status: 'ready', errorReason: null };
-        case 'error':
-            return { ...state, status: 'error', errorReason: action.reason };
-        case 'reload':
-            return { ...state, status: 'loading', errorReason: null, resolving: false };
-        case 'resolving':
-            return {
-                ...state,
-                point: { lat: action.lat, lon: action.lon },
-                address: null,
-                resolving: true,
-                geocodeFailed: false,
-            };
-        case 'pick':
-            return {
-                ...state,
-                point: { lat: action.lat, lon: action.lon },
-                address: action.address,
-                resolving: false,
-                geocodeFailed: action.geocodeFailed,
-            };
-        case 'searchStart':
-            return { ...state, search: { status: 'searching', query: action.query, results: [] } };
-        case 'searchResults':
-            // A late answer to an older query is dropped.
-            if (action.query !== state.search.query) return state;
-            return { ...state, search: { status: 'done', query: action.query, results: action.results } };
-        case 'searchError':
-            if (action.query !== state.search.query) return state;
-            return { ...state, search: { status: 'error', query: action.query, results: [] } };
-        case 'searchClear':
-            return { ...state, search: { status: 'idle', query: '', results: [] } };
-        case 'chooseResult':
-            return {
-                ...state,
-                point: { lat: action.result.lat, lon: action.result.lon },
-                address: action.result.address ?? action.result.title,
-                resolving: false,
-                geocodeFailed: false,
-                search: { status: 'idle', query: '', results: [] },
-            };
-        default:
-            return state;
-    }
-}
-
-/** What "Выбрать" returns to the form; null until a point is placed and its address settled. */
-export function mapPickerResult(state: MapPickerState): { lat: number; lon: number; address: string | null } | null {
-    if (!state.point || state.resolving) return null;
-    return { lat: state.point.lat, lon: state.point.lon, address: state.address };
-}
-
-/* ===================== start and configuration ===================== */
-
-export type MapPickerStart = { center: LatLon; zoom: number; marker: boolean; city: string | null };
-
-/**
- * Where the map opens: on the branch's coordinates (with the marker), else on the phone's known
- * position, else on the business city (the page geocodes it), else on Osh.
- */
-export function resolveMapPickerStart({ point, userLocation, city }: {
-    point: LatLon | null;
-    userLocation?: LatLon | null;
-    city?: string | null;
-}): MapPickerStart {
-    if (point && isValidLatLon(point.lat, point.lon)) return { center: point, zoom: 17, marker: true, city: null };
-    if (userLocation && isValidLatLon(userLocation.lat, userLocation.lon)) {
-        return { center: userLocation, zoom: 15, marker: false, city: null };
-    }
-    const cityName = city?.trim() || null;
-    return { center: { ...DEFAULT_MAP_CENTER }, zoom: cityName ? 12 : 11, marker: false, city: cityName };
+/** Where the map opens: on the marked entrance, else where the phone was last, else on the whole town. */
+export function mapPickerStart(point: LatLon | null, phone: LatLon | null): MapView {
+    if (point) return { ...point, zoom: 16 };
+    return phone && isValidLatLon(phone.lat, phone.lon) ? { ...phone, zoom: 14 } : TOWN_VIEW;
 }

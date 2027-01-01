@@ -72,7 +72,7 @@ describe('masterCellLines', () => {
     it('marks a day the manager set', () => {
         expect(masterCellLines(cell('mine', { mine: { claimId: 'c', source: 'self', forced: false } }), t, 'ru', oneBranch)).toEqual(['Мой выходной']);
         expect(masterCellLines(cell('mine', { mine: { claimId: 'c', source: 'manager', forced: true } }), t, 'ru', oneBranch))
-            .toEqual(['Мой выходной', 'Назначено руководителем']);
+            .toEqual(['Мой выходной', 'Назначено владельцем']);
     });
 
     it('names who took the day, with the branch only in a group of several branches', () => {
@@ -85,7 +85,7 @@ describe('masterCellLines', () => {
 
     it('shows a group overload with every occupant', () => {
         const lines = masterCellLines(cell('over_rule', { occupants: [occupant(), occupant({ staffId: 's3', name: 'Азамат', kind: 'fixed' })] }), t, 'ru', twoBranches);
-        expect(lines).toEqual(['Перегрузка группы — решает руководитель', 'Выбрал: Бека (Филиал 2)', 'Выходной по графику: Азамат']);
+        expect(lines).toEqual(['Перегрузка группы — решает владелец', 'Выбрал: Бека (Филиал 2)', 'Выходной по графику: Азамат']);
     });
 
     it('counts own bookings with plural forms', () => {
@@ -158,7 +158,7 @@ describe('error texts', () => {
         expect(dayOffErrorText({ error: 'new_code', message: '' }, t, 'ru', 'Asia/Bishkek')).toBe('Не удалось сохранить выходной. Попробуйте ещё раз.');
         expect(manageDayOffErrorText({ error: 'forbidden', message: 'x' }, t, 'ru', 'Asia/Bishkek')).toBe('Нет доступа к выходным этого бизнеса');
         expect(manageDayOffErrorText({ error: 'day_off_not_working_day', message: 'x' }, t, 'ru', 'Asia/Bishkek')).toBe('В этот день мастер не работает по графику.');
-        expect(manageDayOffErrorText({ error: 'day_off_frozen', message: 'x' }, t, 'ru', 'Asia/Bishkek')).toBe('Эта неделя уже закрыта. Изменить выходной может только руководитель.');
+        expect(manageDayOffErrorText({ error: 'day_off_frozen', message: 'x' }, t, 'ru', 'Asia/Bishkek')).toBe('Эта неделя уже закрыта. Изменить выходной может только владелец.');
     });
 });
 

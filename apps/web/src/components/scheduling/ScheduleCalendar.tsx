@@ -92,7 +92,7 @@ export function ScheduleDays({ snapshot, branches, homeBranchId, onEdit, announc
     return <div className="space-y-3">
         {allEmpty && announceEmpty && (onEdit
             ? <AlertBanner variant="info" title={t('scheduleForm.emptyOwnerTitle')} message={t('scheduleForm.emptyOwnerHint')} />
-            : <AlertBanner variant="info" title={t('scheduleForm.emptyTitle', "График не задан")} message={t('scheduleForm.emptyHint', "Руководитель назначит рабочие часы. До этого запись клиентов недоступна.")} />)}
+            : <AlertBanner variant="info" title={t('scheduleForm.emptyTitle', "График не задан")} message={t('scheduleForm.emptyHint', "Владелец назначит рабочие часы. До этого запись клиентов недоступна.")} />)}
         <Card padding="none" className="divide-y divide-[var(--border-subtle)] overflow-hidden">
             {snapshot.days.map(day => {
                 // The day under a closure keeps its plan: changing it from the empty hours would lose it.

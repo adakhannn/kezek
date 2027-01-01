@@ -89,7 +89,7 @@ export async function scheduleHttp(request: Request, staffId?: string) {
         if (request.method === 'GET') {
             const params = new URL(request.url).searchParams;
             if (params.has('draftKind')) {
-                if (!staffId) return createErrorResponse('forbidden', 'Черновик доступен руководителю.', undefined, 403);
+                if (!staffId) return createErrorResponse('forbidden', 'Черновик доступен владельцу.', undefined, 403);
                 const kind = params.get('draftKind'), date = params.get('draftDate') || '';
                 if (!['week', 'day'].includes(kind || '') || !validDate(date)) throw new Error('SCHEDULE_INVALID');
                 const { data, error } = await getServiceClient().rpc('read_staff_schedule_draft', {

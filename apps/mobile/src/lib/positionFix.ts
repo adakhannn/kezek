@@ -13,3 +13,8 @@ export async function readPositionFix(accuracy: Location.Accuracy, timeoutMs: nu
     if (!fix || !Number.isFinite(fix.coords.latitude) || !Number.isFinite(fix.coords.longitude)) return null;
     return fix.coords;
 }
+
+/** Whether the phone knows its place well enough to say where an entrance is: within a hundred metres, as on the website. */
+export function knowsTheEntrance({ accuracy }: { accuracy?: number | null }): boolean {
+    return typeof accuracy === 'number' && accuracy <= 100;
+}

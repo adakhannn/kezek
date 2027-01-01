@@ -14,6 +14,8 @@ export const commonEn = {
     'common.map.viewMode': 'View mode',
     'common.map.listView': 'List',
     'common.map.mapView': 'Map',
+    'common.map.zoomIn': 'Zoom the map in',
+    'common.map.zoomOut': 'Zoom the map out',
     'common.map.resultsTitle': 'Available branches',
     'common.map.nearbyTitle': 'Nearest branches',
     'common.map.selectHint': 'Select a card to show it on the map',

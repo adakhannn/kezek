@@ -8,7 +8,7 @@ export const serverSuppliesRu = {
     'server.supplies.notFound': 'Пункт или закупка не найдены. Обновите страницу.',
     'server.supplies.duplicate': 'Такой пункт уже есть в списке. Отметьте «Тоже нужно».',
     'server.supplies.limit': 'В списке слишком много пунктов: не больше {limit}.',
-    'server.supplies.addDisabled': 'Руководитель выключил добавление пунктов мастерами.',
+    'server.supplies.addDisabled': 'Владелец выключил добавление пунктов мастерами.',
     'server.supplies.roundDone': 'Эта закупка уже завершена. Обновите страницу.',
     'server.supplies.branchInactive': 'Филиал неактивен: список закупок доступен только для просмотра.',
     'server.supplies.notPending': 'Этот пункт уже отмечен. Обновите страницу.',

@@ -7,6 +7,7 @@ export const helpKy = {
     'help.contents': 'Ушул баракта',
     'help.print': 'Басып чыгаруу',
     'help.others': 'Башка нускамалар',
+    'help.shot': '«{topic}» темасынын экраны. Номер ошол кадамда айтылган жерде турат.',
     'help.more': 'Андан ары окуу: «{guide}»',
     'help.ask.title': 'Жооп тапкан жоксузбу?',
     'help.ask.text': 'Бизге WhatsApp аркылуу жазыңыз, адам жооп берет.',

@@ -2,11 +2,11 @@
 
 Статус: автоматически построенная карта исходников. Генератор читает TypeScript AST и локальные re-export; приложение и handlers не выполняются.
 
-В текущем дереве: **410 route-файлов, 494 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
+В текущем дереве: **411 route-файлов, 495 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
 
 Для каждой пары есть один api-contract marker в тематическом справочнике. Это контроль полноты навигации; факты контракта сверены чтением исходников, runtime NOT_RUN.
 
-Контрольная сумма 1035 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `9b11ee79cd1efcc2d41bd15aab1603941811fda1c081ed6ba84b8b537484d0a8`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
+Контрольная сумма 1042 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `7e1e8640f9066e18cf90a0ff736ee564f7c504ca3aaea3e315d38e869e759dbd`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
 
 [Руководство API](../../API_DOCUMENTATION.md) объясняет границы контрактов. Колонка «Делегирование» содержит вызванные из route функции с префиксом run и re-export; это указатель чтения, не полный граф вызовов или доказательство авторизации.
 
@@ -285,6 +285,7 @@
 | `/api/funnel-events` | POST | [route](../../apps/web/src/app/api/funnel-events/route.ts) | [runFunnelEventsHttp](../../apps/web/src/lib/funnelEventsHttpService.ts) | [справочник](OPERATIONS_AND_TELEMETRY.md) |
 | `/api/health` | GET | [route](../../apps/web/src/app/api/health/route.ts) | Внутри route; читать исходник | [справочник](OPERATIONS_AND_TELEMETRY.md) |
 | `/api/keep-cookies` | POST | [route](../../apps/web/src/app/api/keep-cookies/route.ts) | [runKeepCookiesHttp](../../apps/web/src/lib/keepCookiesHttpService.ts) | [справочник](AUTH_AND_INTEGRATIONS.md) |
+| `/api/map/places` | GET | [route](../../apps/web/src/app/api/map/places/route.ts) | [runMapPlacesHttp](../../apps/web/src/lib/mapPlacesHttpService.ts) | [справочник](CLIENT_AND_AUTH_FLOWS.md) |
 | `/api/me/business-sections` | GET | [route](../../apps/web/src/app/api/me/business-sections/route.ts) | [runMemberSectionsHttp](../../apps/web/src/lib/sections/sectionsHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/me/current-business` | GET, POST | [route](../../apps/web/src/app/api/me/current-business/route.ts) | [runGetCurrentBusinessHttp, runSetCurrentBusinessHttp](../../apps/web/src/lib/currentBusinessHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/me/current-staff` | POST | [route](../../apps/web/src/app/api/me/current-staff/route.ts) | [runSetCurrentStaffHttp](../../apps/web/src/lib/currentStaffHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |

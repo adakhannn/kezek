@@ -8,7 +8,7 @@ export const serverSuppliesKy: Record<keyof typeof serverSuppliesRu, string> = {
     'server.supplies.notFound': 'Нерсе же сатып алуу табылган жок. Баракты жаңыртыңыз.',
     'server.supplies.duplicate': 'Мындай нерсе тизмеде бар. «Мага да керек» деп белгилеңиз.',
     'server.supplies.limit': 'Тизмеде нерселер өтө көп: {limit} нерседен ашпашы керек.',
-    'server.supplies.addDisabled': 'Жетекчи чеберлерге нерсе кошууну өчүрүп койгон.',
+    'server.supplies.addDisabled': 'Ээси чеберлерге нерсе кошууну өчүрүп койгон.',
     'server.supplies.roundDone': 'Бул сатып алуу аяктап калган. Баракты жаңыртыңыз.',
     'server.supplies.branchInactive': 'Филиал активдүү эмес: сатып алуулар тизмесин көрүүгө гана болот.',
     'server.supplies.notPending': 'Бул нерсе белгиленип калган. Баракты жаңыртыңыз.',

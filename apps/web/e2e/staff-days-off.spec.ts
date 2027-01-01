@@ -55,7 +55,7 @@ test.describe('Выходные по выбору мастера', () => {
         staffState = await createStorageStateForEmailSeed(browser, readRequiredEnv('E2E_TEST_STAFF_EMAIL'));
     });
 
-    test('руководитель включает выбор, мастер берёт выходной, руководитель снимает', async ({ browser }) => {
+    test('владелец включает выбор, мастер берёт выходной, владелец снимает', async ({ browser }) => {
         const managerContext = await browser.newContext();
         const manager = await managerContext.newPage();
         await applyStorageStateCookies(manager, managerState);

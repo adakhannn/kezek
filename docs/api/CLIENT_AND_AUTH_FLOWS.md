@@ -610,14 +610,26 @@ Limiter: `public/shared` = 10 / 60 секунд, `publicRead` = 300 / 60 сек�
 <!-- api-contract: GET /api/public/maps-config -->
 ### GET `/api/public/maps-config`
 
-Источники: [route](../../apps/web/src/app/api/public/maps-config/route.ts), [env](../../apps/web/src/lib/env.ts) (`getYandexMapsApiKey`); потребители в приложении (общий [useYandexMapsSetup](../../apps/mobile/src/lib/yandexMaps/useYandexMapsSetup.ts)) — выбор точки филиала на карте ([BranchMapPicker](../../apps/mobile/src/screens/manage/catalog/mapPicker/BranchMapPicker.tsx)) и клиентская карта салонов ([MapScreen](../../apps/mobile/src/screens/MapScreen.tsx)).
+Источники: [route](../../apps/web/src/app/api/public/maps-config/route.ts), [mapStyle](../../packages/shared-client/src/mapStyle.ts); потребители в приложении (общий [useMapSetup](../../apps/mobile/src/lib/maps/useMapSetup.ts)) — выбор точки филиала на карте ([BranchMapPicker](../../apps/mobile/src/screens/manage/catalog/mapPicker/BranchMapPicker.tsx)) и клиентская карта салонов ([MapScreen](../../apps/mobile/src/screens/MapScreen.tsx)). Как устроена карта — [MAP](../MAP.md).
 
 | Аспект | Контракт |
 | --- | --- |
-| Auth / input | Без сессии и параметров |
-| Success | `{ok:true,data:{yandexMapsApiKey:string|null}}`: значение `NEXT_PUBLIC_YANDEX_MAPS_API_KEY` (уже публично в JS-бандле сайта, ограничено разрешёнными доменами ключа) или null, если не настроено. `Cache-Control: public, max-age=3600` |
+| Auth / input | Без сессии. Query `library`: версия библиотеки, под которую собрано приложение (`6.23.1`); сборки до 2 января 2027 её не называют. Сервер её пока не читает, [зачем она](../MAP.md#обновить-библиотеку) |
+| Success | `{ok:true,data:{tilesUrl,libraryPath,yandexMapsApiKey}}`: откуда приложение берёт куски карты (`https`), путь к библиотеке карты на нашем сайте (`/vendor/maplibre-gl/<версия>`) и ключ Яндекса для приложений, собранных до 2 января 2027 (`string` или `null`; виден в странице их карты и ограничен разрешёнными адресами). `Cache-Control: public, max-age=3600` |
 | Errors | Нет собственных |
-| Limiter / effects | Нет. Только чтение переменной окружения; приложение использует ключ, когда его нет в сборке |
+| Limiter / effects | Нет. Без ответа приложение берёт то, с чем собрано |
+
+<!-- api-contract: GET /api/map/places -->
+### GET `/api/map/places`
+
+Источники: [route](../../apps/web/src/app/api/map/places/route.ts) → [HTTP](../../apps/web/src/lib/mapPlacesHttpService.ts) → [поиск](../../apps/web/src/lib/mapPlaces.ts), [MapPlace](../../packages/shared-client/src/mapPlaces.ts). Потребители: отметка филиала на сайте ([BranchMapPicker](../../apps/web/src/components/map/BranchMapPicker.tsx)) и в приложении ([usePlacePicker](../../apps/mobile/src/screens/manage/catalog/mapPicker/usePlacePicker.ts)). Правила чужой службы, которая ищет, — [MAP](../MAP.md#поиск-адреса).
+
+| Аспект | Контракт |
+| --- | --- |
+| Auth / input | Сессия владельца бизнеса (в том числе совладельца) либо администратора Kelchi; администратору заведения и мастеру — 403. Query `q` — слова адреса, от 3 до 200 знаков; `lat`, `lon` — куда смотрит карта, необязательны. Без `q` точка обязательна: спрашивают её адрес. Точка вне Кыргызстана (с запасом) не принимается как вопрос, а рядом со словами пропускается |
+| Success | `{ok:true,data:{places:[{address,name,lat,lon,exact}]}}`, до пяти мест, лучшее первым; пусто — карта такого не знает. `exact: false` — известны только улица или район, вход отмечает человек. `name` — название места, если оно есть. Язык — по языку человека |
+| Errors | 400 `validation`; 401 `auth`; 403; 429; 503 `service_unavailable` — служба не ответила или её очередь занята |
+| Limiter / effects | `read`, 30 / мин на сессию, в памяти; вопрос к чужой службе занимает общую очередь: один в 1,1 секунды на весь Kelchi. На слова адреса их до двух, каждый ждёт очереди до 4,5 секунды и ответа до 6. Ответы на слова хранятся 30 дней и очереди не занимают, ответы о точке не хранятся. Данных Kelchi не читает и не меняет |
 
 <!-- api-contract: GET /api/branches/map -->
 ### GET `/api/branches/map`

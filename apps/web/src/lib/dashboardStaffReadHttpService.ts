@@ -9,6 +9,7 @@ import {
     loadDashboardStaffScheduleContext,
 } from '@/lib/dashboardStaffReadService';
 import { getRouteParamUuid } from '@/lib/routeParams';
+import { requestLocale } from '@/lib/serverMessages';
 import { loadStaffApplicationSummary } from '@/lib/staffApplicationSummary';
 import { getServiceClient } from '@/lib/supabaseService';
 
@@ -38,7 +39,7 @@ export async function runDashboardStaffListHttp(): Promise<NextResponse> {
 export async function runDashboardStaffDetailHttp(context: unknown): Promise<NextResponse> {
     const staffId = await getRouteParamUuid(context, 'id');
     const { supabase, bizId, userId, business } = await getBizContextForManagers();
-    const result = await loadDashboardStaffDetail({ supabase, bizId, userId, tz: business?.tz }, staffId);
+    const result = await loadDashboardStaffDetail({ supabase, bizId, userId, tz: business?.tz, locale: await requestLocale() }, staffId);
     if (!result.ok) {
         return result.reason === 'not_found'
             ? createErrorResponse('not_found', NOT_FOUND, undefined, 404)

@@ -49,6 +49,7 @@ const eslintConfig = [
       "jest.setup.js",
       "e2e/**",
       "playwright.config.ts",
+      "public/vendor/**",
     ],
   },
   {

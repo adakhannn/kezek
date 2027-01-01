@@ -2,9 +2,10 @@
  * @jest-environment node
  *
  * The response headers of next.config.ts (security package 3B, docs/SECURITY_HEADERS.md): the CSP keeps
- * every host the browser really loads (Turnstile, Telegram widget, Yandex Maps, Supabase, Sentry) and
+ * every host the browser really loads (Turnstile, Telegram widget, the map data, Supabase, Sentry) and
  * the framing, form and plugin restrictions; middleware sets the same non-CSP values.
  */
+import { MAP_LIBRARY_PATH, MAP_TILES_URL } from '@shared-client/mapStyle';
 import { NextResponse } from 'next/server';
 
 jest.mock('@sentry/nextjs', () => ({ withSentryConfig: (config: unknown) => config }));
@@ -38,13 +39,28 @@ describe('security headers', () => {
         const csp = directives((await configHeaders())['Content-Security-Policy']);
 
         expect(csp['script-src']).toEqual(expect.arrayContaining([
-            'https://challenges.cloudflare.com', 'https://telegram.org', 'https://api-maps.yandex.ru', 'https://yastatic.net',
+            'https://challenges.cloudflare.com', 'https://telegram.org',
         ]));
         expect(csp['frame-src']).toEqual(expect.arrayContaining(['https://challenges.cloudflare.com', 'https://oauth.telegram.org']));
         expect(csp['connect-src']).toEqual(expect.arrayContaining([
             'https://*.supabase.co', 'wss://*.supabase.co', 'https://*.ingest.sentry.io', 'https://*.sentry.io',
-            'https://www.cloudflare.com', 'https://log.api-maps.yandex.ru',
+            'https://www.cloudflare.com', new URL(MAP_TILES_URL).origin,
         ]));
+        // The map is drawn by a file of our own (docs/MAP.md); the sign-in through Yandex is a page of its own.
+        expect(JSON.stringify(csp)).not.toContain('yandex');
+    });
+
+    test('the library of the map is kept by the browser, and the half that runs apart may fetch the map from wherever it moves to', async () => {
+        const config = (await import('../../../next.config')).default as { headers: () => Promise<{ source: string; headers: Header[] }[]> };
+        const rules = await config.headers();
+        const at = rules.findIndex(({ source }) => source === '/vendor/:path*');
+        const headers = Object.fromEntries(rules[at].headers.map((h) => [h.key, h.value]));
+        // Of two rules for one address the last one counts.
+        expect(at).toBeGreaterThan(rules.findIndex(({ source }) => source === '/:path*'));
+        expect(headers['Cache-Control']).toBe('public, max-age=86400, stale-while-revalidate=31536000');
+        // No host by name: this policy lives in the browsers of people for as long as the file does.
+        expect(directives(headers['Content-Security-Policy'])).toEqual({ 'default-src': ["'none'"], 'script-src': ["'self'"], 'connect-src': ['https:'] });
+        expect(MAP_LIBRARY_PATH).toMatch(/^\/vendor\/maplibre-gl\/\d+\.\d+\.\d+$/);
     });
 
     test('server-only APIs are not reachable from the page', async () => {

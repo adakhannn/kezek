@@ -35,7 +35,7 @@ export const dashboardDaysOffKy = {
     'manageDaysOff.branchClosed': 'Филиал жабык',
     'manageDaysOff.free': 'Эч ким дем албайт',
     'manageDaysOff.kind.picked': 'Өзү тандаган',
-    'manageDaysOff.kind.assigned': 'Жетекчи койгон',
+    'manageDaysOff.kind.assigned': 'Ээси койгон',
     'manageDaysOff.kind.absence': 'Иштебейт',
     'manageDaysOff.kind.fixed': 'График боюнча',
     'manageDaysOff.mode': 'Режим',

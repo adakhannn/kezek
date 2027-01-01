@@ -1,6 +1,6 @@
 # Тексты согласий Kelchi — черновик
 
-Статус: **черновик для практикующего юриста, 30 декабря 2026 года, не опубликован.** Ни одной из этих галочек на сайте и в приложении ещё нет.
+Статус: **черновик для практикующего юриста, 1 января 2027 года, не опубликован.** Ни одной из этих галочек на сайте и в приложении ещё нет.
 
 > Это не юридическая консультация: до публикации тексты должен проверить практикующий юрист. Русский текст главный, кыргызский и английский его повторяют.
 
@@ -47,7 +47,8 @@
 | США | Resend, Meta, Expo, Google, Apple | Сообщения о записи и адрес, куда их доставить; данные, с которыми вы входите |
 | США | Anthropic, ElevenLabs | Ваши слова и голос — только если вы пишете ИИ или говорите с ним |
 | Европейский союз | Sentry | Отчёты об ошибках, без IP-адреса и контактов |
-| Россия | Яндекс | IP-адрес и область карты; данные входа — если вы входите через Яндекс |
+| Венгрия, Германия, Финляндия | OpenFreeMap | IP-адрес и область карты — только когда вы открываете карту |
+| Россия | Яндекс | Данные входа — только если вы входите через Яндекс |
 | Британские Виргинские острова, ОАЭ | Telegram | Telegram ID, имя и сообщения — только если вы пользуетесь Telegram |
 
 - **Чей закон там действует.** Данные обрабатывают по законам той страны, где они находятся. Государственное агентство по защите персональных данных пока не подтвердило ни для одной из этих стран, что данные там защищены достаточно, — поэтому мы спрашиваем ваше согласие.
@@ -187,7 +188,8 @@
 | АКШ | Resend, Meta, Expo, Google, Apple | Жазылуу жөнүндө билдирүүлөр жана аларды жеткирүүчү дарек; кирүү үчүн колдонгон маалыматыңыз |
 | АКШ | Anthropic, ElevenLabs | Сөздөрүңүз жана үнүңүз — ЖИге жазсаңыз же аны менен сүйлөшсөңүз гана |
 | Европа Биримдиги | Sentry | Ката отчёттору, IP-дареги жана байланыш маалыматы жок |
-| Россия | Яндекс | IP-дарек жана картанын аймагы; кирүү маалыматы — Яндекс аркылуу кирсеңиз |
+| Венгрия, Германия, Финляндия | OpenFreeMap | IP-дарек жана картанын аймагы — картаны ачканыңызда гана |
+| Россия | Яндекс | Кирүү маалыматы — Яндекс аркылуу кирсеңиз гана |
 | Британдык Виргин аралдары, БАЭ | Telegram | Telegram ID, атыңыз жана билдирүүлөр — Telegram'ды колдонсоңуз гана |
 
 - **Ал жерде кимдин мыйзамы колдонулат.** Маалымат ал турган өлкөнүн мыйзамдары боюнча иштетилет. Жеке маалыматтарды коргоо боюнча мамлекеттик агенттик бул өлкөлөрдүн бирөөсүндө да маалымат жетиштүү корголоорун азырынча ырастай элек, ошондуктан макулдугуңузду сурайбыз.
@@ -325,7 +327,8 @@ Shown on the sign-in page, in a booking without an account, before the first mes
 | USA | Resend, Meta, Expo, Google, Apple | Messages about the booking and the address to deliver them to; the data you sign in with |
 | USA | Anthropic, ElevenLabs | Your words and voice, only if you write or talk to AI |
 | European Union | Sentry | Error reports, without IP address and contacts |
-| Russia | Yandex | IP address and map area; sign-in data if you sign in with Yandex |
+| Hungary, Germany, Finland | OpenFreeMap | IP address and map area, only when you open the map |
+| Russia | Yandex | Sign-in data, only if you sign in with Yandex |
 | British Virgin Islands, UAE | Telegram | Telegram ID, name and messages, only if you use Telegram |
 
 - **Whose law applies there.** Data is processed under the laws of the country where it is. The State Agency for Personal Data Protection has not yet confirmed for any of these countries that data is protected well enough there, so we ask for your consent.

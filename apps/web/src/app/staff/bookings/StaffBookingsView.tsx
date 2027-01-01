@@ -177,8 +177,7 @@ export default function StaffBookingsView({
                                 }`}
                                 onClick={() => setTab('past')}
                             >
-                                <span className="sm:hidden">{t('staff.cabinet.bookings.tabs.pastShort', 'Прошедшие')}</span>
-                                <span className="hidden sm:inline">{t('staff.cabinet.bookings.tabs.past', 'Прошедшие')}</span>
+                                {t('staff.cabinet.bookings.tabs.past', 'Прошедшие')}
                                 {' '}<span>({past.length})</span>
                             </button>
                             <button
@@ -189,8 +188,7 @@ export default function StaffBookingsView({
                                 } col-span-2`}
                                 onClick={() => setTab('create')}
                             >
-                                <span className="sm:hidden">{t('staff.cabinet.bookings.tabs.createShort', 'Создать')}</span>
-                                <span className="hidden sm:inline">{t('staff.cabinet.bookings.tabs.create', 'Создать запись')}</span>
+                                {t('staff.cabinet.bookings.tabs.create', 'Создать запись')}
                             </button>
                         </div>
                     </div>

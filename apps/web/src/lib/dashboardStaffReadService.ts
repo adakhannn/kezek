@@ -152,7 +152,7 @@ export type DashboardStaffDetailResult =
     | { ok: true; data: DashboardStaffDetail }
     | { ok: false; reason: 'not_found' | 'load_failed' };
 
-export async function loadDashboardStaffDetail(ctx: DashboardStaffContext, id: string): Promise<DashboardStaffDetailResult> {
+export async function loadDashboardStaffDetail(ctx: DashboardStaffContext & { locale: 'ru' | 'ky' | 'en' }, id: string): Promise<DashboardStaffDetailResult> {
     const { supabase, bizId, userId } = ctx;
 
     // Service client для обхода RLS при загрузке отзывов (опционально).
@@ -277,7 +277,7 @@ export async function loadDashboardStaffDetail(ctx: DashboardStaffContext, id: s
                 name: String(b.name),
                 is_active: Boolean(b.is_active),
             })),
-            reviews: projectStaffDetailReviews(bookingsData ?? []),
+            reviews: projectStaffDetailReviews(bookingsData ?? [], ctx.locale),
             ratingScore,
             ratingWeights: ratingConfig
                 ? {

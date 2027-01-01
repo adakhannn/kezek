@@ -78,7 +78,6 @@ export default async function NewBranchPage() {
                     website_url: business?.website_url ?? null,
                 }}
                 apiBase="/api/branches"
-                yandexMapsApiKey={process.env.NEXT_PUBLIC_YANDEX_MAPS_API_KEY}
             />
         </main>
     );

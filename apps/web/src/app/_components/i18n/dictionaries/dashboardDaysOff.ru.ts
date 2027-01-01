@@ -36,7 +36,7 @@ export const dashboardDaysOffRu = {
     'manageDaysOff.branchClosed': 'Филиал закрыт',
     'manageDaysOff.free': 'Никто не отдыхает',
     'manageDaysOff.kind.picked': 'Выбрал(а) сам(а)',
-    'manageDaysOff.kind.assigned': 'Поставил руководитель',
+    'manageDaysOff.kind.assigned': 'Поставил владелец',
     'manageDaysOff.kind.absence': 'Не работает',
     'manageDaysOff.kind.fixed': 'По графику',
     'manageDaysOff.mode': 'Режим',

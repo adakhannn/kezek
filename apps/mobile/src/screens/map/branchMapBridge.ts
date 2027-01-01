@@ -1,17 +1,13 @@
 /*
  * The client map of salons (MapScreen.tsx): data from GET /api/branches/map, the category filter,
- * the message bridge with the Yandex map page in the WebView (branchMapHtml.ts) and what the
+ * the message bridge with the map page in the WebView (branchMapHtml.ts) and what the
  * native card of a chosen branch offers. Pure functions only, so the contract is unit-tested.
  */
 import { categoryName } from '@shared-client/categoryNames';
 
 import type { Locale } from '../../i18n/locale';
 import { branchDirectionsUrl } from '../../lib/branchMap';
-import {
-    isValidLatLon,
-    MAP_LOAD_ERROR_REASONS,
-    type MapLoadErrorReason,
-} from '../../lib/yandexMaps/shared';
+import { isValidLatLon, mapCommandScript, readMapErrorReason, readPageMessage, type MapLoadErrorReason } from '../../lib/maps/mapPage';
 
 /** Every event the page posts carries this tag; other messages are ignored. */
 export const BRANCH_MAP_SOURCE = 'kezek-branch-map';
@@ -129,16 +125,8 @@ export type BranchMapCommand =
 
 /** A posted message as a typed event; null for anything the map page did not produce. */
 export function parseBranchMapMessage(data: string): BranchMapEvent | null {
-    let raw: unknown;
-    try {
-        raw = JSON.parse(data);
-    } catch {
-        return null;
-    }
-    if (!raw || typeof raw !== 'object') return null;
-    const message = raw as Record<string, unknown>;
-    if (message.source !== BRANCH_MAP_SOURCE) return null;
-
+    const message = readPageMessage(data, BRANCH_MAP_SOURCE);
+    if (!message) return null;
     switch (message.type) {
         case 'ready':
             return { type: 'ready' };
@@ -149,23 +137,13 @@ export function parseBranchMapMessage(data: string): BranchMapEvent | null {
         case 'mapTap':
             return { type: 'mapTap' };
         case 'error':
-            return {
-                type: 'error',
-                reason: MAP_LOAD_ERROR_REASONS.includes(message.reason as MapLoadErrorReason) ? (message.reason as MapLoadErrorReason) : 'init',
-            };
+            return { type: 'error', reason: readMapErrorReason(message.reason) };
         default:
             return null;
     }
 }
 
-/**
- * The script for WebView.injectJavaScript: the command travels as a JSON string literal and the
- * page parses it, so no value is ever evaluated as code.
- */
-export function buildBranchMapCommand(command: BranchMapCommand): string {
-    const payload = JSON.stringify(JSON.stringify(command));
-    return `window.__kezekBranchMap && window.__kezekBranchMap.run(${payload}); true;`;
-}
+export const buildBranchMapCommand = (command: BranchMapCommand): string => mapCommandScript(command);
 
 /**
  * The markers of the visible branches; `fit` zooms the map to show all of them. `freeIds`: the

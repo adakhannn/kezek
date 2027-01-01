@@ -597,7 +597,7 @@
       }
     }
   },
-  "x-explicit-operation-count": 472,
+  "x-explicit-operation-count": 473,
   "x-reviewed-operation-count": 4,
   "paths": {
     "/.well-known/assetlinks.json": {
@@ -7542,6 +7542,25 @@
         "x-next-route": "/api/keep-cookies",
         "x-source-file": "apps/web/src/app/api/keep-cookies/route.ts",
         "x-manual-contract": "docs/api/AUTH_AND_INTEGRATIONS.md"
+      }
+    },
+    "/api/map/places": {
+      "get": {
+        "tags": [
+          "Inventory only"
+        ],
+        "summary": "Inventory only — see the source-reviewed manual contract",
+        "description": "Authentication, inputs, errors and side effects are described in docs/api/CLIENT_AND_AUTH_FLOWS.md. No typed contract is declared here; absence of a security declaration does not imply public access.",
+        "x-contract-status": "inventory-only",
+        "parameters": [],
+        "responses": {
+          "default": {
+            "description": "Unmodeled response. Consult the linked manual contract and source."
+          }
+        },
+        "x-next-route": "/api/map/places",
+        "x-source-file": "apps/web/src/app/api/map/places/route.ts",
+        "x-manual-contract": "docs/api/CLIENT_AND_AUTH_FLOWS.md"
       }
     },
     "/api/me/business-sections": {

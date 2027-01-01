@@ -1,4 +1,4 @@
-import { HELP_ROLES, isHelpRole } from '@shared-client/help';
+import { HELP_ROLES, isHelpRole, type HelpRole, type HelpView } from '@shared-client/help';
 import { ArrowLeft } from 'lucide-react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
@@ -6,6 +6,7 @@ import { notFound } from 'next/navigation';
 import { HelpAsk, HelpLinks } from '../HelpLinks';
 import { HelpText } from '../HelpText';
 import { PrintButton } from '../PrintButton';
+import { HELP_SHOT, helpShot } from '../shots';
 
 import { getHelp } from '@/app/_components/i18n/help';
 import Link from '@/components/ui/IntentLink';
@@ -23,6 +24,49 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
         description: lead.map(({ text }) => text).join(''),
         alternates: { canonical: `${getPublicSiteOrigin()}/help/${role}` },
     };
+}
+
+/** A topic: numbered steps, and the screen they speak about under them on a phone, beside them on a computer, never on paper. */
+function Topic({ role, topic, help }: { role: HelpRole; topic: HelpView['topics'][number]; help: Awaited<ReturnType<typeof getHelp>> }) {
+    const { locale, t } = help;
+    const shot = helpShot(role, topic.id, locale);
+    return (
+        <section id={topic.id} aria-labelledby={`${topic.id}-title`} className="scroll-mt-20 break-inside-avoid">
+            <div className={shot ? 'md:grid md:grid-cols-[minmax(0,1fr)_17.5rem] md:gap-8 print:block' : undefined}>
+                <div className="min-w-0">
+                    <h2 id={`${topic.id}-title`} className="break-words text-[22px] font-semibold leading-7 text-[var(--text-primary)]">{topic.title}</h2>
+                    <ol role="list" className="mt-4 space-y-3 print:mt-2 print:space-y-1.5">
+                        {topic.steps.map((parts, index) => (
+                            <li key={index} className="flex gap-3">
+                                <span aria-hidden="true" className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--surface-raised)] text-sm font-semibold text-[var(--text-secondary)]">{index + 1}</span>
+                                <p className="min-w-0 break-words text-[17px] leading-7 text-[var(--text-primary)] print:text-[15px] print:leading-6"><HelpText parts={parts} locale={locale} /></p>
+                            </li>
+                        ))}
+                    </ol>
+                    {topic.note ? (
+                        <p className="mt-4 rounded-[var(--radius-control)] bg-[var(--surface-raised)] px-4 py-3 text-[15px] leading-6 text-[var(--text-secondary)] print:mt-2 print:p-0"><HelpText parts={topic.note} locale={locale} /></p>
+                    ) : null}
+                    {topic.more ? (
+                        <Link href={`/help/${topic.more}`} className="mt-2 inline-flex min-h-11 items-center font-medium text-[var(--accent-text)] hover:underline print:hidden">
+                            {t('help.more').replace('{guide}', help.titleOf(topic.more))}
+                        </Link>
+                    ) : null}
+                </div>
+                {shot ? (
+                    // eslint-disable-next-line @next/next/no-img-element -- ready-made WebP files: the paid image optimizer has nothing to do
+                    <img
+                        src={shot}
+                        alt={t('help.shot').replace('{topic}', topic.title)}
+                        width={HELP_SHOT.width}
+                        height={HELP_SHOT.height}
+                        loading="lazy"
+                        decoding="async"
+                        className="mt-5 h-auto w-full max-w-[22rem] rounded-[var(--radius-sheet)] border border-[var(--border-default)] bg-[var(--surface-card)] md:mt-0 print:hidden"
+                    />
+                ) : null}
+            </div>
+        </section>
+    );
 }
 
 /** One guide: its contents, then the topics with numbered steps. Prints as a plain sheet that says where it comes from. */
@@ -57,27 +101,7 @@ export default async function HelpGuidePage({ params }: Props) {
             </nav>
 
             <div className="mt-8 space-y-10 print:mt-4 print:space-y-5">
-                {guide.topics.map((topic) => (
-                    <section key={topic.id} id={topic.id} aria-labelledby={`${topic.id}-title`} className="scroll-mt-20 break-inside-avoid">
-                        <h2 id={`${topic.id}-title`} className="break-words text-[22px] font-semibold leading-7 text-[var(--text-primary)]">{topic.title}</h2>
-                        <ol role="list" className="mt-4 space-y-3 print:mt-2 print:space-y-1.5">
-                            {topic.steps.map((parts, index) => (
-                                <li key={index} className="flex gap-3">
-                                    <span aria-hidden="true" className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--surface-raised)] text-sm font-semibold text-[var(--text-secondary)]">{index + 1}</span>
-                                    <p className="min-w-0 break-words text-[17px] leading-7 text-[var(--text-primary)] print:text-[15px] print:leading-6"><HelpText parts={parts} locale={locale} /></p>
-                                </li>
-                            ))}
-                        </ol>
-                        {topic.note ? (
-                            <p className="mt-4 rounded-[var(--radius-control)] bg-[var(--surface-raised)] px-4 py-3 text-[15px] leading-6 text-[var(--text-secondary)] print:mt-2 print:p-0"><HelpText parts={topic.note} locale={locale} /></p>
-                        ) : null}
-                        {topic.more ? (
-                            <Link href={`/help/${topic.more}`} className="mt-2 inline-flex min-h-11 items-center font-medium text-[var(--accent-text)] hover:underline print:hidden">
-                                {t('help.more').replace('{guide}', help.titleOf(topic.more))}
-                            </Link>
-                        ) : null}
-                    </section>
-                ))}
+                {guide.topics.map((topic) => <Topic key={topic.id} role={role} topic={topic} help={help} />)}
             </div>
 
             <div className="mt-12 space-y-8 print:hidden">

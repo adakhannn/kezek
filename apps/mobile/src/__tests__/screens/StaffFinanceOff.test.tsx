@@ -58,7 +58,7 @@ it('no shift; «Пришёл» only on a visit that has begun, sent after the qu
     expect(screen.queryByTestId('own-visit-mark-future')).toBeNull();
     expect(screen.queryByTestId('own-visit-mark-before')).toBeNull();
     expect(screen.queryByText('Моя смена')).toBeNull();
-    expect(screen.getByText(/смена не нужна\. Отмечайте здесь визиты с 1 янв.*Более ранние отметит руководитель\.$/)).toBeTruthy();
+    expect(screen.getByText(/смена не нужна\. Отмечайте здесь визиты с 1 янв.*Более ранние отметит владелец\.$/)).toBeTruthy();
 });
 
 it('steps back: nothing is sent', async () => {

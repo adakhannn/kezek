@@ -103,10 +103,10 @@ describe('cell states', () => {
         expect(taken('fixed')).toEqual(['Выходной по графику: Айбек']);
         // An over-full group (2+ occupants) is the manager's: both names follow the note.
         const over = cellView(cell(dayOf(W1, 0), 'over_rule', { occupants: [occupant({ name: 'А' }), occupant({ staffId: 's3', name: 'Б', kind: 'fixed' })] }), week(W1, ['free']), 'staff-1', t);
-        expect(over.lines).toEqual(['Перегрузка группы — решает руководитель', 'Выбрал: А', 'Выходной по графику: Б']);
+        expect(over.lines).toEqual(['Перегрузка группы — решает владелец', 'Выбрал: А', 'Выходной по графику: Б']);
         // The master's own claim, set by the manager.
         const mine = cellView(cell(dayOf(W1, 0), 'mine', { mine: { claimId: 'c', source: 'manager', forced: false }, canCancel: true, occupants: [occupant({ staffId: 'staff-1' })] }), week(W1, ['free']), 'staff-1', t);
-        expect(mine).toEqual(expect.objectContaining({ action: 'cancel', lines: ['Мой выходной', 'Назначено руководителем'] }));
+        expect(mine).toEqual(expect.objectContaining({ action: 'cancel', lines: ['Мой выходной', 'Назначено владельцем'] }));
         // A day with bookings counts them (plural) and opens the hint.
         const booked = cellView(cell(dayOf(W1, 0), 'has_bookings', { bookingsCount: 3 }), week(W1, ['free']), 'staff-1', t);
         expect(booked).toEqual(expect.objectContaining({ action: 'bookings', lines: ['Есть записи', 'На этот день 3 записи'] }));
@@ -229,16 +229,16 @@ describe('StaffDaysOffScreen', () => {
         expect(await screen.findByText('10:00–11:00 · Стрижка · Нурлан')).toBeTruthy();
         expect(screen.getByText('14:30–15:00')).toBeTruthy();
         expect(screen.getByText('На этот день 2 записи')).toBeTruthy();
-        expect(screen.getByText('Попросите руководителя перенести записи, затем выберите день.')).toBeTruthy();
+        expect(screen.getByText('Попросите владельца перенести записи, затем выберите день.')).toBeTruthy();
         expect(mockShowToast).not.toHaveBeenCalled();
     });
 
     test.each([
-        ['day_off_frozen', 409, { freezesAt: '2026-12-21T18:00:00Z' }, 'Эта неделя уже закрыта. Изменить выходной может только руководитель.'],
+        ['day_off_frozen', 409, { freezesAt: '2026-12-21T18:00:00Z' }, 'Эта неделя уже закрыта. Изменить выходной может только владелец.'],
         ['day_off_not_open', 409, { opensAt: '2026-12-21T04:00:00Z' }, 'Выбор на эту неделю откроется 21 дек. в 10:00.'],
         ['day_off_quota', 409, { quota: 1, used: 1, weekStart: W1 }, 'На этой неделе выходные уже выбраны: 1 из 1.'],
         ['day_off_not_working_day', 409, { source: 'week' }, 'В этот день вы не работаете по графику.'],
-        ['day_off_mode_fixed', 403, { mode: 'fixed', quota: 1 }, 'Ваши выходные задаёт руководитель.'],
+        ['day_off_mode_fixed', 403, { mode: 'fixed', quota: 1 }, 'Ваши выходные задаёт владелец.'],
         ['day_off_past', 409, {}, 'Этот день уже прошёл.'],
         ['day_off_stale', 409, {}, 'График только что изменился. Обновите экран и попробуйте снова.'],
         ['day_off_busy', 503, {}, 'Сейчас много запросов. Повторите через несколько секунд.'],
@@ -268,11 +268,11 @@ describe('StaffDaysOffScreen', () => {
         expect(screen.getByTestId(`days-off-day-${dayOf(W1, 0)}`).props.accessibilityRole).toBeUndefined();
     });
 
-    test('«Постоянные» or a quota of 0: read-only, «Выходные задаёт руководитель»', async () => {
+    test('«Постоянные» or a quota of 0: read-only, «Выходные задаёт владелец»', async () => {
         const next = week(W1, ['taken', 'not_working', 'not_working', 'not_working', 'not_working', 'not_working', 'not_working'], {}, { 0: { occupants: [occupant()] } });
         mockApi(() => ({ ok: true, data: masterBoard({ mode: 'fixed' }, next) }));
         renderScreen();
-        expect(await screen.findByText('Выходные задаёт руководитель', {}, { timeout: 5000 })).toBeTruthy();
+        expect(await screen.findByText('Выходные задаёт владелец', {}, { timeout: 5000 })).toBeTruthy();
         expect(screen.queryByText(/Выбрано/)).toBeNull();
     });
 
@@ -285,7 +285,7 @@ describe('StaffDaysOffScreen', () => {
 
     test.each([
         [503, 'service_unavailable', 'staff-days-off-unavailable', 'Выбор выходных пока недоступен'],
-        [403, 'day_off_disabled', 'staff-days-off-disabled', 'Выходные задаёт руководитель'],
+        [403, 'day_off_disabled', 'staff-days-off-disabled', 'Выходные задаёт владелец'],
     ])('%s %s is a calm state, never an error wall', async (status, code, testID, title) => {
         mockApi(() => httpError(status, code));
         renderScreen();

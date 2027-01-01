@@ -82,8 +82,8 @@ test('shows every state of next week with names, branches and no absence reason'
     expect(within(row('2026-12-14')).getByText('Свободно')).toBeTruthy();
     expect(within(row('2026-12-15')).getByText('Выбрал: Бека (Юг)')).toBeTruthy();
     expect(within(row('2026-12-16')).getByText('На этот день 2 записи')).toBeTruthy();
-    expect(within(row('2026-12-16')).getByText('Попросите руководителя перенести записи, затем выберите день.')).toBeTruthy();
-    expect(within(row('2026-12-17')).getByText('Перегрузка группы — решает руководитель')).toBeTruthy();
+    expect(within(row('2026-12-16')).getByText('Попросите владельца перенести записи, затем выберите день.')).toBeTruthy();
+    expect(within(row('2026-12-17')).getByText('Перегрузка группы — решает владелец')).toBeTruthy();
     expect(within(row('2026-12-17')).getByText('Выходной по графику: Азамат')).toBeTruthy();
     expect(within(row('2026-12-19')).getByText('Не работает: Айгерим')).toBeTruthy();
     expect(within(row('2026-12-20')).getByText('Выходной')).toBeTruthy();
@@ -94,7 +94,7 @@ test('this week is read-only and says it is closed', async () => {
     replies = [ok(board())];
     render(<StaffDaysOff />);
     fireEvent.click(await screen.findByRole('radio', { name: 'Эта неделя' }));
-    expect(screen.getByText('Неделя закрыта. Изменения — через руководителя')).toBeTruthy();
+    expect(screen.getByText('Неделя закрыта. Изменения — через владельца')).toBeTruthy();
     expect(within(row('2026-12-10')).getByText('Не работает: Айгерим')).toBeTruthy();
     expect(within(row('2026-12-09')).getByText('Неделя закрыта')).toBeTruthy();
     expect(within(row('2026-12-07')).getByText('Прошло')).toBeTruthy();
@@ -112,7 +112,7 @@ test('before Monday 10:00 it tells when picking opens', async () => {
 test('a fixed-mode master only reads', async () => {
     replies = [ok(board({ mode: 'fixed' }))];
     render(<StaffDaysOff />);
-    expect(await screen.findByText('Выходные задаёт руководитель')).toBeTruthy();
+    expect(await screen.findByText('Выходные задаёт владелец')).toBeTruthy();
     expect(screen.queryByText(/Выбрано/)).toBeNull();
 });
 
@@ -167,20 +167,20 @@ test('409 day_off_taken names the colleague and re-reads', async () => {
 });
 
 test('409 day_off_has_bookings lists the bookings', async () => {
-    replies = [ok(board()), fail(409, 'day_off_has_bookings', 'На этот день уже есть запись. Попросите руководителя перенести её.', {
+    replies = [ok(board()), fail(409, 'day_off_has_bookings', 'На этот день уже есть запись. Попросите владельца перенести её.', {
         bookings: [{ id: 'b1', startAt: '2026-12-14T04:00:00Z', endAt: '2026-12-14T05:00:00Z', serviceName: 'Стрижка', clientName: 'Айжан' }],
     }), ok(board())];
     await pickMonday();
     const alert = await screen.findByRole('alert');
-    expect(within(alert).getByText('Попросите руководителя перенести записи, затем выберите день.')).toBeTruthy();
+    expect(within(alert).getByText('Попросите владельца перенести записи, затем выберите день.')).toBeTruthy();
     expect(within(alert).getByText('10:00–11:00 · Стрижка · Айжан')).toBeTruthy();
 });
 
 test.each([
-    ['day_off_frozen', undefined, 'Эта неделя уже закрыта. Изменить выходной может только руководитель.'],
+    ['day_off_frozen', undefined, 'Эта неделя уже закрыта. Изменить выходной может только владелец.'],
     ['day_off_quota', { used: 1, quota: 1 }, 'На этой неделе выходные уже выбраны: 1 из 1.'],
     ['day_off_not_open', { opensAt: '2026-12-14T04:00:00Z' }, 'Выбор на эту неделю откроется пн, 14 декабря в 10:00.'],
-    ['day_off_mode_fixed', undefined, 'Ваши выходные задаёт руководитель.'],
+    ['day_off_mode_fixed', undefined, 'Ваши выходные задаёт владелец.'],
     ['day_off_not_working_day', undefined, 'В этот день вы не работаете по графику.'],
     ['day_off_past', undefined, 'Этот день уже прошёл.'],
     ['day_off_stale', undefined, 'График только что изменился. Обновите экран и попробуйте снова.'],
@@ -199,7 +199,7 @@ test('cancels its own day after the confirmation', async () => {
     const mine = board({}, [cell('2026-12-14', 1, { state: 'mine', canCancel: true, mine: { claimId: 'c1', source: 'manager', forced: false } })]);
     replies = [ok(mine), ok({ claimId: 'c1', date: '2026-12-14' }), ok(board())];
     render(<StaffDaysOff />);
-    expect(await screen.findByText('Назначено руководителем')).toBeTruthy();
+    expect(await screen.findByText('Назначено владельцем')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Отменить выходной' }));
     const dialog = await screen.findByRole('dialog');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Отменить выходной' }));

@@ -74,8 +74,6 @@ export const bookingEn: Record<keyof typeof bookingRu, string> = {
     'booking.signIn.cta': 'Sign in and book',
 
     // MapScreen
-    'booking.map.unavailableTitle': 'The map is unavailable',
-    'booking.map.noKeyMessage': 'The map is not set up yet. You can browse the catalog as a list.',
     'booking.map.loading': 'Loading the map…',
     'booking.map.loadError': 'Could not load the map',
     'booking.map.listError': 'Could not load the catalog',
@@ -93,7 +91,6 @@ export const bookingEn: Record<keyof typeof bookingRu, string> = {
     'booking.map.book': 'Book',
     'booking.map.route': 'Directions',
     'booking.map.noBooking': 'Online booking is not available here yet',
-    'booking.map.showList': 'Show the list',
     'booking.map.view.map': 'Map',
     'booking.map.view.list': 'List',
     'booking.map.nearby': 'Near me',

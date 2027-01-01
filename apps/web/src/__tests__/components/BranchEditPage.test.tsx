@@ -17,8 +17,6 @@ jest.mock('@/app/dashboard/branches/[id]/EditBranchPageClient', () => ({
 
 describe('EditBranchPage data loading', () => {
     it('scopes the branch to the current business and loads business data without an embedded join', async () => {
-        const previousMapKey = process.env.NEXT_PUBLIC_YANDEX_MAPS_API_KEY;
-        process.env.NEXT_PUBLIC_YANDEX_MAPS_API_KEY = 'test-map-key';
         const branchSelect = jest.fn();
         const branchEqBiz = jest.fn(() => ({
             maybeSingle: jest.fn().mockResolvedValue({
@@ -106,10 +104,6 @@ describe('EditBranchPage data loading', () => {
                 contact_email: 'business@example.com',
                 website_url: 'https://example.com',
             },
-            yandexMapsApiKey: 'test-map-key',
         });
-
-        if (previousMapKey === undefined) delete process.env.NEXT_PUBLIC_YANDEX_MAPS_API_KEY;
-        else process.env.NEXT_PUBLIC_YANDEX_MAPS_API_KEY = previousMapKey;
     });
 });

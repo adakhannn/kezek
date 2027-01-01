@@ -87,7 +87,7 @@ export async function runOpenStaffShift({
     if (!expectedStart) {
         return {
             ok: false, status: 400, error: 'validation',
-            message: day.branch_closed ? serverStaffRu['server.staff.branchClosedToday'] : 'На сегодня не назначены рабочие часы. Обратитесь к руководителю.',
+            message: day.branch_closed ? serverStaffRu['server.staff.branchClosedToday'] : 'На сегодня не назначены рабочие часы. Обратитесь к владельцу.',
         };
     }
 

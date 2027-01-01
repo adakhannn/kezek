@@ -212,7 +212,7 @@ test('adding turned off: the list is read-only, no add and no actions', async ()
         : ok({})));
     renderScreen();
 
-    expect(await screen.findByText('Добавлять в список сейчас может только руководитель.', {}, { timeout: 5000 })).toBeTruthy();
+    expect(await screen.findByText('Добавлять в список сейчас может только владелец.', {}, { timeout: 5000 })).toBeTruthy();
     expect(screen.queryByTestId('supplies-add')).toBeNull();
     expect(screen.queryByTestId('supply-item-mine-more')).toBeNull();
 });

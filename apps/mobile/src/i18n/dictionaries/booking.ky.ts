@@ -74,8 +74,6 @@ export const bookingKy: Record<keyof typeof bookingRu, string> = {
     'booking.signIn.cta': 'Кирип жазылуу',
 
     // MapScreen
-    'booking.map.unavailableTitle': 'Карта жеткиликсиз',
-    'booking.map.noKeyMessage': 'Карта азырынча жөндөлгөн эмес. Каталогду тизме менен көрсөңүз болот.',
     'booking.map.loading': 'Картаны жүктөп жатабыз…',
     'booking.map.loadError': 'Картаны жүктөө мүмкүн болгон жок',
     'booking.map.listError': 'Каталогду жүктөө мүмкүн болгон жок',
@@ -93,7 +91,6 @@ export const bookingKy: Record<keyof typeof bookingRu, string> = {
     'booking.map.book': 'Жазылуу',
     'booking.map.route': 'Маршрут',
     'booking.map.noBooking': 'Бул жерге онлайн жазылуу азырынча жеткиликсиз',
-    'booking.map.showList': 'Тизмени көрсөтүү',
     'booking.map.view.map': 'Карта',
     'booking.map.view.list': 'Тизме',
     'booking.map.nearby': 'Жакын жерде',

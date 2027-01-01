@@ -5,7 +5,7 @@
 -- the search engines do not have it. Safe to run again: the texts, the prices and the switches come back as below,
 -- the bookings, the queue, the masters and their weeks stay. Touches nothing but this place.
 --
--- The place belongs to the account that owns «Тестовый бизнес 2»; on another database name the account first:
+-- The place stays with the account that owns it; where it does not exist yet name the account first:
 --   set kezek.example_owner = '<user id>';
 do $example$
 declare
@@ -13,7 +13,7 @@ declare
     v_branch constant uuid := '7072696d-6572-4000-8000-000000000002';
     v_owner uuid := coalesce(
         nullif(current_setting('kezek.example_owner', true), '')::uuid,
-        (select b.owner_id from public.businesses b where b.slug = 'testovyy-biznes-2'));
+        (select b.owner_id from public.businesses b where b.id = v_biz));
 begin
     if v_owner is null then
         raise exception 'EXAMPLE_OWNER_UNKNOWN: set kezek.example_owner to the account that will show the place';

@@ -118,7 +118,7 @@ describe('«Пришёл» on the master’s own visits', () => {
         view.unmount();
         open(false);
         expect(screen.getAllByTestId('own-visit-mark')).toHaveLength(1);
-        expect(screen.getByTestId('own-visit-hint').textContent).toContain('смена не нужна. Отмечайте здесь визиты с 1 января. Более ранние отметит руководитель.');
+        expect(screen.getByTestId('own-visit-hint').textContent).toContain('смена не нужна. Отмечайте здесь визиты с 1 января. Более ранние отметит владелец.');
     });
 
     it('asks first, names the business, and shows the refusal in the dialog', async () => {
@@ -126,7 +126,7 @@ describe('«Пришёл» on the master’s own visits', () => {
         open(false);
         fireEvent.click(screen.getByTestId('own-visit-mark'));
         const dialog = await screen.findByRole('dialog');
-        expect(dialog.textContent).toContain('Визит «Клиент past» будет завершён. Изменить отметку сможет только руководитель.');
+        expect(dialog.textContent).toContain('Визит «Клиент past» будет завершён. Изменить отметку сможет только владелец.');
         expect(marks()).toEqual([]);
         fireEvent.click(within(dialog).getByRole('button', { name: 'Пришёл' }));
         expect(await within(dialog).findByText('Раздел «Финансы» снова включён. Завершите визит в смене.')).toBeTruthy();

@@ -28,7 +28,7 @@ const mockT = getT('ru');
 const mockPush = jest.fn();
 jest.mock('@/app/_components/i18n/LanguageProvider', () => ({ useLanguage: () => ({ locale: 'ru', t: mockT }) }));
 jest.mock('next/navigation', () => ({ useRouter: () => ({ refresh: jest.fn(), push: mockPush }) }));
-jest.mock('@/components/admin/branches/BranchMapPickerYandex', () => ({ __esModule: true, default: () => null }));
+jest.mock('@/components/map/BranchMapPicker', () => ({ BranchMapPicker: () => null }));
 
 const BIZ = '11111111-1111-4111-8111-111111111111';
 const TEXT = 'Открыт другой бизнес. Обновите экран и повторите.';

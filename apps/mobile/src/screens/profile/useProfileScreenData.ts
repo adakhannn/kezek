@@ -12,7 +12,6 @@ import { TimeoutError } from '../../lib/fetchWithTimeout';
 import { supabase } from '../../lib/supabase';
 import { useSessionUser } from '../../hooks/useSessionUser';
 import { PROFILE_WEB_PATH, TELEGRAM_LINK_WEB_PATH, openWebAsCurrentUser, webPageUrl } from '../../lib/webLinks';
-import { YANDEX_MAPS_TERMS_URL } from '../../lib/yandexMaps/shared';
 import { fetchNotificationEmails, linkGoogleIdentity, unlinkLoginMethod } from './profileApi';
 import {
     deriveLoginConnections,
@@ -319,7 +318,6 @@ export function useProfileScreenData() {
         saveProfile,
         openPrivacy: () => void openDocument(webPageUrl('/privacy')),
         openTerms: () => void openDocument(webPageUrl('/terms')),
-        openMapTerms: () => void openDocument(YANDEX_MAPS_TERMS_URL),
         isSaving: updateProfileMutation.isPending,
     };
 }

@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 
 import StaffDetailPageClient from './StaffDetailPageClient';
 
+import { getServerLocale } from '@/app/_components/i18n/server';
 import { LoadFailedNotice } from '@/components/LoadFailedNotice';
 import { MasterQr } from '@/components/share/MasterQr';
 import { getBizContextForManagers } from '@/lib/authBiz';
@@ -22,7 +23,7 @@ export default async function Page({
 
     // Staff card, branches, reviews and rating config; the same read serves
     // GET /api/dashboard/staff/[id] (the mobile app).
-    const detail = await loadDashboardStaffDetail({ supabase, bizId, userId, tz: business?.tz }, id);
+    const detail = await loadDashboardStaffDetail({ supabase, bizId, userId, tz: business?.tz, locale: await getServerLocale() }, id);
     if (!detail.ok) {
         return detail.reason === 'not_found' ? notFound() : <LoadFailedNotice page />;
     }

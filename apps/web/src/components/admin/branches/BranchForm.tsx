@@ -3,9 +3,8 @@
 import { useRouter } from 'next/navigation';
 import React, { useMemo, useState } from 'react';
 
-import BranchMapPickerYandex from './BranchMapPickerYandex';
-
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
+import { BranchMapPicker } from '@/components/map/BranchMapPicker';
 import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -17,7 +16,6 @@ type Props = {
     mode: 'create' | 'edit';
     bizId: string;
     branchId?: string;
-    yandexMapsApiKey?: string;
     initial?: { name: string; address: string; is_active: boolean; lat?: number | null; lon?: number | null; directory_links?: Record<string, string | null>; contact_phone?: string | null; contact_whatsapp?: string | null; contact_email?: string | null; website_url?: string | null; inherit_business_contacts?: boolean | null };
 };
 
@@ -25,7 +23,7 @@ type ApiOk = { ok: true; id?: string };
 type ApiErr = { ok: false; error?: string; message?: string };
 type ApiResp = ApiOk | ApiErr;
 
-export function BranchForm({ mode, bizId, branchId, yandexMapsApiKey, initial }: Props) {
+export function BranchForm({ mode, bizId, branchId, initial }: Props) {
     const router = useRouter();
     const { t } = useLanguage();
 
@@ -50,6 +48,7 @@ export function BranchForm({ mode, bizId, branchId, yandexMapsApiKey, initial }:
 
     const [err, setErr] = useState<string | null>(null);
     const [loading, setLoading] = useState(false);
+    const [searching, setSearching] = useState(false);
 
     const changed = useMemo(() => {
         if (mode === 'create') return true;
@@ -141,33 +140,6 @@ export function BranchForm({ mode, bizId, branchId, yandexMapsApiKey, initial }:
                 error={err && !name.trim() ? t('admin.branchForm.nameRequired', 'Название филиала обязательно') : undefined}
             />
 
-            {/* Карта Яндекса */}
-            <div className="space-y-2">
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                    {t('admin.branchForm.mapLocation', 'Расположение на карте')}
-                </label>
-                <Card className="p-4">
-                    <BranchMapPickerYandex
-                        yandexMapsApiKey={yandexMapsApiKey}
-                        lat={lat ?? undefined}
-                        lon={lon ?? undefined}
-                        onPick={(la, lo, addr) => {
-                            setLat(la);
-                            setLon(lo);
-                            if (addr) setAddress(addr); // адрес заполняется только через карту
-                        }}
-                    />
-                    {lat && lon ? (
-                        <div className="mt-2 text-xs text-gray-500 dark:text-gray-400">
-                            {t('admin.branchForm.coordinates', 'Координаты: {lat}, {lon}').replace('{lat}', lat.toFixed(6)).replace('{lon}', lon.toFixed(6))}
-                        </div>
-                    ) : null}
-                    <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
-                        {t('admin.branchForm.mapHint', 'Кликните на карте, чтобы установить метку. Адрес заполнится автоматически.')}
-                    </p>
-                </Card>
-            </div>
-
             <Input
                 label={t('admin.branchForm.address', 'Адрес')}
                 placeholder={t('admin.branchForm.addressPlaceholder', 'Например: ул. Ленина, 205')}
@@ -175,8 +147,32 @@ export function BranchForm({ mode, bizId, branchId, yandexMapsApiKey, initial }:
                 onChange={(e) => setAddress(e.target.value)}
                 name="branch_address"
                 autoComplete="street-address"
-                helperText={t('admin.branchForm.addressHelper', 'Адрес можно выбрать на карте или ввести вручную')}
+                helperText={t('admin.branchForm.addressHelper')}
             />
+
+            <div className="space-y-2">
+                <p className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                    {t('admin.branchForm.mapLocation', 'Расположение на карте')}
+                </p>
+                <Card className="p-4">
+                    <BranchMapPicker
+                        lat={lat}
+                        lon={lon}
+                        address={address}
+                        onPoint={(point) => {
+                            setLat(point.lat);
+                            setLon(point.lon);
+                        }}
+                        onAddress={setAddress}
+                        onSearching={setSearching}
+                    />
+                    {lat && lon ? (
+                        <div className="mt-2 text-xs text-gray-500 dark:text-gray-400">
+                            {t('admin.branchForm.coordinates', 'Координаты: {lat}, {lon}').replace('{lat}', lat.toFixed(6)).replace('{lon}', lon.toFixed(6))}
+                        </div>
+                    ) : null}
+                </Card>
+            </div>
 
             <div className="space-y-3 rounded-xl border border-gray-200 p-4 dark:border-gray-700">
                 <div>
@@ -245,7 +241,7 @@ export function BranchForm({ mode, bizId, branchId, yandexMapsApiKey, initial }:
             <div className="flex items-center gap-3 pt-4">
                 <Button
                     type="submit"
-                    disabled={loading || (mode === 'edit' && !changed)}
+                    disabled={loading || searching || (mode === 'edit' && !changed)}
                     isLoading={loading}
                     className="min-w-[160px]"
                 >

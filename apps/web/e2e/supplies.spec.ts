@@ -71,7 +71,7 @@ test.describe('Закупки', () => {
         staffState = await createStorageStateForEmailSeed(browser, readRequiredEnv('E2E_TEST_STAFF_EMAIL'));
     });
 
-    test('руководитель и мастер собирают список, руководитель закупает и завершает с переносом', async ({ browser }) => {
+    test('владелец и мастер собирают список, владелец закупает и завершает с переносом', async ({ browser }) => {
         const run = Date.now().toString(36).slice(-5);
         const gloves = `Перчатки ${run}`;
         const foil = `Фольга ${run}`;

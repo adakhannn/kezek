@@ -63,17 +63,17 @@ const securityHeaders = [
         key: 'Content-Security-Policy',
         value: [
             "default-src 'self'",
-            // Yandex Maps грузит доп. бандл с yastatic.net, поэтому добавляем его в script-src
             // challenges.cloudflare.com: the Turnstile widget of the guest booking (api.js + its iframe)
-            "script-src 'self' 'unsafe-eval' 'unsafe-inline' https://api-maps.yandex.ru https://yandex.ru https://yastatic.net https://telegram.org https://challenges.cloudflare.com",
+            "script-src 'self' 'unsafe-eval' 'unsafe-inline' https://telegram.org https://challenges.cloudflare.com",
             "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
             "img-src 'self' data: https: blob:",
             "font-src 'self' data: https://fonts.gstatic.com",
             // www.cloudflare.com: only the /network-check control probe (no-cors, timed, R25-31).
+            // tiles.openfreemap.org: the pieces of the map (MAP_TILES_URL of @shared-client/mapStyle, docs/MAP.md).
             // WhatsApp (graph.facebook.com) and Telegram Bot API calls are server-side: not listed.
-            "connect-src 'self' https://*.supabase.co https://www.cloudflare.com https://log.api-maps.yandex.ru wss://*.supabase.co https://*.ingest.sentry.io https://*.sentry.io" + localSupabaseConnectSources,
+            "connect-src 'self' https://*.supabase.co https://www.cloudflare.com https://tiles.openfreemap.org wss://*.supabase.co https://*.ingest.sentry.io https://*.sentry.io" + localSupabaseConnectSources,
             // oauth.telegram.org: the Telegram Login Widget iframe; Google sign-in is a top-level redirect.
-            "frame-src 'self' https://yandex.ru https://oauth.telegram.org https://challenges.cloudflare.com",
+            "frame-src 'self' https://oauth.telegram.org https://challenges.cloudflare.com",
             "object-src 'none'",
             "base-uri 'self'",
             "form-action 'self'",
@@ -163,6 +163,17 @@ const nextConfig: NextConfig = {
                 // Применяем ко всем путям
                 source: '/:path*',
                 headers: securityHeaders,
+            },
+            {
+                // The library of the map (docs/MAP.md). One half of it runs apart from the page and keeps to the policy that came with its file,
+                // for as long as a browser keeps the file. So this policy names no host: a new source of the map must reach those
+                // who have looked at a map before.
+                source: '/vendor/:path*',
+                headers: [
+                    { key: 'Content-Security-Policy', value: "default-src 'none'; script-src 'self'; connect-src https:" },
+                    // The version is in the address. After a day the kept file still serves at once, and the browser asks behind it whether it is the same.
+                    { key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=31536000' },
+                ],
             },
         ];
     },

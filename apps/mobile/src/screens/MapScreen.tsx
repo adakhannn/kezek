@@ -31,8 +31,8 @@ import { useNetworkStatus } from '../hooks/useNetworkStatus';
 import { useLanguage, type Translate } from '../i18n';
 import { apiRequest } from '../lib/api';
 import { readPositionFix } from '../lib/positionFix';
-import { mapPageMayLoad, YANDEX_MARKS_HEIGHT, yandexMapsLang, type LatLon } from '../lib/yandexMaps/shared';
-import { useYandexMapsSetup } from '../lib/yandexMaps/useYandexMapsSetup';
+import { MAP_CREDITS_HEIGHT, mapPageMayLoad, type LatLon } from '../lib/maps/mapPage';
+import { useMapSetup } from '../lib/maps/useMapSetup';
 import type { RootStackParamList } from '../navigation/types';
 import { shortAddress } from '../utils/address';
 import {
@@ -102,9 +102,9 @@ function FloatingIconButton({ icon, label, onPress, busy, testID }: {
 }
 
 /**
- * The client map of salons (the website's /map without its page chrome): a full-screen Yandex
- * map with clustered markers or the same salons as a list, category chips for both, «Рядом со
- * мной» and a native card of the chosen salon.
+ * The client map of salons (the website's /map without its page chrome): a full-screen map with
+ * pins or the same salons as a list, category chips for both, «Рядом со мной» and a native card
+ * of the chosen salon.
  */
 export default function MapScreen() {
     const navigation = useNavigation<MapScreenNavigation>();
@@ -112,7 +112,7 @@ export default function MapScreen() {
     const { showToast } = useToast();
     const insets = useContext(SafeAreaInsetsContext);
     const network = useNetworkStatus();
-    const { apiKey, keyLoading, baseUrl } = useYandexMapsSetup();
+    const { sources, baseUrl } = useMapSetup();
     const webViewRef = useRef<React.ElementRef<typeof WebView>>(null);
 
     // «Для кого» (docs/AUDIENCE_SPLIT.md): the map, the list and «Рядом» show the chosen side.
@@ -150,20 +150,10 @@ export default function MapScreen() {
         [selectedId, visible],
     );
 
-    const html = useMemo(() => (apiKey ? buildBranchMapHtml({
-        apiKey,
-        lang: yandexMapsLang(locale),
-        background: colors.surface.canvas,
-        // Direction C §5.8: ink pins on a canvas ring; the chosen one is larger, a violet core = free today.
-        accent: colors.accent.fill,
-        selectedAccent: colors.accent.fill,
-        ring: colors.surface.canvas,
-        free: colors.availability.free,
-        userDot: colors.status.info,
-        dark: true,
-    }) : null), [apiKey, locale]);
+    const title = t('booking.map.view.map');
+    const html = useMemo(() => (sources ? buildBranchMapHtml({ locale, title, sources, baseUrl }) : null), [sources, baseUrl, locale, title]);
 
-    // A new page (language, key) starts loading again; so does one that comes back after offline.
+    // A new page (another language) starts loading again; so does one that comes back after offline.
     useEffect(() => { setStatus('loading'); }, [html, network.isOffline]);
 
     const send = useCallback((command: BranchMapCommand) => {
@@ -338,28 +328,16 @@ export default function MapScreen() {
     // Nothing for the chosen side: said over the map and the list, so the side can be changed back in the header.
     const emptySide = branchesQuery.data && branches.length === 0 ? audience : null;
 
-    // What stops only the map: no key, a page that failed. The list still works.
-    let mapBlocker: React.ReactNode = null;
-    if (!keyLoading && !apiKey) {
-        mapBlocker = (
-            <EmptyState
-                icon="map-outline"
-                title={t('booking.map.unavailableTitle')}
-                message={t('booking.map.noKeyMessage')}
-                action={<Button title={t('booking.map.showList')} onPress={() => changeView('list')} variant="outline" fullWidth testID="map-show-list" />}
-            />
-        );
-    } else if (status === 'error') {
-        mapBlocker = (
-            <ErrorState
-                title={t('booking.map.loadError')}
-                message={t('booking.checkConnection')}
-                retryLabel={t('booking.retry')}
-                onRetry={reloadPage}
-                testID="map-page-error"
-            />
-        );
-    }
+    // A page that failed stops only the map. The list still works.
+    const mapBlocker = status === 'error' ? (
+        <ErrorState
+            title={t('booking.map.loadError')}
+            message={t('booking.checkConnection')}
+            retryLabel={t('booking.retry')}
+            onRetry={reloadPage}
+            testID="map-page-error"
+        />
+    ) : null;
 
     if (dataBlocker) {
         return (
@@ -370,10 +348,10 @@ export default function MapScreen() {
     }
 
     const listLoading = branchesQuery.isLoading || !audienceReady;
-    const mapLoading = !mapBlocker && (keyLoading || listLoading || status === 'loading');
+    const mapLoading = !mapBlocker && (listLoading || status === 'loading');
     const mapReady = !mapBlocker && !mapLoading;
     const cardOpen = !!selected && (view === 'list' || mapReady);
-    // The map ends where the card (or the phone's own buttons) begins: the marks of Yandex along its edge stay in sight.
+    // The map ends where the card (or the phone's own buttons) begins: the line that names who it is from stays in sight.
     const covered = cardOpen ? cardHeight : bottomInset;
 
     return (
@@ -440,7 +418,7 @@ export default function MapScreen() {
 
                         {view === 'map' && mapReady && !emptySide ? (
                             <View
-                                style={[styles.locate, { bottom: covered + YANDEX_MARKS_HEIGHT + space.sm }]}
+                                style={[styles.locate, { bottom: covered + MAP_CREDITS_HEIGHT + space.sm }]}
                                 pointerEvents="box-none"
                                 testID="map-locate-place"
                             >

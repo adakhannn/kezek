@@ -186,7 +186,8 @@ function TeamCell({ day, name, today, status, toDecide, onOpen }: {
             : <span className="block">{state === 'off' ? '—' : state === 'unset' ? '?' : t(state === 'closed' ? 'teamSchedule.cell.closed' : 'teamSchedule.cell.notWorking')}</span>}
         {day.source === 'day' && <span aria-hidden="true" className="absolute right-0.5 top-0.5 h-1.5 w-1.5 rounded-full bg-[var(--accent-primary)]" />}
     </>;
-    const className = clsx('relative flex min-h-[44px] w-full flex-col items-center justify-center rounded-[var(--radius-md)] px-0 py-1 text-[11px] font-medium leading-tight tabular-nums sm:text-xs',
+    // `min-w-0!`: on a phone a button of the cabinet is at least 44 px wide (globals.css), a column of this table is narrower.
+    const className = clsx('relative flex min-h-[44px] w-full min-w-0! flex-col items-center justify-center rounded-[var(--radius-md)] px-0 py-1 text-[11px] font-medium leading-tight tabular-nums sm:text-xs',
         CELL[state], toDecide > 0 && 'ring-2 ring-inset ring-[var(--status-danger)]', day.date < today && 'opacity-60');
     return editable
         ? <button type="button" onClick={onOpen} aria-label={label} data-testid={`team-cell-${day.date}`}

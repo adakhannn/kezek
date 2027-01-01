@@ -1,8 +1,12 @@
 import * as Location from 'expo-location';
 
-import { readPositionFix } from '../../lib/positionFix';
+import { knowsTheEntrance, readPositionFix } from '../../lib/positionFix';
 
 const current = Location.getCurrentPositionAsync as jest.Mock;
+
+test.each([[12, true], [100, true], [101, false], [2500, false], [null, false], [undefined, false]])('within %s metres: the entrance is known = %s', (accuracy, known) => {
+    expect(knowsTheEntrance({ accuracy })).toBe(known);
+});
 
 describe('readPositionFix', () => {
     test('the new position of the phone', async () => {

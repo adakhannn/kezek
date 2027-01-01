@@ -18,7 +18,8 @@ import {
     type BranchMapItem,
 } from '../../screens/map/branchMapBridge';
 import { buildBranchMapHtml } from '../../screens/map/branchMapHtml';
-import { exactHttpOrigin, mapPageMayLoad } from '../../lib/yandexMaps/shared';
+import { exactHttpOrigin, mapPageMayLoad, readMapSources, scriptSafeJson } from '../../lib/maps/mapPage';
+import { openMapPage } from '../mapPageInTest';
 
 const row = (over: Partial<BranchMapItem> = {}): BranchMapItem => ({
     id: 'br-1',
@@ -106,7 +107,7 @@ describe('branch map bridge: WebView -> React Native', () => {
 describe('branch map bridge: React Native -> WebView', () => {
     test('the injected script hands the page the command as a JSON string, never as code', () => {
         const run = jest.fn();
-        const window: Record<string, unknown> = { __kezekBranchMap: { run } };
+        const window: Record<string, unknown> = { __kezekMap: { run } };
         const command: BranchMapCommand = { type: 'select', id: `"); window.hacked = true; ("</script>` };
         expect(vm.runInContext(buildBranchMapCommand(command), vm.createContext({ window }))).toBe(true);
         expect(window.hacked).toBeUndefined();
@@ -178,36 +179,20 @@ describe('the list and «Рядом со мной»', () => {
 });
 
 describe('map page navigation', () => {
-    test('the page and frames stay, a tapped outside link opens outside', () => {
+    test('the page and frames stay, a tapped name of who the map is from opens outside', () => {
         const open = jest.fn();
         const base = 'https://kelchi.kg/';
         expect(mapPageMayLoad({ url: 'https://kelchi.kg/' }, base, open)).toBe(true);
-        expect(mapPageMayLoad({ url: 'https://api-maps.yandex.ru/frame', isTopFrame: false }, base, open)).toBe(true);
+        expect(mapPageMayLoad({ url: 'https://tiles.openfreemap.org/frame', isTopFrame: false }, base, open)).toBe(true);
         expect(mapPageMayLoad({ url: 'about:blank' }, base, open)).toBe(true);
-        expect(mapPageMayLoad({ url: 'https://yandex.ru/legal/maps_termsofuse' }, base, open)).toBe(false);
-        expect(open).toHaveBeenCalledWith('https://yandex.ru/legal/maps_termsofuse');
+        expect(mapPageMayLoad({ url: 'https://www.openstreetmap.org/copyright' }, base, open)).toBe(false);
+        expect(open).toHaveBeenCalledWith('https://www.openstreetmap.org/copyright');
     });
 
-    test('«В Карты» on Android opens the page of Yandex Maps, a link to no web page leaves the map alone (B-087)', () => {
+    test('a link to no web page leaves the map alone', () => {
         const open = jest.fn();
-        const base = 'https://kelchi.kg/';
-        const intent = (page: string) =>
-            `intent://maps.yandex.ru/?z=14&ll=72.79,40.5#Intent;scheme=http;package=ru.yandex.yandexmaps;S.browser_fallback_url=${page};end`;
-        expect(mapPageMayLoad({ url: intent('https://yandex.ru/maps/?z=14&ll=72.79,40.5') }, base, open)).toBe(false);
-        expect(open).toHaveBeenLastCalledWith('https://yandex.ru/maps/?z=14&ll=72.79,40.5');
-        expect(mapPageMayLoad({ url: intent(encodeURIComponent('https://yandex.ru/maps/?z=12')) }, base, open)).toBe(false);
-        expect(open).toHaveBeenLastCalledWith('https://yandex.ru/maps/?z=12');
-
-        open.mockClear();
-        for (const url of [
-            intent('javascript:alert(1)'),
-            intent('%E0%A4%A'),
-            'intent://maps.yandex.ru/#Intent;scheme=http;end',
-            'market://details?id=com.yandex.browser',
-            'javascript:alert(1)',
-            'file:///data/index.html',
-        ]) {
-            expect(mapPageMayLoad({ url }, base, open)).toBe(false);
+        for (const url of ['intent://maps/#Intent;scheme=http;end', 'market://details?id=com.example', 'javascript:alert(1)', 'file:///data/index.html']) {
+            expect(mapPageMayLoad({ url }, 'https://kelchi.kg/', open)).toBe(false);
         }
         expect(open).not.toHaveBeenCalled();
     });
@@ -258,192 +243,167 @@ describe('exactHttpOrigin', () => {
     });
 });
 
-/* ===== the page script itself, against a fake Yandex Maps API ===== */
+describe('where the map comes from', () => {
+    const builtIn = { tilesUrl: 'https://tiles.openfreemap.org/planet', libraryPath: '/vendor/maplibre-gl/6.23.1' };
 
-type Placemark = { coords: number[]; options: Record<string, unknown>; handlers: Record<string, () => void> };
-
-function fakeYmaps() {
-    const mapHandlers: Record<string, () => void> = {};
-    const placemarks: Placemark[] = [];
-    const clusterers: { options: Record<string, unknown>; objects: Placemark[] }[] = [];
-    const state = { center: [0, 0], zoom: 0, bounds: null as unknown, added: [] as unknown[], options: null as unknown, fits: 0 };
-    const api = {
-        ready: (ok: () => void) => ok(),
-        Map: function Map(this: Record<string, unknown>, _id: string, opts: { center: number[]; zoom: number }, options: unknown) {
-            state.center = opts.center;
-            state.zoom = opts.zoom;
-            state.options = options;
-            this.container = { fitToViewport: () => { state.fits += 1; } };
-            this.events = { add: (type: string, cb: () => void) => { mapHandlers[type] = cb; } };
-            this.geoObjects = { add: (o: unknown) => state.added.push(o) };
-            this.getZoom = () => state.zoom;
-            this.setCenter = (c: number[], z: number) => { state.center = c; state.zoom = z; };
-            this.panTo = (c: number[]) => { state.center = c; };
-            this.setBounds = (b: unknown) => { state.bounds = b; };
-        },
-        Clusterer: function Clusterer(this: Record<string, unknown>, options: Record<string, unknown>) {
-            const cluster = { options, objects: [] as Placemark[] };
-            clusterers.push(cluster);
-            this.add = (objects: { __mark: Placemark }[]) => { cluster.objects.push(...objects.map((o) => o.__mark)); };
-            this.removeAll = () => { cluster.objects = []; };
-            this.getBounds = () => [[40, 72], [41, 73]];
-        },
-        Placemark: function Placemark(this: Record<string, unknown>, coords: number[], _props: unknown, options: Record<string, unknown>) {
-            const mark: Placemark = { coords, options: { ...options }, handlers: {} };
-            placemarks.push(mark);
-            this.__mark = mark;
-            this.options = { set: (key: string, value: unknown) => { mark.options[key] = value; } };
-            this.geometry = { getCoordinates: () => mark.coords, setCoordinates: (c: number[]) => { mark.coords = c; } };
-            this.events = { add: (type: string, cb: () => void) => { mark.handlers[type] = cb; } };
-        },
-    };
-    return { api, mapHandlers, placemarks, clusterers, state };
-}
-
-function runPage(html: string, ymaps: ReturnType<typeof fakeYmaps>) {
-    const posted: Record<string, unknown>[] = [];
-    let script: Record<string, (() => void) | string | boolean> = {};
-    const listeners: Record<string, () => void> = {};
-    const window: Record<string, unknown> = {
-        ReactNativeWebView: { postMessage: (data: string) => posted.push(JSON.parse(data)) },
-        addEventListener: (type: string, listener: () => void) => { listeners[type] = listener; },
-    };
-    const context = vm.createContext({
-        window,
-        document: { createElement: () => (script = {}), head: { appendChild: () => undefined } },
-        setTimeout: () => 0,
-        clearTimeout: () => undefined,
-        encodeURIComponent,
-        JSON,
-        Math,
-        Object,
+    test('the website may send installed apps to other data and another library', () => {
+        expect(readMapSources({ tilesUrl: 'https://map.example/planet', libraryPath: '/vendor/maplibre-gl/7.0.1' }))
+            .toEqual({ tilesUrl: 'https://map.example/planet', libraryPath: '/vendor/maplibre-gl/7.0.1' });
     });
-    for (const [, code] of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) vm.runInContext(code, context);
-    const load = () => {
-        window.ymaps = ymaps.api;
-        (context as Record<string, unknown>).ymaps = ymaps.api;
-        (script.onload as () => void)();
-    };
-    const run = (command: BranchMapCommand) => vm.runInContext(buildBranchMapCommand(command), vm.createContext({ window }));
-    return { posted, script: () => script, load, run, resize: () => listeners.resize() };
-}
+
+    test('an older website, no answer and an answer that makes no sense leave what the app was built with', () => {
+        for (const answer of [undefined, null, 'x', {}, { yandexMapsApiKey: 'key' }, { tilesUrl: 7, libraryPath: null },
+            { tilesUrl: 'http://map.example/planet', libraryPath: 'https://evil.example/x' },
+            { tilesUrl: 'javascript:alert(1)', libraryPath: '/vendor/maplibre-gl/../../api' },
+            { tilesUrl: 'https://kelchi.kg@evil.example/', libraryPath: '//evil.example/vendor' }]) {
+            expect(readMapSources(answer)).toEqual(builtIn);
+        }
+    });
+
+    test('what goes into the page cannot leave its script', () => {
+        const text = '</script><script>alert(1)</script><!-- & \u2028\u2029';
+        const safe = scriptSafeJson({ text });
+        expect(safe).not.toMatch(/[<>&\u2028\u2029]/);
+        expect(JSON.parse(safe)).toEqual({ text });
+    });
+});
+
+/* ===== the page itself, with a library that draws nothing ===== */
 
 describe('branch map page (branchMapHtml)', () => {
-    const config = {
-        apiKey: 'key',
-        lang: 'ru_RU' as const,
-        background: '#0b0c0f',
-        accent: '#f1f3f6',
-        selectedAccent: '#f1f3f6',
-        ring: '#0b0c0f',
-        free: '#a888f2',
-        userDot: '#60a5fa',
-        dark: true,
+    const html = (over: Partial<Parameters<typeof buildBranchMapHtml>[0]> = {}) =>
+        buildBranchMapHtml({ locale: 'ru', title: 'Карта', sources: readMapSources(null), baseUrl: 'https://kelchi.kg/', ...over });
+    const open = async () => {
+        const page = await openMapPage(html());
+        page.map.arrive();
+        return { ...page, tell: (command: BranchMapCommand) => page.run(buildBranchMapCommand(command)) };
     };
+    const two = [row(), row({ id: 'br-2', lat: 40.52, lon: 72.8 })];
+    const pressed = (id: string) => [{ properties: { id } }];
 
-    test('loads API 2.1 with the key, darkens tiles, clusters markers and fits them', () => {
-        const html = buildBranchMapHtml(config);
-        expect(html).toContain('ground-pane');
-        expect(buildBranchMapHtml({ ...config, dark: false })).not.toContain('ground-pane');
-        const ymaps = fakeYmaps();
-        const page = runPage(html, ymaps);
-        expect(page.script().src).toBe('https://api-maps.yandex.ru/2.1/?apikey=key&lang=ru_RU');
-        page.load();
+    test('the library and its look come from the website, the town from the free map; it is there with the first piece', async () => {
+        const page = await openMapPage(html({ sources: { tilesUrl: 'https://map.example/planet', libraryPath: '/vendor/maplibre-gl/7.0.1' } }));
+        expect(page.asked).toEqual([
+            'https://kelchi.kg/vendor/maplibre-gl/7.0.1/maplibre-gl.mjs',
+            'https://kelchi.kg/vendor/maplibre-gl/7.0.1/maplibre-gl.css',
+        ]);
+        const { options } = page.map;
+        expect(options.style).toMatchObject({ sources: { map: { url: 'https://map.example/planet' } } });
+        expect(options).toMatchObject({ center: [72.803, 40.5146], zoom: 11.3 });
+        // Who the map is from stands on it in full: their licences ask for it.
+        expect(options.attributionControl).toEqual({ compact: false });
+        expect(html()).not.toMatch(/maplibregl-ctrl-attrib[^}]*display:\s*none/);
+
+        page.map.fire('style.load');
+        page.map.fire('sourcedata', { sourceId: 'salons', tile: {} });
+        page.map.fire('sourcedata', { sourceId: 'map' });
+        expect(page.posted).toEqual([]);
+        page.map.arrive();
+        page.map.arrive();
+        page.map.fire('load');
         expect(page.posted).toEqual([{ type: 'ready', source: BRANCH_MAP_SOURCE }]);
-        expect(ymaps.clusterers[0].options).toMatchObject({ clusterIconColor: '#f1f3f6', clusterHasBalloon: false, preset: 'islands#violetClusterIcons' });
-
-        page.run(markersCommand([row(), row({ id: 'br-2', lat: 40.52, lon: 72.8 })], true));
-        expect(ymaps.clusterers[0].objects.map((m) => m.coords)).toEqual([[40.513, 72.816], [40.52, 72.8]]);
-        expect(ymaps.state.bounds).toEqual([[40, 72], [41, 73]]);
-
-        // One branch: the map centres on it instead of fitting a zero-size box.
-        page.run(markersCommand([row()], true));
-        expect(ymaps.clusterers[0].objects).toHaveLength(1);
-        expect(ymaps.state.center).toEqual([40.513, 72.816]);
-        expect(ymaps.state.zoom).toBe(15);
     });
 
-    test('a marker tap selects it; a map tap and the select command clear it', () => {
-        const ymaps = fakeYmaps();
-        const page = runPage(buildBranchMapHtml(config), ymaps);
-        page.load();
-        page.run(markersCommand([row(), row({ id: 'br-2' })], false));
-        const [first, second] = ymaps.clusterers[0].objects;
+    test('salons are fitted into the map; a single one is shown from near', async () => {
+        const { map, tell } = await open();
+        tell(markersCommand(two, true));
+        expect(map.ids('salons')).toEqual(['br-1', 'br-2']);
+        expect(map.sources.salons.features[0].geometry.coordinates).toEqual([72.816, 40.513]);
+        expect(map.sources.salons.options).toMatchObject({ cluster: true });
+        expect(map.moves[map.moves.length - 1]).toMatchObject({ how: 'fitBounds', to: { box: [[72.8, 40.513], [72.816, 40.52]] } });
 
-        first.handlers.click();
-        expect(page.posted[page.posted.length - 1]).toEqual({ type: 'select', id: 'br-1', source: BRANCH_MAP_SOURCE });
-        expect(first.options.iconImageSize).toEqual([52, 66]);
-
-        second.handlers.click();
-        expect(first.options.iconImageSize).toEqual([44, 56]);
-        expect(second.options.iconImageSize).toEqual([52, 66]);
-
-        page.run({ type: 'select', id: null });
-        expect(second.options.iconImageSize).toEqual([44, 56]);
-
-        // Chosen in the list: highlighted and brought into view at street level.
-        page.run({ type: 'select', id: 'br-1', focus: true });
-        expect(first.options.iconImageSize).toEqual([52, 66]);
-        expect(ymaps.state.center).toEqual([40.513, 72.816]);
-        expect(ymaps.state.zoom).toBe(16);
-
-        ymaps.mapHandlers.click();
-        expect(page.posted[page.posted.length - 1]).toEqual({ type: 'mapTap', source: BRANCH_MAP_SOURCE });
+        tell(markersCommand([two[0]], true));
+        expect(map.moves[map.moves.length - 1]).toMatchObject({ how: 'easeTo', to: { center: [72.816, 40.513], zoom: 14 } });
+        const moves = map.moves.length;
+        tell(markersCommand(two, false));
+        expect(map.moves).toHaveLength(moves);
     });
 
-    test('the marks of Yandex are not switched off; a card under the map leaves the chosen salon in the middle (B-087)', () => {
-        const ymaps = fakeYmaps();
-        const page = runPage(buildBranchMapHtml(config), ymaps);
-        page.load();
-        expect(ymaps.state.options).toEqual({ yandexMapDisablePoiInteractivity: true });
-        page.run(markersCommand([row(), row({ id: 'br-2', lat: 40.52, lon: 72.8 })], false));
+    test('a pressed salon is chosen and told; a press beside it and the command clear the choice', async () => {
+        const { map, tell, said } = await open();
+        tell(markersCommand(two, false));
+        map.under = pressed('br-2');
+        map.press(0, 0);
+        expect(said()).toEqual({ type: 'select', id: 'br-2' });
+        // The chosen one lies above the others and cannot hide in a group.
+        expect(map.ids('chosen')).toEqual(['br-2']);
+        expect(map.ids('salons')).toEqual(['br-1']);
 
-        ymaps.state.center = [41, 74];
-        page.resize();
-        expect(ymaps.state.fits).toBe(1);
-        expect(ymaps.state.center).toEqual([41, 74]);
+        map.under = [];
+        map.press(0, 0);
+        expect(said()).toEqual({ type: 'mapTap' });
+        tell({ type: 'select', id: null });
+        expect(map.ids('chosen')).toEqual([]);
+        expect(map.ids('salons')).toEqual(['br-1', 'br-2']);
 
-        page.run({ type: 'select', id: 'br-2' });
-        page.resize();
-        expect(ymaps.state.fits).toBe(2);
-        expect(ymaps.state.center).toEqual([40.52, 72.8]);
+        // Chosen in the list: brought into view at street level. One that the filter took away is chosen no longer.
+        tell({ type: 'select', id: 'br-1', focus: true });
+        expect(map.ids('chosen')).toEqual(['br-1']);
+        expect(map.moves[map.moves.length - 1].to).toMatchObject({ center: [72.816, 40.513], zoom: 15 });
+        tell(markersCommand([two[1]], false));
+        expect(map.ids('chosen')).toEqual([]);
     });
 
-    test('direction C: a branch free today gets the violet core, chosen or not', () => {
-        const ymaps = fakeYmaps();
-        const page = runPage(buildBranchMapHtml(config), ymaps);
-        page.load();
-        page.run(markersCommand([row(), row({ id: 'br-2' })], false, new Set(['br-2'])));
-        const [plain, free] = ymaps.clusterers[0].objects;
-        const href = (mark: typeof plain) => decodeURIComponent(String(mark.options.iconImageHref));
-        expect(href(plain)).not.toContain('#a888f2');
-        expect(href(plain)).toContain('fill="#f1f3f6"');
-        expect(href(free)).toContain('fill="#a888f2"');
-
-        free.handlers.click();
-        expect(free.options.iconImageSize).toEqual([52, 66]);
-        expect(href(free)).toContain('fill="#a888f2"');
-        plain.handlers.click();
-        expect(free.options.iconImageSize).toEqual([44, 56]);
-        expect(href(free)).toContain('fill="#a888f2"');
+    test('a pressed group opens and says nothing', async () => {
+        const { map, tell, posted } = await open();
+        tell(markersCommand(two, false));
+        const before = posted.length;
+        map.under = [{ geometry: { coordinates: [72.81, 40.51] }, properties: { cluster: true, cluster_id: 3, point_count: 2 } }];
+        map.press(0, 0);
+        await new Promise((done) => setImmediate(done));
+        expect(map.moves[map.moves.length - 1].to).toMatchObject({ center: [72.81, 40.51], zoom: 15.3 });
+        expect(posted).toHaveLength(before);
     });
 
-    test('showUser places one dot and centres on it', () => {
-        const ymaps = fakeYmaps();
-        const page = runPage(buildBranchMapHtml(config), ymaps);
-        page.load();
-        page.run({ type: 'showUser', lat: 40.5, lon: 72.8 });
-        page.run({ type: 'showUser', lat: 40.6, lon: 72.9 });
-        const dots = ymaps.placemarks.filter((m) => (m.options.iconImageSize as number[])[0] === 24);
-        expect(dots).toHaveLength(1);
-        expect(dots[0].coords).toEqual([40.6, 72.9]);
-        expect(ymaps.state.center).toEqual([40.6, 72.9]);
-        expect(ymaps.state.zoom).toBe(14);
+    test('a card under the map leaves the chosen salon in the middle (B-087)', async () => {
+        const { map, tell } = await open();
+        tell(markersCommand(two, false));
+        const moves = map.moves.length;
+        map.fire('resize');
+        expect(map.moves).toHaveLength(moves);
+        tell({ type: 'select', id: 'br-2' });
+        map.fire('resize');
+        expect(map.moves[map.moves.length - 1].to).toMatchObject({ center: [72.8, 40.52] });
+        expect(map.moves[map.moves.length - 1].to.zoom).toBeUndefined();
     });
 
-    test('a script that fails to load is reported', () => {
-        const page = runPage(buildBranchMapHtml(config), fakeYmaps());
-        (page.script().onerror as () => void)();
-        expect(page.posted).toEqual([{ type: 'error', reason: 'script', source: BRANCH_MAP_SOURCE }]);
+    test('direction C: a salon free today has the violet core, chosen or not', async () => {
+        const { map, tell } = await open();
+        expect(Object.keys(map.images).sort()).toEqual(['pin', 'pin-chosen', 'pin-chosen-free', 'pin-free']);
+        for (const [name, colours] of Object.entries(map.images)) expect([name, colours.includes('#a888f2')]).toEqual([name, name.endsWith('-free')]);
+        for (const [id, image] of [['pins', 'pin'], ['chosen', 'pin-chosen']]) {
+            expect(map.layers.find((layer) => layer.id === id)).toMatchObject({ layout: { 'icon-image': ['case', ['get', 'free'], `${image}-free`, image] } });
+        }
+        tell(markersCommand(two, false, new Set(['br-2'])));
+        expect(map.sources.salons.features.map(({ properties }) => properties.free)).toEqual([false, true]);
+    });
+
+    test('the phone is one dot; the map comes near it and never goes further off', async () => {
+        const { map, tell } = await open();
+        tell({ type: 'showUser', lat: 40.5, lon: 72.8 });
+        expect(map.moves[map.moves.length - 1].to).toMatchObject({ center: [72.8, 40.5], zoom: 13 });
+        map.zoom = 16;
+        tell({ type: 'showUser', lat: 40.6, lon: 72.9 });
+        expect(map.sources.you.features.map(({ geometry }) => geometry.coordinates)).toEqual([[72.9, 40.6]]);
+        expect(map.moves[map.moves.length - 1].to.zoom).toBeUndefined();
+    });
+
+    test.each([['library', 'script'], ['look', 'script'], ['old phone', 'script'], ['drawing', 'init']] as const)('a broken %s is told as «%s»', async (broken, reason) => {
+        const page = await openMapPage(html(), { broken });
+        expect(page.posted).toEqual([{ type: 'error', reason, source: BRANCH_MAP_SOURCE }]);
+    });
+
+    test('not one piece of the town, or nothing at all for twenty seconds: told once', async () => {
+        const empty = await openMapPage(html());
+        empty.map.fire('style.load');
+        empty.map.fire('load');
+        empty.map.arrive();
+        expect(empty.posted).toEqual([{ type: 'error', reason: 'data', source: BRANCH_MAP_SOURCE }]);
+
+        const silent = await openMapPage(html());
+        expect(silent.timers.map(({ ms }) => ms)).toEqual([20_000]);
+        silent.timers[0].act();
+        silent.map.arrive();
+        expect(silent.posted).toEqual([{ type: 'error', reason: 'timeout', source: BRANCH_MAP_SOURCE }]);
     });
 });
