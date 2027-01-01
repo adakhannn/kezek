@@ -16,7 +16,7 @@ import { type ForeignId, ISOLATION_CASES, type IsolationCase } from './isolation
 import { getBaseUrl, readRequiredEnv, skipIfMissingE2EEnv } from './testEnv';
 
 skipIfMissingE2EEnv('business-isolation.spec.ts', [
-    'E2E_TEST_MANAGER_EMAIL', 'SUPABASE_SERVICE_ROLE_KEY', 'E2E_TEST_BUSINESS_ID', 'E2E_TEST_BRANCH_ID', 'E2E_TEST_STAFF_ID',
+    'E2E_TEST_MANAGER_EMAIL', 'E2E_TEST_SUPER_ADMIN_EMAIL', 'SUPABASE_SERVICE_ROLE_KEY', 'E2E_TEST_BUSINESS_ID', 'E2E_TEST_BRANCH_ID', 'E2E_TEST_STAFF_ID',
 ]);
 
 const id = (n: number) => `e2e0b000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -27,7 +27,11 @@ const MARK = 'Чужой салон';
 const FOREIGN: Record<ForeignId, string> = {
     branch: id(11), service: id(21), staff: id(31), promotion: id(41), booking: id(51), plan: id(61), package: id(62),
     packageUse: id(63), shift: id(71), invoice: id(81), supplyRound: id(91), supplyItem: id(92), dayOffClaim: id(101),
+    // Written by the sale itself (sellCertificateOfB): nobody may insert a certificate.
+    certificate: '',
 };
+/** The super administrator of scripts/e2e-seed.mjs: may act for a business that has no owner. */
+const PLATFORM = 'e2e00000-0000-4000-8000-0000000000a4';
 /** Rows of the fixture business A (scripts/e2e-seed.mjs). */
 const OWN = {
     branch: process.env.E2E_TEST_BRANCH_ID ?? '',
@@ -96,6 +100,21 @@ async function writeBusinessB(db: SupabaseClient): Promise<void> {
     });
 }
 
+/** The tables of certificates are closed even to the service key: the sale and the reading go through the commands of the owner. */
+async function certificateOfB(db: SupabaseClient, command: string, args: Record<string, unknown>): Promise<unknown> {
+    const { data, error } = await db.rpc(command, { p_biz_id: BUSINESS, p_actor_id: PLATFORM, ...args });
+    if (error) throw new Error(`Business B, ${command}: ${error.message}`);
+    return data;
+}
+
+async function sellCertificateOfB(db: SupabaseClient): Promise<void> {
+    // The same request id finds the certificate of the former run.
+    const sold = await certificateOfB(db, 'sell_gift_certificate', {
+        p_amount: 1000, p_payment_method: 'cash', p_branch_id: FOREIGN.branch, p_recipient_name: MARK, p_giver_name: null, p_request_id: id(111),
+    }) as { certificate: { id: string } };
+    FOREIGN.certificate = sold.certificate.id;
+}
+
 async function rowsOfB(db: SupabaseClient): Promise<Record<string, unknown>> {
     const rows: Record<string, unknown> = {};
     for (const table of TABLES) {
@@ -111,6 +130,7 @@ async function rowsOfB(db: SupabaseClient): Promise<Record<string, unknown>> {
         if (error) throw new Error(`Business B, ${table}: ${error.message}`);
         rows[`${table}.${column}`] = data;
     }
+    rows.certificate = await certificateOfB(db, 'read_gift_certificate', { p_certificate_id: FOREIGN.certificate });
     return rows;
 }
 
@@ -118,6 +138,7 @@ function fill(text: string): string {
     return text
         .replaceAll('{tomorrowNoon}', `${day(1)}T06:00:00Z`)
         .replaceAll('{tomorrow}', day(1))
+        .replaceAll('{nextYears}', day(800))
         .replaceAll('{yesterday}', day(-1))
         .replace(/\{own:(\w+)\}/g, (_, name: keyof typeof OWN) => OWN[name])
         .replace(/\{(\w+)\}/g, (_, name: ForeignId) => FOREIGN[name]);
@@ -141,6 +162,7 @@ test.describe('Изоляция бизнесов: владелец одного 
         db = createClient(process.env.E2E_SUPABASE_AUTH_URL || readRequiredEnv('NEXT_PUBLIC_SUPABASE_URL'),
             readRequiredEnv('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false, autoRefreshToken: false } });
         await writeBusinessB(db);
+        await sellCertificateOfB(db);
         api = await request.newContext({
             baseURL: getBaseUrl(),
             extraHTTPHeaders: { origin: getBaseUrl() },

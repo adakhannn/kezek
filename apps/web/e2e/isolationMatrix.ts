@@ -10,7 +10,7 @@
  */
 export type ForeignId =
     | 'branch' | 'service' | 'staff' | 'booking' | 'promotion' | 'plan' | 'package' | 'packageUse' | 'shift'
-    | 'invoice' | 'supplyItem' | 'supplyRound' | 'dayOffClaim';
+    | 'invoice' | 'supplyItem' | 'supplyRound' | 'dayOffClaim' | 'certificate';
 
 /** Ids in `path` and `body` are written as `{name}` (business B) or `{own:name}` (business A). */
 export type IsolationCase = {
@@ -93,6 +93,11 @@ export const ISOLATION_CASES: IsolationCase[] = [
     { method: 'POST', route: 'dashboard/clients/[clientId]/visit-packages', path: 'dashboard/clients/{own:client}/visit-packages', body: { plan_id: '{plan}' } },
     { method: 'POST', route: 'dashboard/visit-packages/[id]/cancel', path: 'dashboard/visit-packages/{package}/cancel', body: { reason: 'Проверка изоляции', request_id: UUID } },
     { method: 'POST', route: 'dashboard/visit-packages/uses/[id]/revert', path: 'dashboard/visit-packages/uses/{packageUse}/revert', body: { reason: 'Проверка изоляции' } },
+    // Gift certificates: the card, a longer term, a new code, the refund. The version and the sum are those of B's row: only the owner of it is missing
+    { method: 'GET', route: 'dashboard/gift-certificates/[id]', path: 'dashboard/gift-certificates/{certificate}' },
+    { method: 'POST', route: 'dashboard/gift-certificates/[id]/extend', path: 'dashboard/gift-certificates/{certificate}/extend', body: { version: 1, validUntil: '{nextYears}' } },
+    { method: 'POST', route: 'dashboard/gift-certificates/[id]/reissue', path: 'dashboard/gift-certificates/{certificate}/reissue', body: { version: 1 } },
+    { method: 'POST', route: 'dashboard/gift-certificates/[id]/cancel', path: 'dashboard/gift-certificates/{certificate}/cancel', body: { version: 1, reason: 'Проверка изоляции', expectedRefund: 1000 } },
     // Kelchi's own invoices to the salon
     { method: 'GET', route: 'dashboard/billing/invoices/[id]', path: 'dashboard/billing/invoices/{invoice}' },
     { method: 'POST', route: 'dashboard/billing/invoices/[id]/report-payment', path: 'dashboard/billing/invoices/{invoice}/report-payment', body: { method: 'qr', paid_on: '{yesterday}' } },
