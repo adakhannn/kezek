@@ -95,9 +95,12 @@ test('новый салон: заявка, филиал, услуга, маст�
         await expect(platform.getByTestId('admin-waiting')).toBeVisible(FIRST);
         await open(platform, '/admin/business-applications');
         const approve = platform.getByRole('button', { name: 'Одобрить и создать бизнес' });
+        // The business exists a moment before the application is marked: the next step needs the whole answer.
+        const answered = platform.waitForResponse((response) => /\/business-applications\/[^/]+\/status$/.test(response.url()), FIRST);
         // The innermost block with this name and its own button: the card of this application.
         await platform.locator('div').filter({ has: platform.getByRole('heading', { name, exact: true }) }).filter({ has: approve }).last()
             .getByRole('button', { name: 'Одобрить и создать бизнес' }).click(FIRST);
+        expect((await answered).ok()).toBe(true);
         await expect.poll(async () => (await admin.from('businesses').select('id').eq('owner_id', ownerAccount.id)).data?.length, FIRST).toBe(1);
         await platform.context().close();
     });
