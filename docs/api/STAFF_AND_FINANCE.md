@@ -901,7 +901,7 @@ Body — строгая `recordStaffPayoutSchema`:
 
 | Часть | Контракт |
 | --- | --- |
-| Успех | `data: { queue_day, settings, staff[] }` — как `GET /api/dashboard/queue`, один мастер (сам), его талоны и записи всех филиалов. У него же `ahead: { waiting, booked_ahead, next_booking_at }` — кто ещё впереди сегодня, для вопроса «Закрыть смену?» ([поля](BUSINESS_WORKFLOWS.md#get-apidashboardqueuestaffstaffid)); у ресепшена `ahead` — `null` |
+| Успех | `data: { queue_day, settings, staff[] }` — как `GET /api/dashboard/queue`, один мастер (сам), его талоны и записи всех филиалов. У него же `ahead: { waiting, serving, booked_ahead, next_booking_at }` — кто ещё впереди сегодня, для вопроса «Закрыть смену?» ([поля](BUSINESS_WORKFLOWS.md#get-apidashboardqueuestaffstaffid)); у ресепшена `ahead` — `null` |
 | Ошибки | 401/403/400 карточки сотрудника; ошибки очереди |
 
 ### POST `/api/staff/queue`
@@ -913,6 +913,27 @@ Body — строгая `recordStaffPayoutSchema`:
 | Вход | `Idempotency-Key`; JSON strict `{ branch_id? (по умолчанию филиал карточки), service_ids (1–5, только свои услуги), client_id?, client_name?, client_phone?, client_email? }`; `staff_id` не принимается; аккаунт — как у ресепшена (клиент бизнеса или с совпавшим подтверждённым контактом) |
 | Успех | `data: { entry, replayed }` |
 | Ошибки | 400 (`walk_in_client_unknown`); карточка; 409 `walk_in_request_conflict`; 429 — больше 30 добавлений за 10 минут; ошибки очереди |
+
+### POST `/api/staff/queue/take`
+
+<!-- api-contract: POST /api/staff/queue/take -->
+
+| Часть | Контракт |
+| --- | --- |
+| Что | «Принять клиента» ([WALK_IN_QUEUE](../WALK_IN_QUEUE.md) §17): визит начинается сразу. Работает и при выключенной живой очереди |
+| Вход | `Idempotency-Key`; JSON strict `{ service_ids (1–5, только свои услуги), client_name?, client_phone?, confirmed? }` |
+| Успех | ответ команды с талоном в `serving`. Без `confirmed`, когда мастеру нужно что-то знать: `data: { entry: null, asks: { minutes, waiting?: { entry_id, status, client_name, count }, serving?: { entry_id, client_name }, booking?: { start_at, end_at, now, client_name }, elsewhere?: { start_at, now } } }`, ничего не изменено; тот же запрос с тем же ключом и `confirmed: true` начинает визит |
+| Ошибки | 400; карточка; 409 `walk_in_request_conflict`, `walk_in_already_queued`; 429 — больше 30 за 10 минут; ошибки очереди |
+
+### POST `/api/staff/queue/[id]/visit-link`
+
+<!-- api-contract: POST /api/staff/queue/[id]/visit-link -->
+
+| Часть | Контракт |
+| --- | --- |
+| Что | QR визита: одноразовая ссылка `/v/<ключ>` на свой визит, который идёт или закончился не больше двух часов назад. Новая ссылка отменяет прежнюю |
+| Успех | `data: { url, expiresAt }`, ссылка живёт 24 часа. В базе хранится только хеш ключа |
+| Ошибки | 403 `forbidden` для чужого визита; 404; 409 `visit_taken` (у визита уже есть клиент с аккаунтом), `walk_in_invalid_transition` |
 
 ### POST `/api/staff/queue/[id]/call`
 

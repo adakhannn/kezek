@@ -348,10 +348,16 @@ describe('«Моя очередь»', () => {
     });
 
     test('next, called and serving', async () => {
-        api.mockResolvedValueOnce(my([ticket({ people_ahead: 0, position: 1 })]) as never);
+        const inHalfAnHour = new Date(Date.now() + 30 * 60_000).toISOString();
+        api.mockResolvedValueOnce(my([ticket({ people_ahead: 0, position: 1, eta_start: inHalfAnHour })]) as never);
         const next = renderWith(<MyQueueScreen />);
         expect(await screen.findByText('Вы следующий', undefined, WAIT)).toBeTruthy();
         next.unmount();
+        // Nobody is ahead and the master sits idle.
+        api.mockResolvedValueOnce(my([ticket({ people_ahead: 0, position: 1, master_free: true, eta_start: new Date().toISOString() })]) as never);
+        const free = renderWith(<MyQueueScreen />);
+        expect(await screen.findByText('Мастер свободен, проходите', undefined, WAIT)).toBeTruthy();
+        free.unmount();
         api.mockResolvedValueOnce(my([ticket({ status: 'called', people_ahead: 0 })]) as never);
         const called = renderWith(<MyQueueScreen />);
         expect(await screen.findByText('Мастер готов — подходите', undefined, WAIT)).toBeTruthy();

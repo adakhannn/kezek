@@ -2,11 +2,11 @@
 
 Статус: автоматически построенная карта исходников. Генератор читает TypeScript AST и локальные re-export; приложение и handlers не выполняются.
 
-В текущем дереве: **420 route-файлов, 505 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
+В текущем дереве: **423 route-файлов, 508 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
 
 Для каждой пары есть один api-contract marker в тематическом справочнике. Это контроль полноты навигации; факты контракта сверены чтением исходников, runtime NOT_RUN.
 
-Контрольная сумма 1060 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `21ca2a1f8aa0b2c5a3b73462a7a94c587f8a6a24ca4addc4f26f56bad5f074f3`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
+Контрольная сумма 1063 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `0b7d786ed330d99bbb3205b02e31bfa9e395f117d000beaad22ac3f156abb80c`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
 
 [Руководство API](../../API_DOCUMENTATION.md) объясняет границы контрактов. Колонка «Делегирование» содержит вызванные из route функции с префиксом run и re-export; это указатель чтения, не полный граф вызовов или доказательство авторизации.
 
@@ -417,8 +417,10 @@
 | `/api/staff/queue/[id]/return` | POST | [route](../../apps/web/src/app/api/staff/queue/[id]/return/route.ts) | [runStaffQueueActionHttp](../../apps/web/src/lib/walkInQueue/walkInQueueHttp.ts) | [справочник](STAFF_AND_FINANCE.md) |
 | `/api/staff/queue/[id]/skip` | POST | [route](../../apps/web/src/app/api/staff/queue/[id]/skip/route.ts) | [runStaffQueueActionHttp](../../apps/web/src/lib/walkInQueue/walkInQueueHttp.ts) | [справочник](STAFF_AND_FINANCE.md) |
 | `/api/staff/queue/[id]/start` | POST | [route](../../apps/web/src/app/api/staff/queue/[id]/start/route.ts) | [runStaffQueueActionHttp](../../apps/web/src/lib/walkInQueue/walkInQueueHttp.ts) | [справочник](STAFF_AND_FINANCE.md) |
+| `/api/staff/queue/[id]/visit-link` | POST | [route](../../apps/web/src/app/api/staff/queue/[id]/visit-link/route.ts) | [runStaffVisitLinkHttp](../../apps/web/src/lib/walkInQueue/walkInQueueHttp.ts) | [справочник](STAFF_AND_FINANCE.md) |
 | `/api/staff/queue/call-next` | POST | [route](../../apps/web/src/app/api/staff/queue/call-next/route.ts) | [runStaffQueueCallNextHttp](../../apps/web/src/lib/walkInQueue/walkInQueueHttp.ts) | [справочник](STAFF_AND_FINANCE.md) |
 | `/api/staff/queue` | GET, POST | [route](../../apps/web/src/app/api/staff/queue/route.ts) | [runStaffQueueAddHttp, runStaffQueueHttp](../../apps/web/src/lib/walkInQueue/walkInQueueHttp.ts) | [справочник](STAFF_AND_FINANCE.md) |
+| `/api/staff/queue/take` | POST | [route](../../apps/web/src/app/api/staff/queue/take/route.ts) | [runStaffQueueTakeHttp](../../apps/web/src/lib/walkInQueue/walkInQueueHttp.ts) | [справочник](STAFF_AND_FINANCE.md) |
 | `/api/staff/ranking-consent` | GET, POST | [route](../../apps/web/src/app/api/staff/ranking-consent/route.ts) | [runStaffRankingConsentHttp, runStaffRankingStateHttp](../../apps/web/src/lib/rankings/rankingsHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/staff/self` | POST | [route](../../apps/web/src/app/api/staff/self/route.ts) | [runSelfStaffCardHttp](../../apps/web/src/lib/staffSelfCardHttpService.ts) | [справочник](STAFF_AND_FINANCE.md) |
 | `/api/staff/shift/certificate` | POST | [route](../../apps/web/src/app/api/staff/shift/certificate/route.ts) | [runLineCertificateHttp](../../apps/web/src/lib/giftCertificatesHttp.ts) | [справочник](STAFF_AND_FINANCE.md) |
@@ -429,6 +431,7 @@
 | `/api/swagger.json` | GET | [route](../../apps/web/src/app/api/swagger.json/route.ts) | Внутри route; читать исходник | [справочник](OPERATIONS_AND_TELEMETRY.md) |
 | `/api/user/update-phone` | POST | [route](../../apps/web/src/app/api/user/update-phone/route.ts) | [runUserUpdatePhoneHttp](../../apps/web/src/lib/userUpdatePhoneHttpService.ts) | [справочник](BOOKING_AND_CATALOG.md) |
 | `/api/users/search` | POST | [route](../../apps/web/src/app/api/users/search/route.tsx) | [runUsersSearchHttp](../../apps/web/src/lib/usersSearchHttpService.ts) | [справочник](CLIENT_AND_AUTH_FLOWS.md) |
+| `/api/visit/claim` | POST | [route](../../apps/web/src/app/api/visit/claim/route.ts) | [runVisitClaimHttp](../../apps/web/src/lib/walkInQueue/walkInQueueHttp.ts) | [справочник](CLIENT_AND_AUTH_FLOWS.md) |
 | `/api/webhooks/telegram` | POST | [route](../../apps/web/src/app/api/webhooks/telegram/route.ts) | [runTelegramWebhookPostHttp](../../apps/web/src/lib/telegramWebhookHttpService.ts) | [справочник](OPERATIONS_AND_TELEMETRY.md) |
 | `/api/webhooks/whatsapp` | GET, POST | [route](../../apps/web/src/app/api/webhooks/whatsapp/route.ts) | [runWhatsAppWebhookGetHttp, runWhatsAppWebhookPostHttp](../../apps/web/src/lib/whatsAppWebhookHttpService.ts) | [справочник](AUTH_AND_INTEGRATIONS.md) |
 | `/api/weekly-digest/unsubscribe/[token]` | POST | [route](../../apps/web/src/app/api/weekly-digest/unsubscribe/[token]/route.ts) | [runWeeklyDigestUnsubscribeHttp](../../apps/web/src/lib/weeklyDigest/weeklyDigestHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |

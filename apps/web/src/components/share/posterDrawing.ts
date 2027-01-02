@@ -20,6 +20,8 @@ export type PosterWords = {
     place: string | null;
     /** The page of the business in letters, for those who type it. */
     address: string;
+    /** What the sheet asks for, if not for a booking. */
+    lines?: { ru: string; ky: string };
 };
 
 /** The code as qrcode.react draws it: how many dots are in a row, and the dots as an SVG path in units of one dot. */
@@ -211,14 +213,15 @@ function drawLarge(pen: Pen, words: PosterWords, code: PosterCode) {
     drawCode(context, code, 510, 1100, 1080, 80);
     write(pen, words.address, middle, 2270, line(1460, 70, 44), { weight: 600, colour: DEEP });
 
-    write(pen, POSTER_LINES.large.ru, middle, 2480, line(1860, 112, 60), { weight: 700, colour: WHITE });
-    write(pen, POSTER_LINES.large.ky, middle, 2605, line(1860, 88, 50), { weight: 500, colour: WHITE });
+    const lines = words.lines ?? POSTER_LINES.large;
+    write(pen, lines.ru, middle, 2480, line(1860, 112, 60), { weight: 700, colour: WHITE });
+    write(pen, lines.ky, middle, 2605, line(1860, 88, 50), { weight: 500, colour: WHITE });
     drawLogo(context, middle, 2790, 460);
 }
 
 const CARD = { width: SHEET.width / 2, height: SHEET.height / 2 } as const;
 
-function drawCard(pen: Pen, words: PosterWords, code: PosterCode, lines: { ru: string; ky: string } = POSTER_LINES.small) {
+function drawCard(pen: Pen, words: PosterWords, code: PosterCode, lines: { ru: string; ky: string } = words.lines ?? POSTER_LINES.small) {
     const { context } = pen;
     const middle = CARD.width / 2;
     plate(context, 90, 90, 870, 1090, 90, AMBER);
@@ -241,7 +244,7 @@ export function drawPicture(context: CanvasRenderingContext2D, family: string, w
     context.fillStyle = VIOLET;
     context.fillRect(0, 0, CARD.width, CARD.height);
     // Whoever looks at it may be anywhere, so not «Пока вы здесь».
-    drawCard({ context, family }, words, code, POSTER_LINES.large);
+    drawCard({ context, family }, words, code, words.lines ?? POSTER_LINES.large);
 }
 
 function drawSmall(pen: Pen, words: PosterWords, code: PosterCode) {

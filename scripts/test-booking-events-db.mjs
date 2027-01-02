@@ -10,6 +10,7 @@
 // scripts/sql/probe-correct-booking-status.sql (the owner corrects a finished visit and the money of its shift),
 // scripts/sql/probe-sold-package-name.sql (a package is sold under the name of the client's card),
 // scripts/sql/probe-queue-and-slots.sql (the live queue next to bookings by time),
+// scripts/sql/probe-take-client.sql («Принять клиента» and the QR of a visit),
 // scripts/sql/probe-login-code-delivery.sql (whether a WhatsApp sign-in code was delivered),
 // scripts/sql/probe-administrators.sql (who invites an administrator and what one may do),
 // scripts/sql/probe-branch-closures.sql (a branch closed for dates), scripts/sql/probe-reception-desk.sql (the laptop of a salon),
@@ -49,7 +50,7 @@ for (const [file, ownTransaction] of [
     ['sql/probe-administrators.sql', true], ['sql/probe-branch-closures.sql', true],
     ['sql/probe-reception-desk.sql', true], ['sql/probe-reception-by-phone.sql', true], ['sql/probe-staff-invitation-link.sql', true], ['sql/probe-retire-manager-role.sql', true], ['sql/probe-retire-admin-role.sql', true], ['sql/probe-a11-step2.sql', true], ['sql/probe-hidden-services.sql', true], ['sql/probe-login-code-delivery.sql', true],
     ['sql/probe-service-logs.sql', true], ['sql/probe-personal-data-periods.sql', true], ['sql/probe-client-phone.sql', true], ['sql/probe-booking-client-note.sql', true], ['sql/probe-correct-booking-status.sql', true], ['sql/probe-sold-package-name.sql', true], ['sql/probe-queue-and-slots.sql', true], ['sql/probe-viewer.sql', true],
-    ['sql/probe-booking-whatsapp-and-ai-limits.sql', true], ['sql/probe-gift-certificates.sql', true],
+    ['sql/probe-booking-whatsapp-and-ai-limits.sql', true], ['sql/probe-gift-certificates.sql', true], ['sql/probe-take-client.sql', true],
 ]) {
     const checks = fs.readFileSync(new URL(`./${file}`, import.meta.url), 'utf8');
     const result = spawnSync(command, [...prefix, '-X', '-qAt', '--no-password', '-v', 'ON_ERROR_STOP=1'], {

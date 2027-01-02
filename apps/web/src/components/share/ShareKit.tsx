@@ -50,6 +50,7 @@ export function ShareKit({ share, cabinet, back, opened, withQr = false }: {
                     {of('branch').map(({ id, words }) => <option key={id} value={id}>{shown(words.place ?? '')}</option>)}
                 </optgroup>
             ) : null}
+            {of('hall').map(({ id, branch }) => <option key={id} value={id}>{branch ? t('share.hallOf').replace('{name}', () => shown(branch)) : t('share.hall')}</option>)}
             {of('master').length ? (
                 <optgroup label={t('share.masters')}>
                     {of('master').map(({ id, words, branch }) => <option key={id} value={id}>{[words.name, branch].filter((part) => part !== null).map(shown).join(' · ')}</option>)}
@@ -100,16 +101,23 @@ export function ShareKit({ share, cabinet, back, opened, withQr = false }: {
                             <Button type="button" variant="outline" onClick={() => setQrOpen(true)}>{t('share.qr.show')}</Button>
                             <a href={target.url} target="_blank" rel="noopener noreferrer" className={buttonStyles({ variant: 'outline' })}>{t('dashboard.bookingLink.open')}</a>
                         </div>
-                        <div className="space-y-2">
+                        {target.kind === 'hall' ? null : <div className="space-y-2">
                             <h3 className="type-label text-[var(--text-primary)]">{t('share.where')}</h3>
                             <ul className="list-disc space-y-1 pl-5 text-[15px] text-[var(--text-secondary)]">
                                 {PLACES.filter((place) => place !== 'gis' || target.kind !== 'master').map((place) => <li key={place}>{t(`share.where.${place}`)}</li>)}
                             </ul>
-                        </div>
+                        </div>}
                     </Card>
+                    {target.kind === 'hall' && !share.queue ? (
+                        <AlertBanner
+                            variant="info"
+                            message={t('share.hall.queue')}
+                            action={cabinet === 'owner' ? <Link href="/dashboard/settings#queue" className={buttonStyles({ size: 'sm', variant: 'outline' })}>{t('share.hall.settings')}</Link> : undefined}
+                        />
+                    ) : null}
 
                     <SharePoster key={target.id} target={target} />
-                    <ShareTexts target={target} copy={copy} />
+                    {target.kind === 'hall' ? null : <ShareTexts target={target} copy={copy} />}
                     {qrOpen ? <QrDialog target={target} own={own} choice={whose(t('share.qr.whose'))} onClose={() => setQrOpen(false)} /> : null}
                 </>
             ) : null}

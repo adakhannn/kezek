@@ -5262,7 +5262,7 @@
     },
     "private.walk_in_attended(uuid,uuid)": {
       "arguments": "p_entry_id uuid, p_actor uuid",
-      "body": "9d478406afb82eed99ed683da79da263",
+      "body": "f7353e5b312c0c65b7a9b00e6997ab9e",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -5542,7 +5542,7 @@
     },
     "private.walk_in_entry_view(uuid,boolean)": {
       "arguments": "p_entry_id uuid, p_client boolean",
-      "body": "493498642427477dba792a32c971f9c7",
+      "body": "a0daf226a016bd85c90b6c335c812df5",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -5800,6 +5800,26 @@
       "result": "jsonb",
       "strict": false,
       "volatility": "s"
+    },
+    "private.walk_in_shift_line(uuid)": {
+      "arguments": "p_entry_id uuid",
+      "body": "5dad9650c485025146f169425f4f5cb4",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "void",
+      "strict": false,
+      "volatility": "v"
     },
     "private.walk_in_staff_branch(uuid,date)": {
       "arguments": "p_staff uuid, p_day date",
@@ -14722,7 +14742,7 @@
     },
     "public.staff_day_ahead(uuid)": {
       "arguments": "p_staff uuid",
-      "body": "2deb4f835754204a31840228a0c09388",
+      "body": "6bfc04f5f9b75f15e66783f632d45243",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -15633,6 +15653,68 @@
       "strict": false,
       "volatility": "s"
     },
+    "public.visit_claim(text,uuid)": {
+      "arguments": "p_hash text, p_user uuid",
+      "body": "196c7be3e7742d18493c3cddb00049cf",
+      "config": [
+        "lock_timeout=5s",
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.visit_claim_issue(uuid,uuid,text)": {
+      "arguments": "p_entry_id uuid, p_actor uuid, p_hash text",
+      "body": "cf351db7e57475a9e9c578b5b8898b0b",
+      "config": [
+        "lock_timeout=5s",
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "timestamp with time zone",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.visit_claim_state(text,uuid)": {
+      "arguments": "p_hash text, p_user uuid",
+      "body": "9913dd44b50766085e4bf0c401df0c53",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "s"
+    },
     "public.void_billing_invoice(uuid,text,uuid)": {
       "arguments": "p_invoice uuid, p_reason text, p_actor uuid",
       "body": "f89b51bc4988c8a56cad00f223bbb601",
@@ -15899,6 +15981,27 @@
       "result": "jsonb",
       "strict": false,
       "volatility": "s"
+    },
+    "public.walk_in_take(uuid,jsonb,uuid,boolean)": {
+      "arguments": "p_request_id uuid, p_payload jsonb, p_actor uuid, p_confirmed boolean DEFAULT false",
+      "body": "1191615c7d80605c907657546788c188",
+      "config": [
+        "lock_timeout=5s",
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
     },
     "public.weekly_digest_claim(timestamp with time zone,integer,integer)": {
       "arguments": "p_now timestamp with time zone DEFAULT now(), p_limit integer DEFAULT 20, p_lease_seconds integer DEFAULT 120",

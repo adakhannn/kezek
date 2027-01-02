@@ -57,7 +57,11 @@ export type QueueConflictView = {
  * Who is still ahead of a master today (public.staff_day_ahead): people in the queue, and bookings by time with the nearest one.
  * `unknown`: it could not be read, and the screen says so. Nobody ahead is an answer, no answer is not.
  */
-export type StaffDayAhead = { waiting: number; booked: number; nextAt: string | null; unknown?: true };
+export type StaffDayAhead = {
+    waiting: number; booked: number; nextAt: string | null; unknown?: true;
+    /** Somebody is in the chair: without «Готово» the visit stays out of the shift that closes. */
+    serving?: true;
+};
 
 export const NOTHING_AHEAD: StaffDayAhead = { waiting: 0, booked: 0, nextAt: null };
 export const AHEAD_UNKNOWN: StaffDayAhead = { ...NOTHING_AHEAD, unknown: true };
@@ -67,10 +71,11 @@ export const DAY_AHEAD_TIMEOUT_MS = 6_000;
 
 export function parseStaffDayAhead(value: unknown): StaffDayAhead {
     if (typeof value !== 'object' || value === null) return AHEAD_UNKNOWN;
-    const { waiting, booked_ahead: booked, next_booking_at: nextAt } = value as Record<string, unknown>;
+    const { waiting, booked_ahead: booked, next_booking_at: nextAt, serving: chair } = value as Record<string, unknown>;
     if (typeof waiting !== 'number' || typeof booked !== 'number') return AHEAD_UNKNOWN;
-    if (booked <= 0) return { waiting, booked: 0, nextAt: null };
-    return typeof nextAt === 'string' && !Number.isNaN(Date.parse(nextAt)) ? { waiting, booked, nextAt } : AHEAD_UNKNOWN;
+    const serving = typeof chair === 'number' && chair > 0 ? { serving: true as const } : {};
+    if (booked <= 0) return { waiting, booked: 0, nextAt: null, ...serving };
+    return typeof nextAt === 'string' && !Number.isNaN(Date.parse(nextAt)) ? { waiting, booked, nextAt, ...serving } : AHEAD_UNKNOWN;
 }
 
 export type QueueTicketAction = 'call' | 'start' | 'done' | 'skip' | 'remove' | 'return';

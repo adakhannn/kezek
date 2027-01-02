@@ -46,6 +46,8 @@ const TEXTS: Record<ShareTextLocale, Record<ShareVoice, Record<ShareTextId, stri
 export const POSTER_LINES = {
     large: { ru: 'Наведите камеру и запишитесь', ky: 'Камераны каратып, жазылып коюңуз' },
     small: { ru: 'Пока вы здесь, запишитесь на следующий раз', ky: 'Азыр эле кийинки жолкуга жазылып коюңуз' },
+    /** The QR of the hall leads to the choice of both. */
+    hall: { ru: 'Сейчас или на время: наведите камеру', ky: 'Азырбы же убакыткабы: камераны каратыңыз' },
 } as const;
 
 /** On the picture of a gift certificate (docs/GIFT_CERTIFICATES.md): the buyer and the guest may speak either. */

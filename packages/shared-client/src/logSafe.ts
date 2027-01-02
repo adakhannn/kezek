@@ -127,6 +127,9 @@ const PHONE_ENCODED_RE = /%2B\d{9,15}(?!\d)/gi;
 const REVIEW_LINK_RE = /\/r\/[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])/g;
 // A return reminder link /rr/<token> (docs/RETURN_REMINDERS.md): the token opens the page and «Больше не напоминать».
 const RETURN_REMINDER_LINK_RE = /\/rr\/[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])/g;
+// The QR of a visit /v/<token> (docs/WALK_IN_QUEUE.md §17): the first person who signs in there gets the visit.
+// «Войти» carries it as /auth/sign-in?redirect=%2Fv%2F<token>.
+const VISIT_LINK_RE = /(\/|%2F)v(\/|%2F)[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])/gi;
 // A weekly digest unsubscribe link (docs/digest/WEEKLY_DIGEST.md): the token turns the owner's letter off.
 const DIGEST_UNSUBSCRIBE_LINK_RE = /\/unsubscribe\/[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])/g;
 // A gift certificate /g/<code> (docs/GIFT_CERTIFICATES.md): whoever has the code can pay with it.
@@ -149,6 +152,7 @@ export function sanitizeText(value: string): string {
     return capped
         .replace(REVIEW_LINK_RE, '/r/[REDACTED]')
         .replace(RETURN_REMINDER_LINK_RE, '/rr/[REDACTED]')
+        .replace(VISIT_LINK_RE, '$1v$2[REDACTED]')
         .replace(DIGEST_UNSUBSCRIBE_LINK_RE, '/unsubscribe/[REDACTED]')
         .replace(CERTIFICATE_LINK_RE, '/g/[REDACTED]')
         .replace(CERTIFICATE_PARAM_RE, '$1[REDACTED]')

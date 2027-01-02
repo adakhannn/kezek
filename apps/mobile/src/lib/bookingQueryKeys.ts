@@ -35,6 +35,9 @@ export const BOOKING_QUERY_ROOTS = [
     'staff-bookings',
     'staff-booking-slots',
     'staff-queue',
+    // «Готово» puts the service into the open shift by itself (docs/WALK_IN_QUEUE.md §17).
+    'staff-finance',
+    'staff-shifts-stats',
     // Business
     'manager-bookings',
     'manage-bookings-list',

@@ -195,6 +195,8 @@ describe('commands', () => {
             .toBe(`${online}\n\nНе удалось проверить, кто ещё ждёт и записан на сегодня. Посмотрите записи, прежде чем закрывать.`);
         expect(shiftCloseNotes({ ...AHEAD, waiting: 0, booked: 1 }, t, 'Asia/Bishkek', 'own'))
             .toBe(`${online}\n\nВпереди ещё 1 запись, ближайшая в 15:30: с закрытием смены она не отменится, клиент придёт.`);
+        expect(shiftCloseNotes({ ...NOTHING_AHEAD, serving: true }, t, 'Asia/Bishkek', 'own'))
+            .toBe(`Визит ещё идёт. Сначала нажмите «Готово», иначе его услуга не попадёт в эту смену.\n\n${online}`);
         expect(shiftCloseNotes(AHEAD, t, 'Asia/Bishkek', 'own')).toBe(`${online}\n\nВ очереди 2 человека: с закрытием смены их места отменятся.\n\n`
             + 'Впереди ещё 3 записи, ближайшая в 15:30: с закрытием смены они не отменятся, клиенты придут.');
     });

@@ -1,6 +1,7 @@
 'use client';
 
 import type { CancelReason } from '@core-domain/booking';
+import { parseTakeAsks, type TakeAsks } from '@shared-client/takeClient';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { parseQueueBoard, type QueueAction, type QueueBoard, type QueueCommandAnswer } from './walkInQueueModel';
@@ -32,6 +33,10 @@ function newRequestId(): string {
         ? crypto.randomUUID()
         : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (c) => (Number(c) ^ (Math.random() * 16) >> (Number(c) / 4)).toString(16));
 }
+
+/** «Принять клиента»: the visit has begun, or what the master should know first. */
+export type TakeInput = { service_ids: string[]; client_name?: string | null; client_phone?: string | null; confirmed?: boolean };
+export type TakeAnswer = { asks: TakeAsks; begun: null } | { asks: null; begun: QueueCommandAnswer };
 
 type QueueApi = '/api/dashboard/queue' | '/api/administrator/queue' | '/api/reception/queue' | '/api/staff/queue';
 /** The laptop's own branch and the master's own card: the server is not told one. */
@@ -170,5 +175,26 @@ export function useWalkInQueue(branchId: string | null, api: QueueApi = '/api/da
         }
     }, [api, load, lost, request]);
 
-    return { board, loading, error, updatedAt, busy, unsure, reload: load, act, callNext, attend, add, newRequestId };
+    /** «Принять клиента» (only the master's own queue). The same form keeps its number, also when it is confirmed. */
+    const take = useCallback(async (input: TakeInput, requestId: string): Promise<ApiAnswer<TakeAnswer>> => {
+        setBusy('take');
+        try {
+            const response = await request(`${api}/take`, {
+                method: 'POST',
+                headers: { 'content-type': 'application/json', 'Idempotency-Key': requestId },
+                body: JSON.stringify(input),
+            });
+            const answer = await readAnswer<unknown>(response);
+            if (!answer.ok) return answer;
+            const asks = parseTakeAsks(answer.data);
+            return { ok: true, data: asks ? { asks, begun: null } : { asks: null, begun: answer.data as QueueCommandAnswer } };
+        } catch {
+            return { ok: false, message: null };
+        } finally {
+            setBusy(null);
+            void load();
+        }
+    }, [api, load, request]);
+
+    return { board, loading, error, updatedAt, busy, unsure, reload: load, act, callNext, attend, add, take, newRequestId };
 }

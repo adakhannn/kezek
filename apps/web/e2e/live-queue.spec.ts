@@ -125,7 +125,7 @@ test('живая очередь: клиент, стойка и мастер ря
         await board.getByTestId('walk-in-by-time').getByRole('button', { name: 'Не пришёл' }).click();
         await expect(board.getByTestId('walk-in-by-time')).toHaveCount(0);
         await expect(expected).not.toHaveText(behindVisit, POLL);
-        await expect(headline).toHaveText('Вы следующий');
+        await expect(headline).toHaveText('Мастер свободен, проходите');
     });
 
     await test.step('второго человека добавляют на стойке, первого зовут', async () => {

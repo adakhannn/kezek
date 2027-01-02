@@ -102,7 +102,7 @@ function QueueSettingsFields({ bizId, initial }: { bizId: string; initial: WalkI
     const on = mode !== 'off';
 
     return (
-        <Card variant="elevated" padding="lg" data-testid="walk-in-queue-settings">
+        <Card id="queue" className="scroll-mt-24" variant="elevated" padding="lg" data-testid="walk-in-queue-settings">
             <h2 className="type-section-title text-[var(--text-primary)]">{t('queue.settings.title', 'Живая очередь')}</h2>
             <p className="type-caption mt-1 text-[var(--text-secondary)]">
                 {t('queue.settings.hint')}

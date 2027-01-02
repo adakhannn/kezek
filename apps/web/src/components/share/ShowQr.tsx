@@ -26,7 +26,7 @@ export function QrDialog({ target, own = false, choice, onClose }: {
             <div className="flex flex-col items-center gap-4 text-center">
                 {choice ? <div className="w-full text-left">{choice}</div> : null}
                 <QrFrame url={target.url} label={t('share.qr.alt').replace('{name}', () => names[0])} name={names[0]} place={names[1]} codeRef={codeRef} />
-                <p className="text-[var(--text-primary)]">{t(own ? 'share.qr.hint.own' : target.kind === 'master' ? 'share.qr.hint.master' : 'share.qr.hint.place')}</p>
+                <p className="text-[var(--text-primary)]">{t(own ? 'share.qr.hint.own' : target.kind === 'hall' ? 'share.qr.hint.hall' : target.kind === 'master' ? 'share.qr.hint.master' : 'share.qr.hint.place')}</p>
                 <Button type="button" variant="outline" onClick={() => { if (codeRef.current) void downloadQr(codeRef.current, qrFileName(target), target.words); }}>{t('share.qr.download')}</Button>
                 <p className="type-caption max-w-full break-all text-[var(--text-muted)]" data-testid="qr-url">{target.url}</p>
             </div>

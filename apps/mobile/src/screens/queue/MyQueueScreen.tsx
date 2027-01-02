@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { QueueToldBy } from '@shared-client/queueBoard';
+import { goesInNow } from '@shared-client/takeClient';
 import { useQuery } from '@tanstack/react-query';
 
 import Badge from '../../components/ui/Badge';
@@ -183,7 +184,7 @@ export function QueueTicket({ entry, onChanged }: { entry: ClientQueueEntry; onC
                 <Badge label={t('queue.desk.queue')} icon="people-outline" tone={active ? 'accent' : 'neutral'} />
                 {active ? (
                     <Text style={styles.headline} accessibilityRole="header" accessibilityLiveRegion="polite" testID="my-queue-headline">
-                        {ticketHeadline(entry, t)}
+                        {goesInNow(entry) ? t('queue.client.ticket.goNow') : ticketHeadline(entry, t)}
                     </Text>
                 ) : (
                     <Text style={styles.closed} accessibilityRole="header" accessibilityLiveRegion="polite" testID="my-queue-closed">

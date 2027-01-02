@@ -83,7 +83,7 @@ export function SharePoster({ target }: { target: ShareTarget }) {
 
     return (
         <Card padding="md" className="space-y-4">
-            <SectionHeader title={title} description={t('share.poster.lead')} />
+            <SectionHeader title={title} description={t(target.kind === 'hall' ? 'share.poster.hall' : 'share.poster.lead')} />
             <SegmentedControl
                 ariaLabel={t('share.poster.kind')}
                 options={[{ value: 'large', label: t('share.poster.large') }, { value: 'small', label: t('share.poster.small') }]}

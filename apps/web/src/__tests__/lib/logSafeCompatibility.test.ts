@@ -37,6 +37,14 @@ test('the code of a gift certificate is money and stays out of the logs', () => 
     expect(sanitizeText('/api/dashboard/gift-certificates?search=Nurai')).toContain('search=Nurai');
 });
 
+test('the key of a visit stays out of the logs, also inside the address of the sign-in page', () => {
+    const key = 'Ab3_-'.repeat(8) + 'xyz';
+    for (const text of [`GET /v/${key} 200`, `/auth/sign-in?redirect=%2Fv%2F${key}`]) {
+        expect(sanitizeText(text)).not.toContain(key);
+    }
+    expect(sanitizeText(`/auth/sign-in?redirect=%2Fv%2F${key}`)).toContain('redirect=%2Fv%2F[REDACTED]');
+});
+
 // ARCH-04: server logs in production (Vercel) carry sanitized details and warnings; they used
 // to print the bare message, so a database failure showed up as "[Scope] Failure" and nothing else.
 test('server production logs carry one sanitized line with details, and warnings', () => {

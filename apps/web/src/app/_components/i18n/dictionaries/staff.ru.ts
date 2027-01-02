@@ -508,6 +508,7 @@ export const staffRu = {
     'staff.finance.closeConfirm.onlineStaff': 'Новые клиенты уже не смогут записаться к вам на сегодня.',
     'staff.finance.closeConfirm.onlineOwner': 'Новые клиенты уже не смогут записаться к этому мастеру на сегодня.',
     'staff.finance.closeConfirm.unknown': 'Не удалось проверить, кто ещё ждёт и записан на сегодня. Посмотрите записи, прежде чем закрывать.',
+    'staff.finance.closeConfirm.serving': 'Визит ещё идёт. Сначала нажмите «Готово», иначе его услуга не попадёт в эту смену.',
     'staff.finance.closeConfirm.booked.one': 'Впереди ещё {count} запись, ближайшая в {time}: с закрытием смены она не отменится, клиент придёт.',
     'staff.finance.closeConfirm.booked.few': 'Впереди ещё {count} записи, ближайшая в {time}: с закрытием смены они не отменятся, клиенты придут.',
     'staff.finance.closeConfirm.booked.many': 'Впереди ещё {count} записей, ближайшая в {time}: с закрытием смены они не отменятся, клиенты придут.',

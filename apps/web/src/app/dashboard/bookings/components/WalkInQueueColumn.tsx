@@ -41,6 +41,10 @@ type Props = {
     bizId?: string;
     /** The master's own block has its own heading. */
     showName?: boolean;
+    /** False while the live queue is off: a master takes those who walk in («Принять клиента»), and nobody waits. */
+    queueOn?: boolean;
+    /** Under the buttons of a visit that goes on. */
+    underServing?: (entry: QueueEntry) => ReactNode;
     notice?: ColumnNotice;
     onNoticeClose: () => void;
     onAction: (entry: QueueEntry, action: QueueAction) => void;
@@ -53,7 +57,7 @@ type Props = {
  * one big button for the next one.
  */
 export function WalkInQueueColumn({
-    member, timezone, now, callTimeoutMin, shifts, busy, disabled, attendance, canRemove, cards, bizId, showName = true, notice, onNoticeClose, onAction, onCallNext, onAttend,
+    member, timezone, now, callTimeoutMin, shifts, busy, disabled, attendance, canRemove, cards, bizId, showName = true, queueOn = true, underServing, notice, onNoticeClose, onAction, onCallNext, onAttend,
 }: Props) {
     const { t, locale } = useLanguage();
     const { current, waiting } = splitEntries(member.entries);
@@ -143,7 +147,8 @@ export function WalkInQueueColumn({
                 {timedOut ? t('queue.notArrived') : t(entry.status === 'serving' ? 'queue.status.serving' : entry.status === 'called' ? 'queue.status.called' : 'queue.status.waiting')}
             </Badge>
         );
-        return ticket(entry, queueTicketActions(entry.status, canRemove).map((action) => button(entry, action, timedOut)), badge, timing);
+        const buttons = queueTicketActions(entry.status, canRemove).map((action) => button(entry, action, timedOut));
+        return ticket(entry, entry.status === 'serving' && underServing ? <>{buttons}{underServing(entry)}</> : buttons, badge, timing);
     }
 
     /** The visit by time that is going on. When somebody from the queue takes its time: did its client come? Or they have, and the time stays theirs. */
@@ -177,7 +182,7 @@ export function WalkInQueueColumn({
     const shift = member.shift === 'open' ? t('queue.shift.open') : member.shift === 'closed' ? t('queue.shift.closed') : t('queue.shift.none');
     const facts = [
         ...(!member.working_today ? [t('queue.notWorkingToday')] : shifts ? [shift] : []),
-        fill('queue.waitingCount', { count: String(waiting.length) }),
+        ...(queueOn || waiting.length > 0 ? [fill('queue.waitingCount', { count: String(waiting.length) })] : []),
         ...(delay ? [fill('queue.delay', { min: String(delay) })] : []),
     ];
     const recent = member.recent.filter((entry) => canReturnToQueue(entry, now));
@@ -223,10 +228,12 @@ export function WalkInQueueColumn({
                 </section>
             ) : null}
             {around.next ? <p className="type-caption mt-3 text-[var(--text-secondary)]" data-testid="walk-in-by-time-next">{byTime('queue.byTime.next', around.next)}</p> : null}
-            <section className="mt-3">
-                <h4 className="type-label text-[var(--text-secondary)]">{t('queue.waiting')}</h4>
-                {waiting.length === 0 ? <p className={`${caption} mt-1`}>{t('queue.empty')}</p> : <ol className="mt-1 space-y-2">{waiting.map(active)}</ol>}
-            </section>
+            {queueOn || waiting.length > 0 ? (
+                <section className="mt-3">
+                    <h4 className="type-label text-[var(--text-secondary)]">{t('queue.waiting')}</h4>
+                    {waiting.length === 0 ? <p className={`${caption} mt-1`}>{t('queue.empty')}</p> : <ol className="mt-1 space-y-2">{waiting.map(active)}</ol>}
+                </section>
+            ) : null}
             {recent.length > 0 ? (
                 <section className="mt-3">
                     <h4 className="type-label text-[var(--text-secondary)]">{t('queue.recent')}</h4>

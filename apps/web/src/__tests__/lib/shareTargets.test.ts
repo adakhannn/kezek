@@ -1,4 +1,6 @@
 /** @jest-environment node */
+import { POSTER_LINES } from '@shared-client/shareTexts';
+
 import { isBusinessBookable } from '@/lib/publicCatalog';
 import { loadShare } from '@/lib/shareTargets';
 import { readStaffReadiness } from '@/lib/staffReadiness';
@@ -57,6 +59,10 @@ it('offers the whole business, its branches and the masters clients can book, ea
         { kind: 'business', id: 'biz-1', url: page, words: { name: 'Салон Ак', place: null, address: 'kelchi.kg/b/salon-ak' }, branch: null },
         { kind: 'branch', id: CENTER, url: `${page}?branch=000000c1`, words: { name: 'Салон Ак', place: 'Центр', address: 'kelchi.kg/b/salon-ak' }, branch: null },
         { kind: 'branch', id: SOUTH, url: `${page}?branch=000000c2`, words: { name: 'Салон Ак', place: 'Южный', address: 'kelchi.kg/b/salon-ak' }, branch: null },
+        ...[[CENTER, 'Центр'], [SOUTH, 'Южный']].map(([id, branch]) => ({
+            kind: 'hall', id: `hall-${id}`, url: `https://kelchi.kg/h/${id}`, branch,
+            words: { name: 'Салон Ак', place: branch, address: 'kelchi.kg/b/salon-ak', lines: POSTER_LINES.hall },
+        })),
         { kind: 'master', id: AIGUL, url: `${page}?staff=000000a1`, words: { name: 'Айгуль', place: 'Салон Ак', address: 'kelchi.kg/b/salon-ak' }, branch: 'Центр', branchId: CENTER },
         { kind: 'master', id: BEK, url: `${page}?staff=000000a2`, words: { name: 'Бек', place: 'Салон Ак', address: 'kelchi.kg/b/salon-ak' }, branch: 'Южный', branchId: SOUTH },
     ]);
@@ -71,7 +77,7 @@ it('does not offer the only branch apart from the business', async () => {
     tables.branches = { data: [{ id: CENTER, name: 'Центр' }] };
     tables.staff = { data: [{ id: AIGUL, full_name: 'Айгуль', branch_id: CENTER }] };
     const share = await loadShare(admin, 'biz-1');
-    expect(share?.targets.map(({ kind, branch, branchId }) => [kind, branch, branchId])).toEqual([['business', null, undefined], ['master', null, CENTER]]);
+    expect(share?.targets.map(({ kind, branch, branchId }) => [kind, branch, branchId])).toEqual([['business', null, undefined], ['hall', null, undefined], ['master', null, CENTER]]);
 });
 
 it('does not write the name of a person twice when the business is called after them', async () => {
@@ -103,7 +109,7 @@ it('gives a master only their own link', async () => {
 
 it('gives an administrator the business and what is in their branches', async () => {
     const share = await loadShare(admin, 'biz-1', { branchIds: [SOUTH] });
-    expect(share?.targets.map(({ kind, id }) => [kind, id])).toEqual([['business', 'biz-1'], ['branch', SOUTH], ['master', BEK]]);
+    expect(share?.targets.map(({ kind, id }) => [kind, id])).toEqual([['business', 'biz-1'], ['branch', SOUTH], ['hall', `hall-${SOUTH}`], ['master', BEK]]);
     // Чолпон works in the other branch.
     expect(share?.waiting).toEqual([]);
 });

@@ -513,6 +513,18 @@ Limiter: `public/shared` = 10 / 60 секунд, `publicRead` = 300 / 60 сек�
 | Limiter | route `read`; затем `read` на пользователя (`identifier: user.id`) |
 | Ошибки | 401; 400 validation; 404 филиал не найден или закрыт; ошибки очереди |
 
+### POST `/api/visit/claim`
+
+<!-- api-contract: POST /api/visit/claim -->
+
+| Часть | Контракт |
+| --- | --- |
+| Что | Клиент, который отсканировал QR визита у мастера и вошёл, забирает визит в свой аккаунт ([WALK_IN_QUEUE](../WALK_IN_QUEUE.md) §17). Страница `/v/<ключ>` только читает, меняет эта кнопка |
+| Доступ | вход обязателен; limiter — route `normal` |
+| Вход | JSON strict `{ token }` (43 символа base64url) |
+| Успех | `data: { status: 'yours', own_visit, start_at, tz, business: { name, slug }, staff_name, services[] }`; повтор того же клиента отвечает так же |
+| Ошибки | 400; 401; 403 `visit_own` (мастер сканирует свой же код); 404 `visit_link_old`; 409 `visit_taken`, `walk_in_already_queued` |
+
 ### POST `/api/queue/join`
 
 <!-- api-contract: POST /api/queue/join -->
@@ -520,7 +532,7 @@ Limiter: `public/shared` = 10 / 60 секунд, `publicRead` = 300 / 60 сек�
 | Часть | Контракт |
 | --- | --- |
 | Вход | заголовок `Idempotency-Key` (UUID v4, обязателен); JSON strict `{ branch_id, staff_id \| null, service_ids (1–5 разных), client_phone? (≤32), lat?, lon?, accuracy_m? }`. `client_phone` нужен, если в аккаунте нет телефона, и сохраняется в нём, как после записи на время. Координаты нужны, если у филиала есть координаты и радиус (`walk_in_join_radius_m`); не сохраняются и не пишутся в логи |
-| Успех | `data: { entry, replayed }`; `entry` — вид талона клиента: `id, status, close_reason, booking_id, biz_id, branch_id, staff_id, queue_day, start_at, end_at, eta_start, position, people_ahead, booked_ahead, fits_today, delay_min, return_until, joined_at, called_at, serving_at, closed_at, services[]{id,name_ru,name_ky,name_en,duration_min}, told_by, business{name,slug,tz}, branch{name,address}, staff{id,name}` (смысл полей плана — [у ресепшена](BUSINESS_WORKFLOWS.md#живая-очередь-ресепшен)); `told_by` — как до клиента дойдёт «подходите»: `app` (уведомление приложения), `telegram` или `none` (никак); не ждёт и не позван — `null`; повтор того же ключа тем же пользователем — тот же талон, `replayed: true`; тот же ключ другим пользователем — 409 `walk_in_request_conflict` |
+| Успех | `data: { entry, replayed }`; `entry` — вид талона клиента: `id, status, close_reason, booking_id, biz_id, branch_id, staff_id, queue_day, start_at, end_at, eta_start, position, people_ahead, booked_ahead, fits_today, delay_min, master_free, return_until, joined_at, called_at, serving_at, closed_at, services[]{id,name_ru,name_ky,name_en,duration_min}, told_by, business{name,slug,tz}, branch{name,address}, staff{id,name}` (смысл полей плана — [у ресепшена](BUSINESS_WORKFLOWS.md#живая-очередь-ресепшен)); `told_by` — как до клиента дойдёт «подходите»: `app` (уведомление приложения), `telegram` или `none` (никак); не ждёт и не позван — `null`; повтор того же ключа тем же пользователем — тот же талон, `replayed: true`; тот же ключ другим пользователем — 409 `walk_in_request_conflict` |
 | Правила | один активный талон у клиента во всём Kelchi; 3 входа в день; 2 «не подошёл» за 30 дней — 7 дней только через администратора; открытая смена мастера (`walk_in_requires_shift`, не действует без раздела «Финансы»); мастер принимает очередь; не больше `walk_in_max_waiting` ожидающих и `walk_in_max_wait_min` ожидания; запись (`bookings.source = walk_in`) ставится в самое раннее окно рабочего дня после тех, кто уже ждёт, и никогда не сдвигает записи на время; мастеру и владельцу уходит `queue_joined` (push, иначе Telegram) |
 | Limiter | route `normal`; затем 5 за 10 минут на аккаунт (не на адрес) |
 | Ошибки | 401; 400 без ключа, с неверным телом, без телефона (`client_phone_required`) или с неверным (`invalid_client_phone`); 404 филиал; ошибки очереди |

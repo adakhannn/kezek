@@ -36,6 +36,7 @@ export function CloseShiftConfirm({
     const counted = (who: 'queue' | 'booked', count: number) =>
         t(`staff.finance.closeConfirm.${who}.${bookingCountForm(count, locale)}`).replace('{count}', String(count));
     const notes = closesToday ? [
+        ahead?.serving ? t('staff.finance.closeConfirm.serving') : null,
         t(isOwnerView ? 'staff.finance.closeConfirm.onlineOwner' : 'staff.finance.closeConfirm.onlineStaff'),
         ahead?.unknown ? t('staff.finance.closeConfirm.unknown') : null,
         ahead?.waiting ? counted('queue', ahead.waiting) : null,

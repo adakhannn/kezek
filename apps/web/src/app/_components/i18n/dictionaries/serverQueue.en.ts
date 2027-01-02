@@ -36,5 +36,8 @@ export const serverQueueEn = {
     'server.queue.forbidden': 'You have no access to this master\'s queue',
     'server.queue.busy': 'The queue is busy. Try again in a few seconds.',
     'server.queue.failed': 'The queue action could not be completed',
+    'server.queue.visitTaken': 'This visit is already linked to a client account',
+    'server.queue.visitLinkOld': 'This link no longer works. Ask the staff member to show the QR again.',
+    'server.queue.visitOwn': 'This is your client’s visit: the client should scan the code with their own phone.',
     'server.queue.rescheduleNotAllowed': 'A place in the live queue cannot be rescheduled. Leave the queue and book a time instead.',
 } as const;

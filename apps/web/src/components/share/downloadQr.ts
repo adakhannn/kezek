@@ -36,7 +36,7 @@ export async function downloadQr(svg: SVGSVGElement, fileName: string, words: Po
 
 /** «kelchi-salon-ak-aigul-qr»: with four masters in one folder it is seen whose code is whose. */
 export function qrFileName({ kind, url, words }: ShareTarget): string {
-    const slug = url.split('/b/')[1]?.split(/[/?]/)[0] ?? 'booking';
+    const slug = url.split('/b/')[1]?.split(/[/?]/)[0] ?? (kind === 'hall' ? 'zal' : 'booking');
     const whose = kind === 'business' ? '' : transliterate((kind === 'branch' ? words.place : words.name) ?? '');
     return ['kelchi', slug, whose.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, ''), 'qr'].filter(Boolean).join('-');
 }

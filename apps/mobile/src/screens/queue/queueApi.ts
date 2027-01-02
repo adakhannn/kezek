@@ -2,6 +2,7 @@ import type { CancelReason } from '@core-domain/booking';
 import {
     AHEAD_UNKNOWN, DAY_AHEAD_TIMEOUT_MS, parseStaffDayAhead, type QueueBookingByTime, type QueueConflictView, type QueueEntryPlan, type QueueStaffPlan, type QueueTicketAction, type StaffDayAhead,
 } from '@shared-client/queueBoard';
+import { parseTakeAsks, type TakeAsks } from '@shared-client/takeClient';
 
 import type { Translate } from '../../i18n';
 import { apiRequest } from '../../lib/api';
@@ -85,11 +86,12 @@ export const QUEUE_POLL_MS = 15_000;
 
 /**
  * Whether the salon sees its queue: while it is on, and after the owner turned it off as long as today's tickets
- * remain (they are served to the end of the day, §4.8). New tickets need the queue on.
+ * wait (they are served to the end of the day, §4.8). New tickets need the queue on. Whoever sits with a master is no queue: «Принять
+ * клиента» works without one (§17).
  */
 export function queueVisible(board: QueueBoard | null | undefined): board is QueueBoard {
     if (!board) return false;
-    return board.settings.mode !== 'off' || board.staff.some((member) => member.entries.length > 0);
+    return board.settings.mode !== 'off' || board.staff.some((member) => member.entries.some((entry) => entry.status !== 'serving'));
 }
 
 const SETTINGS_DEFAULTS: QueueSettings = {
@@ -284,6 +286,33 @@ export async function addToQueue(
     if (!entry) throw new Error('Unexpected queue answer');
     try { await acknowledgeBookingRequest(userId, identity, requestId); } catch { /* A kept key safely replays the same ticket. */ }
     return entry;
+}
+
+export type TakeClientInput = { service_ids: string[]; client_name?: string | null; client_phone?: string | null };
+/** The visit has begun, or what the master should know first. */
+export type TakeClientAnswer = { asks: TakeAsks; begun: null } | { asks: null; begun: QueueCommandResult };
+
+/**
+ * «Принять клиента» (POST /api/staff/queue/take, docs/WALK_IN_QUEUE.md §17). The open form gives its own key, also
+ * when it is confirmed: a retry after a lost answer finds the visit that goes on. Not a kept key of the same body, as for a booking: the
+ * next client with the same service and no name is another visit.
+ */
+export async function takeClient(staffId: string, input: TakeClientInput, confirmed: boolean, requestId: string): Promise<TakeClientAnswer> {
+    const body = compact(input as Record<string, unknown>);
+    const data = unwrap(await apiRequest<Envelope>('/api/staff/queue/take', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Idempotency-Key': requestId, ...staffHeaders(staffId) },
+        body: JSON.stringify(confirmed ? { ...body, confirmed } : body),
+    }));
+    const asks = parseTakeAsks(data);
+    return asks ? { asks, begun: null } : { asks: null, begun: commandResult(data) };
+}
+
+/** POST /api/staff/queue/[id]/visit-link: the address of the QR by which the client keeps this visit. */
+export async function fetchVisitLink(staffId: string, entryId: string): Promise<string> {
+    const data = unwrap(await apiRequest<Envelope>(`/api/staff/queue/${encodeURIComponent(entryId)}/visit-link`, { method: 'POST', headers: staffHeaders(staffId) }));
+    if (!isRecord(data) || typeof data.url !== 'string') throw new Error('Unexpected queue answer');
+    return data.url;
 }
 
 /**

@@ -63,6 +63,10 @@ const FAILURES: Readonly<Record<string, Failure>> = {
     INVALID_WALK_IN_REQUEST: ['validation', m['server.queue.invalidRequest'], 400],
     WALK_IN_NOT_FOUND: ['not_found', m['server.queue.notFound'], 404],
     WALK_IN_FORBIDDEN: ['forbidden', m['server.queue.forbidden'], 403],
+    // The QR of a visit (20270102150000).
+    VISIT_TAKEN: ['visit_taken', m['server.queue.visitTaken'], 409],
+    VISIT_LINK_OLD: ['visit_link_old', m['server.queue.visitLinkOld'], 404],
+    VISIT_OWN: ['visit_own', m['server.queue.visitOwn'], 403],
 };
 
 /**
@@ -228,6 +232,41 @@ function commandResult(data: unknown): QueueCommandResult | null {
         finished: Array.isArray(data.finished) ? data.finished.filter((id): id is string => typeof id === 'string') : [],
         released: data.released === true,
     };
+}
+
+export type TakeClientInput = {
+    requestId: string; actorId: string; confirmed: boolean;
+    payload: { biz_id: string; staff_id: string; service_ids: string[]; client_name?: string | null; client_phone?: string | null };
+};
+
+/** walk_in_take: the visit has begun, or what the master should know first (`asks`, nothing is changed). */
+export async function takeClient(db: QueueRpcPort, input: TakeClientInput, scope: string) {
+    const name = 'walk_in_take';
+    const result = await call(db, name, {
+        p_request_id: input.requestId, p_payload: input.payload, p_actor: input.actorId, p_confirmed: input.confirmed,
+    }, scope);
+    if (!result.ok) return result;
+    const data = result.data;
+    if (isRecord(data) && data.entry === null && isRecord(data.asks)) return { ok: true as const, asks: data.asks };
+    // A repeat of the key answers the visit alone.
+    const begun = commandResult(isRecord(data) && data.replayed === true ? { changed: false, ...data } : data);
+    return begun ? { ok: true as const, asks: null, data: begun } : unexpected(scope, name);
+}
+
+/** visit_claim_issue: the QR of a visit that goes on, in place of the former one. Returns until when it is good. */
+export async function issueVisitLink(db: QueueRpcPort, input: { entryId: string; actorId: string; hash: string }, scope: string) {
+    const name = 'visit_claim_issue';
+    const result = await call(db, name, { p_entry_id: input.entryId, p_actor: input.actorId, p_hash: input.hash }, scope);
+    if (!result.ok) return result;
+    return typeof result.data === 'string' ? { ok: true as const, expiresAt: result.data } : unexpected(scope, name);
+}
+
+/** visit_claim: the visit goes to the account of whoever scanned its QR, once. */
+export async function claimVisit(db: QueueRpcPort, input: { hash: string; userId: string }, scope: string) {
+    const name = 'visit_claim';
+    const result = await call(db, name, { p_hash: input.hash, p_user: input.userId }, scope);
+    if (!result.ok) return result;
+    return isRecord(result.data) ? { ok: true as const, data: result.data } : unexpected(scope, name);
 }
 
 /**

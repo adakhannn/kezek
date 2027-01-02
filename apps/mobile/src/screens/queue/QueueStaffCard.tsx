@@ -62,6 +62,10 @@ type Props = {
      * booking (the server answers 403 otherwise). Absent: no button.
      */
     onOpenCard?: (entry: QueueEntry, key: string) => void;
+    /** False while the live queue is off: a master takes those who walk in («Принять клиента»), and nobody waits. */
+    queueOn?: boolean;
+    /** Under the buttons of a visit that goes on. */
+    underServing?: (entry: QueueEntry) => ReactNode;
 };
 
 /**
@@ -70,7 +74,7 @@ type Props = {
  * call_timeout_min passed the salon sees «Не подошёл?» (§4.6). Statuses are words and colours, never colour alone.
  */
 export default function QueueStaffCard({
-    member, timezone, callTimeoutMin, now, shifts, showName, canRemove, attendance, pending, notice, onNoticeClose, onAction, onCallNext, onSkipAndNext, onAttend, onOpenCard,
+    member, timezone, callTimeoutMin, now, shifts, showName, canRemove, attendance, pending, notice, onNoticeClose, onAction, onCallNext, onSkipAndNext, onAttend, onOpenCard, queueOn = true, underServing,
 }: Props) {
     const { t } = useLanguage();
     const nameOf = useEntryName();
@@ -99,6 +103,7 @@ export default function QueueStaffCard({
     const renderEntry = (entry: QueueEntry) => (
         <QueueEntryRow
             key={entry.id}
+            under={entry.status === 'serving' ? underServing?.(entry) : undefined}
             entry={entry}
             timezone={timezone}
             now={now}
@@ -121,9 +126,9 @@ export default function QueueStaffCard({
                     {showName ? <Text style={styles.name} accessibilityRole="header">{member.name}</Text> : null}
                     <Text style={styles.meta} accessibilityLiveRegion="polite">
                         {[
-                            waiting.length > 0 ? translatePlural(t, 'queue.peopleWaiting', waiting.length) : t('queue.staffEmpty'),
+                            waiting.length > 0 ? translatePlural(t, 'queue.peopleWaiting', waiting.length) : queueOn ? t('queue.staffEmpty') : '',
                             ...(delay ? [t('queue.delay', { min: String(delay) })] : []),
-                        ].join(' · ')}
+                        ].filter(Boolean).join(' · ')}
                     </Text>
                 </View>
                 {shift ? <StatusPill label={t(shift.key)} tone={shift.tone} testID={`queue-shift-${member.staff_id}`} /> : null}
@@ -228,9 +233,10 @@ const ACTION_KEYS: Record<QueueAction, MobileI18nKey> = {
 };
 
 function QueueEntryRow({
-    entry, timezone, now, actions, pending, busy, timedOut, hasNext, onAction, onSkipAndNext, onWaitMore, onOpenCard,
+    entry, timezone, now, actions, pending, busy, timedOut, hasNext, onAction, onSkipAndNext, onWaitMore, onOpenCard, under,
 }: {
     entry: QueueEntry;
+    under?: ReactNode;
     timezone?: string | null;
     now: Date;
     actions: QueueAction[];
@@ -339,6 +345,7 @@ function QueueEntryRow({
                     />
                 ))}
             </ButtonRow>
+            {under}
         </View>
     );
 }

@@ -115,7 +115,7 @@ export const NOT_IN_MATRIX: Array<{ route: string; why: string }> = [
     { route: 'administrator/', why: 'The caller is an administrator, not an owner: the database checks the branches (administratorDesk.test.ts, administrator.spec.ts).' },
     { route: 'reception/', why: 'Works on a connected tablet from a screen opened by a phone; the tablet belongs to one branch (test-reception-desk-isolated, probe-reception-by-phone).' },
     { route: 'staff/me/', why: 'The master\'s own records, found by the card of the caller.' },
-    { route: 'staff/queue/', why: 'The master\'s own queue: walk_in_queue commands check the card of the caller.' },
+    { route: 'staff/queue/', why: 'The master\'s own queue: walk_in_queue commands and the QR of a visit check the card of the caller.' },
     { route: 'staff-invitations/', why: 'The invited person\'s own invitation.' },
     { route: 'mobile/bookings/[id]', why: 'Reads one booking for its client, master or manager: mobileBookingsService.test.ts.' },
     { route: 'bookings/[id]/mark-own-visit', why: 'Allowed to the master of the visit: its rules are in markAttendanceHttpService.test.ts.' },

@@ -8,6 +8,7 @@ jest.mock('@/lib/rateLimit', () => ({
     rateLimitDeniedResponse: jest.fn(() => new Response(JSON.stringify({ ok: false, error: 'rate_limit_exceeded' }), { status: 429 })),
     RateLimitConfigs: { normal: { maxRequests: 30, windowMs: 60000, perSession: true } },
 }));
+jest.mock('@/lib/env', () => ({ ...jest.requireActual('@/lib/env'), getSiteOrigin: () => 'https://kelchi.kg/' }));
 jest.mock('@/lib/walkInQueue/queueNotifyNow', () => ({ scheduleQueueNotification: jest.fn() }));
 
 import { NextResponse } from 'next/server';
@@ -32,6 +33,9 @@ import {
     runStaffQueueAddHttp,
     runStaffQueueCallNextHttp,
     runStaffQueueHttp,
+    runStaffQueueTakeHttp,
+    runStaffVisitLinkHttp,
+    runVisitClaimHttp,
 } from '@/lib/walkInQueue/walkInQueueHttp';
 
 const BRANCH = '11111111-1111-4111-8111-111111111111';
@@ -315,5 +319,56 @@ describe('master', () => {
             p_payload: { biz_id: 'biz-1', branch_id: BRANCH, staff_id: STAFF, service_ids: [SERVICE], client_id: null, client_name: null, client_phone: null },
         });
         expect((await runStaffQueueAddHttp(json('http://localhost/api/staff/queue', { service_ids: [SERVICE], staff_id: STAFF }))).status).toBe(400);
+    });
+});
+
+describe('«Принять клиента» and the QR of a visit (docs/WALK_IN_QUEUE.md §17)', () => {
+    const TAKE = 'http://localhost/api/staff/queue/take';
+    const TOKEN = 'a'.repeat(43);
+
+    test('the visit is of the master who asks; a master named in the body is refused', async () => {
+        admin.rpc.mockResolvedValue({ data: { entry, changed: true, moved: false, conflict: null, notify_event_id: null, replayed: false }, error: null });
+        expect((await runStaffQueueTakeHttp(json(TAKE, { service_ids: [SERVICE], staff_id: BRANCH }))).status).toBe(400);
+        expect((await runStaffQueueTakeHttp(json(TAKE, { service_ids: [SERVICE] }, {}))).status).toBe(400);
+        expect(admin.rpc).not.toHaveBeenCalled();
+        const response = await runStaffQueueTakeHttp(json(TAKE, { service_ids: [SERVICE], client_name: 'Бакыт' }));
+        expect(response.status).toBe(200);
+        expect((await response.json()).data.entry).toEqual(entry);
+        expect(admin.rpc).toHaveBeenCalledWith('walk_in_take', {
+            p_request_id: KEY, p_actor: 'master-user', p_confirmed: false,
+            p_payload: { biz_id: 'biz-1', staff_id: STAFF, service_ids: [SERVICE], client_name: 'Бакыт', client_phone: null },
+        });
+    });
+
+    test('what the master should know first comes back, and nothing has begun', async () => {
+        const asks = { minutes: 30, serving: { entry_id: ENTRY, client_name: 'Бакыт' } };
+        admin.rpc.mockResolvedValue({ data: { entry: null, asks, replayed: false }, error: null });
+        const response = await runStaffQueueTakeHttp(json(TAKE, { service_ids: [SERVICE] }));
+        expect(await response.json()).toEqual({ ok: true, data: { entry: null, asks } });
+    });
+
+    test('the key of a visit is in the link only: the database keeps its hash', async () => {
+        admin.rpc.mockResolvedValue({ data: '2027-01-03T10:00:00+00:00', error: null });
+        const response = await runStaffVisitLinkHttp(new Request('http://localhost', { method: 'POST' }), params({ id: ENTRY }));
+        const { data } = await response.json();
+        expect(data.url).toMatch(/^https:\/\/kelchi\.kg\/v\/[A-Za-z0-9_-]{43}$/);
+        const [name, args] = admin.rpc.mock.calls[0];
+        expect(name).toBe('visit_claim_issue');
+        expect(args).toEqual({ p_entry_id: ENTRY, p_actor: 'master-user', p_hash: expect.stringMatching(/^[0-9a-f]{64}$/) });
+        expect(data.url).not.toContain(args.p_hash);
+    });
+
+    test('the visit goes to the account of the session; a taken one says so', async () => {
+        const mine = { status: 'yours', own_visit: false };
+        admin.rpc.mockResolvedValueOnce({ data: mine, error: null });
+        const claim = () => runVisitClaimHttp(json('http://localhost/api/visit/claim', { token: TOKEN }, {}));
+        expect(await (await claim()).json()).toEqual({ ok: true, data: mine });
+        expect(admin.rpc).toHaveBeenCalledWith('visit_claim', { p_hash: expect.stringMatching(/^[0-9a-f]{64}$/), p_user: 'client-user' });
+        for (const [message, status, error] of [['VISIT_TAKEN', 409, 'visit_taken'], ['VISIT_LINK_OLD', 404, 'visit_link_old'], ['VISIT_OWN', 403, 'visit_own']] as const) {
+            admin.rpc.mockResolvedValueOnce({ data: null, error: { message, code: 'P0001' } });
+            const refused = await claim();
+            expect([refused.status, (await refused.json()).error]).toEqual([status, error]);
+        }
+        expect((await runVisitClaimHttp(json('http://localhost/api/visit/claim', { token: 'short' }, {}))).status).toBe(400);
     });
 });

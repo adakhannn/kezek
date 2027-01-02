@@ -9058,6 +9058,8 @@ export type Database = {
                     "branch_id": string;
                     "call_count": number;
                     "called_at": string | null;
+                    "claim_hash": string | null;
+                    "claim_until": string | null;
                     "client_here_at": string | null;
                     "client_id": string | null;
                     "client_phone_e164": string | null;
@@ -9085,6 +9087,8 @@ export type Database = {
                     "branch_id": string;
                     "call_count"?: number;
                     "called_at"?: string | null;
+                    "claim_hash"?: string | null;
+                    "claim_until"?: string | null;
                     "client_here_at"?: string | null;
                     "client_id"?: string | null;
                     "client_phone_e164"?: string | null;
@@ -9111,6 +9115,8 @@ export type Database = {
                     "branch_id"?: string;
                     "call_count"?: number;
                     "called_at"?: string | null;
+                    "claim_hash"?: string | null;
+                    "claim_until"?: string | null;
                     "client_here_at"?: string | null;
                     "client_id"?: string | null;
                     "client_phone_e164"?: string | null;
@@ -15784,6 +15790,28 @@ export type Database = {
                 };
                 Returns: boolean;
             };
+            "visit_claim": {
+                Args: {
+                    "p_hash": string;
+                    "p_user": string;
+                };
+                Returns: Json;
+            };
+            "visit_claim_issue": {
+                Args: {
+                    "p_actor": string;
+                    "p_entry_id": string;
+                    "p_hash": string;
+                };
+                Returns: string;
+            };
+            "visit_claim_state": {
+                Args: {
+                    "p_hash": string;
+                    "p_user": string;
+                };
+                Returns: Json;
+            };
             "void_billing_invoice": {
                 Args: {
                     "p_actor": string;
@@ -15892,6 +15920,15 @@ export type Database = {
                     "p_biz": string;
                     "p_branch": string;
                     "p_staff": string;
+                };
+                Returns: Json;
+            };
+            "walk_in_take": {
+                Args: {
+                    "p_actor": string;
+                    "p_confirmed"?: boolean;
+                    "p_payload": Json;
+                    "p_request_id": string;
                 };
                 Returns: Json;
             };

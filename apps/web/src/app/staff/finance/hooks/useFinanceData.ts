@@ -235,7 +235,7 @@ export function useFinanceData({
         gcTime,
         refetchOnWindowFocus: false, // Не рефетчить при фокусе (полагаемся на invalidateQueries)
         refetchOnReconnect: isToday, // Рефетчить при переподключении только для текущей смены
-        refetchOnMount: false, // Не рефетчить при монтировании, если данные свежие
+        refetchOnMount: isToday, // «Готово» на главной само добавляет строку в смену: сегодняшняя читается заново, если старше 5 секунд
         // Отключаем встроенные retry React Query, так как у нас уже есть
         // собственная логика повторов в fetchWithRetry. Это предотвращает
         // удвоение количества попыток и длинные «подвисания» запросов.

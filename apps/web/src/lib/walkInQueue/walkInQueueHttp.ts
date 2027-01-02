@@ -10,16 +10,21 @@ import {
     receptionQueueAddSchema,
     receptionQueueQuerySchema,
     staffQueueAddSchema,
+    staffQueueTakeSchema,
+    visitClaimSchema,
 } from './walkInQueueSchemas';
 import {
     callNextInQueue,
+    claimVisit,
     commandPayload,
     commandQueueEntry,
+    issueVisitLink,
     joinQueue,
     previewQueue,
     readClientEntries,
     readStaffQueue,
     sayClientIsHere,
+    takeClient,
     type QueueAction,
     type QueueCommandResult,
 } from './walkInQueueService';
@@ -31,9 +36,11 @@ import { cancelReasonResponse, readCancelReason } from '@/lib/bookingCancelReaso
 import { readBookingRequestIdentity } from '@/lib/bookingRequestHttp';
 import { managerAccessToBusiness } from '@/lib/businessManagerAccess';
 import { loadBusinessTimeZone } from '@/lib/businessTimeZone';
+import { getSiteOrigin } from '@/lib/env';
 import { logError } from '@/lib/log';
 import { checkRateLimit, RateLimitConfigs, rateLimitDeniedResponse } from '@/lib/rateLimit';
 import { hasBearerAuthorization, resolveRequestAuthContext } from '@/lib/requestAuthContext';
+import { createReviewToken, hashReviewToken } from '@/lib/reviewRequests/reviewToken';
 import { getRouteParamUuid } from '@/lib/routeParams';
 import { getServiceClient } from '@/lib/supabaseService';
 import { validateQuery, validateRequest } from '@/lib/validation/apiValidation';
@@ -338,6 +345,51 @@ export async function runStaffQueueAddHttp(req: Request): Promise<NextResponse> 
         },
     }, scope, () => loadBusinessTimeZone(staff.bizId, admin));
     return joinResponse(result);
+}
+
+/**
+ * POST /api/staff/queue/take: «Принять клиента». Works while the live queue is off. Answers the visit (as a command does), or
+ * `{ entry: null, asks }`: the same request with `confirmed` begins all the same.
+ */
+export async function runStaffQueueTakeHttp(req: Request): Promise<NextResponse> {
+    const scope = 'StaffQueueTake';
+    const identity = readBookingRequestIdentity(req, false);
+    if (identity instanceof NextResponse) return identity;
+    const body = await validateRequest(req, staffQueueTakeSchema);
+    if (!body.success) return body.response;
+    const staff = await getStaffContextForRequest(req, scope);
+    const budget = await checkRateLimit(req, { ...DESK_ADD_LIMIT, identifier: staff.userId }, '/api/staff/queue/take');
+    if (!budget.success) return rateLimitDeniedResponse(budget);
+    const { service_ids, client_name, client_phone, confirmed } = body.data;
+    const result = await takeClient(getServiceClient(), {
+        requestId: identity.requestId, actorId: staff.userId, confirmed: confirmed === true,
+        payload: { biz_id: staff.bizId, staff_id: staff.staffId, service_ids, client_name: client_name ?? null, client_phone: client_phone ?? null },
+    }, scope);
+    if (!result.ok) return result.response;
+    return result.asks ? createSuccessResponse({ entry: null, asks: result.asks }) : commandResponse(result.data);
+}
+
+/** POST /api/staff/queue/[id]/visit-link: the QR by which the client keeps this visit in their own account. */
+export async function runStaffVisitLinkHttp(req: Request, context: unknown): Promise<NextResponse> {
+    const scope = 'StaffVisitLink';
+    const entryId = await getRouteParamUuid(context, 'id');
+    const staff = await getStaffContextForRequest(req, scope);
+    const { token, hash } = createReviewToken();
+    const result = await issueVisitLink(getServiceClient(), { entryId, actorId: staff.userId, hash }, scope);
+    if (!result.ok) return result.response;
+    return createSuccessResponse({ url: `${getSiteOrigin().replace(/\/+$/, '')}/v/${token}`, expiresAt: result.expiresAt });
+}
+
+/** POST /api/visit/claim: whoever scanned the QR and is signed in takes the visit. */
+export async function runVisitClaimHttp(req: Request): Promise<NextResponse> {
+    const scope = 'VisitClaim';
+    const auth = await clientAuth(req, scope);
+    if (auth instanceof NextResponse) return auth;
+    const body = await validateRequest(req, visitClaimSchema);
+    if (!body.success) return body.response;
+    const result = await claimVisit(getServiceClient(), { hash: hashReviewToken(body.data.token), userId: auth.userId }, scope);
+    if (!result.ok) return result.response;
+    return createSuccessResponse(result.data);
 }
 
 /** POST /api/staff/queue/[id]/{call,start,done,skip,return} */

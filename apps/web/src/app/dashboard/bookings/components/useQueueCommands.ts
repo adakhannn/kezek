@@ -42,6 +42,8 @@ export function useQueueCommands(queue: Commands) {
         clear: (staffId: string) => say(staffId, {}),
         clearAll: () => setNotices({}),
         act: (entry: QueueEntry, action: QueueAction, reason?: CancelReason) => told(entry.staff_id, queue.act(entry.id, action, reason)),
+        /** «Принять клиента» has begun a visit: what it goes over is said as after «Начать». */
+        took: (answer: QueueCommandAnswer) => say(answer.entry.staff_id, { conflict: answer.conflict ?? null, overHours: answer.over_hours === true }),
         /** The board shows who was called; when nobody was, it is said. */
         callNext: async (staffId: string, next: { entryId: string; finishId: string | null }) => {
             const answer = await told(staffId, queue.callNext(staffId, next));

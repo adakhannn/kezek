@@ -71,7 +71,8 @@ test('how the client hears that it is their turn; an older server does not say',
 test('who is still ahead of a master today; an answer that cannot be read is not «nobody»', () => {
     expect(parseStaffDayAhead({ waiting: 2, booked_ahead: 3, next_booking_at: at('14:30') })).toEqual({ waiting: 2, booked: 3, nextAt: at('14:30') });
     expect(parseStaffDayAhead({ waiting: 1, booked_ahead: 0, next_booking_at: null })).toEqual({ waiting: 1, booked: 0, nextAt: null });
-    expect(parseStaffDayAhead({ waiting: 0, booked_ahead: 0, next_booking_at: null })).toEqual(NOTHING_AHEAD);
+    expect(parseStaffDayAhead({ waiting: 0, booked_ahead: 0, next_booking_at: null, serving: 0 })).toEqual(NOTHING_AHEAD);
+    expect(parseStaffDayAhead({ waiting: 0, booked_ahead: 0, next_booking_at: null, serving: 1 })).toEqual({ ...NOTHING_AHEAD, serving: true });
     for (const unread of [null, undefined, 'x', [], {}, { waiting: 1 }, { waiting: '2', booked_ahead: 0 }, { waiting: 1, booked_ahead: 2, next_booking_at: 'soon' }]) {
         expect(parseStaffDayAhead(unread)).toEqual(AHEAD_UNKNOWN);
     }

@@ -508,6 +508,7 @@ export const staffKy = {
     'staff.finance.closeConfirm.onlineStaff': 'Жаңы кардарлар бүгүнкү күнгө сизге жазыла албайт.',
     'staff.finance.closeConfirm.onlineOwner': 'Жаңы кардарлар бүгүнкү күнгө бул чеберге жазыла албайт.',
     'staff.finance.closeConfirm.unknown': 'Бүгүн дагы ким күтүп, ким жазылганын текшере алган жокпуз. Жабардан мурун жазылууларды карап коюңуз.',
+    'staff.finance.closeConfirm.serving': 'Визит дагы уланып жатат. Адегенде «Даяр» басыңыз, болбосо анын кызматы бул сменага кошулбайт.',
     'staff.finance.closeConfirm.booked.one': 'Алдыда дагы {count} жазылуу бар, эң жакыны {time}: смена жабылса да жазылуу күчүндө калат, кардар келет.',
     'staff.finance.closeConfirm.booked.few': 'Алдыда дагы {count} жазылуу бар, эң жакыны {time}: смена жабылса да жазылуу күчүндө калат, кардар келет.',
     'staff.finance.closeConfirm.booked.many': 'Алдыда дагы {count} жазылуу бар, эң жакыны {time}: смена жабылса да жазылуу күчүндө калат, кардар келет.',

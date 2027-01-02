@@ -86,11 +86,13 @@ afterEach(() => {
 });
 
 describe('the master\'s queue block', () => {
-    test('hidden while the queue is off and when the first read fails', async () => {
+    test('only «Принять клиента» while the queue is off; nothing when the first read fails', async () => {
         api.mockResolvedValueOnce(board('off'));
         const off = renderWith(<StaffQueueBlock staffInfo={staffInfo} services={[]} />);
-        await waitFor(() => expect(api).toHaveBeenCalledWith('/api/staff/queue', { headers: { 'x-kezek-staff-id': STAFF } }));
-        expect(screen.queryByTestId('staff-queue')).toBeNull();
+        expect(await screen.findByTestId('staff-take-client', undefined, WAIT)).toBeTruthy();
+        expect(api).toHaveBeenCalledWith('/api/staff/queue', { headers: { 'x-kezek-staff-id': STAFF } });
+        expect(screen.queryByTestId('staff-queue-add')).toBeNull();
+        expect(screen.queryByTestId(`queue-staff-${STAFF}`)).toBeNull();
         off.unmount();
 
         api.mockRejectedValueOnce(new Error('HTTP 404'));
@@ -295,6 +297,31 @@ test('the refusal stands next to the button that was pressed, not at the top of 
     fireEvent.press(screen.getByTestId('queue-add-submit'));
     expect(await screen.findByText(refusal, undefined, WAIT)).toBeTruthy();
     expect(within(screen.getByTestId('queue-add-sheet')).queryByText(refusal)).toBeNull();
+});
+
+test('«Принять клиента»: the master reads who waits, begins all the same, and the QR of the visit is on the screen', async () => {
+    const serving = ticket(ENTRY_CALLED, 'serving', { client_id: null });
+    let begun = false;
+    api.mockImplementation(async (path: string, init?: RequestInit) => {
+        if (path.endsWith('/visit-link')) return { ok: true, data: { url: 'https://kelchi.kg/v/key' } } as never;
+        if (path.endsWith('/take')) {
+            if (!JSON.parse(String(init?.body)).confirmed) return { ok: true, data: { entry: null, asks: { minutes: 30, waiting: { entry_id: ENTRY_WAITING, client_name: 'Бакыт' } } } } as never;
+            begun = true;
+            return { ok: true, data: { entry: serving, changed: true, moved: false, conflict: null } } as never;
+        }
+        return board('off', begun ? [serving] : []) as never;
+    });
+    renderWith(<StaffQueueBlock staffInfo={staffInfo} services={[{ id: 'svc-1', name_ru: 'Стрижка', duration_min: 30, price_from: null, price_to: null }]} />);
+    fireEvent.press(await screen.findByTestId('staff-take-client', undefined, WAIT));
+    // The only service is chosen already.
+    fireEvent.press(await screen.findByTestId('take-client-submit', undefined, WAIT));
+    expect(await screen.findByText('Бакыт уже ждёт в очереди.', undefined, WAIT)).toBeTruthy();
+    expect(screen.getByText('Позвать: Бакыт')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('take-client-anyway'));
+    expect(await screen.findByTestId('visit-qr-code', undefined, WAIT)).toBeTruthy();
+    const takes = api.mock.calls.filter(([path]) => path === '/api/staff/queue/take').map(([, init]) => init as RequestInit);
+    expect(takes.map((init) => JSON.parse(String(init.body)))).toEqual([{ service_ids: ['svc-1'] }, { service_ids: ['svc-1'], confirmed: true }]);
+    expect(new Set(takes.map((init) => (init.headers as Record<string, string>)['Idempotency-Key'])).size).toBe(1);
 });
 
 describe('the reception', () => {

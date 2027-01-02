@@ -139,5 +139,11 @@ export function useQueueActions({ actor, onChanged }: { actor: QueueActor; onCha
         });
     };
 
-    return { pending, notices, clearNotice: (staffId: string) => say(staffId, {}), act, callNext, skipAndCallNext, attend, sheet };
+    /** «Принять клиента» has begun a visit: what it goes over is said as after «Начать». */
+    const took = (staffId: string, result: QueueCommandResult) => {
+        told(staffId, result, 'queue.result.start');
+        onChanged();
+    };
+
+    return { pending, notices, took, clearNotice: (staffId: string) => say(staffId, {}), act, callNext, skipAndCallNext, attend, sheet };
 }

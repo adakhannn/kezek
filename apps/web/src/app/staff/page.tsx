@@ -8,9 +8,7 @@ import { MasterQr } from '@/components/share/MasterQr';
 import { getStaffPageContext } from '@/lib/authBiz';
 import { logError } from '@/lib/log';
 import { readStaffPrivateFields } from '@/lib/staffPrivateFields';
-import { getServiceClient } from '@/lib/supabaseService';
 import { TZ } from '@/lib/time';
-import { queueInUseBy } from '@/lib/walkInQueue/queueInUse';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -30,8 +28,7 @@ export default async function Page() {
         branchResult,
         servicesResult,
         upcomingResult,
-        pastResult,
-        queue
+        pastResult
     ] = await Promise.all([
         // Информация о сотруднике
         // Свои контакты сотрудник читает через проверяющую функцию: колонки закрыты для чужих сессий.
@@ -78,7 +75,7 @@ export default async function Page() {
         supabase
             .from('bookings')
             .select(`
-                id, status, start_at, end_at, client_name, client_phone,
+                id, service_id, status, start_at, end_at, client_name, client_phone,
                 services:services!bookings_service_id_fkey ( name_ru, name_ky, name_en, duration_min ),
                 branches:branches!bookings_branch_id_fkey ( name, lat, lon, address ),
                 businesses:businesses!bookings_biz_id_fkey ( name, slug )
@@ -86,7 +83,6 @@ export default async function Page() {
             .eq('staff_id', staffId)
             .lt('end_at', nowISO)
             .order('start_at', { ascending: false }),
-        queueInUseBy(getServiceClient(), bizId, staffId),
     ]);
 
     // FE-08: a failed read is an error, not "no assigned services" or 0/0 bookings. A missing
@@ -118,13 +114,13 @@ export default async function Page() {
             userId={userId}
             staffId={staffId}
             bizId={bizId}
-            queue={queue}
             staffName={staff?.full_name ?? ''}
             avatarUrl={staff?.avatar_url ?? null}
             branch={branch ? { id: branch.id, name: branch.name, address: branch.address } : null}
             services={services}
             upcoming={upcoming}
             past={past}
+            recentServiceIds={past.slice(0, 100).map(({ service_id }) => service_id)}
             qr={<MasterQr bizId={bizId} staffId={staffId} own />}
         />
     );

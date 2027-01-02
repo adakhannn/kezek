@@ -102,6 +102,19 @@ export const HELP_EN: HelpTexts = {
                 ],
             },
             {
+                id: 'save-visit',
+                title: 'Keep a visit you came to without a booking',
+                steps: [
+                    'Ask the master to show {visitQr} and point your phone camera at it.',
+                    {
+                        site: 'Sign in with Google or Telegram and press {saveVisit}.',
+                        app: 'A page opens in the browser: sign in with Google or Telegram and keep the visit.',
+                    },
+                    'The visit appears among your bookings: from there you can leave a review and book the same master again.',
+                ],
+                note: 'The QR works once: the visit goes to whoever scanned it first.',
+            },
+            {
                 id: 'review',
                 title: 'Leave a review',
                 steps: [
@@ -277,6 +290,20 @@ export const HELP_EN: HelpTexts = {
                     'Press {applyCertificate}. Kelchi says how much was taken off and how much the guest pays.',
                 ],
                 note: 'Your share is counted from the full price. Tips are not paid with a certificate. Made a mistake? Remove the certificate: the sum goes back to it.',
+            },
+            {
+                id: 'take',
+                title: 'Take a client who came without a booking',
+                steps: [
+                    {
+                        site: 'On the {staffHome} page press {takeClient} and choose the service.',
+                        app: 'On the {work} tab press {takeClient} and choose the service.',
+                    },
+                    'The name and the phone are optional. With a phone the client goes into the client list of the place.',
+                    'Show the client {visitQr}: they point the phone camera, sign in, and keep the visit. They do not want to? Close the window, the visit is already going on.',
+                    'Finished? Press {done}: the service goes into the open shift with its price by itself.',
+                ],
+                note: 'Somebody is waiting, or a booking is near? Kelchi tells you before you begin, and you decide. While the visit goes on, nobody can book you for that time.',
             },
             {
                 id: 'queue',
@@ -472,6 +499,7 @@ export const HELP_EN: HelpTexts = {
                     'Somebody asks in a message when they can come? Copy the ready answer with the link and send it.',
                     'Print the poster with the QR code and put it on the counter.',
                     'Is the client at the counter? On the {tabDay} tab press {masterQr} and choose the master: the client points the phone camera and books by themselves.',
+                    'For those who are already here the same page has {hallQr}: the client chooses {hallNow} or {hallTime}.',
                 ],
             },
             {
@@ -579,6 +607,7 @@ export const HELP_EN: HelpTexts = {
                         app: 'Press {shareOpen}: the website opens, with a poster with your name and ready answers to clients.',
                     },
                     'Hang the large poster at the entrance and put the small ones by the mirrors.',
+                    { site: 'For those who are already here choose {hallQr} at the top of that page and hang it in the hall: the client points the camera and chooses {hallNow} or {hallTime}.' },
                 ],
                 note: 'Every master has their own link, poster and QR code. Choose the master at the top of that page, or let them open it themselves: {shareMaster} in their workspace.',
             },
@@ -660,6 +689,7 @@ export const HELP_EN: HelpTexts = {
                 steps: [
                     'Open {settings}, the {liveQueue} block, and choose who adds people to the queue: only the team, or clients too.',
                     'The queue itself is in {bookings}, on the {liveQueue} tab: who is with a master, who is waiting, whom to call.',
+                    'A master is free and somebody has walked in? The master presses {takeClient} in their workspace. The queue does not have to be on for that.',
                     'Masters run their own queue from their phones.',
                 ],
                 note: 'A client with a booking does not lose their time: people from the queue are placed only into free gaps.',

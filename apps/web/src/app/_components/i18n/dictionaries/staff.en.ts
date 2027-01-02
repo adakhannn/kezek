@@ -508,6 +508,7 @@ export const staffEn = {
     'staff.finance.closeConfirm.onlineStaff': 'New clients will no longer be able to book you for today.',
     'staff.finance.closeConfirm.onlineOwner': 'New clients will no longer be able to book this master for today.',
     'staff.finance.closeConfirm.unknown': 'We could not check who is still waiting or booked for today. Look at the bookings before you close.',
+    'staff.finance.closeConfirm.serving': 'A visit is still going on. Press “Done” first, or its service will not get into this shift.',
     'staff.finance.closeConfirm.booked.one': '{count} more booking today, at {time}: closing the shift does not cancel it, the client will come.',
     'staff.finance.closeConfirm.booked.few': '{count} more bookings today, the next at {time}: closing the shift does not cancel them, the clients will come.',
     'staff.finance.closeConfirm.booked.many': '{count} more bookings today, the next at {time}: closing the shift does not cancel them, the clients will come.',

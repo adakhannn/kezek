@@ -1,4 +1,5 @@
 import { linkId } from '@shared-client/shareLinks';
+import { POSTER_LINES } from '@shared-client/shareTexts';
 
 import type { PosterWords } from '@/components/share/posterDrawing';
 import { publicBookingUrl } from '@/lib/bookingLink';
@@ -7,10 +8,10 @@ import { isBusinessBookable } from '@/lib/publicCatalog';
 import { readStaffReadiness } from '@/lib/staffReadiness';
 import type { DbQueryClient } from '@/lib/supabaseTypes';
 
-/** One link to give to the clients: of the whole business, of a branch, of a master. */
+/** One link to give to the clients: of the whole business, of a branch, of a master; and the one that hangs in the hall of a branch. */
 export type ShareTarget = {
-    kind: 'business' | 'branch' | 'master';
-    /** The business, the branch or the master: «?for=» of the page. */
+    kind: 'business' | 'branch' | 'master' | 'hall';
+    /** The business, the branch or the master, «hall-<branch>» of a hall: «?for=» of the page. */
     id: string;
     url: string;
     /** What stands on its poster. */
@@ -24,6 +25,8 @@ export type ShareTarget = {
 export type Share = {
     /** Clients can book this business now. */
     bookable: boolean;
+    /** The clients may join the live queue by themselves: «Сейчас» of the hall. */
+    queue: boolean;
     targets: ShareTarget[];
     /** Masters nobody can book yet, without services or a schedule: a link of theirs would show nothing. */
     waiting: string[];
@@ -39,7 +42,7 @@ type Scope = { staffId?: string; branchIds?: readonly string[] };
  * schedules of the masters are hidden from some of them. Null: could not be read.
  */
 export async function loadShare(admin: DbQueryClient, bizId: string, scope: Scope = {}): Promise<Share | null> {
-    const business = await admin.from('businesses').select('name, slug, tz').eq('id', bizId).maybeSingle();
+    const business = await admin.from('businesses').select('name, slug, tz, walk_in_queue_mode').eq('id', bizId).maybeSingle();
     if (business.error || !business.data?.slug) {
         logError('ShareTargets', 'The business was not read', { bizId, error: business.error });
         return null;
@@ -70,6 +73,10 @@ export async function loadShare(admin: DbQueryClient, bizId: string, scope: Scop
         ...(several ? branches.data.filter(({ id }) => inScope(id)) : []).map((branch): ShareTarget => ({
             kind: 'branch', id: branch.id, url: `${page}?branch=${linkId(branch.id, branchIds)}`, words: { name, place: branch.name, address }, branch: null,
         })),
+        ...branches.data.filter(({ id }) => inScope(id)).map((branch): ShareTarget => ({
+            kind: 'hall', id: `hall-${branch.id}`, url: `${page.split('/b/')[0]}/h/${branch.id}`,
+            words: { name, place: several ? branch.name : null, address, lines: POSTER_LINES.hall }, branch: several ? branch.name : null,
+        })),
     ];
 
     const aboveThePlan = new Set(Array.isArray(hidden.data) ? hidden.data.map(String) : []);
@@ -80,6 +87,7 @@ export async function loadShare(admin: DbQueryClient, bizId: string, scope: Scop
     const names = (masters: typeof asked) => masters.map((master) => master.full_name);
     return {
         bookable,
+        queue: business.data.walk_in_queue_mode === 'clients',
         targets: [
             ...places,
             ...inPlan.filter(({ id }) => ready(id)).map((master): ShareTarget => ({

@@ -9,6 +9,7 @@ import { formatTime } from '../../utils/format';
  */
 export function shiftCloseNotes(ahead: StaffDayAhead, t: Translate, timezone: string | null | undefined, whose: 'own' | 'master'): string {
     return [
+        ahead.serving ? t('queue.shiftClose.serving') : null,
         t(whose === 'own' ? 'queue.shiftClose.online' : 'queue.shiftClose.onlineMaster'),
         ahead.unknown ? t('queue.shiftClose.unknown') : null,
         ahead.waiting ? translatePlural(t, 'queue.shiftClose.message', ahead.waiting) : null,

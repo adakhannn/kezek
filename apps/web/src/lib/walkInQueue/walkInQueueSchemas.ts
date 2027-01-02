@@ -73,6 +73,17 @@ export const staffQueueAddSchema = z.object({
     ...deskClient,
 }).strict();
 
+/** POST /api/staff/queue/take: «Принять клиента». Without `confirmed` the server first says what the master should know. */
+export const staffQueueTakeSchema = z.object({
+    service_ids: serviceIds,
+    client_name: deskClient.client_name,
+    client_phone: deskClient.client_phone,
+    confirmed: z.boolean().optional(),
+}).strict();
+
+/** POST /api/visit/claim: the key of the QR the master has shown. */
+export const visitClaimSchema = z.object({ token: z.string().regex(/^[A-Za-z0-9_-]{43}$/) }).strict();
+
 /** GET /api/dashboard/queue: the reception screen of one branch. */
 export const receptionQueueQuerySchema = z.object({ branch_id: uuidSchema }).strict();
 

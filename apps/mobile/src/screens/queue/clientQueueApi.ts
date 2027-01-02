@@ -61,6 +61,8 @@ export type ClientQueueEntry = {
     delay_min: number;
     /** False: the master will hardly get to this person today. */
     fits_today: boolean;
+    /** Nobody is with the master and no booking goes on. */
+    master_free: boolean;
     /** How «подходите» reaches this person; null when the server does not say. */
     told_by: QueueToldBy | null;
     joined_at: string;
@@ -353,6 +355,7 @@ export function parseClientEntry(value: unknown): ClientQueueEntry | null {
         booked_ahead: int(value.booked_ahead) ?? 0,
         delay_min: int(value.delay_min) ?? 0,
         fits_today: value.fits_today !== false,
+        master_free: value.master_free === true,
         told_by: queueToldBy(value.told_by),
         joined_at: str(value.joined_at) ?? '',
         called_at: str(value.called_at),

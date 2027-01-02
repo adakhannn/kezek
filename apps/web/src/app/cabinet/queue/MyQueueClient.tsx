@@ -1,6 +1,7 @@
 'use client';
 
 import { formatStaffName, getServiceName } from '@shared-client/i18n';
+import { goesInNow } from '@shared-client/takeClient';
 import { useState } from 'react';
 
 import { useMyQueue } from './useMyQueue';
@@ -105,7 +106,7 @@ export function MyQueueClient({ entryId }: { entryId?: string | null }) {
                     {active ? (
                         <>
                             <p className={`type-page-title ${called ? 'text-[var(--accent-primary)]' : 'text-[var(--text-primary)]'}`} data-testid="my-queue-headline">
-                                {ticketHeadline(entry, t, locale)}
+                                {goesInNow(entry) ? t('queue.client.ticket.goNow') : ticketHeadline(entry, t, locale)}
                             </p>
                             {time && entry.status === 'waiting' && entry.fits_today ? (
                                 <p className="type-section-title mt-2 text-[var(--text-secondary)]">{fill(t('queue.client.ticket.eta'), { time })}</p>
