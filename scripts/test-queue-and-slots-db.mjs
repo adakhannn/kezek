@@ -12,7 +12,7 @@ const stands = (spot, from, to, message) => { near(spot.from, from, `${message}:
 const minutesFromNow = value => (Date.parse(value) - Math.floor(Date.now() / 60_000) * 60_000) / 60_000;
 
 const masters = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q', 'r', 's', 't', 'u', 'v', 'w', 'x', 'y', 'z', 'z2', 'z3', 'z4', 'z5', 'z6', 'z7', 'z8', 'z9',
-    'came', 'over', 'ask', 'sum', 'sum2', 'sum3', 'stale', 'stale2', 'wrong', 'fix', 'fix2', 'fix3', 'idle', 'sits', 'long', 'told', 'past'];
+    'came', 'over', 'ask', 'sum', 'sum2', 'sum3', 'stale', 'stale2', 'wrong', 'fix', 'fix2', 'fix3', 'idle', 'sits', 'long', 'told', 'past', 'two', 'two2', 'two3', 'two4', 'alone'];
 const clients = Array.from({ length: 23 }, (_, i) => `c${i + 1}`);
 const cases = [];
 const failed = [];
@@ -51,6 +51,81 @@ await withQueueSalon({ masters, clients, noPhone: ['c15', 'c16'] }, async q => {
         sql(`update public.bookings set start_at = start_at + interval '3 hours', end_at = end_at + interval '3 hours' where id = ${lit(moved)};`);
         stands(spot(waits.booking_id), 0, 30, 'the booking was moved to another time');
         stands(spot(moved), 181, 241, 'and keeps its new time');
+    });
+
+    await check('a master with a card in two businesses is booked in one of them at a time', async () => {
+        const [biz, branch, cut] = [randomUUID(), randomUUID(), randomUUID()];
+        const twins = { two: randomUUID(), two2: randomUUID(), two3: randomUUID(), two4: randomUUID(), alone: randomUUID() };
+        const at = minutes => `date_trunc('minute', now()) + interval '${minutes} minutes'`;
+        const there = (master, from, to, status = 'confirmed', expires = null) => `insert into public.bookings(biz_id, branch_id, service_id, staff_id, start_at, end_at, status, source, client_name, expires_at)
+            values (${lit(biz)}, ${lit(branch)}, ${lit(cut)}, ${lit(twins[master])}, ${at(from)}, ${at(to)}, ${lit(status)}, 'web', 'Тайный клиент', ${expires === null ? 'null' : at(expires)}) returning id;`;
+        const free = (b, s, staff) => sql(`select count(*) from public.get_free_slots_service_day_v2(${lit(b)}, ${lit(s)}, ${lit(q.today)}, 400, 15, ${lit(staff)});`);
+        const over = (b, br, staff, from, to) => sql(`select count(*) from public.get_free_slots_complex_day_v1(${lit(b)}, ${lit(br)}, ${lit(staff)}, ${lit(q.today)}, 30, 15, 400)
+            where start_at < ${at(to)} and end_at > ${at(from)};`);
+        try {
+            sql(`begin;
+                insert into public.businesses(id, name, slug, tz, owner_id, is_approved, branch_limit, walk_in_queue_mode) values (${lit(biz)}, 'Второе ${q.tag}', 'second-${q.tag}', ${lit(q.tz)}, ${lit(id('u_alone'))}, true, 1, 'clients');
+                insert into public.branches(id, biz_id, name, is_active) values (${lit(branch)}, ${lit(biz)}, 'Центр', true);
+                insert into public.staff(id, biz_id, branch_id, full_name, is_active, user_id) values ${Object.entries(twins).map(([m, card]) =>
+                    `(${lit(card)}, ${lit(biz)}, ${lit(branch)}, 'Мастер ${m}', true, ${m === 'alone' ? 'null' : lit(id(`u_${m}`))})`).join(', ')};
+                insert into public.staff_branch_assignments(biz_id, staff_id, branch_id, valid_from) select biz_id, id, branch_id, ${lit(q.today)}::date - 40 from public.staff where biz_id = ${lit(biz)};
+                insert into public.services(id, biz_id, branch_id, name_ru, duration_min, active, price_from, price_to) values (${lit(cut)}, ${lit(biz)}, ${lit(branch)}, 'Стрижка', 30, true, 500, 500);
+                insert into public.service_staff(service_id, staff_id, is_active) select ${lit(cut)}, id, true from public.staff where biz_id = ${lit(biz)};
+                insert into public.branch_working_hours(biz_id, branch_id, day_of_week, intervals, breaks) select ${lit(biz)}, ${lit(branch)}, day_of_week, intervals, breaks from public.branch_working_hours where branch_id = ${lit(q.A)};
+                insert into public.staff_schedule_versions(staff_id, biz_id, branch_id, kind, effective_from, days, revision, created_by)
+                    select s.id, s.biz_id, s.branch_id, 'week', v.effective_from, v.days, 1, v.created_by from public.staff s, public.staff_schedule_versions v where s.biz_id = ${lit(biz)} and v.staff_id = ${lit(id('two'))};
+                commit;`);
+
+            // A booking there closes the time here: in the free times of one service and of several, and for everybody who books.
+            const before = Number(free(q.B, S.s30, id('two')));
+            const first = sql(there('two', 120, 150));
+            assert.ok(Number(free(q.B, S.s30, id('two'))) < before, 'the time is not offered here');
+            assert.equal(over(q.B, q.A, id('two'), 120, 150), '0', 'nor for several services');
+            assert.ok(Number(over(q.B, q.A, id('two'), 60, 120)) > 0, 'the time before it is');
+            assert.throws(() => q.book('two', 135, 165), /time slot is already booked/, 'nobody is booked over it');
+            assert.match(refusal(`insert into public.bookings(biz_id, branch_id, service_id, staff_id, start_at, end_at, status) values (${lit(q.B)}, ${lit(q.A)}, ${lit(S.s30)}, ${lit(id('two'))}, ${at(135)}, ${at(165)}, 'hold');`), /time slot is already booked/, 'not held either');
+            const next = q.book('two', 150, 180);
+            assert.throws(() => sql(`update public.bookings set start_at = ${at(140)}, end_at = ${at(170)} where id = ${lit(next)};`), /time slot is already booked/, 'nor moved over it');
+            assert.equal(sql(`select count(*) from jsonb_array_elements_text(private.booking_move_starts((select b from public.bookings b where b.id = ${lit(next)}), ${lit(id('two'))}, ${lit(q.today)}, ${lit(q.tz)})) x
+                where x::timestamptz < ${at(150)} and x::timestamptz + interval '30 minutes' > ${at(120)};`), '0', 'the times of a move leave it out');
+            // And the other way round.
+            assert.equal(over(biz, branch, twins.two, 150, 180), '0', 'the booking here closes the time there');
+            assert.throws(() => sql(there('two', 160, 190)), /time slot is already booked/);
+            // What stands already is changed freely inside its own time, and the time comes back with a cancellation.
+            sql(`update public.bookings set end_at = ${at(175)} where id = ${lit(next)}; update public.bookings set status = 'paid' where id = ${lit(next)};`);
+            sql(`update public.bookings set status = 'cancelled' where id = ${lit(first)};`);
+            q.book('two', 120, 150);
+            assert.throws(() => sql(`update public.bookings set status = 'confirmed' where id = ${lit(first)};`), /time slot is already booked/, 'a cancelled one does not come back over it');
+
+            // A hold counts while it lasts.
+            sql(there('two2', 120, 150, 'hold', 2));
+            assert.throws(() => q.book('two2', 120, 150), /time slot is already booked/);
+            sql(there('two2', 240, 270, 'hold', -1));
+            q.book('two2', 240, 270);
+
+            // The live queue goes round the other place; a visit that began here over it stays off the calendar.
+            sql(there('two3', 1, 61));
+            const waits = q.add('two3', S.s30, 'Бакыт');
+            stands(spot(waits.booking_id), 61, 91, 'behind the booking of the other place');
+            const started = q.act(waits, 'start');
+            assert.equal(started.conflict, null, 'the client of the other place is not told');
+            assert.equal(spot(waits.booking_id).off, true, 'the visit that goes on holds no time of the calendar');
+            assert.doesNotMatch(JSON.stringify([started, q.panel()]), /Тайный клиент|Второе/, 'nor the place');
+
+            // Cards without one account are strangers, whatever the names are.
+            sql(there('alone', 120, 150));
+            q.book('alone', 120, 150);
+
+            // Both places at the same moment: one of them gets the time.
+            const both = await Promise.all([asyncSql(`begin; ${there('two4', 120, 150)} select pg_sleep(1); commit;`),
+                asyncSql(`begin; insert into public.bookings(biz_id, branch_id, service_id, staff_id, start_at, end_at, status, client_name) values (${lit(q.B)}, ${lit(q.A)}, ${lit(S.s30)}, ${lit(id('two4'))}, ${at(120)}, ${at(150)}, 'confirmed', 'Айгуль'); select pg_sleep(1); commit;`)]);
+            assert.deepEqual(both.map(({ code }) => code === 0).sort(), [false, true], 'one of the two is refused');
+            assert.match(both.map(({ err }) => err).join(''), /time slot is already booked/);
+            assert.equal(sql(`select has_function_privilege('authenticated', 'private.staff_busy_elsewhere(uuid, timestamptz, timestamptz)', 'execute') or has_function_privilege('anon', 'private.staff_busy_elsewhere(uuid, timestamptz, timestamptz)', 'execute');`), 'f');
+        } finally {
+            sql(`delete from public.bookings where biz_id = ${lit(biz)}; delete from public.staff_schedule_versions where biz_id = ${lit(biz)}; delete from public.staff_branch_assignments where biz_id = ${lit(biz)};
+                delete from public.staff where biz_id = ${lit(biz)}; delete from public.businesses where id = ${lit(biz)};`);
+        }
     });
 
     await check('«Отменить» in «Мои записи» leaves the queue, also when the turn has come', () => {

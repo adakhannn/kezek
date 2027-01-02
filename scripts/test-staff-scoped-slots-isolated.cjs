@@ -58,7 +58,7 @@ const failure = (statement, regex) => {
       create table businesses(id uuid primary key, tz text);
       create table branches(id uuid primary key, biz_id uuid, is_active boolean default true);
       create table services(id uuid primary key, biz_id uuid, branch_id uuid, active boolean default true, duration_min int, name_ru text);
-      create table staff(id uuid primary key, biz_id uuid, branch_id uuid, is_active boolean default true);
+      create table staff(id uuid primary key, biz_id uuid, branch_id uuid, is_active boolean default true, user_id uuid);
       create index staff_biz on staff(biz_id);
       create table service_staff(service_id uuid, staff_id uuid, is_active boolean not null default true);
       create table synthetic_schedule(staff_id uuid, day date, branch_id uuid, intervals jsonb, breaks jsonb, primary key(staff_id,day));

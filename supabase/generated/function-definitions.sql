@@ -1004,6 +1004,36 @@ AS $function$
 $function$
 ;
 
+-- signature: private.booking_master_elsewhere()
+CREATE OR REPLACE FUNCTION private.booking_master_elsewhere()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_user uuid;
+begin
+    -- Off the calendar, over or given up: it takes nobody's time.
+    if new.off_calendar or new.status not in ('hold', 'confirmed', 'paid') or new.end_at <= now() then return new; end if;
+    -- It stays inside the time it has already: nothing new is taken. A hold that becomes a booking is asked again, it may have run out.
+    if tg_op = 'UPDATE' and not old.off_calendar and new.staff_id = old.staff_id and new.start_at >= old.start_at and new.end_at <= old.end_at
+        and (old.status in ('confirmed', 'paid') or (old.status = 'hold' and new.status = 'hold')) then
+        return new;
+    end if;
+    select me.user_id into v_user from public.staff me
+     where me.id = new.staff_id and me.user_id is not null
+       and exists (select 1 from public.staff other where other.user_id = me.user_id and other.id <> me.id);
+    if v_user is null then return new; end if;
+    perform pg_advisory_xact_lock(hashtextextended('staff_busy_elsewhere:' || v_user::text, 0));
+    if private.staff_busy_elsewhere(new.staff_id, new.start_at, new.end_at) && tstzrange(new.start_at, new.end_at, '[)') then
+        raise exception using errcode = '23P01', message = 'time slot is already booked';
+    end if;
+    return new;
+end;
+$function$
+;
+
 -- signature: private.booking_master_may_cancel(uuid,uuid,uuid)
 CREATE OR REPLACE FUNCTION private.booking_master_may_cancel(p_actor uuid, p_biz uuid, p_staff uuid)
  RETURNS boolean
@@ -1057,6 +1087,8 @@ declare
     v_day jsonb := public.schedule_effective_day(p_staff, p_day);
     v_length interval := p_booking.end_at - p_booking.start_at;
     v_starts jsonb;
+    -- 20270102120000: the same person may be booked in another business.
+    v_elsewhere tstzmultirange := private.staff_busy_elsewhere(p_staff, (p_day - 1)::timestamp at time zone p_tz, (p_day + 2)::timestamp at time zone p_tz);
 begin
     if (v_day ->> 'branch_id')::uuid is distinct from p_booking.branch_id then return '[]'::jsonb; end if;
     select jsonb_agg(c.at at time zone p_tz order by c.at) into v_starts
@@ -1070,6 +1102,7 @@ begin
             where p_day + (w ->> 'start')::time <= c.at and p_day + (w ->> 'end')::time >= c.at + v_length)
        and not exists (select 1 from jsonb_array_elements(coalesce(v_day -> 'breaks', '[]'::jsonb)) k
             where tsrange(p_day + (k ->> 'start')::time, p_day + (k ->> 'end')::time, '[)') && tsrange(c.at, c.at + v_length, '[)'))
+       and not v_elsewhere && tstzrange(c.at at time zone p_tz, (c.at + v_length) at time zone p_tz, '[)')
        and not exists (select 1 from public.bookings b where b.staff_id = p_staff and b.id <> p_booking.id
             and (b.status in ('confirmed', 'paid') or (b.status = 'hold' and b.expires_at > now()))
             and tstzrange(b.start_at, b.end_at, '[)') && tstzrange(c.at at time zone p_tz, (c.at + v_length) at time zone p_tz, '[)'));
@@ -5129,6 +5162,25 @@ AS $function$
 $function$
 ;
 
+-- signature: private.staff_busy_elsewhere(uuid,timestamp with time zone,timestamp with time zone)
+CREATE OR REPLACE FUNCTION private.staff_busy_elsewhere(p_staff uuid, p_from timestamp with time zone, p_to timestamp with time zone)
+ RETURNS tstzmultirange
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    select coalesce(range_agg(tstzrange(b.start_at, b.end_at, '[)')), '{}'::tstzmultirange)
+      from public.staff me
+      join public.staff other on other.user_id = me.user_id and other.id <> me.id
+      join public.bookings b on b.staff_id = other.id
+     where me.id = p_staff
+       -- No visit is longer than a day: the lower edge keeps the history of a busy master out of the reading.
+       and b.start_at > p_from - interval '2 days' and b.start_at < p_to and b.end_at > p_from
+       and (b.status in ('confirmed', 'paid') or (b.status = 'hold' and b.expires_at > now()))
+       and b.end_at > b.start_at;
+$function$
+;
+
 -- signature: private.staff_day_minutes(uuid,date)
 CREATE OR REPLACE FUNCTION private.staff_day_minutes(p_staff uuid, p_day date)
  RETURNS integer
@@ -6847,7 +6899,8 @@ begin
                and (b.status in ('confirmed', 'paid') or (b.status = 'hold' and b.expires_at > now()))
                and b.end_at > p_from and b.start_at < ((p_day + 1)::timestamp at time zone v_tz)) x
      where x.z > x.a;
-    return v_work - coalesce(v_busy, '{}'::tstzmultirange);
+    -- 20270102120000: the same person may be booked in another business.
+    return v_work - coalesce(v_busy, '{}'::tstzmultirange) - private.staff_busy_elsewhere(p_staff, p_from, (p_day + 1)::timestamp at time zone v_tz);
 end;
 $function$
 ;
@@ -19576,6 +19629,7 @@ declare
     v_sched record;
     v_biz_tz text;
     v_effective_branch_id uuid;
+    v_elsewhere tstzmultirange;
 begin
   -- current_user is the definer; the SET ROLE/session login identifies the invoker.
   IF p_staff_id IS NULL AND coalesce(nullif(current_setting('role',true),'none'),session_user)
@@ -19612,6 +19666,9 @@ begin
         if p_branch_id is not null and v_effective_branch_id is distinct from p_branch_id then
             continue;
         end if;
+
+        -- 20270102120000: the same person may be booked in another business.
+        v_elsewhere := private.staff_busy_elsewhere(v_staff.staff_id, (p_day - 1)::timestamp at time zone v_biz_tz, (p_day + 2)::timestamp at time zone v_biz_tz);
 
         return query
         with
@@ -19673,6 +19730,7 @@ begin
                       and (bk.status in ('confirmed', 'paid') or (bk.status='hold' and bk.expires_at>now()))
                       and tstzrange(bk.start_at, bk.end_at, '[)') && tstzrange(stz.slot_start, stz.slot_end, '[)')
                 )
+                  and not v_elsewhere && tstzrange(stz.slot_start, stz.slot_end, '[)')
                 order by stz.slot_start
                 limit p_per_staff
             )
@@ -19793,6 +19851,7 @@ DECLARE
   v_dur_min int;
   v_biz_tz text;
   v_effective_branch_id uuid;
+  v_elsewhere tstzmultirange;
 BEGIN
   -- current_user is the definer; the SET ROLE/session login identifies the invoker.
   IF p_staff_id IS NULL AND coalesce(nullif(current_setting('role',true),'none'),session_user)
@@ -19849,6 +19908,9 @@ BEGIN
     -- The canonical resolver already decided the branch. A second lookup must
     -- never resurrect a superseded transfer in a different branch.
     IF v_effective_branch_id IS DISTINCT FROM v_service.branch_id THEN CONTINUE; END IF;
+
+    -- 20270102120000: the same person may be booked in another business.
+    v_elsewhere := private.staff_busy_elsewhere(v_staff.staff_id, (p_day - 1)::timestamp AT TIME ZONE v_biz_tz, (p_day + 2)::timestamp AT TIME ZONE v_biz_tz);
 
     -- генерим сетку слотов в локальном времени бизнеса → переводим в timestamptz
     RETURN QUERY
@@ -19914,6 +19976,7 @@ BEGIN
               AND (bk.status IN ('confirmed', 'paid') OR (bk.status='hold' AND bk.expires_at>now()))
               AND tstzrange(bk.start_at, bk.end_at, '[)') && tstzrange(stz.slot_start, stz.slot_end, '[)')
           )
+            AND NOT v_elsewhere && tstzrange(stz.slot_start, stz.slot_end, '[)')
           ORDER BY stz.slot_start
           LIMIT p_per_staff
         )

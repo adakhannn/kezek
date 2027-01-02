@@ -939,6 +939,26 @@
       "strict": false,
       "volatility": "s"
     },
+    "private.booking_master_elsewhere()": {
+      "arguments": "",
+      "body": "96f5f081234a97806301d124690d74e2",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "trigger",
+      "strict": false,
+      "volatility": "v"
+    },
     "private.booking_master_may_cancel(uuid,uuid,uuid)": {
       "arguments": "p_actor uuid, p_biz uuid, p_staff uuid",
       "body": "b26242d2b373ef1b80709012e726029c",
@@ -1001,7 +1021,7 @@
     },
     "private.booking_move_starts(public.bookings,uuid,date,text)": {
       "arguments": "p_booking public.bookings, p_staff uuid, p_day date, p_tz text",
-      "body": "32410aa95501ed34b89637e7c74df27f",
+      "body": "217621c36cfffeda11be61205beceb48",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -4260,6 +4280,26 @@
       "strict": false,
       "volatility": "i"
     },
+    "private.staff_busy_elsewhere(uuid,timestamp with time zone,timestamp with time zone)": {
+      "arguments": "p_staff uuid, p_from timestamp with time zone, p_to timestamp with time zone",
+      "body": "91af5481ba925535222e794ad63a6c57",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "tstzmultirange",
+      "strict": false,
+      "volatility": "s"
+    },
     "private.staff_day_minutes(uuid,date)": {
       "arguments": "p_staff uuid, p_day date",
       "body": "345da4beadf97c857393566819c88ed7",
@@ -5743,7 +5783,7 @@
     },
     "private.walk_in_windows(uuid,date,timestamp with time zone,uuid[])": {
       "arguments": "p_staff uuid, p_day date, p_from timestamp with time zone, p_exclude uuid[] DEFAULT '{}'::uuid[]",
-      "body": "29d8d09c7ad7a0f4cdc47e956ad919b5",
+      "body": "211390996682dff028a4c0dc1535bd01",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -11213,7 +11253,7 @@
     },
     "public.get_free_slots_complex_day_v1(uuid,uuid,uuid,date,integer,integer,integer)": {
       "arguments": "p_biz_id uuid, p_branch_id uuid, p_staff_id uuid, p_day date, p_duration_min integer, p_step_min integer DEFAULT 15, p_per_staff integer DEFAULT 200",
-      "body": "bd9306392cf4a9e4d2924086932e7995",
+      "body": "579ce026a4af7cf5671055c1e7ac2184",
       "config": [
         "search_path=public, pg_temp"
       ],
@@ -11273,7 +11313,7 @@
     },
     "public.get_free_slots_service_day_v2(uuid,uuid,date,integer,integer,uuid)": {
       "arguments": "p_biz_id uuid, p_service_id uuid, p_day date, p_per_staff integer, p_step_min integer, p_staff_id uuid",
-      "body": "5b0293700fc52993eed8047918e795f5",
+      "body": "a20e0c5e45b1bf9a7a038230c24fe0ef",
       "config": [
         "search_path=public, pg_temp"
       ],

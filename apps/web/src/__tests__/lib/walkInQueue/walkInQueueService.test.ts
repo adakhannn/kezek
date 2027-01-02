@@ -58,6 +58,11 @@ describe('queueFailureResponse', () => {
         expect(queueFailureResponse({ message: 'canceling statement due to lock timeout', code: '55P03' }, 'Test').status).toBe(503);
     });
 
+    test('a master booked in their other business meanwhile, and a deadlock, are retryable too', () => {
+        expect(queueFailureResponse({ message: 'time slot is already booked', code: '23P01' }, 'Test').status).toBe(503);
+        expect(queueFailureResponse({ message: 'deadlock detected', code: '40P01' }, 'Test').status).toBe(503);
+    });
+
     test('an unknown database error is logged without its text and answered generically', async () => {
         const response = queueFailureResponse({ message: 'relation "secret" does not exist', code: '42P01' }, 'Test');
         expect(response.status).toBe(500);

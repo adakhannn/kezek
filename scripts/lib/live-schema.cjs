@@ -213,6 +213,9 @@ function loadDefinitions() {
     return definitions;
 }
 
+// Whoever computes free time also asks whether the person behind the card is booked in their other business (20270102120000).
+const BUSY_ELSEWHERE = 'private.staff_busy_elsewhere(uuid,timestamp with time zone,timestamp with time zone)';
+
 /**
  * SQL that installs the live definition and ACL of one function, for a dependency of the behaviour
  * a suite tests. The migration under test must still be applied from its real file.
@@ -225,7 +228,9 @@ function liveFunctionSql(signature) {
         .filter(([, allowed]) => allowed)
         .map(([role]) => role);
     const literal = signature.replace(/'/g, "''");
-    return `${definition}
+    const needs = signature !== BUSY_ELSEWHERE && definition.includes('private.staff_busy_elsewhere(')
+        ? `create schema if not exists private;\n${liveFunctionSql(BUSY_ELSEWHERE)}\n` : '';
+    return `${needs}${definition}
 do $acl$ declare r text; begin
     execute format('revoke all on function %s from public', '${literal}');
     foreach r in array array[${CLIENT_ROLES.map((role) => `'${role}'`).join(', ')}] loop

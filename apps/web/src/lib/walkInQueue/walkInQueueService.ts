@@ -83,8 +83,9 @@ export function queueFailureResponse(error: { message: string; code?: string }, 
         return createErrorResponse('walk_in_too_far', message, { distance_m: Number(far[1]), radius_m: Number(far[2]) }, 403);
     }
     let failure = FAILURES[error.message];
-    // Lock timeout or serialization: nothing committed; the same request may be retried.
-    if (!failure && (error.code === '55P03' || isConflictSqlState(error.code))) failure = UNAVAILABLE;
+    // Lock timeout, deadlock, serialization, or the master was booked in their other business meanwhile (20270102120000): nothing
+    // committed; the same request may be retried.
+    if (!failure && (['55P03', '40P01', '23P01'].includes(error.code ?? '') || isConflictSqlState(error.code))) failure = UNAVAILABLE;
     if (!failure) {
         logError(scope, 'Walk-in queue command failed', { sqlState: error.code ?? null });
         failure = FAILED;
