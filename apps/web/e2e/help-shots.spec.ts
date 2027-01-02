@@ -268,6 +268,11 @@ const SCENES: Record<string, (scene: Scene) => Promise<Shot>> = {
         await reword(address, salon.slug, 'primer');
         return { from: page.getByRole('heading', { name: text('share.link'), exact: true }), marks: [[2, press(page, text('dashboard.bookingLink.copy'))]] };
     },
+    'master-take': async ({ master: { page, open } }) => {
+        await open('/staff');
+        const take = page.getByTestId('take-client-open');
+        return { from: take, air: 160, marks: [[1, take]] };
+    },
     'master-queue': async ({ master: { page, open }, word }) => {
         await open('/staff');
         const add = press(page, word('addToQueue'));

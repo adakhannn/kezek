@@ -254,8 +254,8 @@ export const HELP_EN: HelpTexts = {
                         app: 'At work? On the {work} tab, in the {shift} block, press {openShift}. Allow access to your location: a shift opens near the branch.',
                     },
                     {
-                        site: 'After each client open the {shiftClients} tab, press {addShiftClient}, pick them from the bookings or enter the name, and check the amount.',
-                        app: 'After each client press {addShiftClient}, pick them from the bookings or enter the name, and check the amount.',
+                        site: 'After each client open the {shiftClients} tab, press {addShiftClient}, pick them from the bookings or enter the name, and check the amount. Those taken with {takeClient} or from the queue get into the shift by themselves.',
+                        app: 'After each client press {addShiftClient}, pick them from the bookings or enter the name, and check the amount. Those taken with {takeClient} or from the queue get into the shift by themselves.',
                     },
                     'At the end of the day press {closeShift}: you will see how much you earned.',
                     {

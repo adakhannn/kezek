@@ -10,7 +10,7 @@ export const HELP_SHOT = { width: 780, height: 1120 };
  */
 export const HELP_SHOTS: Partial<Record<HelpRole, readonly string[]>> = {
     client: ['book', 'certificate'],
-    master: ['bookings', 'notes', 'link', 'shift', 'queue', 'schedule', 'cannot', 'review', 'supplies'],
+    master: ['bookings', 'notes', 'link', 'shift', 'take', 'queue', 'schedule', 'cannot', 'review', 'supplies'],
     administrator: ['day', 'new', 'change', 'phone', 'queue', 'clients', 'link'],
     owner: [
         'page', 'link', 'services', 'branches', 'team', 'administrator', 'schedule', 'days-off', 'bookings', 'requests', 'clients', 'notes', 'packages', 'certificates', 'promotions', 'money', 'shift-fix', 'reports', 'digest',
