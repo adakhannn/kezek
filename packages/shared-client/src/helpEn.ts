@@ -318,8 +318,8 @@ export const HELP_EN: HelpTexts = {
                 title: 'Ask for a review',
                 steps: [
                     {
-                        site: 'Open {ownBookings}, the {pastBookings} tab, and press {reviewQr} at a completed visit.',
-                        app: 'On the {work} tab open {pastBookings} and press {reviewQr} at a completed visit.',
+                        site: 'Has the visit begun? Open {ownBookings} and press {reviewQr} at it. Completed visits are on the {pastBookings} tab.',
+                        app: 'Has the visit begun? On the {work} tab press {reviewQr} at it. Completed visits: {pastBookings}.',
                     },
                     'Let the client point their phone camera at the code and give a rating.',
                 ],
@@ -737,7 +737,7 @@ export const HELP_EN: HelpTexts = {
                 title: 'Reviews',
                 steps: [
                     'Two hours after a visit Kelchi asks the client for a rating by itself. You do not have to do anything.',
-                    'Is the client still with you? The master can show them {reviewQr}: the button is at a finished visit in the master’s workspace.',
+                    'Is the client still with you? The master can show them {reviewQr}: the button appears in their workspace as soon as the visit begins.',
                     'Read the reviews in the master’s card: {staff}, the master’s name, the {masterReviews} block.',
                     'Do not want Kelchi to ask for ratings? Open {settings}, the {clientReviews} block, and turn it off.',
                 ],
