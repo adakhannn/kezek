@@ -137,6 +137,8 @@ test.describe('Visual regressions: workspace pages', () => {
         // The list shows the fixture's future bookings; the search keeps it independent of other runs.
         await page.getByLabel('Поиск', { exact: true }).fill('E2E Ожидает');
         await expect(page.locator('tr', { hasText: 'E2E Ожидает' })).toHaveCount(1);
+        // The rows of before the search are gone: otherwise the masks are laid over where they were.
+        await expect(page.locator('tbody tr')).toHaveCount(1);
         await takeStablePageScreenshot(page, 'workspace-dashboard-bookings-list.png');
     });
 
