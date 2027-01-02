@@ -1,9 +1,10 @@
+import { BOOKING_HORIZON_DAYS } from '@core-domain/booking';
 import { formatInTimeZone } from 'date-fns-tz';
 
 import { acknowledgeBookingRequest, getBookingRequestHeaders } from '@/lib/bookingRequestClient';
 
 /** The next `count` days of the business calendar, as yyyy-MM-dd. */
-export function rescheduleDays(timeZone: string, count = 30, now: Date = new Date()): string[] {
+export function rescheduleDays(timeZone: string, count = BOOKING_HORIZON_DAYS + 1, now: Date = new Date()): string[] {
     return Array.from({ length: count }, (_, index) =>
         formatInTimeZone(new Date(now.getTime() + index * 86_400_000), timeZone, 'yyyy-MM-dd'));
 }

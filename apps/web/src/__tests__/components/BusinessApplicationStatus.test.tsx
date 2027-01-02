@@ -96,6 +96,14 @@ describe('/business/apply application states', () => {
         expect(screen.queryByRole('button', { name: 'Отправить заявку' })).toBeNull();
     });
 
+    it('takes an application for one more business after approval, with an empty form (B-146)', () => {
+        renderFlow({ initialApplication: approved });
+
+        fireEvent.click(screen.getByRole('button', { name: 'Подключить ещё один бизнес' }));
+        expect(screen.getByRole('button', { name: 'Отправить заявку' })).toBeTruthy();
+        expect((screen.getByLabelText('Название бизнеса') as HTMLInputElement).value).toBe('');
+    });
+
     it('shows the reason of a refusal and keeps what was typed for the new application', () => {
         renderFlow({ initialApplication: { ...pending, status: 'rejected', rejection_reason: 'Нет ссылки на салон' } });
 

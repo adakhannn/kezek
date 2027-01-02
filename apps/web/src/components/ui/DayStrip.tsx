@@ -30,6 +30,10 @@ type DayStripProps = {
     ariaLabel: string;
     /** Counts are loading: show skeleton bars. */
     countsLoading?: boolean;
+    /** The last chip that brings more days; absent when there are no more. */
+    onMore?: () => void;
+    moreLabel?: string;
+    moreAriaLabel?: string;
     className?: string;
 };
 
@@ -41,7 +45,7 @@ export function dayCountFill(count: number | undefined): number {
     return Math.min(count / DAY_COUNT_FULL, 1);
 }
 
-export function DayStrip({ days, selectedKey, onSelect, ariaLabel, countsLoading = false, className }: DayStripProps) {
+export function DayStrip({ days, selectedKey, onSelect, ariaLabel, countsLoading = false, onMore, moreLabel, moreAriaLabel, className }: DayStripProps) {
     const selectedRef = useRef<HTMLButtonElement | null>(null);
 
     useEffect(() => {
@@ -125,6 +129,17 @@ export function DayStrip({ days, selectedKey, onSelect, ariaLabel, countsLoading
                     </button>
                 );
             })}
+            {onMore ? (
+                <button
+                    type="button"
+                    onClick={onMore}
+                    aria-label={moreAriaLabel}
+                    className="kz-press kz-press-sm kz-type-label flex h-[72px] min-w-14 shrink-0 snap-start items-center justify-center rounded-[var(--radius-card)] px-2 text-[var(--accent-text)] shadow-[inset_0_0_0_1px_var(--border-default)]"
+                    data-testid="day-strip-more"
+                >
+                    {moreLabel}
+                </button>
+            ) : null}
         </div>
     );
 }

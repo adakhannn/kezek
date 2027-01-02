@@ -82,6 +82,7 @@ describe('the day of a master', () => {
         ['nobody, a booking ahead', { state: 'free', since: at('05:20'), until: at('08:00') }, {}, ['free', `state.free${minute}40`, 'state.next14:00', false]],
         ['nobody, and nothing is known of before', { state: 'free', since: null, until: null }, {}, ['free', 'state.freeNow', null, false]],
         ['the shift is not open', { state: 'free', since: at('05:20'), until: null }, { shift: null }, ['free', `state.free${minute}40`, null, true]],
+        ['with a client of their other business', { state: 'elsewhere', until: at('07:00') }, {}, ['away', 'state.elsewhere13:00', null, false]],
         ['a break', { state: 'break', until: at('07:00') }, { shift: null }, ['away', 'state.break13:00', null, false]],
         ['a break without an end', { state: 'break', until: null }, {}, ['away', 'state.breakNow', null, false]],
         ['before the day', { state: 'before', until: at('08:00') }, { shift: null }, ['away', 'state.before14:00', null, false]],

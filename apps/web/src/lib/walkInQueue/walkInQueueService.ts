@@ -55,6 +55,8 @@ const FAILURES: Readonly<Record<string, Failure>> = {
     WALK_IN_PHONE_INVALID: ['invalid_client_phone', serverBookingRu['server.booking.guestPhoneInvalid'], 400],
     WALK_IN_REQUEST_CONFLICT: ['walk_in_request_conflict', m['server.queue.requestConflict'], 409],
     WALK_IN_INVALID_TRANSITION: ['walk_in_invalid_transition', m['server.queue.invalidTransition'], 409],
+    // 20270102130000: «Убрать» on a client who has already left a review from the chair.
+    BOOKING_HAS_REVIEW: ['walk_in_invalid_transition', m['server.queue.hasReview'], 409],
     WALK_IN_QUEUE_EMPTY: ['walk_in_queue_empty', m['server.queue.queueEmpty'], 409],
     WALK_IN_SERVICE_NOT_FOUND: ['validation', m['server.queue.serviceNotFound'], 400],
     WALK_IN_CLIENT_UNKNOWN: ['walk_in_client_unknown', m['server.queue.clientUnknown'], 400],

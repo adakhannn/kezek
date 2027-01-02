@@ -6,6 +6,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import { addDays } from 'date-fns';
 import { formatInTimeZone } from 'date-fns-tz';
+import { ribbonStepsFor } from '@shared-client/availability';
 import { closedDaysNotices, closedDayText, closureSentences } from '@shared-client/branchClosures';
 import { formatTimeSlot } from '@shared-client/formatters';
 import { resolveBusinessTimeZone } from '@shared-client/timezone';
@@ -132,8 +133,13 @@ export default function BookingStep5Time() {
     const { t } = useLanguage();
     const locale = t.locale;
     const { dates: allDates, todayInTz } = useBookingStep4Dates(bookingData.business?.tz);
-    const datesKey = allDates.slice(0, TIME_STEP_DAYS).join(',');
+    // Two weeks, then two more with each «Ещё», to the last day of booking. A carried later day opens its weeks.
+    const [openedSteps, setOpenedSteps] = useState(1);
+    const ribbonSteps = Math.max(openedSteps, ribbonStepsFor(allDates, bookingData.selectedDate));
+    if (ribbonSteps !== openedSteps) setOpenedSteps(ribbonSteps);
+    const datesKey = allDates.slice(0, ribbonSteps * TIME_STEP_DAYS).join(',');
     const dates = useMemo(() => datesKey.split(','), [datesKey]);
+    const showMoreDays = dates.length < allDates.length ? () => setOpenedSteps(ribbonSteps + 1) : undefined;
     const isAny = bookingData.staffId === ANY_STAFF;
     const bizId = bookingData.business?.id;
     const branchId = bookingData.branchId;
@@ -198,7 +204,7 @@ export default function BookingStep5Time() {
     const searchingDay = nearestStatus === 'searching';
 
     const dayCounts = useDayCounts(branchId && serviceIds.length > 0 && bookingData.staffId && services.servicesData
-        ? { branchId, serviceIds, staffId: isAny ? null : bookingData.staffId, from: todayInTz, days: TIME_STEP_DAYS }
+        ? { branchId, serviceIds, staffId: isAny ? null : bookingData.staffId, from: todayInTz, days: dates.length }
         : null);
     const counts = dayCounts.counts;
 
@@ -413,7 +419,12 @@ export default function BookingStep5Time() {
     } else if (nothingSoon) {
         slotsBlock = (
             <View style={styles.empty} testID="booking-slots-none-soon">
-                <Text style={styles.emptyTitle} accessibilityLiveRegion="polite">{t('booking.time.noneTwoWeeks')}</Text>
+                <Text style={styles.emptyTitle} accessibilityLiveRegion="polite">{ribbonSteps === 1
+                    ? t('booking.time.noneTwoWeeks')
+                    : t('booking.time.noneUntil', { day: dayName(dates[dates.length - 1], locale) })}</Text>
+                {showMoreDays ? (
+                    <Button title={t('booking.time.moreDaysFull')} onPress={showMoreDays} variant="outline" testID="booking-more-days-empty" />
+                ) : null}
                 {!isAny ? (
                     <Button title={t('booking.time.otherMaster')} onPress={() => setSheet('master')} variant="outline" testID="booking-other-master" />
                 ) : (
@@ -534,6 +545,9 @@ export default function BookingStep5Time() {
                     days={days}
                     value={selectedDate || null}
                     onChange={handleSelectDate}
+                    onMore={showMoreDays}
+                    moreLabel={t('booking.time.moreDays')}
+                    moreAccessibilityLabel={t('booking.time.moreDaysFull')}
                     accessibilityLabel={t('booking.time.days')}
                     testID="booking-day"
                 />

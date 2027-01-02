@@ -29,6 +29,9 @@ export function bookingCancellationError(error: unknown): {
                 message: 'Запись уже началась. Отменить её теперь может только организация.' };
         case 'BOOKING_CHANGED':
             return { ok: false, error: 'booking_changed', status: 409, message: 'Запись изменилась. Обновите её перед повторной отменой.' };
+        // 20270102130000: a review says that the client was there.
+        case 'BOOKING_HAS_REVIEW':
+            return { ok: false, error: 'not_cancellable', status: 409, message: serverBookingRu['server.booking.cancelHasReview'] };
         // A master, while the owner lets masters cancel: before the start, and never without a reason.
         case 'BOOKING_REASON_INVALID':
             return { ok: false, error: 'cancel_reason_invalid', status: 400, message: serverBookingRu['server.booking.cancelReasonInvalid'] };

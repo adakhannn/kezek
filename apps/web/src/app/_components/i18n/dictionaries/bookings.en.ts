@@ -22,6 +22,7 @@ export const bookingsEn = {
     'bookings.calendar.date': 'Calendar date',
     'bookings.calendar.exportCsv': 'Export CSV',
     'bookings.calendar.free': 'No bookings',
+    'bookings.calendar.elsewhere': 'Busy at another place',
     'bookings.calendar.nextDay': 'Next day',
     'bookings.calendar.prevDay': 'Previous day',
     'bookings.calendar.loadError': 'Could not load bookings for this day',

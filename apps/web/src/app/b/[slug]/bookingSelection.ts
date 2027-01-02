@@ -8,10 +8,8 @@
 export type WorkLocation = { staff_id: string; branch_id: string; date_on: string };
 export type ServiceStaffLink = { service_id: string; staff_id: string; is_active?: boolean };
 
-/** The days of the day strip: `count` business dates from `fromDay` (YYYY-MM-DD), never past `maxDay`. */
-export const BOOKING_STRIP_DAYS = 30;
-
-export function bookingStripDays(fromDay: string, maxDay: string, count = BOOKING_STRIP_DAYS): string[] {
+/** `count` business dates from `fromDay` (YYYY-MM-DD), never past `maxDay`. */
+export function bookingStripDays(fromDay: string, maxDay: string, count: number): string[] {
     const days: string[] = [];
     const start = Date.parse(`${fromDay}T00:00:00Z`);
     if (!Number.isFinite(start)) return days;

@@ -50,8 +50,8 @@ async function readMyBusinessApplication(): Promise<LoadState> {
 const CARD = 'rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 sm:p-5';
 
 /**
- * /business/apply for a signed-in person: their latest application, or the form when there is none (or after a rejection, on «Подать
- * новую заявку»). The page has one title, and it says what is true now. The app's BusinessApplyScreen shows the same states.
+ * /business/apply for a signed-in person: their latest application, or the form when there is none (or on «Подать новую
+ * заявку» after a rejection, on «Подключить ещё один бизнес» after an approval). The page has one title, and it says what is true now. The app's BusinessApplyScreen shows the same states.
  */
 export function BusinessApplicationFlow({
     categories,
@@ -142,13 +142,13 @@ export function BusinessApplicationFlow({
     }
 
     const application = state.application;
-    if (!application || (application.status === 'rejected' && reapplying)) {
+    if (!application || (application.status !== 'pending' && reapplying)) {
         return (
             <div className="space-y-6">
                 <ApplicationHeading title={t('business.apply.page.title')} text={t('business.apply.page.authenticatedDescription')} />
                 <BusinessApplicationForm
                     categories={categories}
-                    initialValues={application
+                    initialValues={application?.status === 'rejected'
                         ? { ...initialValues, business_name: application.business_name, category: application.category }
                         : initialValues}
                     onSent={(sent) => {
@@ -198,6 +198,9 @@ export function BusinessApplicationFlow({
                 <Link href="/dashboard" className={buttonStyles({ size: 'lg', fullWidth: true })}>
                     {t('business.apply.status.approved.open')}
                 </Link>
+                <Button type="button" size="lg" variant="outline" fullWidth onClick={() => setReapplying(true)}>
+                    {t('business.apply.status.approved.another')}
+                </Button>
             </div>
         );
     }

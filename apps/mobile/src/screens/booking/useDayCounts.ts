@@ -6,7 +6,9 @@
  * ribbon has no bars and the days come from the work schedule; booking is never blocked.
  */
 
-import { useQuery } from '@tanstack/react-query';
+import { useMemo } from 'react';
+import { useQueries, type UseQueryResult } from '@tanstack/react-query';
+import { dayCountWindows } from '@shared-client/availability';
 import { readClosedDay } from '@shared-client/branchClosures';
 
 import { apiRequest } from '../../lib/api';
@@ -70,20 +72,37 @@ export function dayCountsKey(input: DayCountsInput) {
     return ['day-counts', input.branchId, [...input.serviceIds].sort().join(','), input.staffId ?? '', input.from, input.days] as const;
 }
 
-/** Null input = nothing to ask yet (services or branch not known). */
+/** The days of every window; the first two weeks are the answer, a later window that failed just has no bars. */
+const joinWindows = (asked: string | null) => (results: UseQueryResult<DayCounts>[]) => {
+    const first = results[0];
+    return {
+        asked,
+        counts: first?.data ? new Map(results.flatMap((result) => [...(result.data ?? [])])) as DayCounts : null,
+        isLoading: results.some((result) => result.isLoading),
+        isError: !!first && first.isError && !first.data,
+    };
+};
+
+/** Null input = nothing to ask yet (services or branch not known). A longer ribbon is asked in windows of two weeks. */
 export function useDayCounts(input: DayCountsInput | null) {
-    const query = useQuery<DayCounts>({
-        queryKey: input ? dayCountsKey(input) : ['day-counts', 'off'],
-        queryFn: async () => parseDayCounts(await apiRequest<unknown>(dayCountsPath(input!), { skipAuth: true })),
-        enabled: !!input,
-        staleTime: DAY_COUNTS_STALE_MS,
-        // A failure just hides the bars; no silent retries behind it.
-        retry: false,
+    const question = input ? JSON.stringify([input.branchId, [...input.serviceIds].sort(), input.staffId, input.from, input.days]) : null;
+    // A new function for a new question: with the same one react-query gives the joined answer of the former question once more.
+    const combine = useMemo(() => joinWindows(question), [question]);
+    const { asked, ...answer } = useQueries({
+        queries: (input ? dayCountWindows(input.from, input.days) : []).map((window) => {
+            const asks = { ...input!, ...window };
+            return {
+                queryKey: dayCountsKey(asks),
+                queryFn: async () => parseDayCounts(await apiRequest<unknown>(dayCountsPath(asks), { skipAuth: true })) as DayCounts,
+                staleTime: DAY_COUNTS_STALE_MS,
+                // A failure just hides the bars; no silent retries behind it.
+                retry: false,
+            };
+        }),
+        combine,
     });
     return {
-        counts: query.data ?? null,
-        isLoading: !!input && query.isLoading,
-        isError: !!input && query.isError && !query.data,
-        refetch: () => void query.refetch(),
+        ...answer,
+        isLoading: asked !== question || answer.isLoading,
     };
 }

@@ -119,6 +119,7 @@ export default async function BranchesPage({ params }: { params: Promise<RoutePa
                             {branch.created_at && (
                                 <div className="mb-4 text-xs text-gray-500 dark:text-gray-400">
                                     {t('admin.branchesPage.created', 'Создан: {date}').replace('{date}', new Date(branch.created_at).toLocaleDateString('ru-RU', {
+                                        timeZone: 'Asia/Bishkek',
                                         year: 'numeric',
                                         month: 'short',
                                         day: 'numeric',

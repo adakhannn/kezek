@@ -2,6 +2,8 @@ import {
     AVAILABILITY_CELL_MIN,
     AVAILABILITY_DEFAULT_WINDOW,
     AVAILABILITY_LOOKAHEAD_DAYS,
+    dayCountWindows,
+    ribbonStepsFor,
     availabilityWindowFromHours,
     buildAvailabilityMask,
     emptyDay,
@@ -188,5 +190,22 @@ describe('nowTickPosition', () => {
         expect(nowTickPosition(window, '2026-12-10', TZ, new Date(at('15:00')))).toBeNull();
         expect(nowTickPosition(window, DAY, TZ, new Date(at('08:59')))).toBeNull();
         expect(nowTickPosition(window, DAY, TZ, new Date(at('21:01')))).toBeNull();
+    });
+});
+
+describe('the day ribbon grows by two weeks', () => {
+    const days = Array.from({ length: 61 }, (_, index) => new Date(Date.UTC(2027, 0, 2 + index)).toISOString().slice(0, 10));
+
+    it('opens the weeks of a carried day', () => {
+        expect([0, 13, 14, 60].map((index) => ribbonStepsFor(days, days[index]))).toEqual([1, 1, 2, 5]);
+        expect([null, '', '2026-12-31', '2027-06-01'].map((day) => ribbonStepsFor(days, day))).toEqual([1, 1, 1, 1]);
+    });
+
+    it('asks for at most two weeks at a time', () => {
+        expect(dayCountWindows('2027-01-02', 14)).toEqual([{ from: '2027-01-02', days: 14 }]);
+        expect(dayCountWindows('2027-01-02', 33)).toEqual([
+            { from: '2027-01-02', days: 14 }, { from: '2027-01-16', days: 14 }, { from: '2027-01-30', days: 5 },
+        ]);
+        expect(dayCountWindows('bad', 14)).toEqual([]);
     });
 });

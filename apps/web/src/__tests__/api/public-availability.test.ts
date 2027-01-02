@@ -413,6 +413,16 @@ describe('GET /api/public/availability/days', () => {
         expect(body.data.days.map((day: { state: string; closure?: unknown }) => [day.state, day.closure])).toEqual([['open', undefined], ['off', { until: TOMORROW, note: null }], ['off', undefined]]);
     });
 
+    test('a later window of the ribbon: from up to the last day of booking', async () => {
+        const ask = async (from: string) => {
+            (getServiceClient as jest.Mock).mockReturnValue(fakeClient(daysTables(), () => ({ data: [], error: null })).client);
+            return daysGET(request(`/api/public/availability/days?branch=${BRANCH_A1}&service=${SERVICE}&from=${from}&days=5`));
+        };
+        const body = await (await ask(addDays(TODAY, 56))).json();
+        expect(body.data.days.map((day: { day: string }) => day.day)).toEqual([56, 57, 58, 59, 60].map((n) => addDays(TODAY, n)));
+        expect((await ask(addDays(TODAY, 61))).status).toBe(400);
+    });
+
     test('defaults: from today, 14 days', async () => {
         const fake = fakeClient(daysTables(), () => ({ data: [], error: null }));
         (getServiceClient as jest.Mock).mockReturnValue(fake.client);

@@ -58,6 +58,7 @@ export const manageOpsKy: Record<keyof typeof manageOpsRu, string> = {
     'ops.bookings.calendar.exportCsv': 'CSV экспорттоо',
     'ops.bookings.calendar.exportError': 'CSV бөлүшүү мүмкүн болгон жок',
     'ops.bookings.calendar.free': 'Жазылуулар жок',
+    'ops.bookings.calendar.elsewhere': 'Башка жерде бош эмес',
     'ops.bookings.calendar.loadError': 'Бул күндүн жазылууларын жүктөө мүмкүн болгон жок',
     'ops.bookings.calendar.noStaff': 'Азырынча чебер жок',
     'ops.bookings.calendar.noStaffHint': 'Чеберди кошсоңуз, анын күндүк жазылуулары бул жерде көрүнөт.',

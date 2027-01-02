@@ -899,6 +899,26 @@
       "strict": false,
       "volatility": "v"
     },
+    "private.booking_has_review_guard()": {
+      "arguments": "",
+      "body": "ae4e60c8e77e6a5bb7918d79095aca83",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "trigger",
+      "strict": false,
+      "volatility": "v"
+    },
     "private.booking_in_closed_branch(uuid,uuid,timestamp with time zone,timestamp with time zone)": {
       "arguments": "p_branch uuid, p_biz uuid, p_start timestamp with time zone, p_end timestamp with time zone",
       "body": "1faad811de9592da10916e307aebcf09",
@@ -3961,7 +3981,7 @@
     },
     "private.review_request_booking(text,boolean)": {
       "arguments": "p_token_hash text, p_lock boolean",
-      "body": "9218e97cafb3925d807c735aa17ae485",
+      "body": "744f0537ca40b9c259363c09598b868b",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -4317,6 +4337,26 @@
       "language": "sql",
       "owner": "postgres",
       "result": "integer",
+      "strict": false,
+      "volatility": "s"
+    },
+    "private.staff_elsewhere_at_work(uuid,uuid,date,text)": {
+      "arguments": "p_staff uuid, p_branch uuid, p_day date, p_tz text",
+      "body": "6680ea5d9084b4e20a781483dfd66d18",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "tstzmultirange",
       "strict": false,
       "volatility": "s"
     },
@@ -5163,6 +5203,26 @@
     "private.visit_package_retry_due(uuid)": {
       "arguments": "p_booking_id uuid",
       "body": "bc9959b07397876b70bbe40c028ff865",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "boolean",
+      "strict": false,
+      "volatility": "s"
+    },
+    "private.visit_reviewable(public.bookings)": {
+      "arguments": "p_booking public.bookings",
+      "body": "4594adb5fcbee4cbba5a36293986e1e4",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -10080,7 +10140,7 @@
     },
     "public.desk_day(uuid,uuid,date,uuid)": {
       "arguments": "p_biz uuid, p_branch uuid, p_day date, p_actor uuid",
-      "body": "ea1d3bb9e4412fdfdb141c19b519cf99",
+      "body": "872a09c9b9c7ad1379b60a11f3fe1402",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -10200,7 +10260,7 @@
     },
     "public.desk_locked_day(text,date)": {
       "arguments": "p_key_hash text, p_day date",
-      "body": "de0744df9b6ee711aa77ab79eca78c0b",
+      "body": "89dad3432427e6301e21e28bc7cdc70a",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -14680,6 +14740,26 @@
       "strict": false,
       "volatility": "s"
     },
+    "public.staff_elsewhere_times(uuid,timestamp with time zone,timestamp with time zone)": {
+      "arguments": "p_biz_id uuid, p_from timestamp with time zone, p_to timestamp with time zone",
+      "body": "0421a2cf5f77aaf55bd960cfaee2fe6b",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": true,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "s"
+    },
     "public.staff_guard_client_write()": {
       "arguments": "",
       "body": "99b60d318e1e785059feac69ff54c4d4",
@@ -15530,6 +15610,26 @@
       "language": "plpgsql",
       "owner": "postgres",
       "result": "jsonb",
+      "strict": false,
+      "volatility": "s"
+    },
+    "public.visit_can_be_reviewed(uuid)": {
+      "arguments": "p_booking_id uuid",
+      "body": "f1b3528016684de34dc9e9101abeef85",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "boolean",
       "strict": false,
       "volatility": "s"
     },

@@ -1,12 +1,13 @@
 import { addDays } from 'date-fns';
 import { formatInTimeZone } from 'date-fns-tz';
+import { BOOKING_HORIZON_DAYS } from '@core-domain/booking';
 import { resolveBusinessTimeZone } from '@shared-client/timezone';
 
 import { useLanguage } from '../../i18n';
 import { formatBookingDateLabel } from './bookingFormat';
 
 /** Dates are days of the business calendar: `timeZone` is businesses.tz (NULL means Asia/Bishkek, ARCH-11). */
-export const DATE_COUNT = 30;
+export const DATE_COUNT = BOOKING_HORIZON_DAYS + 1;
 
 export function useBookingStep4Dates(timeZone?: string | null) {
     const { locale } = useLanguage();

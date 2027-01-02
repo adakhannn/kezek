@@ -127,6 +127,7 @@ export const receptionKy: Record<keyof typeof receptionRu, string> = {
     'receptionDay.state.free': '{time} кардары жок',
     'receptionDay.state.freeNow': 'Кардары жок',
     'receptionDay.state.next': 'кийинки жазылуу {time}',
+    'receptionDay.state.elsewhere': 'Башка жерде бош эмес, {time} чейин',
     'receptionDay.state.break': 'Тыныгуу {time} чейин',
     'receptionDay.state.breakNow': 'Тыныгуу',
     'receptionDay.state.before': 'Башталышы {time}',

@@ -39,6 +39,7 @@ export const BOOKING_QUERY_ROOTS = [
     'manager-bookings',
     'manage-bookings-list',
     'manage-calendar-day',
+    'manage-calendar-elsewhere',
     'manage-booking-details',
     'manage-desk-slots',
     'manage-overview',

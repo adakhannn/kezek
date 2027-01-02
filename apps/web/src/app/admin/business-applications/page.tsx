@@ -146,7 +146,7 @@ export default async function BusinessApplicationsPage() {
                         ) : null}
 
                         <p className="text-xs text-gray-500">
-                            {formatLocalizedDate(new Date(application.created_at), locale, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                            {formatLocalizedDate(new Date(application.created_at), locale, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Bishkek' })}
                         </p>
 
                         <ApplicationReviewHistory count={application.prior_submission_count} flags={application.risk_flags ?? []} t={t} />

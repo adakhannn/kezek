@@ -48,6 +48,7 @@ test('the ribbon opens on the carried day when it has free time, else on the fir
     expect(openingDay(dates, dates[3], counts)).toBeNull();
     expect(openingDay(dates, dates[0], counts)).toBe(dates[2]);
     expect(openingDay(dates, '2027-01-01', counts)).toBe(dates[2]);
+    expect(openingDay([...dates, '2027-01-20'], '2027-01-20', counts)).toBeNull(); // weeks that were not read: the choice stays
     // Nothing open: the carried day stays, or today.
     const none = new Map(dates.map((day) => [day, full] as const));
     expect(openingDay(dates, dates[1], none)).toBeNull();

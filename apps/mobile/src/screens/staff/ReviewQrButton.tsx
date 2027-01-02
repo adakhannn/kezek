@@ -25,7 +25,7 @@ function failure(error: unknown, t: Translate): State {
 }
 
 /**
- * «QR для отзыва» on a visit done (audit P28), as the website's ReviewQrButton: the client scans it at the chair and
+ * «QR для отзыва» on a visit that has begun (audit P28), as the website's ReviewQrButton: the client scans it at the chair and
  * rates the visit on /r/<token> without signing in. Each press asks the server for a fresh link
  * (POST /api/bookings/[id]/review-link: at most five a visit, each for 14 days).
  */

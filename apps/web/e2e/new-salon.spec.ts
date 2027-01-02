@@ -108,6 +108,11 @@ test('новый салон: заявка, филиал, услуга, маст�
     await test.step('кабинет открывается и показывает один следующий шаг', async () => {
         await open(owner, '/business/apply');
         await expect(owner.getByTestId('application-status-approved')).toBeVisible(FIRST);
+        // A person with one business may apply for the next: an empty form, not the former answers.
+        await owner.getByRole('button', { name: 'Подключить ещё один бизнес' }).click();
+        await expect(owner.getByLabel('Название бизнеса')).toHaveValue('', FIRST);
+        await shot(owner, '1-another');
+        await open(owner, '/business/apply');
         await owner.getByRole('link', { name: 'Открыть кабинет' }).click();
         const steps = owner.getByTestId('launch-checklist');
         await expect(steps).toHaveAttribute('data-stage', 'setup', FIRST);

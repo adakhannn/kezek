@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 
 /**
- * «QR для отзыва» on a visit done (audit P28): the client scans it at the chair and rates the visit on /r/<token>
+ * «QR для отзыва» on a visit that has begun (audit P28): the client scans it at the chair and rates the visit on /r/<token>
  * without signing in. Each press asks the server for a fresh link (at most five a visit, each for 14 days).
  */
 export function ReviewQrButton({ bookingId }: { bookingId: string }) {

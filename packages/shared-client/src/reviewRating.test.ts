@@ -1,4 +1,4 @@
-import { compareByReviewRating, formatReviewAvg, publicReviewRating, reviewCountForm } from './reviewRating';
+import { canAskForReview, compareByReviewRating, formatReviewAvg, publicReviewRating, reviewCountForm } from './reviewRating';
 
 describe('public review rating (docs/RATINGS_V2.md §1)', () => {
     test('fewer than three reviews or no average is «Новый», never a default number', () => {
@@ -33,4 +33,13 @@ describe('public review rating (docs/RATINGS_V2.md §1)', () => {
         expect([1, 2, 37].map((n) => reviewCountForm(n, 'en'))).toEqual(['one', 'many', 'many']);
         expect([1, 2, 37].map((n) => reviewCountForm(n, 'ky'))).toEqual(['one', 'one', 'one']);
     });
+});
+
+test('the QR for a review: a visit that is done or has begun, not one ahead, cancelled or missed', () => {
+    const now = Date.parse('2027-01-02T10:00:00Z');
+    const ask = (status: string | null, start_at: string) => canAskForReview({ status, start_at }, now);
+    expect(ask('confirmed', '2027-01-02T09:55:00Z')).toBe(true);
+    expect(ask('confirmed', '2027-01-02T10:05:00Z')).toBe(false);
+    expect(ask('paid', '2027-01-01T10:00:00Z')).toBe(true);
+    expect(['hold', 'cancelled', 'no_show', null].map((status) => ask(status, '2027-01-02T09:00:00Z'))).toEqual([false, false, false, false]);
 });

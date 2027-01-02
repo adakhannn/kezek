@@ -143,6 +143,7 @@ export const parityEn: Record<keyof typeof parityRu, string> = {
     'parity.apply.status.approved.title': 'Business connected',
     'parity.apply.status.approved.description': '“{business}” is in your account. The dashboard will tell you what to do so that clients can book.',
     'parity.apply.status.approved.open': 'Open business dashboard',
+    'parity.apply.status.approved.another': 'Connect another business',
     'parity.apply.status.rejected.title': 'Application declined',
     'parity.apply.status.rejected.reason': 'Reason: {reason}',
     'parity.apply.status.rejected.description': 'Correct the details and submit a new application. You can send it 24 hours after the decision.',

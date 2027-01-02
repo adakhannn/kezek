@@ -34,6 +34,8 @@ type TimeStepProps = {
     days: DayStripDay[];
     selectedDay: string;
     onSelectDay: (day: string) => void;
+    /** Two more weeks at the end of the ribbon; absent when it already shows every day of booking. */
+    onMoreDays?: () => void;
     /** S4 counts are loading: the bars are skeletons. */
     countsLoading: boolean;
     /** «Среда, 9 декабря». */
@@ -57,12 +59,12 @@ type TimeStepProps = {
 };
 
 /**
- * «Время» (direction C §5.3): the choice as chips, the 14-day ribbon with free-time counts (month caption
+ * «Время» (direction C §5.3): the choice as chips, the day ribbon with free-time counts (month caption
  * above it), the day heading with the live count and the free times in
  * Утро / День / Вечер rows. Slot reads, holds and the booking call are those of the old step.
  */
 export function TimeStep({
-    chips, notices, monthCaption, days, selectedDay, onSelectDay, countsLoading, heading, countLabel,
+    chips, notices, monthCaption, days, selectedDay, onSelectDay, onMoreDays, countsLoading, heading, countLabel,
     slots, selectedKey, onSelectSlot, loading, error, onRetry, anyMaster, staff, timezone, empty, locale, t,
 }: TimeStepProps) {
     const groups = useMemo<SlotGridGroup[]>(() => {
@@ -137,6 +139,9 @@ export function TimeStep({
                     days={days}
                     selectedKey={selectedDay || null}
                     onSelect={onSelectDay}
+                    onMore={onMoreDays}
+                    moreLabel={t('booking.time.moreDays', 'Ещё')}
+                    moreAriaLabel={t('booking.time.moreDaysFull', 'Показать ещё 2 недели')}
                     countsLoading={countsLoading}
                     ariaLabel={t('booking.time.days', 'Выберите день')}
                     className="max-sm:-mx-4! max-sm:px-4! max-sm:scroll-px-4"

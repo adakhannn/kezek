@@ -385,6 +385,7 @@ export default async function AdminHomePage() {
                                                 {new Date(b.created_at).toLocaleDateString('ru-RU', {
                                                     day: 'numeric',
                                                     month: 'short',
+                                                    timeZone: 'Asia/Bishkek',
                                                 })}
                                             </div>
                                         </div>

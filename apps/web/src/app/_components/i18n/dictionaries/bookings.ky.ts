@@ -22,6 +22,7 @@ export const bookingsKy = {
     'bookings.calendar.date': 'Календардын датасы',
     'bookings.calendar.exportCsv': 'CSV экспорттоо',
     'bookings.calendar.free': 'Жазылуулар жок',
+    'bookings.calendar.elsewhere': 'Башка жерде бош эмес',
     'bookings.calendar.nextDay': 'Кийинки күн',
     'bookings.calendar.prevDay': 'Мурунку күн',
     'bookings.calendar.loadError': 'Бул күндүн жазылууларын жүктөө мүмкүн болгон жок',

@@ -6,7 +6,7 @@ import { createReviewLinkOnSite } from '@/lib/reviewRequests/reviewLinkOnSite';
 import { getRouteParamUuid } from '@/lib/routeParams';
 import { getServiceClient } from '@/lib/supabaseService';
 
-/** POST /api/bookings/[id]/review-link: the review link of a visit done, for a QR the master shows (audit P28). */
+/** POST /api/bookings/[id]/review-link: the review link of a visit that has begun, for a QR the master shows (audit P28). */
 export async function runReviewLinkHttp(req: Request, context: unknown): Promise<NextResponse> {
     const bookingId = await getRouteParamUuid(context, 'id');
     const auth = await resolveRequestAuthContext(req, 'BookingsReviewLink');
@@ -16,7 +16,7 @@ export async function runReviewLinkHttp(req: Request, context: unknown): Promise
     switch (result.reason) {
         case 'not_found': return createErrorResponse('not_found', 'Запись не найдена', undefined, 404);
         case 'forbidden': return createErrorResponse('forbidden', 'Доступ запрещен', undefined, 403);
-        case 'not_paid': return createErrorResponse('conflict', 'Попросить отзыв можно после того, как визит отмечен выполненным', undefined, 409);
+        case 'not_begun': return createErrorResponse('conflict', 'Попросить отзыв можно, когда визит уже начался', undefined, 409);
         case 'reviewed': return createErrorResponse('conflict', 'Клиент уже оставил отзыв об этом визите', undefined, 409);
         default: return createErrorResponse('rate_limit', 'Ссылок на отзыв для этого визита уже слишком много', undefined, 429);
     }

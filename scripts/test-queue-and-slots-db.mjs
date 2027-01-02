@@ -12,7 +12,7 @@ const stands = (spot, from, to, message) => { near(spot.from, from, `${message}:
 const minutesFromNow = value => (Date.parse(value) - Math.floor(Date.now() / 60_000) * 60_000) / 60_000;
 
 const masters = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q', 'r', 's', 't', 'u', 'v', 'w', 'x', 'y', 'z', 'z2', 'z3', 'z4', 'z5', 'z6', 'z7', 'z8', 'z9',
-    'came', 'over', 'ask', 'sum', 'sum2', 'sum3', 'stale', 'stale2', 'wrong', 'fix', 'fix2', 'fix3', 'idle', 'sits', 'long', 'told', 'past', 'two', 'two2', 'two3', 'two4', 'alone'];
+    'came', 'over', 'ask', 'sum', 'sum2', 'sum3', 'stale', 'stale2', 'wrong', 'fix', 'fix2', 'fix3', 'idle', 'sits', 'long', 'told', 'past', 'two', 'two2', 'two3', 'two4', 'said', 'alone'];
 const clients = Array.from({ length: 23 }, (_, i) => `c${i + 1}`);
 const cases = [];
 const failed = [];
@@ -55,7 +55,7 @@ await withQueueSalon({ masters, clients, noPhone: ['c15', 'c16'] }, async q => {
 
     await check('a master with a card in two businesses is booked in one of them at a time', async () => {
         const [biz, branch, cut] = [randomUUID(), randomUUID(), randomUUID()];
-        const twins = { two: randomUUID(), two2: randomUUID(), two3: randomUUID(), two4: randomUUID(), alone: randomUUID() };
+        const twins = { two: randomUUID(), two2: randomUUID(), two3: randomUUID(), two4: randomUUID(), said: randomUUID(), alone: randomUUID() };
         const at = minutes => `date_trunc('minute', now()) + interval '${minutes} minutes'`;
         const there = (master, from, to, status = 'confirmed', expires = null) => `insert into public.bookings(biz_id, branch_id, service_id, staff_id, start_at, end_at, status, source, client_name, expires_at)
             values (${lit(biz)}, ${lit(branch)}, ${lit(cut)}, ${lit(twins[master])}, ${at(from)}, ${at(to)}, ${lit(status)}, 'web', 'Тайный клиент', ${expires === null ? 'null' : at(expires)}) returning id;`;
@@ -122,6 +122,28 @@ await withQueueSalon({ masters, clients, noPhone: ['c15', 'c16'] }, async q => {
             assert.deepEqual(both.map(({ code }) => code === 0).sort(), [false, true], 'one of the two is refused');
             assert.match(both.map(({ err }) => err).join(''), /time slot is already booked/);
             assert.equal(sql(`select has_function_privilege('authenticated', 'private.staff_busy_elsewhere(uuid, timestamptz, timestamptz)', 'execute') or has_function_privilege('anon', 'private.staff_busy_elsewhere(uuid, timestamptz, timestamptz)', 'execute');`), 'f');
+
+            // The day of the cabinet and of the reception says that the master is taken, and nothing else (20270102130000).
+            sql(there('said', -5, 25));
+            sql(there('said', 200, 230));
+            const period = (b, from = q.today, days = 1) => `${lit(b)}, ${lit(from)}::date::timestamp at time zone ${lit(q.tz)}, (${lit(from)}::date + ${days})::timestamp at time zone ${lit(q.tz)}`;
+            const times = serviceJson(`select public.staff_elsewhere_times(${period(q.B)});`).filter(({ staff_id }) => staff_id === id('said'));
+            assert.deepEqual(times.map(({ start_at, end_at }) => [Math.round(minutesFromNow(start_at)), Math.round(minutesFromNow(end_at))]), [[-5, 25], [200, 230]]);
+            assert.deepEqual(serviceJson(`select public.staff_elsewhere_times(${period(q.B, '2026-01-10')});`), [], 'no history of the work in another place');
+            assert.deepEqual(Object.keys(times[0]).sort(), ['end_at', 'staff_id', 'start_at'], 'not the place, not the client');
+            const asUser = user => `set role authenticated; set request.jwt.claims = '{"role":"authenticated","sub":"${user}"}'; `;
+            assert.match(sql(`${asUser(id('owner'))} select public.staff_elsewhere_times(${period(q.B)});`), new RegExp(id('said')), 'the owner reads it');
+            assert.match(run(`${asUser(id('u_said'))} select public.staff_elsewhere_times(${period(q.B)});`, true).stderr, /STAFF_ELSEWHERE_FORBIDDEN/, 'the master does not');
+            assert.match(run(`${asUser(id('owner'))} select public.staff_elsewhere_times(${period(biz)});`, true).stderr, /STAFF_ELSEWHERE_FORBIDDEN/, 'nor the owner of another business');
+            assert.match(refusal(`select public.staff_elsewhere_times(${period(q.B, q.today, 3)});`), /STAFF_ELSEWHERE_PERIOD/);
+            const day = serviceJson(`select public.desk_day(${lit(q.B)}, ${lit(q.A)}, null, ${lit(id('owner'))});`).staff.find(master => master.id === id('said'));
+            assert.equal(day.now.state, 'elsewhere', 'not «свободен» on the reception');
+            near(minutesFromNow(day.now.until), 25, 'until the other visit is over');
+            assert.ok(day.gaps.every(({ end_at }) => minutesFromNow(end_at) <= -4), 'nor counted as free');
+            const tablet = q.tablet();
+            const locked = serviceJson(`select public.desk_locked_day(${lit(tablet.key)}, ${lit(q.today)});`).staff.find(master => master.name === 'Мастер said');
+            assert.equal(locked.busy.length, 2, 'the tablet shows the time as taken');
+            assert.doesNotMatch(JSON.stringify([day, locked]), /Тайный клиент|Второе/);
         } finally {
             sql(`delete from public.bookings where biz_id = ${lit(biz)}; delete from public.staff_schedule_versions where biz_id = ${lit(biz)}; delete from public.staff_branch_assignments where biz_id = ${lit(biz)};
                 delete from public.staff where biz_id = ${lit(biz)}; delete from public.businesses where id = ${lit(biz)};`);

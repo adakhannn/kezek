@@ -25,6 +25,7 @@ export const serverQueueEn = {
     'server.queue.phoneRequired': 'Add a phone number in your profile and join the queue again: it is used to call you when it is your turn.',
     'server.queue.requestConflict': 'This request was already used for another place in the queue. Refresh and try again.',
     'server.queue.invalidTransition': 'The place in the queue has already changed. Refresh the screen.',
+    'server.queue.hasReview': 'The client has already reviewed this visit and cannot be removed from the queue. Press “Done”.',
     'server.queue.queueEmpty': 'Nobody is waiting for this master',
     'server.queue.serviceNotFound': 'The service is not available for the queue at this branch',
     'server.queue.clientUnknown': 'This client cannot be queued: find them by phone or e-mail, or enter a name and phone',

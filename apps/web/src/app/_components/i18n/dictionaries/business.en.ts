@@ -66,6 +66,7 @@ export const businessEn = {
     'business.apply.status.approved.title': 'Business connected',
     'business.apply.status.approved.description': '“{business}” is in your account. The dashboard will tell you what to do so that clients can book.',
     'business.apply.status.approved.open': 'Open business dashboard',
+    'business.apply.status.approved.another': 'Connect another business',
     'business.apply.status.rejected.title': 'Application declined',
     'business.apply.status.rejected.reason': 'Reason: {reason}',
     'business.apply.status.rejected.description': 'Correct the details and submit a new application. You can send it 24 hours after the decision.',

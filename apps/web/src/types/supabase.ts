@@ -15394,6 +15394,14 @@ export type Database = {
                 };
                 Returns: Json;
             };
+            "staff_elsewhere_times": {
+                Args: {
+                    "p_biz_id": string;
+                    "p_from": string;
+                    "p_to": string;
+                };
+                Returns: Json;
+            };
             "staff_invitation_link": {
                 Args: {
                     "p_actor": string;
@@ -15769,6 +15777,12 @@ export type Database = {
             "viewer_home": {
                 Args: Record<PropertyKey, never>;
                 Returns: Json;
+            };
+            "visit_can_be_reviewed": {
+                Args: {
+                    "p_booking_id": string;
+                };
+                Returns: boolean;
             };
             "void_billing_invoice": {
                 Args: {

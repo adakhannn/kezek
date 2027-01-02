@@ -1,3 +1,4 @@
+import { serverBookingRu } from '@/app/_components/i18n/dictionaries/serverBooking.ru';
 import { serverSectionsRu } from '@/app/_components/i18n/dictionaries/serverSections.ru';
 import { measurePerformance } from '@/lib/performanceServer';
 import { isConflictSqlState } from '@/lib/sqlConflict';
@@ -20,6 +21,9 @@ export async function runMarkAttendance({ admin, bookingId, bizId, actorId, atte
         }
         if (error.message?.includes('ATTENDANCE_BEFORE_FINANCE_OFF')) {
             return { ok: false, statusCode: 409, errorType: 'conflict', message: serverSectionsRu['server.sections.attendanceBeforeFinanceOff'] };
+        }
+        if (error.message?.includes('BOOKING_HAS_REVIEW')) {
+            return { ok: false, statusCode: 409, errorType: 'conflict', message: serverBookingRu['server.booking.correctionHasReview'] };
         }
         if (error.code === '42501') return { ok: false, statusCode: 403, errorType: 'forbidden', message: 'Доступ запрещен' };
         if (error.code === 'P0002') return { ok: false, statusCode: 404, errorType: 'not_found', message: 'Запись не найдена' };

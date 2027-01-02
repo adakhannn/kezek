@@ -60,6 +60,7 @@ export const manageOpsRu = {
     'ops.bookings.calendar.exportCsv': 'Экспорт CSV',
     'ops.bookings.calendar.exportError': 'Не удалось поделиться CSV',
     'ops.bookings.calendar.free': 'Записей нет',
+    'ops.bookings.calendar.elsewhere': 'Занят в другом месте',
     'ops.bookings.calendar.loadError': 'Не удалось загрузить записи на этот день',
     'ops.bookings.calendar.noStaff': 'Мастеров пока нет',
     'ops.bookings.calendar.noStaffHint': 'Добавьте мастера, и здесь появятся его записи на день.',

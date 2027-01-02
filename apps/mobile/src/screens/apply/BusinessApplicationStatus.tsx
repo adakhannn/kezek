@@ -38,6 +38,7 @@ export function BusinessApplicationStatus({
             <View style={styles.statusGap} testID="application-status-approved">
                 {heading(t('parity.apply.status.approved.title'), t('parity.apply.status.approved.description', { business: application.business_name }))}
                 <Button title={t('parity.apply.status.approved.open')} onPress={onOpenWorkspace} loading={openingWorkspace} disabled={openingWorkspace} fullWidth />
+                <Button title={t('parity.apply.status.approved.another')} onPress={onReapply} variant="outline" fullWidth testID="application-another" />
             </View>
         );
     }

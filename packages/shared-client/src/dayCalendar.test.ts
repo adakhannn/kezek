@@ -1,4 +1,4 @@
-import { groupDayByMaster } from './dayCalendar';
+import { groupDayByMaster, masterDayEntries, parseElsewhereTimes } from './dayCalendar';
 
 const staff = [
     { id: 's-1', full_name: 'Азамат', branch_id: 'br-1' },
@@ -24,4 +24,15 @@ describe('groupDayByMaster', () => {
         expect(shape(groupDayByMaster(staff, rows))).toEqual([['Азамат', []], ['Бек', []], ['Нурбек', ['b-1']], ['—', ['b-2']]]);
         expect(shape(groupDayByMaster(staff, rows, 'br-2'))).toEqual([['Бек', []]]);
     });
+});
+
+test('the times in another business stand between the bookings of their master, in the order of time', () => {
+    const times = parseElsewhereTimes([
+        { staff_id: 's-1', start_at: '2026-11-26T11:30:00+06:00', end_at: '2026-11-26T12:00:00+06:00' },
+        { staff_id: 's-2', start_at: '2026-11-26T05:00:00Z', end_at: '2026-11-26T06:00:00Z' }, { staff_id: 's-1', start_at: null }, null,
+    ]);
+    expect(times).toHaveLength(2);
+    const rows = [booking('b-1', 's-1', '2026-11-26T05:00:00Z'), booking('b-2', 's-1', '2026-11-26T07:00:00Z')];
+    expect(masterDayEntries('s-1', rows, times).map(({ booking: own }) => own?.id ?? 'elsewhere')).toEqual(['b-1', 'elsewhere', 'b-2']);
+    expect(parseElsewhereTimes({ error: 'no' })).toEqual([]);
 });

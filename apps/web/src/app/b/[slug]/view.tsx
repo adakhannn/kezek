@@ -1,6 +1,7 @@
 'use client';
 
-import { normalizeClientNote, normalizePersonName } from '@core-domain/booking';
+import { BOOKING_HORIZON_DAYS, normalizeClientNote, normalizePersonName } from '@core-domain/booking';
+import { ribbonStepsFor } from '@shared-client/availability';
 import { formatVisitWhen } from '@shared-client/visitFormat';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -77,7 +78,7 @@ function nextDayOf(day: string): string {
 /**
  * The public booking flow of direction C (docs/design/CLIENT_DESIGN_DIRECTION.md §4, §5.3, §5.4).
  * Services are chosen on the salon page; the flow is «Время» (chips for services, master and branch, the
- * 14-day ribbon with free-time counts and the free times) → «Проверка» (the only confirmation)
+ * day ribbon with free-time counts and the free times) → «Проверка» (the only confirmation)
  * → «Вы записаны» on the booking page. A link without services goes to the salon page. Booking rules,
  * slot reads, RPCs and the create call are as before.
  */
@@ -172,8 +173,13 @@ export default function BookingForm({ data }: { data: Data }) {
 
     const businessTz = getBusinessTimezone(biz.tz);
 
-    // The ribbon: today and the next 13 days (package S looks no further).
-    const dates = useMemo(() => bookingStripDays(todayStr, maxStr, TIME_STEP_DAYS), [todayStr, maxStr]);
+    // The ribbon: two weeks, then two more with each «Ещё», to the last day of booking. A carried later day opens its weeks.
+    const bookingDays = useMemo(() => bookingStripDays(todayStr, maxStr, BOOKING_HORIZON_DAYS + 1), [todayStr, maxStr]);
+    const [openedSteps, setOpenedSteps] = useState(1);
+    const ribbonSteps = Math.max(openedSteps, ribbonStepsFor(bookingDays, dayStr));
+    if (ribbonSteps !== openedSteps) setOpenedSteps(ribbonSteps);
+    const dates = useMemo(() => bookingDays.slice(0, ribbonSteps * TIME_STEP_DAYS), [bookingDays, ribbonSteps]);
+    const showMoreDays = dates.length < bookingDays.length ? () => setOpenedSteps(ribbonSteps + 1) : undefined;
     const lastDate = dates[dates.length - 1] ?? todayStr;
     const windowLocations = useBookingWindowLocations(biz.id, todayStr, lastDate);
     const staffAtBranch = useMemo(
@@ -431,7 +437,7 @@ export default function BookingForm({ data }: { data: Data }) {
         () => workingDaysOf(windowLocations.answer, branchId, anyMaster ? masters.map((member) => member.id) : [staffId]),
         [windowLocations.answer, branchId, anyMaster, staffId, masters],
     );
-    const isDayOff = (date: string) => !!workingDays && !workingDays.has(date);
+    const isDayOff = (date: string) => !!workingDays && date <= (windowLocations.until ?? '') && !workingDays.has(date);
 
     // «Записаться снова» opens on the master's nearest day with free time (the same search as before);
     // without S counts, a chosen master's nearest day is searched the same way.
@@ -455,7 +461,7 @@ export default function BookingForm({ data }: { data: Data }) {
     // With counts: the carried day when it has free time, else the first day with free time; again after
     // the master or the branch changes. A time restored after sign-in keeps its day.
     const [openedFor, setOpenedFor] = useState<string | null>(null);
-    if (counts && dayCounts.key && openedFor !== dayCounts.key && !searchingNearest) {
+    if (counts && dayCounts.key && openedFor !== dayCounts.key && !dayCounts.loading && !searchingNearest) {
         setOpenedFor(dayCounts.key);
         const next = restoredSlotApplied && openedFor === null ? null : openingDay(dates, dayStr, counts);
         if (next && next !== dayStr) setDay(dateAtTz(next, '00:00', businessTz));
@@ -574,7 +580,7 @@ export default function BookingForm({ data }: { data: Data }) {
     };
 
     // ---------- «Время» ----------
-    const timeLoading = !flowReady || slotsLoading || dayCounts.loading || searchingNearest || !daySettled;
+    const timeLoading = !flowReady || slotsLoading || (dayCounts.loading && openedFor !== dayCounts.key) || searchingNearest || !daySettled;
     const live = dayStr && !timeLoading && !slotsError ? { day: dayStr, count: slots.length } : null;
     const ribbon = dayStripItems({ dates, today: todayStr, locale: flowLocale, t, counts, isDayOff, live });
     const dayCount = counts?.get(dayStr);
@@ -623,7 +629,7 @@ export default function BookingForm({ data }: { data: Data }) {
         serviceIds,
         totalDurationMin: totalDuration,
         fromDay: dayStr ? nextDayOf(dayStr) : '',
-        maxDay: lastDate,
+        maxDay: maxStr,
     });
     const salonPhone = selectedBranch?.contact_phone || biz.contact_phone || biz.phones?.[0] || null;
     let emptyContent: React.ReactNode;
@@ -638,7 +644,14 @@ export default function BookingForm({ data }: { data: Data }) {
     } else if (nothingInRibbon(dates, counts)) {
         emptyContent = (
             <div className="space-y-3" data-testid="booking-none-soon">
-                <p className="kz-type-body-strong text-[var(--text-primary)]" aria-live="polite">{t('booking.time.noneTwoWeeks', 'На 2 недели вперёд мест нет')}</p>
+                <p className="kz-type-body-strong text-[var(--text-primary)]" aria-live="polite">{ribbonSteps === 1
+                    ? t('booking.time.noneTwoWeeks', 'На 2 недели вперёд мест нет')
+                    : t('booking.time.noneUntil', 'До {day} мест нет').replace('{day}', dayName(lastDate, flowLocale))}</p>
+                {showMoreDays ? (
+                    <Button type="button" variant="outline" onClick={showMoreDays} data-testid="booking-more-days-empty">
+                        {t('booking.time.moreDaysFull', 'Показать ещё 2 недели')}
+                    </Button>
+                ) : null}
                 {!anyMaster ? (
                     <Button type="button" variant="outline" onClick={() => setSheet('master')} data-testid="booking-other-master">
                         {t('booking.time.otherMaster', 'Выбрать другого мастера')}
@@ -691,6 +704,7 @@ export default function BookingForm({ data }: { data: Data }) {
                 days={ribbon}
                 selectedDay={dayStr}
                 onSelectDay={handleDaySelect}
+                onMoreDays={showMoreDays}
                 countsLoading={dayCounts.loading}
                 heading={dayStr ? dayHeading(dayStr, flowLocale) : null}
                 countLabel={countLabel}

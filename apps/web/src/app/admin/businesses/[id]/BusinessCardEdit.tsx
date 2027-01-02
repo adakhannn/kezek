@@ -306,7 +306,7 @@ export function BusinessCardEdit({ bizId, initial, categoryOptions }: Props) {
                             label={t('admin.businessDetail.created', 'Создан')}
                             value={
                                 initial.created_at
-                                    ? formatLocalizedDate(new Date(initial.created_at), locale, { dateStyle: 'long' })
+                                    ? formatLocalizedDate(new Date(initial.created_at), locale, { dateStyle: 'long', timeZone: 'Asia/Bishkek' })
                                     : '—'
                             }
                         />

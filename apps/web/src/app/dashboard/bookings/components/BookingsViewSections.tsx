@@ -1,6 +1,6 @@
 'use client';
 
-import { groupDayByMaster } from '@shared-client/dayCalendar';
+import { groupDayByMaster, masterDayEntries, type ElsewhereTime } from '@shared-client/dayCalendar';
 import { addDaysYmd } from '@shared-client/scheduleCycle';
 import { clsx } from 'clsx';
 import { formatInTimeZone } from 'date-fns-tz';
@@ -9,6 +9,7 @@ import { type CSSProperties, useEffect, useMemo, useState } from 'react';
 import type { BranchRow as BookingViewBranchRow, StaffRow as BookingViewStaffRow, TabKey as BookingViewTabKey } from './bookingsViewTypes';
 import { type PlacedVisit, dayScale, placeVisits } from './dayTimeline';
 import { useCalendarHistory } from './useCalendarHistory';
+import { useStaffElsewhere } from './useStaffElsewhere';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { ImportantBadge } from '@/app/dashboard/clients/ImportantNotes';
@@ -114,6 +115,34 @@ function useDayBookings(bizId: string, date: string, timezone: string) {
     };
 }
 
+/** Where a block stands on the hour scale of a wide screen; a phone ignores it. */
+const BLOCK_PLACE = 'lg:absolute lg:left-[var(--visit-left)] lg:top-[var(--visit-top)] lg:h-[var(--visit-height)] lg:w-[var(--visit-width)] lg:p-px';
+const blockPlace = (at: PlacedVisit, from: number) => ({
+    '--visit-top': `${((at.start - from * 60) / 60) * HOUR_PX}px`,
+    '--visit-height': `${Math.max(18, ((at.end - at.start) / 60) * HOUR_PX)}px`,
+    '--visit-left': `${(at.lane / at.lanes) * 100}%`,
+    '--visit-width': `${100 / at.lanes}%`,
+}) as CSSProperties;
+
+/** A time taken in the master's other business: the cell is not free, and nothing more is known here. */
+function ElsewhereVisit({ time, at, from, timezone }: { time: ElsewhereTime; at: PlacedVisit; from: number; timezone: string }) {
+    const { t } = useLanguage();
+    const [start, end] = [time.start_at, time.end_at].map((value) => formatInTimeZone(new Date(value), timezone, 'HH:mm'));
+    return (
+        <li className={BLOCK_PLACE} style={blockPlace(at, from)} data-testid="calendar-elsewhere">
+            <div className="flex min-h-14 items-center gap-3 px-4 py-2.5 text-[var(--text-secondary)] lg:h-full lg:min-h-0 lg:items-start lg:gap-1 lg:overflow-hidden lg:rounded-lg lg:border lg:border-dashed lg:border-[var(--border-strong)] lg:bg-[var(--surface-raised)] lg:px-2 lg:py-0 lg:text-xs lg:leading-4">
+                <span className="w-12 shrink-0 tabular-nums lg:hidden">
+                    <span className="type-label block">{start}</span>
+                    <span className="type-caption block">{end}</span>
+                </span>
+                <span className="min-w-0 flex-1 text-sm lg:truncate lg:text-xs lg:leading-4" title={`${start}–${end} ${t('bookings.calendar.elsewhere')}`}>
+                    <span className="hidden tabular-nums lg:inline">{start} </span>{t('bookings.calendar.elsewhere')}
+                </span>
+            </div>
+        </li>
+    );
+}
+
 /** One visit: a row of the master's list on a phone, a block on the hour scale on a wide screen. */
 function DayVisit({ row, at, from, timezone, important }: { row: DashboardBookingRow; at: PlacedVisit; from: number; timezone: string; important: boolean }) {
     const { t, locale } = useLanguage();
@@ -132,13 +161,8 @@ function DayVisit({ row, at, from, timezone, important }: { row: DashboardBookin
     const oneLine = at.end - at.start < 30;
     return (
         <li
-            className="lg:absolute lg:left-[var(--visit-left)] lg:top-[var(--visit-top)] lg:h-[var(--visit-height)] lg:w-[var(--visit-width)] lg:p-px"
-            style={{
-                '--visit-top': `${((at.start - from * 60) / 60) * HOUR_PX}px`,
-                '--visit-height': `${Math.max(18, ((at.end - at.start) / 60) * HOUR_PX)}px`,
-                '--visit-left': `${(at.lane / at.lanes) * 100}%`,
-                '--visit-width': `${100 / at.lanes}%`,
-            } as CSSProperties}
+            className={BLOCK_PLACE}
+            style={blockPlace(at, from)}
         >
             <Link
                 href={`/booking/${row.id}`}
@@ -186,7 +210,12 @@ export function CalendarDaySection({
     const { date, setDate, selectedBranchId, setSelectedBranchId } = useCalendarHistory(bizId, timezone, branches);
     const { rows, failed, retry } = useDayBookings(bizId, date, timezone);
     const days = useMemo(() => groupDayByMaster(staff, rows ?? [], selectedBranchId === 'all' ? null : selectedBranchId), [staff, rows, selectedBranchId]);
-    const { from, to } = useMemo(() => dayScale(days.flatMap((day) => day.bookings), timezone), [days, timezone]);
+    const elsewhere = useStaffElsewhere(bizId, date, timezone, rows);
+    const columns = useMemo(() => days.map(({ member, bookings }) => {
+        const entries = masterDayEntries(member.id, bookings, elsewhere);
+        return { member, bookings, entries, spans: entries.map(({ booking, elsewhere: time }) => booking ?? { ...time, id: `elsewhere-${time.start_at}` }) };
+    }), [days, elsewhere]);
+    const { from, to } = useMemo(() => dayScale(columns.flatMap((day) => day.spans), timezone), [columns, timezone]);
     // «Важно» (client card step 2): an icon on the visit of a client with a pinned note
     const pins = usePinnedNotes(bizId, (rows ?? []).map((row) => row.id));
     const hours = Array.from({ length: to - from + 1 }, (_, index) => from + index);
@@ -285,8 +314,8 @@ export function CalendarDaySection({
                                 </span>
                             ))}
                         </div>
-                        {days.map(({ member, bookings }) => {
-                            const places = placeVisits(bookings, timezone);
+                        {columns.map(({ member, bookings, entries, spans }) => {
+                            const places = placeVisits(spans, timezone);
                             return (
                                 <section
                                     key={member.id}
@@ -299,17 +328,20 @@ export function CalendarDaySection({
                                             <h3 className="type-label truncate text-[var(--text-primary)]">{member.full_name}</h3>
                                             {branchName(member.branch_id) ? <p className="type-caption truncate text-[var(--text-muted)]">{branchName(member.branch_id)}</p> : null}
                                         </div>
-                                        <span className="type-caption shrink-0 text-[var(--text-muted)]">{bookings.length || t('bookings.calendar.free')}</span>
+                                        <span className="type-caption shrink-0 text-[var(--text-muted)]">{bookings.length || (entries.length === 0 && t('bookings.calendar.free'))}</span>
                                     </div>
                                     <div className="lg:relative lg:mb-3 lg:h-[var(--day-height)]">
                                         {hours.map((hour) => (
                                             <span key={hour} aria-hidden="true" className="absolute inset-x-0 hidden border-t border-[var(--border-subtle)] lg:block" style={{ top: (hour - from) * HOUR_PX }} />
                                         ))}
-                                        {bookings.length > 0 ? (
+                                        {entries.length > 0 ? (
                                             <ul className="divide-y divide-[var(--border-subtle)] border-t border-[var(--border-subtle)] lg:divide-y-0 lg:border-t-0">
-                                                {bookings.map((row) => (
-                                                    <DayVisit key={row.id} row={row} at={places.get(row.id)!} from={from} timezone={timezone} important={pins.has(row.id)} />
-                                                ))}
+                                                {entries.map(({ booking: row, elsewhere: time }, index) => {
+                                                    const { id } = spans[index];
+                                                    const at = places.get(id)!;
+                                                    return row ? <DayVisit key={id} row={row} at={at} from={from} timezone={timezone} important={pins.has(row.id)} />
+                                                        : <ElsewhereVisit key={id} time={time} at={at} from={from} timezone={timezone} />;
+                                                })}
                                             </ul>
                                         ) : null}
                                     </div>

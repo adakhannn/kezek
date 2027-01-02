@@ -121,7 +121,7 @@ export default async function UserPage({ params }: { params: Promise<{ id: strin
                                             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                                             </svg>
-                                            {t('admin.users.lastSignIn', 'Last sign in')}: {new Date(u.last_sign_in_at).toLocaleString('ru-RU')}
+                                            {t('admin.users.lastSignIn', 'Last sign in')}: {new Date(u.last_sign_in_at).toLocaleString('ru-RU', { timeZone: 'Asia/Bishkek' })}
                                         </div>
                                     )}
                                 </div>
@@ -146,7 +146,7 @@ export default async function UserPage({ params }: { params: Promise<{ id: strin
                             message={[
                                 suspensionData.reason ? t('admin.users.blocked.reason') + ': ' + suspensionData.reason : null,
                                 suspensionData.created_at
-                                    ? t('admin.users.blocked.date') + ': ' + new Date(suspensionData.created_at).toLocaleString('ru-RU')
+                                    ? t('admin.users.blocked.date') + ': ' + new Date(suspensionData.created_at).toLocaleString('ru-RU', { timeZone: 'Asia/Bishkek' })
                                     : null,
                             ].filter(Boolean).join(' • ')}
                         />

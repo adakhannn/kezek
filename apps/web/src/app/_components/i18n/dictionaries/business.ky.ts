@@ -66,6 +66,7 @@ export const businessKy = {
     'business.apply.status.approved.title': 'Бизнес кошулду',
     'business.apply.status.approved.description': '«{business}» сиздин аккаунтуңузда. Кардарлар жазыла алышы үчүн эмне кылуу керектигин кабинет айтып берет.',
     'business.apply.status.approved.open': 'Кабинетти ачуу',
+    'business.apply.status.approved.another': 'Дагы бир бизнес кошуу',
     'business.apply.status.rejected.title': 'Арыз четке кагылды',
     'business.apply.status.rejected.reason': 'Себеби: {reason}',
     'business.apply.status.rejected.description': 'Маалыматты оңдоп, жаңы арыз бериңиз. Аны четке кагылгандан 24 саат өткөндөн кийин жөнөтсөңүз болот.',

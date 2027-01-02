@@ -105,7 +105,7 @@ export default function BusinessApplyScreen() {
         );
     }
 
-    if (application && !(application.status === 'rejected' && reapplying)) {
+    if (application && !(application.status !== 'pending' && reapplying)) {
         return (
             <Screen testID="business-apply-screen">
                 <BusinessApplicationStatus
@@ -136,7 +136,7 @@ export default function BusinessApplyScreen() {
                 <Text style={styles.description}>{t('parity.apply.page.authenticatedDescription')}</Text>
                 <BusinessApplicationForm
                     defaults={defaultsQuery.data}
-                    previous={application}
+                    previous={application?.status === 'rejected' ? application : null}
                     onFixAbove={() => scrollRef.current?.scrollTo({ y: 0, animated: true })}
                     onSent={(sent) => {
                         setReapplying(false);

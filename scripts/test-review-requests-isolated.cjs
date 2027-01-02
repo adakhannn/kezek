@@ -59,7 +59,8 @@ create table public.staff(id uuid primary key, biz_id uuid not null references p
 create table public.services(id uuid primary key, biz_id uuid not null references public.businesses(id), name_ru text not null, name_ky text, name_en text);
 create table public.bookings(id uuid primary key default gen_random_uuid(), status public.booking_status not null,
     start_at timestamptz not null, end_at timestamptz not null, staff_id uuid, branch_id uuid, biz_id uuid references public.businesses(id),
-    service_id uuid, client_id uuid, client_phone text, created_at timestamptz not null default now());
+    service_id uuid, client_id uuid, client_phone text, source text, created_at timestamptz not null default now());
+create table public.walk_in_queue_entries(id uuid primary key default gen_random_uuid(), booking_id uuid, status text not null);
 create table public.reviews(id uuid primary key default gen_random_uuid(), booking_id uuid not null unique references public.bookings(id) on delete cascade,
     client_id uuid not null, rating smallint not null check (rating between 1 and 5), comment text,
     created_at timestamptz not null default now(), updated_at timestamptz not null default now());
@@ -111,6 +112,10 @@ grant select, insert, update on public.reviews to authenticated;
         // 20261231520000 (audit A11 step 2): the functions without the retired keys admin and manager (bodies unchecked, as for
         // applyTeamDeliveryRecipients: the suite has no branch_admins).
         applyMigrationFunctionsWhereExist((text) => sql(`set check_function_bodies = off;\n${text}`), '20261231520000_retire_admin_manager_functions.sql');
+        // 20270102130000: a visit that has begun may be reviewed before «Выполнено», and then it is neither «Не пришёл» nor cancelled.
+        for (const signature of ['private.visit_reviewable(public.bookings)', 'public.visit_can_be_reviewed(uuid)', 'private.booking_has_review_guard()', 'private.review_request_booking(text,boolean)']) await installLiveFunction(sql, signature);
+        sql(`create trigger booking_has_review_guard before update of status on public.bookings
+            for each row when (old.status = 'confirmed' and new.status in ('no_show', 'cancelled')) execute function private.booking_has_review_guard();`);
 
         sql(`insert into auth.users(id) values ('${OWNER1}'), ('${OWNER2}'), ('${MASTER_USER}'), ('${MANAGER}');
             insert into public.businesses(id, name, tz, owner_id) values ('${B1}', 'Barber <Osh>', 'Asia/Bishkek', '${OWNER1}'), ('${B2}', 'Second', 'Europe/Moscow', '${OWNER2}');
@@ -402,6 +407,31 @@ grant select, insert, update on public.reviews to authenticated;
         const notYet = issue(future);
         assert.deepEqual(view(notYet), invalid, 'the visit has not started');
 
+        // ---- A visit that goes on now (20270102130000) ----
+        const can = id => call(`select public.visit_can_be_reviewed('${id}');`);
+        const now = { start: "now() - interval '20 minutes'", end: "now() + interval '20 minutes'" };
+        const inChair = book({ clientId: client(), ...now });
+        assert.equal(can(inChair), 't', 'confirmed and begun');
+        assert.equal(can(future), 'f', 'not begun, whatever its status');
+        assert.equal(can(book({ clientId: client(), status: 'hold', ...now })), 'f', 'nobody has confirmed it');
+        assert.equal(can(book({ clientId: client(), status: 'no_show' })), 'f');
+        assert.equal(can(randomUUID()), '', 'no such booking');
+        const ticket = book({ clientId: client(), ...now });
+        sql(`update public.bookings set source = 'walk_in' where id = '${ticket}'; insert into public.walk_in_queue_entries(booking_id, status) values ('${ticket}', 'called');`);
+        assert.equal(can(ticket), 'f', 'called, and not with the master yet');
+        sql(`update public.walk_in_queue_entries set status = 'serving' where booking_id = '${ticket}';`);
+        assert.equal(can(ticket), 't', 'with the master');
+        const chairLink = issue(inChair);
+        assert.equal(view(chairLink).state, 'open');
+        assert.deepEqual(submit(chairLink, 1), { state: 'submitted' });
+        for (const status of ['no_show', 'cancelled']) failure(`update public.bookings set status = '${status}' where id = '${inChair}';`, /BOOKING_HAS_REVIEW/);
+        sql(`update public.bookings set status = 'paid' where id = '${inChair}';`);
+        assert.equal(requests(inChair), '', 'nobody asks for a review that is there');
+        const silent = book({ clientId: client(), ...now });
+        const silentLink = issue(silent);
+        sql(`update public.bookings set status = 'no_show' where id = '${silent}';`);
+        assert.deepEqual(submit(silentLink, 5), invalid, 'the link dies with the visit');
+
         // ---- The review by link ----
         failure(`set role service_role; select public.submit_review_by_token('${link}', 0);`, /INVALID_REVIEW_RATING/);
         failure(`set role service_role; select public.submit_review_by_token('${link}', 6);`, /INVALID_REVIEW_RATING/);
@@ -509,6 +539,7 @@ grant select, insert, update on public.reviews to authenticated;
         // 20261231520000 (audit A11 step 2): the functions without the retired keys admin and manager (bodies unchecked, as for
         // applyTeamDeliveryRecipients: the suite has no branch_admins).
         applyMigrationFunctionsWhereExist((text) => sql(`set check_function_bodies = off;\n${text}`), '20261231520000_retire_admin_manager_functions.sql');
+        await installLiveFunction(sql, 'private.review_request_booking(text,boolean)');
         assert.equal(state(), before);
         assert.equal(sql("select count(*) from pg_trigger where tgname like 'bookings_enqueue_review_request%';"), '2');
         assert.equal(sql("select count(*) from pg_trigger where tgname = 'booking_notification_outbox_redact_review_links';"), '1');

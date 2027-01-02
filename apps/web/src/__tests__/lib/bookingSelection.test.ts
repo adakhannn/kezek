@@ -52,9 +52,9 @@ describe('booking choices (the same rules as the app)', () => {
     });
 
     test('the day strip stops at the booking horizon', () => {
-        expect(bookingStripDays('2026-12-30', '2027-01-02')).toEqual(['2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02']);
-        expect(bookingStripDays('2026-12-08', '2027-12-31')).toHaveLength(30);
-        expect(bookingStripDays('bad', '2027-01-02')).toEqual([]);
+        expect(bookingStripDays('2026-12-30', '2027-01-02', 30)).toEqual(['2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02']);
+        expect(bookingStripDays('2026-12-08', '2027-12-31', 30)).toHaveLength(30);
+        expect(bookingStripDays('bad', '2027-01-02', 30)).toEqual([]);
     });
 });
 

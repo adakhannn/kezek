@@ -157,7 +157,7 @@ describe('«Перенести запись» sheet (direction C §5.6)', () => 
         // The slot read waited for the counts: no read of today first.
         expect(rpc.mock.calls).toEqual([['client_booking_move_starts', { p_booking_id: 'b-1', p_day: '2026-12-11' }]]);
         expect(screen.getByTestId('reschedule-day-heading').textContent).toBe('Пятница, 11 декабря');
-        expect(screen.getByTestId('reschedule-month').textContent).toBe('Декабрь – январь');
+        expect(screen.getByTestId('reschedule-month').textContent).toBe('Декабрь – февраль');
         expect(dayButton('2026-12-11').getAttribute('aria-label')).toBe('Пт, 11 декабря, 2 варианта времени');
         expect(dayButton('2026-12-12').disabled).toBe(true);
         expect(dayButton('2026-12-12').getAttribute('aria-label')).toBe('Сб, 12 декабря, выходной');

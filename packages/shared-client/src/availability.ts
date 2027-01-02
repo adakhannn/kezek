@@ -9,8 +9,32 @@
 /** One strip cell is 30 minutes. */
 export const AVAILABILITY_CELL_MIN = 30;
 
-/** How far ahead the nearest free time and the day ribbon look (today + 13 days). */
+/** How far ahead the nearest free time and the day ribbon look (today + 13 days); also the longest question about days. */
 export const AVAILABILITY_LOOKAHEAD_DAYS = 14;
+
+/**
+ * The day ribbon of «Время» opens with the first two weeks and grows by two more with «Ещё», to the last
+ * day a booking may be made for: nobody waits for, and the database does not count, days no one looks at.
+ * How many such steps show `day`; 1 when it is not among the days.
+ */
+export function ribbonStepsFor(days: readonly string[], day: string | null | undefined): number {
+    const index = day ? days.indexOf(day) : -1;
+    return index < 0 ? 1 : Math.floor(index / AVAILABILITY_LOOKAHEAD_DAYS) + 1;
+}
+
+/** One question of GET /api/public/availability/days covers at most two weeks: a longer ribbon asks several. */
+export function dayCountWindows(from: string, days: number): Array<{ from: string; days: number }> {
+    const start = Date.parse(`${from}T00:00:00Z`);
+    if (!Number.isFinite(start)) return [];
+    const windows: Array<{ from: string; days: number }> = [];
+    for (let offset = 0; offset < days; offset += AVAILABILITY_LOOKAHEAD_DAYS) {
+        windows.push({
+            from: new Date(start + offset * 86_400_000).toISOString().slice(0, 10),
+            days: Math.min(AVAILABILITY_LOOKAHEAD_DAYS, days - offset),
+        });
+    }
+    return windows;
+}
 
 /** Why the salon's own form of a new booking has no time to offer, and where the nearest one is. */
 export type EmptyDay = {

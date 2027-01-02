@@ -22,6 +22,7 @@ export const bookingsRu = {
     'bookings.calendar.date': 'Дата календаря',
     'bookings.calendar.exportCsv': 'Экспорт CSV',
     'bookings.calendar.free': 'Записей нет',
+    'bookings.calendar.elsewhere': 'Занят в другом месте',
     'bookings.calendar.nextDay': 'Следующий день',
     'bookings.calendar.prevDay': 'Предыдущий день',
     'bookings.calendar.loadError': 'Не удалось загрузить записи на этот день',

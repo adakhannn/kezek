@@ -125,6 +125,7 @@ export const receptionRu = {
     'receptionDay.state.free': 'Без клиента {time}',
     'receptionDay.state.freeNow': 'Без клиента',
     'receptionDay.state.next': 'следующая запись в {time}',
+    'receptionDay.state.elsewhere': 'Занят в другом месте до {time}',
     'receptionDay.state.break': 'Перерыв до {time}',
     'receptionDay.state.breakNow': 'Перерыв',
     'receptionDay.state.before': 'Начало в {time}',

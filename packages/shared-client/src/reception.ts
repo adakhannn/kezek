@@ -98,7 +98,7 @@ export type DeskOverview = {
 
 /** The day of one branch as its owner sees it (public.desk_day). The times are moments, not hours of the salon. */
 export type DaySpan = { start_at: string; end_at: string };
-export type DeskNow = { state: 'queue' | 'called' | 'booking' | 'over' | 'off' | 'before' | 'break' | 'free'; since?: string | null; until?: string | null; client_name?: string | null };
+export type DeskNow = { state: 'queue' | 'called' | 'booking' | 'over' | 'off' | 'before' | 'break' | 'elsewhere' | 'free'; since?: string | null; until?: string | null; client_name?: string | null };
 /** How those who were received, are booked or wait have come. */
 export type DeskWays = { online: number; phone: number; tablet: number; master: number; team: number };
 export type DeskDayCounts = { served: number; unmarked: number; ahead: number; waiting: number; no_show: number; left: number; removed: number; expired: number; ways: DeskWays };
@@ -152,6 +152,8 @@ export function masterNow(master: DeskDayMaster, day: Pick<DeskDay, 'at' | 'time
             return atWork('busy', say(name ? 'booking' : 'bookingNoName', { name: name ?? '', time: now.until ? time(now.until) : '' }));
         case 'free':
             return atWork('free', long ? say('free', { time: long }) : say('freeNow'), now.until ? say('next', { time: time(now.until) }) : null);
+        case 'elsewhere':
+            return away(say('elsewhere', { time: now.until ? time(now.until) : '' }));
         case 'break':
             return away(now.until ? say('break', { time: time(now.until) }) : say('breakNow'));
         case 'before':

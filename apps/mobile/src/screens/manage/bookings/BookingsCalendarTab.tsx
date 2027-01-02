@@ -1,4 +1,4 @@
-import { groupDayByMaster, type MasterDay } from '@shared-client/dayCalendar';
+import { groupDayByMaster, masterDayEntries, type ElsewhereTime, type MasterDay } from '@shared-client/dayCalendar';
 import { useMemo, useState } from 'react';
 import { Share, StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
@@ -29,7 +29,7 @@ import { usePinnedNotes } from '../clients/clientNotes';
 import { toCsv } from '../opsKit/csv';
 import { todayInTz } from '../opsKit/dates';
 import { LoadError } from '../opsKit/ui';
-import { fetchCalendarDay, type BookingOptions, type CalendarBooking } from './bookingsData';
+import { fetchCalendarDay, fetchElsewhereTimes, type BookingOptions, type CalendarBooking } from './bookingsData';
 import { bookingClientLabel, bookingServiceNames } from './bookingsQuery';
 
 /** The website's CSV of the day: id, master id, start, end (business time) and status. */
@@ -56,6 +56,7 @@ export function TimeBox({ start }: { start: string }) {
 }
 
 const NO_GROUPS: MasterDay<CalendarBooking>[] = [];
+const NO_TIMES: ElsewhereTime[] = [];
 
 export default function BookingsCalendarTab({
     bizId, timezone, options, staffNotes,
@@ -71,6 +72,13 @@ export default function BookingsCalendarTab({
         queryKey: ['manage-calendar-day', bizId, date],
         queryFn: () => fetchCalendarDay(bizId, date, timezone),
     });
+
+    // A remark to the day: without an answer the bookings are shown as they are.
+    const elsewhere = useQuery({
+        queryKey: ['manage-calendar-elsewhere', bizId, date],
+        queryFn: () => fetchElsewhereTimes(bizId, date, timezone),
+    });
+    const times = elsewhere.data ?? NO_TIMES;
 
     const groups = useMemo(
         () => groupDayByMaster(options.staff, query.data ?? [], branchId === 'all' ? null : branchId),
@@ -91,7 +99,7 @@ export default function BookingsCalendarTab({
     const onRefresh = async () => {
         setRefreshing(true);
         refreshBookingsToDecide(queryClient);
-        try { await query.refetch(); } finally { setRefreshing(false); }
+        try { await Promise.all([query.refetch(), elsewhere.refetch()]); } finally { setRefreshing(false); }
     };
 
     // One row of the list is a master with the day's visits.
@@ -107,9 +115,21 @@ export default function BookingsCalendarTab({
                     : undefined)}
                 trailing={bookings.length > 0
                     ? <Badge label={String(bookings.length)} tone="accent" size="md" />
-                    : <Badge label={t('ops.bookings.calendar.free')} tone="neutral" />}
+                    : times.some((time) => time.staff_id === member.id) ? undefined : <Badge label={t('ops.bookings.calendar.free')} tone="neutral" />}
             />
-            {bookings.map((booking) => {
+            {masterDayEntries(member.id, bookings, times).map(({ booking, elsewhere: time }) => {
+                if (!booking) {
+                    const [from, to] = [time.start_at, time.end_at].map((value) => formatInTimeZone(new Date(value), timezone, 'HH:mm'));
+                    return (
+                        <ListRow
+                            key={`elsewhere-${time.start_at}`}
+                            leading={<TimeBox start={from} />}
+                            title={t('ops.bookings.calendar.elsewhere')}
+                            subtitle={`${from}–${to}`}
+                            testID={`calendar-elsewhere-${member.id}`}
+                        />
+                    );
+                }
                 const start = formatInTimeZone(new Date(booking.start_at), timezone, 'HH:mm');
                 const end = formatInTimeZone(new Date(booking.end_at), timezone, 'HH:mm');
                 const client = bookingClientLabel(booking, t);

@@ -52,10 +52,14 @@ export function dayBarShare(count: number): number {
  * per-chip month stays supported until M4). The chosen day fills with ink; a day off or a full day
  * is transparent with a hairline, its number struck through in ink3, and is disabled.
  */
-export default function DayStrip({ days, value, onChange, accessibilityLabel, style, testID }: {
+export default function DayStrip({ days, value, onChange, onMore, moreLabel, moreAccessibilityLabel, accessibilityLabel, style, testID }: {
     days: readonly DayStripItem[];
     value: string | null;
     onChange: (key: string) => void;
+    /** The last chip that brings more days; absent when there are no more. */
+    onMore?: () => void;
+    moreLabel?: string;
+    moreAccessibilityLabel?: string;
     accessibilityLabel?: string;
     style?: StyleProp<ViewStyle>;
     testID?: string;
@@ -68,7 +72,8 @@ export default function DayStrip({ days, value, onChange, accessibilityLabel, st
     // day after the days arrive (the first day with free time), so this waits for a selection and runs
     // once per set of days; later taps leave the scroll position alone.
     const scrolledFor = useRef<string | null>(null);
-    const daysKey = `${days[0]?.key ?? ''}:${days.length}`;
+    // Not their number: days added with «Ещё» leave the scroll position alone.
+    const daysKey = days[0]?.key ?? '';
     useEffect(() => {
         if (selectedIndex <= 0 || scrolledFor.current === daysKey) return;
         scrolledFor.current = daysKey;
@@ -139,6 +144,18 @@ export default function DayStrip({ days, value, onChange, accessibilityLabel, st
                     </MotionPressable>
                 );
             })}
+            {onMore ? (
+                <MotionPressable
+                    onPress={onMore}
+                    accessibilityRole="button"
+                    accessibilityLabel={moreAccessibilityLabel}
+                    scale="small"
+                    style={[styles.chip, styles.more]}
+                    testID={testID ? `${testID}-more` : undefined}
+                >
+                    <Text style={styles.moreText} allowFontScaling={false}>{moreLabel}</Text>
+                </MotionPressable>
+            ) : null}
         </ScrollView>
     );
 }
@@ -159,6 +176,8 @@ const styles = StyleSheet.create({
         paddingVertical: space.xs,
     },
     chipSelected: { backgroundColor: colors.selected.fill, borderColor: colors.selected.border },
+    more: { backgroundColor: 'transparent', borderColor: colors.border.light },
+    moreText: { ...typeScale.label, color: colors.text.primary },
     chipUnavailable: { backgroundColor: 'transparent', borderColor: colors.border.subtle },
     weekday: { ...typeScale.label, color: colors.text.secondary },
     day: { fontFamily: FONT_FAMILY, fontSize: 19, lineHeight: 24, fontWeight: '600', color: colors.text.primary, ...tabular },

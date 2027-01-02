@@ -65,7 +65,7 @@ create table walk_in_queue_entries(id uuid primary key, branch_id uuid, staff_id
     // 20261231790000: the owner needs no mark for the work screen, and the history knows a client at the tablet.
     await sql(deskByPhoneSql());
     for (const signature of ['private.desk_visit_open(public.desk_visits)', 'private.desk_visit_device(uuid,uuid)', 'private.desk_event()', 'private.desk_rights_follow()',
-        'public.desk_overview(uuid,uuid,text)']) await sql(`set check_function_bodies = off; ${liveFunctionSql(signature)}`);
+        'public.desk_overview(uuid,uuid,text)', 'public.desk_locked_day(text,date)']) await sql(`set check_function_bodies = off; ${liveFunctionSql(signature)}`);
     // 20261231740000: a closed shift ends the day for clients, not for the desk.
     await installOnlineRules(sql);
     // 20261231690000: the laptop passes on the new commands of the live queue (the queue itself is tested on the full chain).

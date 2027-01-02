@@ -58,6 +58,7 @@ export const manageOpsEn: Record<keyof typeof manageOpsRu, string> = {
     'ops.bookings.calendar.exportCsv': 'Export CSV',
     'ops.bookings.calendar.exportError': 'Could not share the CSV',
     'ops.bookings.calendar.free': 'No bookings',
+    'ops.bookings.calendar.elsewhere': 'Busy at another place',
     'ops.bookings.calendar.loadError': 'Could not load bookings for this day',
     'ops.bookings.calendar.noStaff': 'No masters yet',
     'ops.bookings.calendar.noStaffHint': 'Add a master, and their bookings for the day will show here.',

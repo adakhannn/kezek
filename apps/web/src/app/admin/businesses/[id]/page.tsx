@@ -160,7 +160,7 @@ export default async function BusinessDetailPage({ params }: { params: Promise<R
                             <p className="type-caption text-[var(--text-muted)]">
                                 {t('admin.businessDetail.created', 'Создан')}{' '}
                                 {business.created_at
-                                    ? formatLocalizedDate(new Date(business.created_at), locale, { dateStyle: 'long' })
+                                    ? formatLocalizedDate(new Date(business.created_at), locale, { dateStyle: 'long', timeZone: 'Asia/Bishkek' })
                                     : '—'}
                             </p>
                         </div>
@@ -393,7 +393,7 @@ export default async function BusinessDetailPage({ params }: { params: Promise<R
                             isOn: row.isOn,
                             changed: row.changed && (row.changed.atCreation ? t('admin.businessDetail.sections.atCreation') : t('admin.businessDetail.sections.changed')
                                 .replace('{who}', row.changed.by ?? t('admin.businessDetail.sections.deletedUser'))
-                                .replace('{date}', formatLocalizedDate(new Date(row.changed.at), locale, { dateStyle: 'long' }))),
+                                .replace('{date}', formatLocalizedDate(new Date(row.changed.at), locale, { dateStyle: 'long', timeZone: 'Asia/Bishkek' }))),
                         })) ?? null}
                     />
                     {reception === null ? null : <BusinessReceptionEditor businessId={business.id} isOn={reception} />}

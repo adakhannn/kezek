@@ -1,5 +1,6 @@
 'use client';
 
+import { canAskForReview } from '@shared-client/reviewRating';
 import { formatVisitWhen } from '@shared-client/visitFormat';
 import { useState } from 'react';
 
@@ -19,6 +20,7 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import Link from '@/components/ui/IntentLink';
 import { ToastContainer } from '@/components/ui/Toast';
+import { useNow } from '@/hooks/useNow';
 import { useToast } from '@/hooks/useToast';
 import { formatLocalizedDate } from '@/lib/kyDateFormat';
 import { transliterate } from '@/lib/transliterate';
@@ -88,11 +90,12 @@ export default function StaffBookingsView({
     const tz = useBusinessTimeZone();
     const { tab: listTab, setTab: setListTab } = useStaffBookingListHistory(bizId, staffId);
     const [creating, setCreating] = useState(false);
-    const [openedAt] = useState(() => Date.now());
+    // A list left open gets the buttons of a visit when it begins.
+    const now = useNow().getTime();
     // Without «Финансы» there is no shift to record the visit in: the master marks it here. Earlier days have sums: a manager does.
     const marksFrom = financeOffSince ? Date.parse(financeOffSince) : null;
     const canMark = (booking: Booking) => marksFrom !== null && (booking.status === 'hold' || booking.status === 'confirmed')
-        && Date.parse(booking.start_at) >= marksFrom && Date.parse(booking.start_at) <= openedAt;
+        && Date.parse(booking.start_at) >= marksFrom && Date.parse(booking.start_at) <= now;
     const toast = useToast();
     const tab = creating ? 'create' : listTab;
 
@@ -301,7 +304,7 @@ export default function StaffBookingsView({
                                             {canMark(booking) ? (
                                                 <OwnVisitButton bizId={bizId} bookingId={booking.id} clientName={clientName} onDone={() => toast.showSuccess(t('sections.ownVisit.done'))} />
                                             ) : null}
-                                            {booking.status === 'paid' ? <ReviewQrButton bookingId={booking.id} /> : null}
+                                            {canAskForReview(booking, now) ? <ReviewQrButton bookingId={booking.id} /> : null}
                                             <Link href={`/booking/${booking.id}`} className="flex-1 sm:flex-none">
                                                 <Button variant="outline" size="sm" className="w-full sm:w-auto">
                                                     {t('staff.cabinet.bookings.card.details', 'Подробнее')}

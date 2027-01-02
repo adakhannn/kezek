@@ -1,3 +1,4 @@
+import { parseElsewhereTimes, type ElsewhereTime } from '@shared-client/dayCalendar';
 import { loadMasterDaySlots, type FreeSlot } from '@shared-client/slots';
 
 import { apiRequest } from '../../../lib/api';
@@ -90,6 +91,14 @@ export async function fetchCalendarDay(bizId: string, date: string, timeZone: st
         if (result.rows.length < CALENDAR_PAGE_SIZE || rows.length >= result.total) break;
     }
     return rows.sort((a, b) => a.start_at.localeCompare(b.start_at) || a.id.localeCompare(b.id));
+}
+
+/** When the masters are taken in their other business that day, as the website's useStaffElsewhere. */
+export async function fetchElsewhereTimes(bizId: string, date: string, timeZone: string | null | undefined): Promise<ElsewhereTime[]> {
+    const { start, end } = dayBoundsInTz(date, timeZone);
+    const { data, error } = await supabase.rpc('staff_elsewhere_times', { p_biz_id: bizId, p_from: start.toISOString(), p_to: end.toISOString() });
+    if (error) throw error;
+    return parseElsewhereTimes(data);
 }
 
 /**

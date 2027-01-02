@@ -212,6 +212,15 @@ describe('BusinessApplyScreen', () => {
         expect(invalidate).toHaveBeenCalledWith({ queryKey: ['user-role'] });
     });
 
+    test('approved: one more business can be applied for, with an empty form (B-146)', async () => {
+        mockedApi.mockResolvedValue({ ok: true, application: { ...PENDING, status: 'approved' } });
+        renderSignedIn(<BusinessApplyScreen />);
+
+        fireEvent.press(await screen.findByText('Подключить ещё один бизнес', {}, { timeout: 5000 }));
+        expect(await screen.findByText('Отправить заявку')).toBeTruthy();
+        expect(screen.queryByDisplayValue(PENDING.business_name)).toBeNull();
+    });
+
     test('declined: the reason, then the form with what was sent before', async () => {
         mockedApi.mockResolvedValue({ ok: true, application: { ...PENDING, category: 'Груминг', status: 'rejected', rejection_reason: 'Нет ссылки на салон' } });
         renderSignedIn(<BusinessApplyScreen />);

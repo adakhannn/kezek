@@ -15,6 +15,8 @@ jest.mock('@/app/_components/i18n/LanguageProvider', () => ({ useLanguage: () =>
 jest.mock('@/lib/log', () => ({ logDebug: jest.fn(), logWarn: jest.fn(), logError: jest.fn() }));
 const mockPins = new Map<string, unknown[]>();
 jest.mock('@/app/dashboard/clients/usePinnedNotes', () => ({ usePinnedNotes: () => mockPins }));
+const mockElsewhere = jest.fn();
+jest.mock('@/lib/supabaseClient', () => ({ supabase: { rpc: (...args: unknown[]) => ({ abortSignal: () => mockElsewhere(...args) }) } }));
 const mockDay = jest.fn();
 jest.mock('@/lib/dashboardBookingsPage', () => ({ fetchDashboardBookingsDay: (...args: unknown[]) => mockDay(...args) }));
 
@@ -36,6 +38,7 @@ const names = () => screen.getAllByTestId('calendar-booking').map((link) => link
 
 beforeEach(() => {
     mockDay.mockReset();
+    mockElsewhere.mockReset().mockResolvedValue({ data: [], error: null });
     mockPins.clear();
     window.history.replaceState({ kezekBookingCalendar: { bizId: 'biz-1', date: '2026-10-19', branchId: 'all' } }, '');
 });
@@ -57,6 +60,23 @@ test('each master has the visits of the day with the client, the service and the
     // The business day, whatever the time zone of the browser.
     const [bizId, day] = mockDay.mock.calls[0];
     expect([bizId, day.start.toISOString(), day.end.toISOString()]).toEqual(['biz-1', '2026-10-18T18:00:00.000Z', '2026-10-19T18:00:00.000Z']);
+});
+
+test('a time taken in the other business of a master is not an empty cell, and a failure to read it keeps the day', async () => {
+    mockDay.mockImplementation(async () => [visit('b-1', '10:00', '10:30'), visit('b-2', '18:00', '18:30')]);
+    mockElsewhere.mockResolvedValueOnce({ data: [{ staff_id: 'staff-1', start_at: '2026-10-19T12:00:00+06:00', end_at: '2026-10-19T13:00:00+06:00' }], error: null })
+        .mockResolvedValueOnce({ data: null, error: { message: 'offline' } });
+    render(<CalendarDaySection {...props} />);
+    const taken = await screen.findByTestId('calendar-elsewhere');
+    expect(taken.textContent).toContain('Занят в другом месте');
+    const [nurai, bakyt] = screen.getAllByTestId('calendar-master');
+    expect(within(nurai).getAllByRole('listitem').map((item) => item.dataset.testid ?? 'visit')).toEqual(['visit', 'calendar-elsewhere', 'visit']);
+    expect(within(bakyt).queryByTestId('calendar-elsewhere')).toBeNull();
+    expect(mockElsewhere).toHaveBeenCalledWith('staff_elsewhere_times', { p_biz_id: 'biz-1', p_from: '2026-10-18T18:00:00.000Z', p_to: '2026-10-19T18:00:00.000Z' });
+    act(() => { document.dispatchEvent(new Event('visibilitychange')); });
+    await waitFor(() => expect(mockElsewhere).toHaveBeenCalledTimes(2));
+    await act(async () => {});
+    expect(screen.getByTestId('calendar-elsewhere')).toBeTruthy();
 });
 
 test('a visit at 8 in the morning, one at 22:30 and one of a dismissed master are on the calendar too', async () => {

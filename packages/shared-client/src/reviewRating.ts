@@ -69,3 +69,11 @@ export function reviewCountForm(count: number, locale: 'ru' | 'ky' | 'en'): 'one
     if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return 'few';
     return 'many';
 }
+
+/**
+ * Whether the master may show the client the QR for a review: the visit is done, or it has begun (the client is still in the chair).
+ * The server asks the same again (private.visit_reviewable).
+ */
+export function canAskForReview(booking: { status: string | null; start_at: string }, now: number = Date.now()): boolean {
+    return booking.status === 'paid' || (booking.status === 'confirmed' && Date.parse(booking.start_at) <= now);
+}

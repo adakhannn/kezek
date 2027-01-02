@@ -436,6 +436,28 @@ test('nothing in two weeks: «Любой мастер» offers the salon phone, 
     expect(await screen.findByTestId('booking-master-sheet')).toBeTruthy();
 });
 
+test('«Ещё» adds two weeks at a time up to the last day of booking; a later day is carried with its weeks (W-022)', async () => {
+    mockCounts = Object.fromEntries(Array.from({ length: 28 }, (_, index) => [dayAt(index), index === 20 ? open(4) : full]));
+    rpc.mockResolvedValue({ data: [], error: null });
+    const view = openLink(`branch=branch-1&service=svc-1`);
+    fireEvent.click(await screen.findByTestId('booking-more-days-empty'));
+    const days = () => within(screen.getByTestId('day-strip')).getAllByRole('radio');
+    await waitFor(() => expect(days()).toHaveLength(28));
+    expect(mockDayCountsCalls.at(-1)).toEqual(expect.objectContaining({ from: dayAt(0), days: 28 }));
+    fireEvent.click(await screen.findByTestId('booking-nearest-day'));
+    await waitFor(() => expect(lastUrl().get('day')).toBe(dayAt(20)));
+    for (const length of [42, 56, 61]) {
+        fireEvent.click(screen.getByTestId('day-strip-more'));
+        await waitFor(() => expect(days()).toHaveLength(length));
+    }
+    expect(screen.queryByTestId('day-strip-more')).toBeNull();
+    view.unmount();
+
+    openLink(`branch=branch-1&service=svc-1&day=${dayAt(20)}`);
+    await waitFor(() => expect(days()).toHaveLength(28));
+    expect(lastUrl().get('day')).toBe(dayAt(20));
+});
+
 test('a closed branch is named with its last day and reason, not as an empty list of times', async () => {
     const closed: DayCount = { state: 'off', count: 0, window: null, closure: { until: dayAt(13), note: 'Ремонт' } };
     mockCounts = Object.fromEntries(Array.from({ length: 14 }, (_, index) => [dayAt(index), closed]));

@@ -148,6 +148,7 @@ export const parityRu = {
     'parity.apply.status.approved.title': 'Бизнес подключён',
     'parity.apply.status.approved.description': '«{business}» в вашем аккаунте. Кабинет подскажет, что сделать, чтобы клиенты смогли записаться.',
     'parity.apply.status.approved.open': 'Открыть кабинет',
+    'parity.apply.status.approved.another': 'Подключить ещё один бизнес',
     'parity.apply.status.rejected.title': 'Заявка отклонена',
     'parity.apply.status.rejected.reason': 'Причина: {reason}',
     'parity.apply.status.rejected.description': 'Исправьте данные и подайте новую заявку. Отправить её можно через 24 часа после отклонения.',

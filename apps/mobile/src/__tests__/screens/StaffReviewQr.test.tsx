@@ -30,7 +30,7 @@ beforeEach(() => {
         if (table === 'staff') return staffCardsQuery([staffCard({ id: 'staff-1', biz_id: 'biz-1', full_name: 'Азамат' })]);
         const builder: Record<string, jest.Mock> = {};
         for (const method of ['select', 'eq', 'neq', 'gte', 'lt', 'order']) builder[method] = jest.fn(() => builder);
-        builder.range = jest.fn(async () => ({ data: [visit('done', 'paid'), visit('open', 'confirmed'), visit('missed', 'no_show')], error: null }));
+        builder.range = jest.fn(async () => ({ data: [visit('done', 'paid'), visit('open', 'confirmed'), { ...visit('later', 'confirmed'), start_at: '2099-01-01T03:00:00Z', end_at: '2099-01-01T04:00:00Z' }, visit('missed', 'no_show')], error: null }));
         return builder;
     });
     api.mockImplementation((async (path: string) => (path.endsWith('/review-link') ? answer() : { ok: true, data: [] })) as typeof apiRequest);
@@ -42,9 +42,11 @@ const press = async () => {
 };
 const links = () => api.mock.calls.filter(([path]) => String(path).endsWith('/review-link'));
 
-it('only a visit done has the button; it asks for a link and draws it as a QR', async () => {
+it('a visit done or begun has the button, one ahead does not; it asks for a link and draws it as a QR', async () => {
     await press();
-    expect(screen.queryByTestId('review-qr-open')).toBeNull();
+    // With «Финансы» on a visit is «Выполнено» only after the shift: the client is asked while still in the chair.
+    expect(screen.getByTestId('review-qr-open')).toBeTruthy();
+    expect(screen.queryByTestId('review-qr-later')).toBeNull();
     expect(screen.queryByTestId('review-qr-missed')).toBeNull();
 
     expect((await screen.findByTestId('review-qr-code')).props.accessibilityLabel).toBe('Отзыв о визите');

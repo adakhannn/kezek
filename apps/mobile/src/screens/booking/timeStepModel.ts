@@ -16,7 +16,7 @@ import { translatePlural, type Locale, type Translate } from '../../i18n';
 import { KY_MONTHS, KY_WEEKDAYS } from '../../i18n/kyDate';
 import { formatBookingDateLabel } from './bookingFormat';
 
-/** The ribbon shows today and the next 13 days (package S looks no further). */
+/** The ribbon opens with today and the next 13 days; «Ещё» adds as many again, up to the last day of booking. */
 export const TIME_STEP_DAYS = AVAILABILITY_LOOKAHEAD_DAYS;
 
 /** One day of `GET /api/public/availability/days` (package S4). */
@@ -41,7 +41,8 @@ function isOpen(counts: DayCounts, day: string): boolean {
  * (or today) stays, so the step can say so. Null = keep the current choice.
  */
 export function openingDay(dates: readonly string[], selected: string | null | undefined, counts: DayCounts): string | null {
-    if (selected && dates.includes(selected) && isOpen(counts, selected)) return null;
+    // A day of weeks that were not read is not known to be full: whoever chose it keeps it, its times are asked on their own.
+    if (selected && dates.includes(selected) && (isOpen(counts, selected) || !counts.has(selected))) return null;
     const first = dates.find((day) => isOpen(counts, day));
     if (first) return first === selected ? null : first;
     if (selected && dates.includes(selected)) return null;

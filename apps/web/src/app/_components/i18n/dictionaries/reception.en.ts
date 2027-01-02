@@ -155,6 +155,7 @@ export const receptionEn = {
     'receptionDay.state.free': 'No client for {time}',
     'receptionDay.state.freeNow': 'No client',
     'receptionDay.state.next': 'next booking at {time}',
+    'receptionDay.state.elsewhere': 'Busy at another place until {time}',
     'receptionDay.state.break': 'Break until {time}',
     'receptionDay.state.breakNow': 'Break',
     'receptionDay.state.before': 'Starts at {time}',

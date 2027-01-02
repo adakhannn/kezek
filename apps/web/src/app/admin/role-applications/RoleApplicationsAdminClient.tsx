@@ -186,7 +186,7 @@ export function RoleApplicationsAdminClient() {
                             <div><b>{t('admin.roleApplications.applicant')}:</b> {application.applicant_user_id}</div>
                             <div>
                                 <b>{t('admin.roleApplications.created')}:</b>{' '}
-                                {formatLocalizedDate(new Date(application.created_at), locale, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                                {formatLocalizedDate(new Date(application.created_at), locale, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Bishkek' })}
                             </div>
                         </div>
 

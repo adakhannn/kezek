@@ -145,6 +145,7 @@ export const parityKy: Record<keyof typeof parityRu, string> = {
     'parity.apply.status.approved.title': 'Бизнес кошулду',
     'parity.apply.status.approved.description': '«{business}» сиздин аккаунтуңузда. Кардарлар жазыла алышы үчүн эмне кылуу керектигин кабинет айтып берет.',
     'parity.apply.status.approved.open': 'Кабинетти ачуу',
+    'parity.apply.status.approved.another': 'Дагы бир бизнес кошуу',
     'parity.apply.status.rejected.title': 'Арыз четке кагылды',
     'parity.apply.status.rejected.reason': 'Себеби: {reason}',
     'parity.apply.status.rejected.description': 'Маалыматты оңдоп, жаңы арыз бериңиз. Аны четке кагылгандан 24 саат өткөндөн кийин жөнөтсөңүз болот.',

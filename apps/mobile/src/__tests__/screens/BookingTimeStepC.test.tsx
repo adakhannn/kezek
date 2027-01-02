@@ -187,6 +187,8 @@ describe('time step rules', () => {
         expect(openingDay(DAYS, DAYS[3], counts)).toBeNull();
         expect(openingDay(DAYS, DAYS[1], counts)).toBe(DAYS[2]);
         expect(openingDay(DAYS, '', counts)).toBe(DAYS[2]);
+        // Weeks that were not read: the chosen day stays.
+        expect(openingDay([...DAYS, '2099-01-20'], '2099-01-20', counts)).toBeNull();
         const none = new Map(DAYS.map((value) => [value, { state: 'full' as const, count: 0, window: null }]));
         expect(openingDay(DAYS, DAYS[4], none)).toBeNull();
         expect(openingDay(DAYS, '', none)).toBe(DAYS[0]);
@@ -269,6 +271,27 @@ describe('«Время»', () => {
         expect(screen.getByTestId(`booking-day-${DAYS[0]}`).props.accessibilityState).toEqual(expect.objectContaining({ disabled: true }));
         expect(screen.getByTestId(`booking-day-${DAYS[1]}`).props.accessibilityState).toEqual(expect.objectContaining({ disabled: true }));
         expect(screen.getByTestId(`booking-day-${DAYS[3]}-bar-fill`)).toBeTruthy();
+    });
+
+    test('«Ещё»: two more weeks with their own question, up to the last day of booking (W-022)', async () => {
+        mockApi.mockImplementation(async (endpoint: string) => {
+            const from = /from=([\d-]+)/.exec(endpoint)?.[1];
+            const days = Number(/days=(\d+)/.exec(endpoint)?.[1]);
+            const start = Date.parse(`${from}T00:00:00Z`);
+            return { ok: true, data: { days: Array.from({ length: days }, (_, index) => {
+                const value = new Date(start + index * 86_400_000).toISOString().slice(0, 10);
+                return { day: value, state: value === day(20) ? 'open' : 'full', count: value === day(20) ? 4 : 0, window: null };
+            }) } };
+        });
+        renderTime();
+        fireEvent.press(await screen.findByTestId('booking-more-days-empty'));
+        await waitFor(() => expect(probe?.selectedDate).toBe(day(20)));
+        expect(mockApi.mock.calls.map(([path]) => String(path)).filter((path) => path.includes(`from=${day(14)}&days=14`))).toHaveLength(1);
+        for (const last of [41, 55, 60]) {
+            fireEvent.press(screen.getByTestId('booking-day-more'));
+            expect(await screen.findByTestId(`booking-day-${day(last)}`)).toBeTruthy();
+        }
+        expect(screen.queryByTestId('booking-day-more')).toBeNull();
     });
 
     test('«Любой мастер»: the count equals the buttons, the bar names the assigned master', async () => {

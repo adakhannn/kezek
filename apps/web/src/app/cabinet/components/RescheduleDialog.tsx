@@ -42,8 +42,8 @@ export type RescheduleBooking = {
  * «Перенести запись» (direction C §5.6): a sheet with «Время»'s parts — the hint, the month caption, the
  * day ribbon with package S counts for the booking's branch, master and services (`GET
  * /api/public/availability/days`, without cookies, as on «Время»), the day heading with the live count
- * and the free times in Утро / День / Вечер rows; «Не переносить» and «Перенести» at the bottom. 30 days
- * as before; bars on the first 14 (S's range). Counts never block the move: without them the days are
+ * and the free times in Утро / День / Вечер rows; «Не переносить» and «Перенести» at the bottom. Every
+ * day of booking; bars on the first 14. Counts never block the move: without them the days are
  * just days. The times are asked for the booking itself (client_booking_move_starts), so it does not
  * stand in its own way; the move is POST /api/bookings/[id]/reschedule.
  */

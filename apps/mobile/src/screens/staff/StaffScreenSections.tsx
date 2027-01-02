@@ -1,3 +1,4 @@
+import { canAskForReview } from '@shared-client/reviewRating';
 import { Ionicons } from '@expo/vector-icons';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -19,6 +20,7 @@ import { SkeletonList } from '../../components/ui/Skeleton';
 import { MIN_TOUCH_TARGET } from '../../constants/accessibility';
 import { colors } from '../../constants/colors';
 import { radii, space, typeScale } from '../../constants/theme';
+import { useNow } from '../../hooks/useNow';
 import { useLanguage } from '../../i18n';
 import { localizedClientName } from '../../utils/clientName';
 import { formatDate, formatTime } from '../../utils/format';
@@ -278,6 +280,8 @@ export function StaffScreenSections({
 function BookingItem({ booking, tz, important, asked, onOpen, onMark, marking }: {
     booking: UpcomingBooking; tz: string | null | undefined; important?: boolean; asked?: boolean; onOpen: () => void; onMark?: () => void; marking?: boolean;
 }) {
+    // A list left open gets the button of a visit when it begins.
+    const { now } = useNow();
     const { t, locale } = useLanguage();
     const service = getServiceName(booking.service, locale) || t('staff.service');
     const start = formatTime(booking.start_at, tz);
@@ -313,7 +317,7 @@ function BookingItem({ booking, tz, important, asked, onOpen, onMark, marking }:
                 </View>
             </Pressable>
             {onMark ? <Button title={t('sections.ownVisit.mark')} onPress={onMark} loading={marking} variant="outline" fullWidth testID={`own-visit-mark-${booking.id}`} /> : null}
-            {booking.status === 'paid' ? <ReviewQrButton bookingId={booking.id} /> : null}
+            {canAskForReview(booking, now.getTime()) ? <ReviewQrButton bookingId={booking.id} /> : null}
             <ClientContactActions phone={booking.client_phone} />
         </View>
     );

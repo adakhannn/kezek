@@ -12,19 +12,21 @@ type Admin = Pick<DbClient, 'from' | 'rpc'>;
 
 export type ReviewLinkResult =
     | { ok: true; url: string; expiresAt: string }
-    | { ok: false; reason: 'not_found' | 'forbidden' | 'not_paid' | 'reviewed' | 'limit' };
+    | { ok: false; reason: 'not_found' | 'forbidden' | 'not_begun' | 'reviewed' | 'limit' };
 
-type Row = { id: string; biz_id: string; status: string; staff: { user_id: string | null } | null };
+type Row = { id: string; biz_id: string; staff: { user_id: string | null } | null };
 
 export async function createReviewLinkOnSite(admin: Admin, bookingId: string, userId: string): Promise<ReviewLinkResult> {
     const { data: booking, error } = await admin.from('bookings')
-        .select('id, biz_id, status, staff:staff!bookings_staff_id_fkey(user_id)').eq('id', bookingId).maybeSingle<Row>();
+        .select('id, biz_id, staff:staff!bookings_staff_id_fkey(user_id)').eq('id', bookingId).maybeSingle<Row>();
     if (error) throw error;
     if (!booking) return { ok: false, reason: 'not_found' };
     const ownVisit = Boolean(booking.staff?.user_id) && booking.staff?.user_id === userId;
     if (!ownVisit && await managerAccessToBusiness(admin as never, userId, booking.biz_id) !== 'manager') return { ok: false, reason: 'forbidden' };
-    // The link page accepts only a visit marked done (review_request_booking, 20261212090100).
-    if (booking.status !== 'paid') return { ok: false, reason: 'not_paid' };
+    // A visit that has begun (20270102130000): with «Финансы» on it is «Выполнено» only when the shift closes, and the client is gone by then.
+    const { data: begun, error: begunError } = await admin.rpc('visit_can_be_reviewed', { p_booking_id: bookingId });
+    if (begunError) throw begunError;
+    if (!begun) return { ok: false, reason: 'not_begun' };
     const { data: review, error: reviewError } = await admin.from('reviews').select('id').eq('booking_id', bookingId).maybeSingle();
     if (reviewError) throw reviewError;
     if (review) return { ok: false, reason: 'reviewed' };

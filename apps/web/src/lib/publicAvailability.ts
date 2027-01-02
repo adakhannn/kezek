@@ -1,3 +1,4 @@
+import { BOOKING_HORIZON_DAYS } from '@core-domain/booking';
 import { isClientAudience, type ClientAudience } from '@shared-client/audience';
 import {
     AVAILABILITY_CELL_MIN,
@@ -187,7 +188,7 @@ export function parseAvailabilityDaysQuery(params: URLSearchParams, now: Date): 
     const from = (params.get('from') ?? '').trim() || today;
     const daysRaw = (params.get('days') ?? '').trim();
     const days = daysRaw ? Number(daysRaw) : AVAILABILITY_LOOKAHEAD_DAYS;
-    if (!isCalendarDay(from) || !isWithinLookahead(from, today) || !Number.isInteger(days) || days < 1 || days > AVAILABILITY_LOOKAHEAD_DAYS) {
+    if (!isCalendarDay(from) || from < today || from > addDays(today, BOOKING_HORIZON_DAYS) || !Number.isInteger(days) || days < 1 || days > AVAILABILITY_LOOKAHEAD_DAYS) {
         return invalid(AVAILABILITY_MESSAGES.daysInvalid);
     }
     return { ok: true, query: { branchId, serviceIds, staffId, from, days } };

@@ -162,6 +162,7 @@ export default async function Page() {
                                         year: 'numeric',
                                         month: 'long',
                                         day: 'numeric',
+                                        timeZone: 'Asia/Bishkek',
                                         })}
                                 </div>
 

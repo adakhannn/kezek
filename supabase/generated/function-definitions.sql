@@ -964,6 +964,22 @@ end;
 $function$
 ;
 
+-- signature: private.booking_has_review_guard()
+CREATE OR REPLACE FUNCTION private.booking_has_review_guard()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+begin
+    if exists (select 1 from public.reviews r where r.booking_id = old.id) then
+        raise exception using errcode = 'PT409', message = 'BOOKING_HAS_REVIEW';
+    end if;
+    return new;
+end;
+$function$
+;
+
 -- signature: private.booking_in_closed_branch(uuid,uuid,timestamp with time zone,timestamp with time zone)
 CREATE OR REPLACE FUNCTION private.booking_in_closed_branch(p_branch uuid, p_biz uuid, p_start timestamp with time zone, p_end timestamp with time zone)
  RETURNS boolean
@@ -4724,8 +4740,13 @@ begin
         select * into v_token from public.review_request_tokens where token_hash = p_token_hash;
     end if;
     if not found or v_token.expires_at <= now() then return null; end if;
-    select * into v_booking from public.bookings where id = v_token.booking_id;
-    if not found or v_booking.status <> 'paid' or v_booking.start_at > now() then return null; end if;
+    -- «Не пришёл» at the same moment: one of the two waits for the other and then sees it.
+    if p_lock then
+        select * into v_booking from public.bookings where id = v_token.booking_id for share;
+    else
+        select * into v_booking from public.bookings where id = v_token.booking_id;
+    end if;
+    if not found or not private.visit_reviewable(v_booking) then return null; end if;
     return v_booking;
 end;
 $function$
@@ -5195,6 +5216,21 @@ AS $function$
        and b.start_at < (p_day + 1)::timestamp at time zone private.walk_in_business_tz(st.biz_id)
        and (b.status in ('confirmed', 'paid') or (b.status = 'hold' and b.expires_at > now()))
      where st.id = p_staff;
+$function$
+;
+
+-- signature: private.staff_elsewhere_at_work(uuid,uuid,date,text)
+CREATE OR REPLACE FUNCTION private.staff_elsewhere_at_work(p_staff uuid, p_branch uuid, p_day date, p_tz text)
+ RETURNS tstzmultirange
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    select coalesce(range_agg(tstzrange((p_day + (i->>'start')::time) at time zone h.tz, (p_day + (i->>'end')::time) at time zone h.tz, '[)')) filter (where (i->>'end')::time > (i->>'start')::time), '{}'::tstzmultirange)
+         * private.staff_busy_elsewhere(p_staff, p_day::timestamp at time zone p_tz, (p_day + 1)::timestamp at time zone p_tz)
+      from (select coalesce(nullif(btrim(d.tz), ''), p_tz) as tz, coalesce(d.intervals, '[]'::jsonb) as intervals
+              from public.resolve_staff_day(p_staff, p_day) d where p_branch is null or d.branch_id = p_branch) h
+      cross join lateral jsonb_array_elements(h.intervals) i;
 $function$
 ;
 
@@ -6005,6 +6041,19 @@ AS $function$
           and b.subscription_applied is null and b.promotion_applied is null
           and exists (select 1 from public.client_visit_package_uses u where u.booking_id = b.id and u.reverted_at is not null)
           and not exists (select 1 from public.client_visit_package_uses u where u.booking_id = b.id and u.reverted_at is null));
+$function$
+;
+
+-- signature: private.visit_reviewable(public.bookings)
+CREATE OR REPLACE FUNCTION private.visit_reviewable(p_booking public.bookings)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    select p_booking.start_at <= now() and (p_booking.status = 'paid'
+        or (p_booking.status = 'confirmed' and (p_booking.source is distinct from 'walk_in'
+            or exists (select 1 from public.walk_in_queue_entries e where e.booking_id = p_booking.id and e.status in ('serving', 'done')))));
 $function$
 ;
 
@@ -17414,6 +17463,7 @@ declare
     v_work tstzmultirange;
     v_passed tstzmultirange;
     v_free tstzmultirange;
+    v_elsewhere tstzmultirange;
     v_visits jsonb;
     v_counts jsonb;
     v_now jsonb;
@@ -17449,7 +17499,9 @@ begin
         v_passed := case when v_master.opened_at > least(now(), v_master.closed_at) then '{}'::tstzmultirange
                          else v_work * tstzmultirange(tstzrange(v_master.opened_at, least(now(), v_master.closed_at), '[)')) end;
 
-        select v_passed - coalesce(range_agg(tstzrange(v.a, v.z, '[)')), '{}'::tstzmultirange),
+        -- 20270102130000: with a client of another business the master is not free here.
+        v_elsewhere := private.staff_busy_elsewhere(v_master.id, v_from, v_to);
+        select v_passed - v_elsewhere - coalesce(range_agg(tstzrange(v.a, v.z, '[)')), '{}'::tstzmultirange),
                coalesce(jsonb_agg(jsonb_build_object('start_at', v.a, 'end_at', v.z, 'queue', v.queue) order by v.a), '[]'::jsonb)
           into v_free, v_visits
           from (select case when e.id is null then b.start_at else coalesce(e.serving_at, e.called_at, b.start_at) end as a, e.id is not null as queue,
@@ -17507,10 +17559,13 @@ begin
                 when isempty(v_work) then jsonb_build_object('state', 'off')
                 when now() < lower(v_work) then jsonb_build_object('state', 'before', 'until', lower(v_work))
                 when now() >= upper(v_work) then jsonb_build_object('state', 'over', 'since', upper(v_work))
+                when v_elsewhere @> now() then jsonb_build_object('state', 'elsewhere', 'until', (select upper(r) from unnest(v_elsewhere) r where r @> now()))
                 when not v_work @> now() then jsonb_build_object('state', 'break', 'until', (select min(lower(r)) from unnest(v_work) r where lower(r) > now()))
                 else jsonb_build_object('state', 'free', 'since', (select max(lower(r)) from unnest(v_free) r), 'until', (
-                    select min(b.start_at) from public.bookings b where b.staff_id = v_master.id and b.source is distinct from 'walk_in' and b.status in ('confirmed', 'paid')
-                       and b.start_at > now() and b.start_at < v_to)) end);
+                    select min(x.at) from (
+                        select b.start_at as at from public.bookings b where b.staff_id = v_master.id and b.source is distinct from 'walk_in' and b.status in ('confirmed', 'paid')
+                           and b.start_at > now() and b.start_at < v_to
+                        union all select lower(r) from unnest(v_elsewhere) r where lower(r) > now() and lower(r) < v_to) x)) end);
         end if;
 
         v_staff := v_staff || jsonb_build_array(jsonb_build_object('id', v_master.id, 'name', v_master.full_name,
@@ -17672,7 +17727,10 @@ begin
                     where c.branch_id = v_device.branch_id and c.cancelled_at is null and p_day between c.date_from and c.date_to limit 1),
         'staff', coalesce((
             select jsonb_agg(jsonb_build_object('name', s.full_name, 'hours', coalesce(d.intervals, '[]'::jsonb), 'breaks', coalesce(d.breaks, '[]'::jsonb),
-                       'busy', s.busy, 'waiting', s.waiting) order by s.full_name, s.id)
+                       -- 20270102130000: a client of another business takes the time as well; whose it is stays unsaid.
+                       'busy', s.busy || coalesce((select jsonb_agg(jsonb_build_object('start_at', lower(r), 'end_at', upper(r)) order by lower(r))
+                           from unnest(private.staff_elsewhere_at_work(s.id, v_device.branch_id, p_day, v_tz)) r), '[]'::jsonb),
+                       'waiting', s.waiting) order by s.full_name, s.id)
               from (select st.id, st.full_name,
                            coalesce((select jsonb_agg(jsonb_build_object('start_at', b.start_at, 'end_at', b.end_at) order by b.start_at)
                                from public.bookings b where b.staff_id = st.id and b.branch_id = v_device.branch_id
@@ -26978,6 +27036,33 @@ AS $function$
 $function$
 ;
 
+-- signature: public.staff_elsewhere_times(uuid,timestamp with time zone,timestamp with time zone)
+CREATE OR REPLACE FUNCTION public.staff_elsewhere_times(p_biz_id uuid, p_from timestamp with time zone, p_to timestamp with time zone)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_tz text := public.finance_business_timezone(p_biz_id);
+    v_today date := (now() at time zone v_tz)::date;
+begin
+    if p_biz_id is null or not (coalesce(auth.role(), '') = 'service_role' or coalesce(public.finance_can_manage_business(auth.uid(), p_biz_id), false)) then
+        raise exception using errcode = '42501', message = 'STAFF_ELSEWHERE_FORBIDDEN';
+    end if;
+    if p_from is null or p_to is null or p_to <= p_from or p_to > p_from + interval '2 days' then
+        raise exception using errcode = '22023', message = 'STAFF_ELSEWHERE_PERIOD';
+    end if;
+    return coalesce((
+        select jsonb_agg(jsonb_build_object('staff_id', s.id, 'start_at', lower(r), 'end_at', upper(r)) order by lower(r), s.id)
+          from generate_series(greatest((p_from at time zone v_tz)::date, v_today - 1), least((p_to at time zone v_tz)::date, v_today + 60), interval '1 day') g(at)
+          cross join public.staff s
+          cross join lateral unnest(private.staff_elsewhere_at_work(s.id, null, g.at::date, v_tz) * tstzmultirange(tstzrange(p_from, p_to, '[)'))) r
+         where s.biz_id = p_biz_id and s.is_active and s.user_id is not null), '[]'::jsonb);
+end;
+$function$
+;
+
 -- signature: public.staff_guard_client_write()
 CREATE OR REPLACE FUNCTION public.staff_guard_client_write()
  RETURNS trigger
@@ -28867,6 +28952,17 @@ begin
                     left join public.branches r on r.id = b.branch_id
                     left join public.businesses z on z.id = b.biz_id));
 end;
+$function$
+;
+
+-- signature: public.visit_can_be_reviewed(uuid)
+CREATE OR REPLACE FUNCTION public.visit_can_be_reviewed(p_booking_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    select private.visit_reviewable(b) from public.bookings b where b.id = p_booking_id;
 $function$
 ;
 
